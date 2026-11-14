@@ -52,12 +52,12 @@ Plan: [`docs/plans/2026-11-14-milestone-0-scaffold.md`](docs/plans/2026-11-14-mi
 
 | Check | Result |
 |---|---|
-| `scripts/verify.sh` (detekt, lint, tests, screenshots, release build) | Passes locally |
+| `scripts/verify.sh` (detekt, lint, tests, screenshots, release build) | Passes locally, including a run with caches disabled |
 | 12 tests | Pass |
 | Tests detect real defects | Confirmed: wiring a card to the wrong screen and changing a corner radius each produced failures |
 | Screenshots (light, dark, small screen + 1.5× font) | Inspected by eye |
 | Release APK (R8-minified, unsigned) | Builds, ~1.1 MB |
-| GitHub Actions run | See the entry's follow-up note below |
+| GitHub Actions run (clean machine, Maven Central, no mirror) | Passed — run 43585835508, about 8 minutes |
 
 ### Not verified
 
