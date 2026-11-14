@@ -1,0 +1,340 @@
+# Photo Organizer — Project Plan
+
+> Status: **planning draft, awaiting approval** · Last updated 2026-11-14 · Nothing is built yet.
+>
+> Legend: **[Decided]** = chosen by the project owner · **[Proposed]** = my recommendation, open to change · **[Verify]** = must be confirmed by a spike or doc check before we rely on it.
+
+## 1. What we are building
+
+An Android app that makes it fast to clear out and organize a photo library.
+
+| Tool | What it does |
+|---|---|
+| **Photo Organizer** (swiper) | Go through photos/videos one at a time. Swipe right = keep, left = delete, up = skip, down = undo. Drag onto a **target folder** = keep and move there. Nothing changes on disk until the Review screen is confirmed. |
+| **Deduplicator** | Finds exact duplicates and visually similar photos, proposes which copy to keep, and lets the user remove the rest. |
+| **Settings** | One settings screen with a sub-page per tool. |
+
+**Why:** existing tools (SD Maid SE's Swiper) only do keep/delete, spend a lot of screen on chrome, and cannot sort photos into folders while swiping.
+
+### Goals
+- One-handed, fast triage with as much screen as possible given to the photo.
+- Sorting into folders during the same pass as deleting.
+- Low battery use, smooth scrolling, no crashes or data loss.
+- Modern Material You look. Published on F-Droid.
+
+### Non-goals (v1)
+- Cloud sync, accounts, network access of any kind.
+- Photo editing, a full gallery/browser.
+- iOS and desktop builds (code is structured so they can be added).
+- Google Play release.
+
+### Anti-goals (would make the app a failure even if it "works")
+- A file is deleted or moved without the user having confirmed it.
+- A long session's decisions are lost on app kill or reboot.
+- Background work that drains battery when the user is not using the app.
+
+## 2. Decisions so far
+
+| Topic | Decision |
+|---|---|
+| Platforms | **[Decided]** Android only for now; shared code kept platform-neutral for later targets. |
+| Distribution | **[Decided]** F-Droid + GitHub Releases. No Play Store. |
+| Media types | **[Decided]** Photos and videos, with a filter. |
+| Apply timing | **[Decided]** All deletes and moves are staged and applied at Review. |
+| Language / framework | **[Decided]** Kotlin Multiplatform, Material You. |
+| Licence | GPL-3.0 (already in the repo; same as SD Maid SE, so reading and adapting their approach is licence-compatible). |
+| Storage access | **[Proposed]** "All files access" (`MANAGE_EXTERNAL_STORAGE`), possible because we are not on Play. List media via MediaStore (indexed, cheap), act on files directly. |
+| Min Android version | **[Proposed]** minSdk 26 (Android 8), legacy storage permission on 8–10. Alternative: minSdk 30 for a single permission path and less testing. |
+| Deletes | **[Proposed]** Go to a recycle bin kept for 30 days by default; "delete permanently" is a setting. |
+
+## 3. Analysis of SD Maid SE (reference implementation)
+
+Read from a checkout of `d4rken-org/sdmaid-se` on 2026-11-14 (`app-tool-swiper`, `app-tool-deduplicator`).
+
+### 3.1 Swiper — how it works
+- **Sessions** stored in Room: a session row (source paths, current index, sort order, file-type filter, state `CREATED → READY → COMPLETED`) and one row per item with a decision (`UNDECIDED, KEEP, DELETE, DELETED, DELETE_FAILED`).
+- **Scan**: walks the chosen paths, filters by extension, sorts in memory, inserts all items. Four sort options (oldest, newest, name A–Z, largest).
+- **Swiping**: a hand-written Compose gesture on the top card (drag offset, velocity, threshold = fraction of card width, rotation while dragging). The next card is rendered underneath under a stable key so its image is already loaded when it becomes the top card. A separate "leaving card" overlay animates the fly-off.
+- **State**: the view model keeps an in-memory overlay of pending decisions and writes them to the database through a serial queue, rolling back on failure. Undo history is capped at 50.
+- **Skip** leaves the item undecided and moves on.
+- **Review ("status") screen** lists items per decision; deletion runs item by item, marks each `DELETED`/`DELETE_FAILED`, and notifies the media scanner.
+- Free version: 50 items per session, 2 sessions.
+
+### 3.2 Swiper — what we keep and what we change
+| Keep | Change / add |
+|---|---|
+| Staged decisions in a database, applied at review | New decision type **Move to folder** |
+| Stable-key card deck with preloaded next card | Target-folder tray with drag-and-drop and haptics |
+| Optimistic UI + serial persistence queue | Compact icon-only action row; collapsible preview strip and tray |
+| Per-item failure state and retry | More sort options incl. random; global quick settings |
+| | Recycle bin; no item or session limits |
+
+### 3.3 Deduplicator — how it works
+Three detectors ("sleuths"), then an "arbiter" that ranks which copy to keep.
+1. **Checksum**: group files by size, then SHA-256 the **whole** of every file in a size group.
+2. **Perceptual hash** (off by default): decode each image to ~256 px, fix EXIF rotation, 64×64 DCT → 121-bit hash, drop near-uniform images, then greedy grouping at ≥ 95 % similarity by comparing every remaining image against a pivot.
+3. **Media** (off by default): video frame hashes + audio fingerprint.
+4. **Arbiter**: ordered criteria — duplicate type, media-provider presence, location, nesting depth, modified date, size, preferred path.
+
+### 3.4 Deduplicator — is it the most efficient? No.
+It is correct and well tested, but leaves performance on the table. Observations from the code:
+
+| SD Maid SE | Cost | Our approach |
+|---|---|---|
+| No stored hashes between scans (none found in the module) | Every scan re-reads everything | **Hash cache** in the database keyed by path + size + modified time; rescans only touch new/changed files |
+| Full-file hash for every same-size file | Reads whole videos that differ in the first kilobytes | **Three stages**: size → hash of small samples (start, middle, end) → full hash only for files still tied |
+| Decodes a ~256 px bitmap per image | Decoding dominates time and battery | Hash from the **system thumbnail / embedded EXIF thumbnail** where available **[Verify quality]** |
+| Pairwise greedy grouping, 121-bit hashes | Quadratic; result depends on traversal order | **64-bit hash in a `Long`**, XOR + bit count per comparison; order-independent clustering; index (BK-tree) only if libraries exceed ~50k items |
+| Similar-image detection only finds near-identical | Misses nothing by design, but offers no "burst" grouping | Optional **burst mode**: only compare photos taken within a short time window — cheaper and matches how duplicates really arise |
+
+Honest caveats: SHA-256 is hardware-accelerated on modern phones, so switching hash function is unlikely to matter — storage reads are the bottleneck. We keep SHA-256 unless a benchmark says otherwise **[Verify]**. Similar-video detection is deferred (exact video duplicates are covered by stage 1).
+
+## 4. Feature design
+
+### 4.1 Home screen
+Minimal: app title, settings icon, and two large distinct cards.
+- **Photo Organizer card** — shows resumable session ("Session #1 · 1568 left") or "Start".
+- **Deduplicator card** — shows last result ("42 duplicates · 310 MB") or "Scan".
+- Cards differ in shape/colour role (primary vs tertiary container) and illustration so they are recognisable at a glance.
+
+### 4.2 Swipe screen layout
+
+```
+┌──────────────────────────────────────────┐
+│ ✕  Session #1     1% ·?1568 ♥25 🗑3  ⚙ ▤ │  top bar: stats inline, quick settings, review
+│━━━━─────────────────────────────────────│  1-line progress
+│ ▾ [■ Cats] [■ Trips] [■ Docs] [■ Family] [+]│  target-folder tray  (collapsible / can be disabled)
+│ ▾ #47  #48 [#49] #50  #51  #52           │  preview strip       (collapsible)
+│ ┌──────────────────────────────────────┐ │
+│ │                                      │ │
+│ │              PHOTO CARD              │ │  takes all remaining height
+│ │                                      │ │
+│ │ name.jpg · 2.03 MB · Feb 20, 2025    │ │
+│ └──────────────────────────────────────┘ │
+│      🗑        ↶        ⏭        ♥      │  icon-only, 48 dp touch targets, no labels
+└──────────────────────────────────────────┘
+```
+
+Changes from the SD Maid screen in the screenshot: the stats pill merges into the top bar, the four large labelled buttons become one slim icon row, and both the strip and the tray collapse to a thin handle. With everything collapsed the photo gets almost the whole screen.
+
+### 4.3 Gestures
+| Gesture | Action |
+|---|---|
+| Swipe right / left | Keep / Delete (swappable for left-handed use) |
+| Swipe up / down | Skip / Undo |
+| Drag onto a folder tile | Keep + move to that folder |
+| Tap a folder tile | Same, without dragging (faster one-handed) |
+| Tap photo | Full-screen, pinch to zoom; videos play |
+
+**Drag-to-folder and swipe-up share a direction.** Proposed resolution: once a drag starts, the card shrinks toward the finger so the tray stays visible; releasing **over a tile** assigns the folder, releasing upward **anywhere else** past the threshold skips. A tile under the finger scales up, takes its accent colour, and gives one short haptic tick on entry (and a confirm tick on drop). No continuous vibration — it costs battery and feels noisy.
+
+### 4.4 Target folders — display options
+| Option | Looks like | Good for | Limit |
+|---|---|---|---|
+| **A. Chip row** | one scrolling line of coloured chips | ≤ 6 folders, max photo space | scrolling while dragging is awkward |
+| **B. Grid tray** | 1–3 rows × 4–5 tiles, pages sideways | 6–15 folders | takes height |
+| **C. Drop overlay** | tray stays one line; on drag start a full grid of all folders fades in over the top half | many folders (30+) | folders hidden until you drag |
+| **D. "More…" sheet** | last tile opens a searchable list | unlimited | two taps |
+
+**[Proposed]** Default = A when collapsed-height matters, B selectable in settings, and C + D always available as the overflow path. No hard cap on folder count; a user-set number are *pinned* in the tray, the rest reachable by overlay/search. Ordering: manual, or most-recently-used.
+
+Other folder behaviour:
+- **Auto colour**: each folder gets a hue from a fixed set, harmonised with the Material You palette; user can override.
+- **Create folder** inline from the `+` tile; pick an existing one with the system folder picker.
+- Folder list is global (shared by all sessions); a session can hide the tray.
+- Name clash on move: keep both, rename as `name (1).jpg`; identical content is skipped.
+
+### 4.5 Ordering and filtering
+- Sort by **name, date taken, date modified, size** — each ascending or descending — plus **random** (seed stored in the session so order survives a restart).
+- Filter: photos / videos / both; by source folder.
+- Changing the sort mid-session re-orders only the undecided items.
+
+### 4.6 Quick settings (global)
+The ⚙ icon opens a bottom sheet: sort, show/hide tray, tray style, show/hide preview strip, file-details overlay, haptics, swap directions. Values are stored once and apply to every session; the same options appear under Settings → Photo Organizer.
+
+### 4.7 Review screen
+- Sections: **Delete**, **Move** (grouped per target folder), **Keep**, **Undecided**, each with count and total size.
+- Thumbnail grid; tap an item to change its decision.
+- One primary **Apply** button showing the effect ("Delete 3 · Move 25 · frees 14 MB"); secondary actions in an overflow menu instead of a row of large buttons.
+- Apply runs as one batch with progress; failures stay listed with a retry.
+
+### 4.8 Deduplicator
+- Choose scope → scan with progress, cancellable and resumable.
+- Results as groups; the suggested keeper is marked. Keeper rules, in user-orderable priority: highest resolution, largest file, oldest, preferred folder.
+- Never selects every copy in a group for deletion.
+- Deletes go through the same recycle bin and apply pipeline as the swiper.
+- Detection levels: **Exact** (default) → **Similar photos** (opt-in) → **Burst mode** (opt-in).
+
+### 4.9 Settings
+```
+Settings
+├─ General         theme (system/light/dark), dynamic colour, language
+├─ Photo Organizer gestures, tray, strip, sort default, haptics
+├─ Target folders  manage, colours, pinned count, order
+├─ Deduplicator    detection level, similarity threshold, keeper rules, min size
+├─ Storage         recycle-bin retention, excluded folders, permissions
+└─ About           version, licences, source, privacy
+```
+
+### 4.10 Things not in the brief that I recommend
+| Suggestion | Why |
+|---|---|
+| Recycle bin with retention | The only safety net once Apply is pressed |
+| Session presets: by folder, **by month**, "largest first" | A 1,596-photo pile is easier in monthly chunks |
+| Excluded folders | Never offer WhatsApp stickers, screenshots, etc. |
+| Treat RAW+JPEG and motion-photo pairs as one item | Otherwise half a pair gets orphaned |
+| Button and TalkBack equivalents for every gesture | Accessibility; also needed for UI tests |
+| First-run gesture tutorial | Four directions plus drag is a lot to discover |
+| No `INTERNET` permission | Verifiable privacy; F-Droid users value it |
+| Predictive back, edge-to-edge, foldable/tablet layout | Expected of a modern app |
+| Settings and folder-list export/import | Survives reinstall |
+| Local crash log the user can share manually | Stability feedback without telemetry |
+| SD-card handling | Moves across volumes need copy-verify-delete, not rename |
+
+## 5. Technical design
+
+### 5.1 Approaches considered
+| Approach | Trade-off | Verdict |
+|---|---|---|
+| **A. KMP with shared logic *and* shared Compose UI; Android-specific parts behind small interfaces** | One codebase; a few Android-only pieces (storage, haptics, dynamic colour) need platform implementations | **Chosen** |
+| B. KMP for logic only, native Jetpack Compose UI in the Android app | Slightly simpler today; UI must be rewritten for any future platform | Rejected — throws away the main KMP benefit |
+| C. Plain Android app, no KMP | Simplest tooling | Rejected — owner chose KMP |
+
+### 5.2 Stack **[Proposed — exact versions pinned at scaffold time from official release notes]**
+| Concern | Choice | Note |
+|---|---|---|
+| UI | Compose Multiplatform + Material 3 | Material 3 *Expressive* components are still experimental in Compose Multiplatform per the 1.10 notes; use only where stable |
+| Dynamic colour | Android `dynamicColorScheme` (12+), generated scheme elsewhere | platform-specific |
+| Navigation | Navigation 3 | Reported multiplatform-ready from Compose Multiplatform 1.10 **[Verify]** |
+| State | `ViewModel` + `StateFlow`, one immutable UI-state per screen, events as functions | |
+| Database | Room (KMP) | sessions, decisions, folders, hash cache **[Verify KMP status]** |
+| Preferences | DataStore | global settings |
+| DI | Koin | alternative: compile-time DI (Metro / kotlin-inject) |
+| Images | Coil 3 | thumbnails, video frames |
+| Video | Media3 ExoPlayer | Android side only |
+| Async | Coroutines + Flow | bounded parallelism |
+| Logging | Kermit | |
+
+### 5.3 Module layout
+```
+:app                 Android entry point, manifest, permissions
+:core:model          plain data types
+:core:domain         rules: session, sorting, undo, dedup grouping, keeper choice (pure Kotlin, most tests live here)
+:core:data           repositories, Room, DataStore
+:core:platform       interfaces + Android implementations: media listing, file move/delete, haptics, thumbnails
+:core:designsystem   theme, shared components
+:feature:home  :feature:swiper  :feature:dedup  :feature:settings
+build-logic          shared Gradle conventions
+```
+Dependencies point inward only: feature → domain → model; data and platform implement domain interfaces.
+
+### 5.4 Data model (sketch)
+- `Session(id, sources, filter, sort, randomSeed, cursor, state, createdAt)`
+- `Item(id, sessionId, uri/path, size, dateTaken, decision, targetFolderId?, applyState)`
+  — decision: `UNDECIDED | KEEP | DELETE | MOVE`; applyState: `PENDING | DONE | FAILED`
+- `TargetFolder(id, path, name, colour, pinned, order, lastUsed)`
+- `HashCache(path, size, modified, sampleHash?, fullHash?, perceptualHash?)`
+- `TrashEntry(id, originalPath, trashedAt)`
+
+### 5.5 Storage and file operations
+- Listing through MediaStore queries; no directory walking in the normal path.
+- Move on the same volume = rename (instant); across volumes = copy, verify size/hash, then delete source.
+- Recycle bin: system media trash vs an app-managed folder — **[Verify]** which works silently with all-files access.
+- After every change, tell the media scanner so gallery apps stay correct.
+- Every apply step is recorded before and after, so an interrupted batch resumes safely.
+
+### 5.6 Performance and battery rules
+1. No background work unless the user starts it; long scans run as a visible, cancellable task.
+2. Read from the system's index and thumbnails before touching files.
+3. Cache every expensive result (hashes) and invalidate by size + modified time.
+4. Bounded parallelism (≤ 4 workers) for decoding and hashing.
+5. Decode images at display size; preload only the next 2–3 cards.
+6. Database writes batched and off the main thread; UI updates optimistic.
+7. Animations on the graphics layer only (no recomposition per frame); single-shot haptics.
+8. Baseline profile and R8 for release; startup and scroll benchmarks tracked.
+
+## 6. Quality
+
+| Layer | Tooling | Runs |
+|---|---|---|
+| Style / static analysis | ktlint, detekt, Android Lint (warnings as errors) | every push |
+| Unit tests | kotlin.test, Turbine, coroutine test; fake file system for move/delete logic | every push |
+| Database | Room migration tests | every push |
+| UI | Compose UI tests for gestures; screenshot tests (Roborazzi) light + dark | every push |
+| Device tests | instrumented tests on emulator API 26 / 30 / latest | PR + nightly |
+| Coverage | Kover, threshold on `:core:domain` | every push |
+| Performance | Macrobenchmark (startup, swipe jank) | before release |
+
+**CI/CD (GitHub Actions):** `check` (lint + tests + debug build) on push/PR → nightly device tests → on version tag: signed release APK attached to a GitHub Release.
+
+**Working rules:** test first for domain logic; a bug fix starts with a failing test; no merge with red CI; never disable a test to get green.
+
+## 7. F-Droid readiness
+- Only free-software dependencies; no Google Play Services, Firebase, analytics or ads.
+- Build fully from source with Gradle; no bundled binaries in the repo.
+- `fastlane/metadata/android/` for description, screenshots, changelogs.
+- Tagged releases with monotonically increasing `versionCode`.
+- Aim for reproducible builds (optional per F-Droid's FAQ, but recommended).
+- "All files access" must be justified in the description. **[Verify]** against the current inclusion policy before submission.
+- Kotlin/Native (iOS) targets stay disabled so F-Droid's Linux builders are unaffected.
+
+## 8. Documentation plan
+| File | Purpose | Updated |
+|---|---|---|
+| `project.md` | This plan: scope, decisions, design | when scope or design changes |
+| `CLAUDE.md` | Standing instructions for every session: commands, structure, conventions, pitfalls | whenever those change |
+| `handoff.md` | What was just done, current state, next tasks, known issues | when the owner asks |
+| `docs/decisions/NNN-title.md` | One short record per significant technical decision | as decisions are made |
+
+**Start-of-session prompt (to live at the top of `handoff.md`):**
+```
+1. Read CLAUDE.md fully, then handoff.md, then the sections of project.md relevant to the task.
+2. Restate the task and what "done" means. Ask if anything essential is unclear.
+3. Look at the existing code for the area before writing anything; follow its conventions.
+4. Plan briefly. Make the smallest correct change. No unrelated edits.
+5. Domain logic: write the failing test first. Bug: reproduce with a test first.
+6. Before claiming done run: ./gradlew detekt ktlintCheck lint test  (and screenshot/UI tests if UI changed).
+   Report real output. If something could not be verified, say so.
+7. Battery and performance rules in project.md §5.6 are requirements, not suggestions.
+8. Do not commit, push, or open a PR unless asked. Update handoff.md only when asked.
+```
+
+### Skills and plugins visible in this session
+- **Useful and enabled:** `superpowers` (brainstorming, planning, test-driven development, debugging, verification), `feature-dev`, `engineering` (architecture, testing strategy, code review), `design` (critique, accessibility review, design system, UX copy), `code-review`, `security-review`.
+- **Enabled but needs sign-in:** `context7` (up-to-date library documentation — the most valuable one for this project) and `figma`. Authorise them in claude.ai connector settings.
+- **Not relevant:** bio-research, data, research-superpowers, writing studio.
+- **Gap:** nothing Android/Compose-specific is enabled. Options: add a community Compose/KMP skill, or write a small project skill once conventions settle.
+
+### Reference material
+- Material 3 guidelines — https://m3.material.io
+- Material Theme Builder — https://material-foundation.github.io/material-theme-builder/
+- Compose Material 3 — https://developer.android.com/develop/ui/compose/designsystems/material3
+- Compose Multiplatform docs — https://kotlinlang.org/docs/multiplatform/compose-multiplatform.html
+- Navigation 3 in Compose Multiplatform — https://kotlinlang.org/docs/multiplatform/compose-navigation-3.html
+- Now in Android (architecture and modularisation reference) — https://github.com/android/nowinandroid
+- Android storage: manage all files — https://developer.android.com/training/data-storage/manage-all-files
+- F-Droid developer FAQ and inclusion policy — https://f-droid.org/docs/
+- SD Maid SE source — https://github.com/d4rken-org/sdmaid-se
+
+## 9. Milestones
+| # | Deliverable | Proves |
+|---|---|---|
+| 0 | Project scaffold, theme, empty home screen, CI green | toolchain and F-Droid-compatible build |
+| 1 | Permission flow, media listing, thumbnails | storage approach and performance |
+| 2 | Swiper: sessions, card deck, four gestures, undo, persistence | core interaction |
+| 3 | Target folders: tray, drag-and-drop, haptics, colours | the differentiator |
+| 4 | Review + apply (delete, move, recycle bin) | data safety |
+| 5 | Settings and quick settings | configurability |
+| 6 | Deduplicator: exact | hash cache and staging pipeline |
+| 7 | Deduplicator: similar + burst | perceptual hashing |
+| 8 | Polish, accessibility, benchmarks, F-Droid submission | release |
+
+Spikes before milestone 1: (a) recycle-bin mechanism with all-files access, (b) thumbnail-based perceptual hash quality, (c) Navigation 3 and Room in a KMP Android build.
+
+## 10. Open questions for the owner
+1. **App name and package id** (e.g. `io.github.<user>.photoorganizer`) — hard to change after F-Droid publication.
+2. **Minimum Android version**: 8 (wider reach, two permission paths) or 11 (simpler)?
+3. **Recycle bin** default 30 days — acceptable, or permanent delete by default?
+4. **Default tray style**: chip row (A) or grid (B)? Is the drag/skip resolution in §4.3 what you pictured?
+5. Should **swipe right on a photo already in a target folder** just keep it there, and should a folder drop count toward "kept" in the stats?
+6. Languages at launch: English only, or others?
