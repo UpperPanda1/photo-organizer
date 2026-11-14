@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">Photo Organizer</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_organizer_title">Swipe &amp; Organize</string>
+    <string name="home_organizer_description">Go through your photos one by one. Keep, delete, or drop them into folders.</string>
+    <string name="home_deduplicator_title">Find Duplicates</string>
+    <string name="home_deduplicator_description">Spot exact copies and look-alike shots, and free up space.</string>
+</resources>

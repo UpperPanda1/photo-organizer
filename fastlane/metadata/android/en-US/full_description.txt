@@ -1,0 +1,11 @@
+Photo Organizer helps you clear out and sort a large photo library quickly.
+
+This is an early development version: the app shell and home screen exist, the tools are still being built.
+
+Planned:
+* Swipe right to keep, left to delete, up to skip, down to undo
+* Drag a photo onto a folder to move it there
+* Review every decision before anything is changed on disk
+* Find exact and similar duplicates
+
+No ads, no tracking, no internet permission.

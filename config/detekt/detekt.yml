@@ -1,0 +1,36 @@
+# Overrides on top of detekt's defaults (buildUponDefaultConfig = true).
+
+naming:
+  FunctionNaming:
+    # Composable functions are PascalCase by convention.
+    ignoreAnnotated: ['Composable']
+  PackageNaming:
+    # The base package (org.rafee_m.photo) contains an underscore.
+    packagePattern: '[a-z]+(\.[a-z][a-z0-9_]*)*'
+  TopLevelPropertyNaming:
+    # Compose constants (shapes, colours, dimensions) are PascalCase by convention.
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+
+complexity:
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+    ignoreDefaultParameters: true
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+
+style:
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Preview']
+
+formatting:
+  active: true
+  android: true
+  autoCorrect: false
+  MaximumLineLength:
+    maxLineLength: 120
+  PackageName:
+    # The base package (org.rafee_m.photo) contains an underscore.
+    active: false

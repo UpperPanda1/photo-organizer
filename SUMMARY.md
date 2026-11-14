@@ -1,0 +1,306 @@
+# Code Summary
+
+What every file is for, and how to change the things you are most likely to change.
+Keep this file current: any change that adds, removes or re-purposes a file updates it (see the `update-docs` skill).
+
+## Contents
+
+- [1. What exists today](#1-what-exists-today)
+- [2. Project map](#2-project-map)
+- [3. Build system](#3-build-system)
+  - [3.1 Root files](#31-root-files)
+  - [3.2 Version catalog](#32-version-catalog)
+  - [3.3 Convention plugins (`build-logic`)](#33-convention-plugins-build-logic)
+- [4. Modules](#4-modules)
+  - [4.1 `:app` — the Android application](#41-app--the-android-application)
+  - [4.2 `:core:designsystem` — theme](#42-coredesignsystem--theme)
+  - [4.3 `:feature:home` — home screen](#43-featurehome--home-screen)
+- [5. Tests](#5-tests)
+- [6. Quality tooling and CI](#6-quality-tooling-and-ci)
+- [7. Scripts](#7-scripts)
+- [8. Documentation and skills](#8-documentation-and-skills)
+- [9. How to change things](#9-how-to-change-things)
+  - [9.1 App id, version, app name](#91-app-id-version-app-name)
+  - [9.2 Android versions supported](#92-android-versions-supported)
+  - [9.3 Colours and theme](#93-colours-and-theme)
+  - [9.4 Home screen cards](#94-home-screen-cards)
+  - [9.5 Text and translations](#95-text-and-translations)
+  - [9.6 Add a screen](#96-add-a-screen)
+  - [9.7 Replace a placeholder with a real feature](#97-replace-a-placeholder-with-a-real-feature)
+  - [9.8 Add a module](#98-add-a-module)
+  - [9.9 Add or upgrade a dependency](#99-add-or-upgrade-a-dependency)
+  - [9.10 Update screenshots](#910-update-screenshots)
+  - [9.11 Lint and style rules](#911-lint-and-style-rules)
+  - [9.12 App icon](#912-app-icon)
+  - [9.13 Permissions](#913-permissions)
+
+---
+
+## 1. What exists today
+
+Milestone 0 of [`project.md`](project.md): the app shell.
+
+| Works | Not built yet |
+|---|---|
+| App launches to a Material You home screen | Photo swiping, target folders, review |
+| Two tool cards + settings button, each opening its own screen | Deduplicator |
+| Back navigation; screen survives rotation / process death | Settings content |
+| Wallpaper-based colours on Android 12+, fixed green palette on 8–11 | Storage access (no permissions requested yet) |
+| Lint, tests, screenshot tests, release build, CI | Database, dependency injection |
+
+The three non-home screens are **placeholders** that say "not built yet".
+
+## 2. Project map
+
+```
+photo-organizer/
+├── app/                      Android application: activity, navigation, manifest, icon, all tests
+├── core/
+│   └── designsystem/         Theme (colours) shared by every screen
+├── feature/
+│   └── home/                 Home screen
+├── build-logic/              Shared Gradle configuration ("convention plugins")
+├── config/                   detekt and Android Lint rules
+├── gradle/                   Version catalog + Gradle wrapper
+├── scripts/                  verify.sh, setup-android-sdk.sh
+├── fastlane/                 F-Droid store listing text
+├── docs/                     Plans and how-to guides
+├── .github/workflows/        CI
+├── .claude/skills/           Reusable procedures for Claude sessions
+└── *.md                      project.md, SUMMARY.md, CHANGES.md, CLAUDE.md
+```
+
+Dependency direction: `:app` → `:feature:*` and `:core:*`. Feature modules never depend on each other or on `:app`.
+
+`core/` and `feature/` modules are **Kotlin Multiplatform** modules with Android as their only target for now. Their code lives in `src/commonMain` (platform-neutral) and `src/androidMain` (Android-only). `:app` is a plain Android module.
+
+## 3. Build system
+
+### 3.1 Root files
+
+| File | Role |
+|---|---|
+| `settings.gradle.kts` | Lists the modules (`include(...)`) and the repositories libraries are downloaded from. A new module must be added here. |
+| `build.gradle.kts` | Declares plugin versions once for all modules. Nothing else. |
+| `gradle.properties` | Gradle performance switches (parallel, caching, configuration cache) and AndroidX flags. |
+| `gradlew`, `gradlew.bat`, `gradle/wrapper/` | Gradle wrapper — pins the Gradle version (9.7.0) so everyone builds with the same one. |
+| `.gitignore` | Build outputs, IDE files, `local.properties`, keystores. |
+| `.editorconfig` | Formatting rules (4 spaces, 120 columns, trailing commas) read by the IDE and by detekt's formatter. |
+| `local.properties` | **Not committed.** Path to the Android SDK on this machine. |
+
+### 3.2 Version catalog
+
+`gradle/libs.versions.toml` is the **single place** for every version number and for the app's identity.
+
+| Section | Contains |
+|---|---|
+| `[versions]` top block | `app-applicationId`, `app-versionCode`, `app-versionName`, `android-compileSdk`, `android-targetSdk`, `android-minSdk`, `jvmTarget` |
+| `[versions]` build tools | Android Gradle Plugin, Kotlin, Compose Multiplatform, detekt, Roborazzi |
+| `[versions]` libraries | One line per library version |
+| `[libraries]` | Library coordinates, referenced in build files as `libs.some.name` |
+| `[plugins]` | Gradle plugins applied directly by `:app` |
+
+The `gradle-*` entries under `[libraries]` exist only so `build-logic` can put Gradle plugins on its classpath.
+
+### 3.3 Convention plugins (`build-logic`)
+
+Shared build configuration, so a module's own `build.gradle.kts` stays a few lines long.
+
+| File | Plugin id | What applying it gives a module |
+|---|---|---|
+| `build-logic/src/main/kotlin/photo.kmp.library.gradle.kts` | `photo.kmp.library` | Kotlin Multiplatform with the Android target, compile/min SDK and JVM target from the catalog, detekt. Use for modules **without** UI. |
+| `build-logic/src/main/kotlin/photo.kmp.compose.gradle.kts` | `photo.kmp.compose` | Everything above **plus** Compose, Material 3, icons and Compose resources (strings/images). Use for modules **with** UI. |
+| `build-logic/src/main/kotlin/photo.detekt.gradle.kts` | `photo.detekt` | detekt + formatting rules, wired into `check`. |
+| `build-logic/src/main/kotlin/Catalog.kt` | — | Helpers that let the plugins above read `libs.versions.toml`. |
+| `build-logic/build.gradle.kts`, `build-logic/settings.gradle.kts` | — | Build of the plugins themselves. |
+
+To add another platform later (desktop, iOS), add its target in `photo.kmp.library.gradle.kts`; every shared module picks it up.
+
+## 4. Modules
+
+### 4.1 `:app` — the Android application
+
+Package `org.rafee_m.photo`. Owns everything Android-specific and wires the features together.
+
+| File | Role |
+|---|---|
+| `app/build.gradle.kts` | App id, version, SDK levels (all read from the catalog), release shrinking (R8), lint settings, dependencies. |
+| `app/proguard-rules.pro` | Extra R8 keep rules. Empty: libraries supply their own. |
+| `app/src/main/AndroidManifest.xml` | Declares the activity, app name, icon, theme. **No permissions.** Backup disabled. Predictive back enabled. |
+| `app/src/main/kotlin/.../MainActivity.kt` | The only activity. Draws edge-to-edge, applies `PhotoTheme`, shows `AppNavigation`. |
+| `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer`, `Deduplicator`, `Settings`). |
+| `app/src/main/kotlin/.../navigation/AppNavigation.kt` | Maps each destination to its screen; owns the back stack; `open` ignores double taps, `pop` never removes the root. |
+| `app/src/main/kotlin/.../navigation/PlaceholderScreen.kt` | Temporary "not built yet" screen with a back arrow. Delete when unused. |
+| `app/src/main/res/values/strings.xml` | App name, back label, placeholder titles and message. |
+| `app/src/main/res/values/themes.xml`, `values-night/themes.xml` | Window theme shown for the instant before Compose draws (light / dark). |
+| `app/src/main/res/values/colors.xml` | The two launcher-icon colours. |
+| `app/src/main/res/mipmap-anydpi/ic_launcher.xml` | Adaptive launcher icon (background + foreground + themed/monochrome layer). |
+| `app/src/main/res/drawable/ic_launcher_foreground.xml` | The icon drawing: two overlapping photo cards. |
+| `app/src/main/res/xml/data_extraction_rules.xml` | Excludes all app data from cloud backup and device transfer. |
+
+### 4.2 `:core:designsystem` — theme
+
+Package `org.rafee_m.photo.core.designsystem`.
+
+| File | Role |
+|---|---|
+| `core/designsystem/build.gradle.kts` | Applies `photo.kmp.compose`, sets the namespace. |
+| `src/commonMain/.../theme/PhotoTheme.kt` | `PhotoTheme(darkTheme, dynamicColor) { ... }` — wrap any UI in this. Picks wallpaper colours when available, otherwise the fallback palette. |
+| `src/commonMain/.../theme/FallbackColors.kt` | The fixed light and dark palettes (seed `#386A20`, green). |
+| `src/androidMain/.../theme/DynamicColor.android.kt` | Android implementation of wallpaper colours (Android 12+, otherwise "none"). |
+
+Shared UI components used by more than one feature will go in this module (none yet).
+
+### 4.3 `:feature:home` — home screen
+
+Package `org.rafee_m.photo.feature.home`.
+
+| File | Role |
+|---|---|
+| `feature/home/build.gradle.kts` | Applies `photo.kmp.compose`, sets namespace and the package of generated string accessors. |
+| `src/commonMain/.../HomeScreen.kt` | The screen: top bar (title + settings button) and two tool cards. Stateless; reports taps through three callbacks. Also defines the two card shapes. |
+| `src/commonMain/.../ToolCard.kt` | The card component: icon badge, arrow, title, description. |
+| `src/commonMain/.../HomeTestTags.kt` | Identifiers tests use to find the cards and the settings button. |
+| `src/commonMain/composeResources/values/strings.xml` | All home-screen text. |
+
+## 5. Tests
+
+All tests currently live in `app/src/test` and run on the JVM (no device needed) using Robolectric.
+
+| File | What it proves |
+|---|---|
+| `HomeScreenTest.kt` | Both cards and the settings button are shown and clickable; each reports exactly its own tap. |
+| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; system back and the toolbar arrow return home; the current screen survives activity recreation; the app does not intercept Back on home (so Back leaves the app). |
+| `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
+| `app/src/test/screenshots/*.png` | The reference ("golden") images. |
+| `app/src/test/resources/robolectric.properties` | Which Android version the JVM tests emulate (36). |
+
+## 6. Quality tooling and CI
+
+| File | Role |
+|---|---|
+| `config/detekt/detekt.yml` | detekt overrides: Composable naming, the `rafee_m` underscore, magic numbers in property declarations, formatting on, 120 columns. |
+| `config/lint/lint.xml` | Android Lint overrides: silences "newer version available" checks (versions are pinned deliberately). |
+| `.github/workflows/ci.yml` | On every push to `main` / `claude/**` and every pull request: runs `scripts/verify.sh`; uploads reports if it fails. |
+
+Lint runs with **warnings treated as errors**. Library modules are linted through `:app` (`checkDependencies = true`).
+
+## 7. Scripts
+
+| File | Role |
+|---|---|
+| `scripts/verify.sh` | **The** verification command: detekt, lint, tests, screenshot comparison, release build. CI runs the same script. |
+| `scripts/setup-android-sdk.sh` | One-time setup on a machine without Android Studio: installs SDK command-line tools, accepts licences, writes `local.properties`. |
+
+## 8. Documentation and skills
+
+| File | Role |
+|---|---|
+| `project.md` | The plan: scope, decisions, feature design, milestones. |
+| `SUMMARY.md` | This file. |
+| `CHANGES.md` | What changed in each working session, newest first. |
+| `CLAUDE.md` | Standing instructions for Claude sessions: commands, rules, pitfalls. |
+| `docs/plans/` | One implementation plan per milestone. |
+| `docs/resign-commits.md` | How to re-sign cloud-made commits with your GPG key. |
+| `fastlane/metadata/android/en-US/` | F-Droid listing: title, descriptions, per-version changelog (`changelogs/<versionCode>.txt`). |
+| `.claude/skills/setup-android-sdk/` | Skill: get a fresh cloud container building. |
+| `.claude/skills/verify-build/` | Skill: run and interpret verification. |
+| `.claude/skills/add-module/` | Skill: add a new `core` or `feature` module. |
+| `.claude/skills/update-docs/` | Skill: keep `SUMMARY.md`, `CHANGES.md`, `CLAUDE.md` current. |
+
+## 9. How to change things
+
+After any change run `scripts/verify.sh`.
+
+### 9.1 App id, version, app name
+
+| Change | Where |
+|---|---|
+| Application id (provisional `org.rafee_m.photo`) | `gradle/libs.versions.toml` → `app-applicationId`. One line; nothing else needs to change. Decide the final value **before the first F-Droid release** — it cannot change afterwards. |
+| Version | `gradle/libs.versions.toml` → `app-versionCode` (+1 every release) and `app-versionName`. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. |
+| Name under the launcher icon | `app/src/main/res/values/strings.xml` → `app_name`. |
+| Title on the home screen | `feature/home/src/commonMain/composeResources/values/strings.xml` → `home_title`. |
+| Store listing name | `fastlane/metadata/android/en-US/title.txt`. |
+
+The Kotlin package (`org.rafee_m.photo`) and module namespaces are independent of the application id and do not need to follow it. Debug builds install as `<applicationId>.debug`.
+
+### 9.2 Android versions supported
+
+`gradle/libs.versions.toml`: `android-minSdk` (oldest Android that can install, now 26 = Android 8), `android-targetSdk`, `android-compileSdk`. Libraries can force a higher `compileSdk`; the build error states the required number. JVM tests emulate the version in `app/src/test/resources/robolectric.properties`.
+
+### 9.3 Colours and theme
+
+- **Fallback palette** (Android 8–11, or dynamic colour off): `core/designsystem/.../theme/FallbackColors.kt`. Generate a full set from a seed colour with the Material Theme Builder and replace the values; keep the role names. Then update screenshots ([9.10](#910-update-screenshots)).
+- **Turn wallpaper colours off everywhere**: pass `dynamicColor = false` to `PhotoTheme` in `MainActivity.kt` (this will become a setting in milestone 5).
+- **Force light or dark**: pass `darkTheme = true/false` to `PhotoTheme` in `MainActivity.kt`.
+- **Launcher icon colours**: `app/src/main/res/values/colors.xml`.
+- Typography and shapes currently use Material defaults; to customise, pass `typography =` / `shapes =` to `MaterialTheme` inside `PhotoTheme.kt`.
+
+### 9.4 Home screen cards
+
+All in `feature/home/src/commonMain/kotlin/.../`:
+
+| Change | Where |
+|---|---|
+| Card title / description | `composeResources/values/strings.xml` (`home_organizer_*`, `home_deduplicator_*`) |
+| Card icon | `HomeScreen.kt` → the `icon =` argument (any `Icons.Rounded.*`) |
+| Card colours | `HomeScreen.kt` → `containerColor` / `contentColor` (use `MaterialTheme.colorScheme` roles so dynamic colour keeps working) |
+| Corner shapes | `HomeScreen.kt` → `BigCorner`, `SmallCorner`, `OrganizerCardShape`, `DeduplicatorCardShape` |
+| Card height, padding, icon-badge size, text styles | `ToolCard.kt` |
+| Add a third card | Add strings, add a `ToolCard(...)` call and a callback parameter in `HomeScreen.kt`, add a tag in `HomeTestTags.kt`, pass the callback in `AppNavigation.kt`, add assertions in `HomeScreenTest.kt`, update screenshots |
+
+### 9.5 Text and translations
+
+- Shared modules: `src/commonMain/composeResources/values/strings.xml`, used as `stringResource(Res.string.name)`.
+- `:app`: `app/src/main/res/values/strings.xml`, used as `stringResource(R.string.name)`.
+- To add a language later: add `values-<code>/strings.xml` next to each `values/strings.xml`. The app is English-only for now.
+- Tests assert on the English text; changing wording means updating the expected strings in `HomeScreenTest.kt` / `AppNavigationTest.kt`.
+
+### 9.6 Add a screen
+
+1. `app/.../navigation/Destination.kt`: add `@Serializable data object MyScreen : Destination` (use a `data class` if it needs arguments).
+2. `app/.../navigation/AppNavigation.kt`: add `entry<Destination.MyScreen> { ... }` and call `backStack.open(Destination.MyScreen)` from wherever it is opened.
+3. Add a case to `AppNavigationTest.kt`.
+
+### 9.7 Replace a placeholder with a real feature
+
+1. Create the feature module ([9.8](#98-add-a-module)) with its screen composable.
+2. Add `implementation(project(":feature:<name>"))` to `app/build.gradle.kts`.
+3. In `AppNavigation.kt`, replace that destination's `PlaceholderScreen(...)` with the real screen.
+4. Remove the now-unused `placeholder_*_title` string; when no placeholder is left, delete `PlaceholderScreen.kt` and `placeholder_message`.
+5. Update `AppNavigationTest.kt` (it currently expects the placeholder message).
+
+### 9.8 Add a module
+
+See `.claude/skills/add-module/SKILL.md`. In short: create `<group>/<name>/build.gradle.kts` applying `photo.kmp.compose` (UI) or `photo.kmp.library` (no UI) with a unique `namespace`, add `include(":<group>:<name>")` to `settings.gradle.kts`, depend on it from `:app`.
+
+### 9.9 Add or upgrade a dependency
+
+1. Add the version and the library to `gradle/libs.versions.toml`.
+2. Reference it as `libs.<name>` in the module's `build.gradle.kts` (shared modules: inside `kotlin { sourceSets { commonMain.dependencies { ... } } }`).
+3. Only free-software dependencies (F-Droid): no Google Play Services, Firebase, analytics.
+4. Upgrading Kotlin, the Android Gradle Plugin or Gradle: they must be compatible with each other — check the table linked in `CLAUDE.md` before changing any of the three.
+
+### 9.10 Update screenshots
+
+After an **intended** visual change:
+
+```bash
+./gradlew :app:recordRoborazziDebug
+```
+
+Look at the new images in `app/src/test/screenshots/` before committing them. If a screenshot test fails unexpectedly, the difference image is in `app/build/outputs/roborazzi/*_compare.png`.
+
+### 9.11 Lint and style rules
+
+- detekt / formatting: `config/detekt/detekt.yml`. Prefer fixing the code; add an exception only with a comment saying why.
+- Android Lint: `config/lint/lint.xml`.
+- One-off suppression: `@Suppress("RuleName")` on the declaration, with a reason.
+
+### 9.12 App icon
+
+Drawing: `app/src/main/res/drawable/ic_launcher_foreground.xml` (vector, 108×108 canvas, keep content inside the central 66×66). Colours: `values/colors.xml`. The same drawing is used for Android 13+ themed icons.
+
+### 9.13 Permissions
+
+None are declared. Add a permission to `app/src/main/AndroidManifest.xml` only in the same change as the feature that uses it, and note it in the F-Droid description.

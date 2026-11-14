@@ -1,0 +1,93 @@
+package org.rafee_m.photo
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.feature.home.HomeTestTags
+
+/** Drives the real [MainActivity], so theme, navigation and manifest are exercised together. */
+@RunWith(AndroidJUnit4::class)
+class AppNavigationTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    private val placeholderMessage = "This part of the app is not built yet."
+
+    private fun pressSystemBack() {
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+    }
+
+    private fun assertOnHome() {
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).assertIsDisplayed()
+    }
+
+    private fun assertOnPlaceholder(title: String) {
+        composeRule.onNodeWithText(title).assertIsDisplayed()
+        composeRule.onNodeWithText(placeholderMessage).assertIsDisplayed()
+    }
+
+    @Test
+    fun startsOnHome() {
+        assertOnHome()
+    }
+
+    @Test
+    fun eachEntryPointOpensItsOwnScreen() {
+        val entryPoints = listOf(
+            HomeTestTags.ORGANIZER_CARD to "Swipe & Organize",
+            HomeTestTags.DEDUPLICATOR_CARD to "Find Duplicates",
+            HomeTestTags.SETTINGS_BUTTON to "Settings",
+        )
+        entryPoints.forEach { (tag, title) ->
+            composeRule.onNodeWithTag(tag).performClick()
+            assertOnPlaceholder(title)
+            pressSystemBack()
+            assertOnHome()
+        }
+    }
+
+    @Test
+    fun toolbarBackArrowReturnsHome() {
+        composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertOnHome()
+    }
+
+    @Test
+    fun currentScreenSurvivesActivityRecreation() {
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        composeRule.activityRule.scenario.recreate()
+        assertOnPlaceholder("Settings")
+        pressSystemBack()
+        assertOnHome()
+    }
+
+    /**
+     * On the home screen the app must not intercept Back, so the system handles it and leaves the app.
+     * (Asserted through the dispatcher because what "leaving" does to the activity differs per Android version.)
+     */
+    @Test
+    fun appInterceptsBackOnlyAwayFromHome() {
+        assertEquals(false, appInterceptsBack())
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        composeRule.waitForIdle()
+        assertEquals(true, appInterceptsBack())
+    }
+
+    private fun appInterceptsBack(): Boolean {
+        var intercepts = false
+        composeRule.activityRule.scenario.onActivity {
+            intercepts = it.onBackPressedDispatcher.hasEnabledCallbacks()
+        }
+        return intercepts
+    }
+}

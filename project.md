@@ -1,6 +1,6 @@
 # Photo Organizer — Project Plan
 
-> Status: **planning draft, awaiting approval** · Last updated 2026-11-14 · Nothing is built yet.
+> Status: **approved; milestone 0 (app shell) built** · Last updated 2026-11-14 · See `CHANGES.md` for progress.
 >
 > Legend: **[Decided]** = chosen by the project owner · **[Proposed]** = my recommendation, open to change · **[Verify]** = must be confirmed by a spike or doc check before we rely on it.
 
@@ -43,9 +43,12 @@ An Android app that makes it fast to clear out and organize a photo library.
 | Apply timing | **[Decided]** All deletes and moves are staged and applied at Review. |
 | Language / framework | **[Decided]** Kotlin Multiplatform, Material You. |
 | Licence | GPL-3.0 (already in the repo; same as SD Maid SE, so reading and adapting their approach is licence-compatible). |
+| App id | **[Decided]** Not final. `org.rafee_m.photo` until the owner picks one — must be settled before F-Droid submission. |
+| Language | **[Decided]** English only for now. |
 | Storage access | **[Proposed]** "All files access" (`MANAGE_EXTERNAL_STORAGE`), possible because we are not on Play. List media via MediaStore (indexed, cheap), act on files directly. |
-| Min Android version | **[Proposed]** minSdk 26 (Android 8), legacy storage permission on 8–10. Alternative: minSdk 30 for a single permission path and less testing. |
-| Deletes | **[Proposed]** Go to a recycle bin kept for 30 days by default; "delete permanently" is a setting. |
+| Min Android version | **[Decided]** minSdk 26 (Android 8); legacy storage permission on 8–10. |
+| Deletes | **[Decided]** Recycle bin, kept 30 days by default. It can be disabled in settings (deletes then become permanent). |
+| Stats | **[Decided]** Dropping a photo on a folder counts as "kept". |
 
 ## 3. Analysis of SD Maid SE (reference implementation)
 
@@ -136,7 +139,18 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 | **C. Drop overlay** | tray stays one line; on drag start a full grid of all folders fades in over the top half | many folders (30+) | folders hidden until you drag |
 | **D. "More…" sheet** | last tile opens a searchable list | unlimited | two taps |
 
-**[Proposed]** Default = A when collapsed-height matters, B selectable in settings, and C + D always available as the overflow path. No hard cap on folder count; a user-set number are *pinned* in the tray, the rest reachable by overlay/search. Ordering: manual, or most-recently-used.
+**[Decided]** Default = **A (chip row)**; **B (grid)** is a setting; C + D are always available as the overflow path. No hard cap on folder count; a user-set number are *pinned* in the tray, the rest reachable by overlay/search. Ordering: manual, or most-recently-used.
+
+**Scrolling the chip row.**
+- Not carrying a photo: swipe the row sideways with a finger, as usual.
+- Carrying a photo: holding it near the row's left or right edge scrolls the row in that direction (faster the closer to the edge); moving back to the middle stops it. Faded edges show there is more.
+- While the finger is inside the tray band, sideways movement never counts as keep/delete — only the card area does. This keeps "scroll to find the folder" and "swipe to decide" from being confused.
+
+**Grid design (option B).**
+- 4 columns; 1, 2 or 3 rows (setting). Tiles at least 72 dp wide × 56 dp high so they are easy drop targets; colour block + folder name (one line, ellipsis) + small count.
+- More folders than fit → horizontal **pages** with page dots; carrying a photo to the left/right edge flips the page after a short hold (same rule as the chip row).
+- The tray's height is fixed per row count, so the photo card never jumps when the page changes.
+- The grid collapses to the same thin handle as the chip row; the last tile is always `+` / "More…".
 
 Other folder behaviour:
 - **Auto colour**: each folder gets a hue from a fixed set, harmonised with the Material You palette; user can override.
@@ -205,7 +219,7 @@ Settings
 |---|---|---|
 | UI | Compose Multiplatform + Material 3 | Material 3 *Expressive* components are still experimental in Compose Multiplatform per the 1.10 notes; use only where stable |
 | Dynamic colour | Android `dynamicColorScheme` (12+), generated scheme elsewhere | platform-specific |
-| Navigation | Navigation 3 | Reported multiplatform-ready from Compose Multiplatform 1.10 **[Verify]** |
+| Navigation | Navigation 3 | In use (Android artifact 1.2.1, hosted in `:app`). Multiplatform variant only needed if another platform is added. |
 | State | `ViewModel` + `StateFlow`, one immutable UI-state per screen, events as functions | |
 | Database | Room (KMP) | sessions, decisions, folders, hash cache **[Verify KMP status]** |
 | Preferences | DataStore | global settings |
@@ -216,6 +230,7 @@ Settings
 | Logging | Kermit | |
 
 ### 5.3 Module layout
+Modules are created when their first real content exists. Built so far: `:app`, `:core:designsystem`, `:feature:home`. Target layout:
 ```
 :app                 Android entry point, manifest, permissions
 :core:model          plain data types
@@ -319,7 +334,7 @@ Dependencies point inward only: feature → domain → model; data and platform 
 ## 9. Milestones
 | # | Deliverable | Proves |
 |---|---|---|
-| 0 | Project scaffold, theme, empty home screen, CI green | toolchain and F-Droid-compatible build |
+| 0 ✅ | Project scaffold, theme, empty home screen, CI green | toolchain and F-Droid-compatible build |
 | 1 | Permission flow, media listing, thumbnails | storage approach and performance |
 | 2 | Swiper: sessions, card deck, four gestures, undo, persistence | core interaction |
 | 3 | Target folders: tray, drag-and-drop, haptics, colours | the differentiator |
@@ -332,9 +347,6 @@ Dependencies point inward only: feature → domain → model; data and platform 
 Spikes before milestone 1: (a) recycle-bin mechanism with all-files access, (b) thumbnail-based perceptual hash quality, (c) Navigation 3 and Room in a KMP Android build.
 
 ## 10. Open questions for the owner
-1. **App name and package id** (e.g. `io.github.<user>.photoorganizer`) — hard to change after F-Droid publication.
-2. **Minimum Android version**: 8 (wider reach, two permission paths) or 11 (simpler)?
-3. **Recycle bin** default 30 days — acceptable, or permanent delete by default?
-4. **Default tray style**: chip row (A) or grid (B)? Is the drag/skip resolution in §4.3 what you pictured?
-5. Should **swipe right on a photo already in a target folder** just keep it there, and should a folder drop count toward "kept" in the stats?
-6. Languages at launch: English only, or others?
+1. **Final app name and package id** — provisional `org.rafee_m.photo`. Changing it is a one-line edit (`gradle/libs.versions.toml`) until the first F-Droid release; impossible afterwards.
+
+Resolved on 2026-11-14 (recorded in §2 and §4.4): minimum Android version, recycle bin, tray default and grid option, drag/skip behaviour, stats counting, launch language.

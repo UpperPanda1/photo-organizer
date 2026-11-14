@@ -1,0 +1,81 @@
+# Changes
+
+A report per working session, newest first. Each entry says what changed, why, how it was verified, and what is still open.
+
+## Contents
+
+- [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
+- [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-14 — Milestone 0: app shell
+
+Plan: [`docs/plans/2026-11-14-milestone-0-scaffold.md`](docs/plans/2026-11-14-milestone-0-scaffold.md)
+
+### Decisions recorded (owner's answers)
+
+| Question | Answer |
+|---|---|
+| App id | Undecided; `org.rafee_m.photo` for now. Must be final before F-Droid submission. |
+| Minimum Android | 8 (API 26) |
+| Recycle bin | Keep, with a setting to disable it |
+| Folder tray default | Single chip row; multi-row grid as an option |
+| Folder drops count as "kept" | Yes |
+| Languages | English only |
+
+### Added
+
+- **Build system**: Gradle 9.7.0 wrapper, version catalog, `build-logic` convention plugins (`photo.kmp.library`, `photo.kmp.compose`, `photo.detekt`).
+- **`:core:designsystem`**: `PhotoTheme` with wallpaper-based colour on Android 12+ and a fixed green fallback palette.
+- **`:feature:home`**: home screen with two tool cards and a settings button.
+- **`:app`**: `MainActivity`, Navigation 3 back stack with four destinations, placeholder screen, adaptive + themed launcher icon, manifest without permissions.
+- **Tests** (12): home screen behaviour, navigation through the real activity, three screenshot comparisons.
+- **Quality**: detekt with formatting, Android Lint with warnings as errors, `scripts/verify.sh`, GitHub Actions workflow.
+- **F-Droid**: fastlane metadata skeleton; dependency-info block disabled.
+- **Docs**: `SUMMARY.md`, `CHANGES.md`, `CLAUDE.md`; `project.md` updated with the answers.
+- **Skills**: `setup-android-sdk`, `verify-build`, `add-module`, `update-docs`.
+
+### Technical choices made during the work
+
+| Choice | Reason |
+|---|---|
+| Kotlin 2.4.21 + AGP 9.3.3 + Gradle 9.7.0 (not the newest AGP 9.5 / Gradle 9.9) | Highest combination Kotlin 2.4.21 officially supports per the Kotlin compatibility table. |
+| `:app` is a plain Android module; shared code in KMP library modules | AGP 9 no longer allows the Android *application* plugin and Kotlin Multiplatform in one module. |
+| `compileSdk` 37 | Compose 1.12 requires it. |
+| Navigation lives in `:app` | Uses the stable Android Navigation 3 artifact; avoids depending on its multiplatform variant before it is needed. |
+| No DI framework, database or settings store yet | Nothing uses them yet; they arrive with the first feature that does. |
+| "Newer version available" lint checks disabled | Versions are pinned for compatibility; a new upstream release must not break CI. |
+| Lint for library modules runs through `:app` | The KMP Android library plugin has no lint task of its own. |
+
+### Verified
+
+| Check | Result |
+|---|---|
+| `scripts/verify.sh` (detekt, lint, tests, screenshots, release build) | Passes locally |
+| 12 tests | Pass |
+| Tests detect real defects | Confirmed: wiring a card to the wrong screen and changing a corner radius each produced failures |
+| Screenshots (light, dark, small screen + 1.5× font) | Inspected by eye |
+| Release APK (R8-minified, unsigned) | Builds, ~1.1 MB |
+| GitHub Actions run | See the entry's follow-up note below |
+
+### Not verified
+
+- **Nothing has run on a real device or emulator** — this environment has neither. Robolectric tests cover behaviour on the JVM only.
+- The **release** build was built but not launched; R8 behaviour at runtime (e.g. restoring the saved back stack) is untested.
+- Wallpaper-based colour on a real Android 12+ device, and the launcher icon's appearance.
+- That Android Lint really analyses the library modules through `:app` (configured as documented, not proven with a planted issue).
+
+### Environment notes
+
+- Maven Central rate-limits this cloud container's network. With the owner's approval, a **container-local** Gradle init script redirects Maven Central to Google's mirror. Nothing in the repository refers to the mirror; see `CLAUDE.md`.
+
+### Next
+
+Milestone 1 (storage permission flow, media listing, thumbnails), preceded by the three spikes in `project.md` §9.
+
+## 2026-11-14 — Planning
+
+- Analysed SD Maid SE's swiper and deduplicator from source.
+- Wrote `project.md` (scope, decisions, feature and technical design, milestones, open questions).
+- Added `docs/resign-commits.md`.

@@ -1,0 +1,69 @@
+# CLAUDE.md
+
+Standing instructions for every session in this repository.
+
+## Read first
+
+1. This file.
+2. [`CHANGES.md`](CHANGES.md) — top entry: what was done last and what is next.
+3. [`SUMMARY.md`](SUMMARY.md) — what each file does and where to change things.
+4. The sections of [`project.md`](project.md) relevant to the task (it is the spec).
+5. `handoff.md` if it exists.
+
+## What this is
+
+Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestone 0 (app shell) done.
+
+## Commands
+
+| Purpose | Command |
+|---|---|
+| **Verify everything** (run before claiming anything is done) | `scripts/verify.sh` |
+| Tests only | `./gradlew :app:testDebugUnitTest` |
+| One test class | `./gradlew :app:testDebugUnitTest --tests '*AppNavigationTest'` |
+| Style + static analysis | `./gradlew detekt` |
+| Android Lint | `./gradlew :app:lintDebug` |
+| Debug APK | `./gradlew :app:assembleDebug` |
+| Re-record screenshots (after an intended visual change) | `./gradlew :app:recordRoborazziDebug` |
+| Fresh container setup | `scripts/setup-android-sdk.sh` (see skill `setup-android-sdk`) |
+
+## Rules
+
+- **Smallest correct change.** No unrelated edits, no speculative modules, dependencies or abstractions. Create something when its first user exists.
+- **Tests first** for logic and behaviour; a bug fix starts with a failing test. Never disable or weaken a test to get green.
+- **Verify, then claim.** Report real command output. Say explicitly what could not be verified (there is no device or emulator in the cloud environment).
+- **Look at screenshots** you record; do not commit golden images unseen.
+- **Docs travel with code**: update `SUMMARY.md` when files or responsibilities change, add to the current session's entry in `CHANGES.md`, update this file when commands or rules change (skill `update-docs`).
+- **Commits**: author `Rafee-M <69535896+Rafee-M@users.noreply.github.com>`, no AI attribution or session links in messages, unsigned from cloud sessions (owner re-signs, see `docs/resign-commits.md`). Commit or push only when asked.
+- **F-Droid constraints**: free-software dependencies only; no Play Services, Firebase, analytics, ads; no `INTERNET` permission; no binaries in the repo.
+- **Battery and performance** rules in `project.md` §5.6 are requirements.
+- **Permissions**: declare one only together with the feature that uses it.
+
+## Architecture in one paragraph
+
+`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI). Screens are stateless composables that take data and callbacks; state holders arrive with the first stateful feature. `:app` depends on features; features never depend on each other.
+
+## Conventions
+
+- Base package `org.rafee_m.photo`; module package = base + module path (`...feature.home`).
+- All versions and the app identity live in `gradle/libs.versions.toml`.
+- Shared-module strings: `composeResources/values/strings.xml`; never hard-code user-visible text.
+- Colours come from `MaterialTheme.colorScheme` roles, never literal colours in screens.
+- Each interactive element a test needs gets a tag in a `<Feature>TestTags` object.
+- Constants for Compose values are `PascalCase` (`BigCorner`); other constants `UPPER_SNAKE`.
+- English only for now.
+
+## Pitfalls already hit
+
+- **AGP 9 + KMP**: the Android *application* plugin cannot share a module with Kotlin Multiplatform. Shared modules use `com.android.kotlin.multiplatform.library`; its source sets are `androidMain`, `androidHostTest`, `androidDeviceTest`; tests and Android resources are opt-in.
+- **Upgrading versions**: Kotlin, AGP and Gradle must be mutually compatible — check https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html before raising any of them. Compose may then require a higher `compileSdk`; the build error names it.
+- **Back on the root screen**: do not assert that the activity finishes; Android 12+ moves the task to the background instead. Assert on `onBackPressedDispatcher.hasEnabledCallbacks()`.
+- **Font scale in Robolectric**: device qualifiers have no font-scale field; provide a `Density` with `fontScale` via `LocalDensity`.
+- **detekt** treats a file with a single top-level declaration as needing a matching file name.
+- **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
+
+## Cloud container notes (not part of the repo)
+
+- No Android SDK is preinstalled: run `scripts/setup-android-sdk.sh` once per container.
+- Maven Central rate-limits the container network (random 404/429). The owner approved a **container-local** workaround; the `setup-android-sdk` skill has the exact steps. Never add the mirror to files in the repository.
+- No emulator (no KVM). UI is verified with Robolectric tests and Roborazzi screenshots.
