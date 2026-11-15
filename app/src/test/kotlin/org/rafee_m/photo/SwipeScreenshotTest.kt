@@ -27,6 +27,7 @@ import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.TrayStyle
+import org.rafee_m.photo.feature.organizer.addMediaThumbnails
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
 import org.rafee_m.photo.feature.organizer.review.ReviewItem
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
@@ -71,6 +72,7 @@ class SwipeScreenshotTest {
                 .coroutineContext(Dispatchers.Unconfined)
                 .allowHardware(false)
                 .memoryCache(null)
+                .components { addMediaThumbnails() }
                 .build(),
         )
     }

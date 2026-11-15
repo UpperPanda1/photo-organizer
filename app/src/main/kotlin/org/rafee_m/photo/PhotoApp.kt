@@ -12,6 +12,7 @@ import org.rafee_m.photo.core.data.AndroidMediaLibrary
 import org.rafee_m.photo.core.data.LiveSessions
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.feature.organizer.OrganizerDependencies
+import org.rafee_m.photo.feature.organizer.addMediaThumbnails
 
 /**
  * Holds the objects that must exist once per process. Everything is created on first use, so starting the app
@@ -39,12 +40,16 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
     /**
      * The one image loader. Photos are local, so there is no disk cache (it would only duplicate files and write
      * to storage); decoded images are kept in a memory cache of at most [IMAGE_MEMORY_SHARE] of the app's memory.
-     * Videos show their first frame.
+     * Videos show their first frame. Thumbnails (review grid, preview strip) come from the system's thumbnail
+     * cache where it has them.
      */
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .memoryCache { MemoryCache.Builder().maxSizePercent(context, IMAGE_MEMORY_SHARE).build() }
         .diskCache(null)
-        .components { add(VideoFrameDecoder.Factory()) }
+        .components {
+            add(VideoFrameDecoder.Factory())
+            addMediaThumbnails()
+        }
         .build()
 
     /** Saves open sessions now (the app is going to the background). Does nothing if none was ever opened. */

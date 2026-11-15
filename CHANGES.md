@@ -41,6 +41,13 @@ Checked every screen against Google's Compose performance checklist (the officia
 - **Content types** on the lazy lists that mix item kinds: the review grid (headers, thumbnails), the folder chip row (folders, "Add"), the picker (folder rows, file rows). Items of one type can then reuse each other's composition while scrolling.
 - **Date formatter**: the card details built a new `DateFormat` on every recomposition; it is now kept and rebuilt only when the locale changes. Test `FormatDateTest` (module host test), checked to fail if the locale is ignored.
 
+### Step 5 — Thumbnails from the system's thumbnail cache
+
+- **Finding**: the review grid (≥ 84 dp), the change dialog and the preview strip (44 dp) decoded the **whole photo file** for every thumbnail. Each JPEG is read and decoded (at a reduced size, but still from the full file through the storage layer); HEIC photos and videos are much more expensive. This was the main work behind stutter while scrolling the review grid. It also broke `project.md` §5.6 rule 2 ("read from the system's index and thumbnails before touching files").
+- **Change**: a `MediaThumbnail` image model with its own Coil fetcher (`MediaThumbnail.kt`). On Android 10+ it asks MediaStore for the file (one indexed lookup by path) and loads the system's cached thumbnail at the requested size (`ContentResolver.loadThumbnail`, the documented way); a thumbnail scrolled away before it arrives is cancelled. Files MediaStore does not know, and Android 8–9, are decoded from the file as before. Cards on the swipe deck still show the full image.
+- **Tests**: `MediaThumbnailsTest` (a fake MediaStore with a thumbnail that looks different from the photo: the system one is used; without a MediaStore entry the file is decoded at the requested size). Checked that the first fails when the system path is switched off. Screenshot goldens unchanged.
+- **Not verified**: speed and look of system thumbnails on a device (sharpness at 84 dp, videos, SD card files).
+
 ---
 
 ## 2026-11-14 — Organizer: sessions, swiping, folders, review, apply

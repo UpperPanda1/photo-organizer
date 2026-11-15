@@ -39,12 +39,12 @@ import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
-import org.rafee_m.photo.feature.organizer.imageModel
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.strip_collapse
 import org.rafee_m.photo.feature.organizer.resources.strip_expand
 import org.rafee_m.photo.feature.organizer.resources.strip_item
 import org.rafee_m.photo.feature.organizer.resources.strip_title
+import org.rafee_m.photo.feature.organizer.thumbnailModel
 
 private const val DECIDED_ALPHA = 0.45f
 private val Thumb = 44.dp
@@ -111,7 +111,7 @@ private fun Thumbnail(entry: StripItem, onJump: (Int) -> Unit) {
     ) {
         Box {
             AsyncImage(
-                model = imageModel(entry.item.path),
+                model = thumbnailModel(entry.item.path),
                 contentDescription = stringResource(Res.string.strip_item, entry.index + 1),
                 contentScale = ContentScale.Crop,
                 alpha = if (undecided) 1f else DECIDED_ALPHA,

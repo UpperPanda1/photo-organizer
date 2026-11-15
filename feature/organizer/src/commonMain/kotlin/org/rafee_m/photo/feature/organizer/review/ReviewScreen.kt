@@ -67,7 +67,6 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.formatSize
-import org.rafee_m.photo.feature.organizer.imageModel
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.organizer_back
 import org.rafee_m.photo.feature.organizer.resources.organizer_cancel
@@ -89,6 +88,7 @@ import org.rafee_m.photo.feature.organizer.resources.review_section_undecided
 import org.rafee_m.photo.feature.organizer.resources.review_title
 import org.rafee_m.photo.feature.organizer.resources.review_undecided
 import org.rafee_m.photo.feature.organizer.resources.swipe_missing
+import org.rafee_m.photo.feature.organizer.thumbnailModel
 
 /** Stable key of a section, for its collapsed state and test tag. */
 internal fun ReviewSection.key(): String = folder?.let { "move_${it.id}" } ?: decision.name.lowercase()
@@ -268,7 +268,7 @@ private fun Thumbnail(entry: ReviewItem, onClick: () -> Unit) {
         Box {
             // Decoded at thumbnail size; the grid is lazy, so only visible ones are loaded.
             AsyncImage(
-                model = imageModel(entry.item.path),
+                model = thumbnailModel(entry.item.path),
                 contentDescription = entry.item.name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -323,7 +323,7 @@ private fun ChangeDialog(
             // Scrolls: with many folders the options are longer than a small screen.
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 AsyncImage(
-                    model = imageModel(entry.item.path),
+                    model = thumbnailModel(entry.item.path),
                     contentDescription = entry.item.name,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().height(DialogPreviewHeight),
