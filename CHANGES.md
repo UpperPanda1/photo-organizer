@@ -28,6 +28,12 @@ Baseline before any change (commit `c2dea71`): `scripts/verify.sh` green, 117 te
 - **Suspected and ruled out**: a one-frame blink after each swipe (the card underneath becoming the top card while the deck still holds the old card's fly-off offset). Stepping the test clock one frame at a time shows the next photo stays in place in every frame, so there is no such blink. No code change.
 - **Kept as a guard**: `SwipeFrameTest`. Checked that it fails when the deck no longer re-centres the new top card.
 
+### Step 3 — Picker: no stale rows while a folder loads
+
+- **Finding**: opening a folder changed the breadcrumb at once but kept the previous folder's rows on screen until the new listing arrived. On a slow folder (thousands of files through Android 11+'s storage layer) a tap seemed to do nothing, and a second tap acted on a row of the folder just left. The list also kept its scroll position from one folder to the next.
+- **Change**: the old rows are dropped as soon as another folder is opened; each folder gets its own list starting at the top; the spinner appears only after 150 ms, so quick folders do not flash it.
+- **Tests**: `NewSessionViewModelTest.whileAFolderLoadsTheFolderLeftIsNoLongerListed`, `OrganizerScreensTest.anotherFolderOpensAtItsTopNotAtTheScrollPositionOfTheLastOne`; both failed before the change.
+
 ---
 
 ## 2026-11-14 — Organizer: sessions, swiping, folders, review, apply

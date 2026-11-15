@@ -254,8 +254,8 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `OrganizerTestTags.kt` | Test tags. |
 | `sessions/SessionsScreen.kt` | Session list: cards with name, source path, "N left of M" + progress bar, menu (rename, delete with confirmation), "New session" button, empty state. |
 | `sessions/SessionsViewModel.kt` | Session list from the store (listens only while the screen is visible), rename, delete. |
-| `picker/NewSessionScreen.kt` | Custom picker: storage roots → folders with breadcrumb; tick folders or single files; "Select this folder"; bottom panel with the selection, Photos/Videos filter, order, Start. Shows the access request first when needed. |
-| `picker/NewSessionViewModel.kt` | Browsing (cancels a slow folder when another is opened), selection (ticking a folder absorbs items ticked inside it; things inside a ticked folder show as included), options, `start` (scan → create → report id; says so if nothing was found). |
+| `picker/NewSessionScreen.kt` | Custom picker: storage roots → folders with breadcrumb (each folder opens at its top; spinner only after 150 ms); tick folders or single files; "Select this folder"; bottom panel with the selection, Photos/Videos filter, order, Start. Shows the access request first when needed. |
+| `picker/NewSessionViewModel.kt` | Browsing (cancels a slow folder when another is opened; the previous folder's rows are dropped at once), selection (ticking a folder absorbs items ticked inside it; things inside a ticked folder show as included), options, `start` (scan → create → report id; says so if nothing was found). |
 | `src/commonMain/composeResources/values/strings.xml` | All organizer text. |
 
 ## 5. Tests
@@ -278,8 +278,8 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `ApplyTest.kt` | Apply on the real store with a fake file layer: deletes and moves exactly the decided items and forgets only those; a failure keeps its decision and is retried; stopping keeps finished work and leaves the rest unchanged. |
 | `ReviewTest.kt` | Grouping on the real store (order of sections, per-folder moves, totals) and that a review change shows on the swipe screen's session; screen: section totals, closed sections open on tap, change via dialog, Apply text and disabled state. |
 | `SwipeViewModelTest.kt` | Swipe state holder on the real store: actions/undo/counts/preload, strip window and jumping, changing the order mid-session (only undecided items move; order and a folder move are saved). |
-| `NewSessionViewModelTest.kt` | Browsing and up/back, folder ticking rules, start with chosen options creates the session, empty result creates nothing, start disabled without selection or media type. |
-| `OrganizerScreensTest.kt` | Session list: empty state, card text, open, delete only after confirming, finished state. Picker: access request, open vs tick, start enabled only with a selection. |
+| `NewSessionViewModelTest.kt` | Browsing and up/back, no rows of the previous folder while the next one loads, folder ticking rules, start with chosen options creates the session, empty result creates nothing, start disabled without selection or media type. |
+| `OrganizerScreensTest.kt` | Session list: empty state, card text, open, delete only after confirming, finished state. Picker: access request, open vs tick, start enabled only with a selection, another folder opens at its top. |
 | `feature/organizer/src/commonTest/.../SwipeOutcomeTest.kt` | Swipe rule: long drags, short drags snap back, flicks only in the direction moved, swapped directions. |
 | `SwipeTest.kt` | Real touch gestures on the card (right/left/up/down, swapped), buttons, undo disabled, top-bar counts and card details, finished state. |
 | `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light), the tray as chips (light) and grid (dark), the review screen (light), and the finished state (dark). Installs a deterministic image loader before each test: decoding on the calling thread so images are complete before capture (the app's loader decodes in the background, which tests do not wait for), no memory cache, no hardware bitmaps. |

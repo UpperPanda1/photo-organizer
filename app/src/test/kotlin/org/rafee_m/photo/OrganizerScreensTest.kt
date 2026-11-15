@@ -1,5 +1,8 @@
 package org.rafee_m.photo
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -8,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -45,10 +49,14 @@ class OrganizerScreensTest {
         }
     }
 
+    /** What the picker shows; tests can change it after [showPicker] (e.g. open another folder). */
+    private var pickerState by mutableStateOf(NewSessionState())
+
     private fun showPicker(state: NewSessionState, hasAccess: Boolean = true) = composeRule.setContent {
+        pickerState = state
         PhotoTheme(dynamicColor = false) {
             NewSessionScreen(
-                state = state,
+                state = pickerState,
                 hasAccess = hasAccess,
                 actions = NewSessionActions(
                     onClose = { events += "close" },
@@ -117,6 +125,17 @@ class OrganizerScreensTest {
         composeRule.onNodeWithText("DCIM").performClick()
         composeRule.onAllNodesWithTag(OrganizerTestTags.PICKER_CHECKBOX)[1].performClick()
         assertEquals(listOf("open /sd/DCIM", "toggle /sd/a.jpg"), events)
+    }
+
+    @Test
+    fun anotherFolderOpensAtItsTopNotAtTheScrollPositionOfTheLastOne() {
+        fun photos(folder: String) = (1..60).map { FolderEntry("$folder/$it.jpg", "$folder $it", MediaType.PHOTO, 1) }
+        showPicker(NewSessionState(folder = "/sd/A", entries = photos("/sd/A")))
+        composeRule.onNodeWithTag(OrganizerTestTags.PICKER_LIST).performScrollToIndex(59)
+
+        pickerState = pickerState.copy(folder = "/sd/B", entries = photos("/sd/B"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("/sd/B 1").assertIsDisplayed()
     }
 
     @Test

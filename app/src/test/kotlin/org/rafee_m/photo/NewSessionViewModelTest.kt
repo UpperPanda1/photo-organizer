@@ -42,8 +42,14 @@ class NewSessionViewModelTest {
         var scanned: SessionSetup? = null
         var found = listOf(SessionItem(0, "/sd/top.jpg", "top.jpg", 1, 1, 1, MediaType.PHOTO))
 
+        /** While set, listing a folder waits for it (a slow folder). */
+        var gate: CompletableDeferred<Unit>? = null
+
         override fun roots() = listOf(StorageRoot("/sd", "", removable = false))
-        override suspend fun list(folder: String) = tree[folder].orEmpty()
+        override suspend fun list(folder: String): List<FolderEntry> {
+            gate?.await()
+            return tree[folder].orEmpty()
+        }
         override suspend fun scan(setup: SessionSetup) = found.also { scanned = setup }
     }
 
@@ -60,6 +66,24 @@ class NewSessionViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun whileAFolderLoadsTheFolderLeftIsNoLongerListed() {
+        viewModel.openRoot(library.roots().single())
+        val slow = CompletableDeferred<Unit>()
+        library.gate = slow
+
+        viewModel.open(folder("/sd/DCIM"))
+        // Showing the previous folder's rows under the new folder's name would let a tap act on the wrong item.
+        val loading = viewModel.state.value
+        assertEquals("/sd/DCIM", loading.folder)
+        assertTrue(loading.loading)
+        assertEquals(emptyList<FolderEntry>(), loading.entries)
+
+        slow.complete(Unit)
+        assertEquals(listOf("Camera", "a.jpg"), viewModel.state.value.entries.map { it.name })
+        assertFalse(viewModel.state.value.loading)
+    }
 
     @Test
     fun browsesIntoFoldersAndBackUpToTheRootList() {

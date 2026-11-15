@@ -136,7 +136,10 @@ class NewSessionViewModel(private val library: MediaLibrary, private val store: 
 
     private fun load(folder: String) {
         listing?.cancel()
-        mutableState.update { it.copy(folder = folder, loading = true) }
+        // Another folder: drop the old rows at once, so nothing is shown (or tapped) under the wrong folder.
+        mutableState.update {
+            it.copy(folder = folder, loading = true, entries = if (folder == it.folder) it.entries else emptyList())
+        }
         listing = viewModelScope.launch {
             val entries = library.list(folder)
             mutableState.update { it.copy(entries = entries, loading = false) }

@@ -50,7 +50,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,6 +62,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.data.FolderEntry
 import org.rafee_m.photo.core.data.StorageRoot
@@ -203,22 +206,38 @@ private fun RootList(roots: List<StorageRoot>, onOpenRoot: (StorageRoot) -> Unit
 private fun FolderList(state: NewSessionState, actions: NewSessionActions) {
     Column(Modifier.fillMaxSize()) {
         Breadcrumb(state.trail, actions.onOpenTrail)
-        when {
-            state.loading && state.entries.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            state.entries.isEmpty() -> Text(
-                stringResource(Res.string.picker_empty_folder),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(24.dp),
-            )
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(state.entries, key = { it.path }) { entry -> EntryRow(entry, state, actions) }
+        // Each folder gets its own list (and scroll position), starting at the top.
+        key(state.folder) {
+            when {
+                state.loading && state.entries.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                    DelayedProgress()
+                }
+                state.entries.isEmpty() -> Text(
+                    stringResource(Res.string.picker_empty_folder),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp),
+                )
+                else -> LazyColumn(Modifier.fillMaxSize().testTag(OrganizerTestTags.PICKER_LIST)) {
+                    items(state.entries, key = { it.path }) { entry -> EntryRow(entry, state, actions) }
+                }
             }
         }
     }
 }
+
+/** A spinner that appears only if loading takes a noticeable time, so quick folders do not flash it. */
+@Composable
+private fun DelayedProgress() {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(PROGRESS_DELAY_MILLIS)
+        visible = true
+    }
+    if (visible) CircularProgressIndicator()
+}
+
+private const val PROGRESS_DELAY_MILLIS = 150L
 
 @Composable
 private fun Breadcrumb(trail: List<String>, onOpenTrail: (Int) -> Unit) {
