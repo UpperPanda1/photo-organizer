@@ -110,7 +110,7 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Added** target folders in the database: schema version 2 with a `folder` table, automatic migration 1→2 (tested on a real version-1 file), `FolderStore`; "Add" opens a folder browser (pick a folder or name a new one, created only when applied). Folder colours from an eight-hue palette pulled towards the theme's primary colour.
 - **Bug found by the new drag tests and fixed**: the card's gesture was read inside its own moving, scaled graphics layer, so drag distances shrank as the card moved; it is now read in untransformed coordinates. (The swipe tests had passed only because the card lags a frame behind in tests.)
 - **Looked at the screenshots** and fixed: card details invisible in dark theme (theme colour turned dark; now fixed white over the photo's scrim), grid tile names cut to "Docu…" (tiles now show two lines without the dot).
-- **Flaky screenshot found and fixed** (completed in step 8): in the full suite the photo sometimes rendered stretched, never when the class ran alone. Resetting Coil's process-wide loader was not enough; the cause was hardware bitmaps, which Robolectric's simulated graphics does not render reliably once earlier tests have run. Image screenshot tests now use a loader without hardware bitmaps; four consecutive full-suite runs (two of them the full gate from a clean build) matched every golden image. The app keeps hardware bitmaps (less memory on a device).
+- **Flaky screenshot found and fixed** (completed in step 8): in the full suite the photo sometimes rendered stretched, never when the class ran alone. Resetting Coil's process-wide loader was not enough; the cause was hardware bitmaps, which Robolectric's simulated graphics does not render reliably once earlier tests have run. Image screenshot tests now use a loader without hardware bitmaps; four consecutive full-suite runs then matched. In step 9 a second source appeared (one thumbnail cropped differently): the memory cache let an image decoded for one size serve another, depending on timing. The test loader now also has no memory cache; three further full-suite runs matched every golden image. The app keeps both hardware bitmaps and the memory cache.
 - **Choices**: tray order = order added (most-recently-used would move tiles under the finger; a later setting). Removing/renaming folders waits for the settings screen, because a removed folder must first be cleared from pending moves. Tray style and collapse are remembered for the screen only until settings exist.
 - **Release APK**: 1,647,694 → 1,697,030 bytes (+49 KB). Lint: no issues.
 - **Not verified**: drag-and-drop feel and haptic ticks on a device; edge auto-scroll and page flip (no automated test drives them).
@@ -123,6 +123,16 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Flaky test found and fixed**: view-model tests read the state once while, in tests only, the database's thread was still updating it; they now wait for the expected state (6 consecutive passing runs). The app runs these updates on the main thread.
 - **Release APK**: 1,697,074 bytes (+44 bytes). Lint: no issues.
 - **Not verified**: strip scrolling feel on a device.
+
+### Step 9 — Review screen
+
+- **Added** the review screen (top-bar button on the swipe screen, or "Review and apply" when finished): sections To delete, Move to <folder> (one per folder, in its colour), Keep, Not decided, each with count and size; keep/undecided start closed. Lazy thumbnail grid; tap a photo to change its decision (keep, delete, any folder, decide later). One Apply button with its effect ("Delete 3 · Move 25 · frees 14 MB"), off when there is nothing to do; it applies in the next step.
+- **Shares the swipe screen's live session**: a change here is the same in-memory change (saved in the same batches) and shows at once when going back to swiping.
+- **Efficiency**: one pass over the items per change; thumbnails decoded at their size, only for visible rows.
+- **Found while testing and fixed**: the change dialog did not scroll, so with several folders its lower options fell off a small screen.
+- **Release APK**: 1,729,650 bytes (+33 KB). Lint: no issues.
+- **Seen once**: the Robolectric test process aborted (SIGABRT, native graphics) on a single-test run; two retries passed. Not reproduced since; could show up as a rare CI flake.
+- **Not verified**: grouping time on a very large session (O(items) on the main thread per change; fine for thousands, not measured for 50 000).
 
 ---
 

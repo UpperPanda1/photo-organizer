@@ -26,6 +26,11 @@ import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.TrayStyle
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
+import org.rafee_m.photo.feature.organizer.review.ReviewItem
+import org.rafee_m.photo.feature.organizer.review.ReviewScreen
+import org.rafee_m.photo.feature.organizer.review.ReviewScreenState
+import org.rafee_m.photo.feature.organizer.review.ReviewSection
+import org.rafee_m.photo.feature.organizer.review.ReviewState
 import org.rafee_m.photo.feature.organizer.swipe.StripItem
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
@@ -49,14 +54,17 @@ class SwipeScreenshotTest {
     val temp = TemporaryFolder()
 
     /**
-     * Coil's image loader is a process-wide singleton, but Robolectric creates a new Application for every test;
-     * a loader left over from an earlier test (bound to its old context) made images render differently.
+     * A deterministic image loader for golden images. Coil's loader is a process-wide singleton that outlives
+     * Robolectric's per-test Application; its memory cache let an image decoded for one size serve another
+     * (timing-dependent crops), and hardware bitmaps render unreliably under Robolectric. The app keeps both.
      */
     @Before
     fun freshImageLoader() {
         SingletonImageLoader.reset()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        SingletonImageLoader.setUnsafe(ImageLoader.Builder(context).allowHardware(false).build())
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(context).allowHardware(false).memoryCache(null).build(),
+        )
     }
 
     /** A landscape test picture: a diagonal two-colour gradient. */
@@ -143,6 +151,36 @@ class SwipeScreenshotTest {
     private companion object {
         val SampleFolders = listOf("Cats", "Family", "Trips 2025", "Documents", "Screenshots", "Recipes", "Work")
             .mapIndexed { i, name -> TargetFolder(i.toLong(), "/sd/Pictures/$name", name, i) }
+    }
+
+    @Test
+    fun reviewLight() {
+        val file = picture()
+        fun entry(i: Int, decision: Decision, folder: Long? = null) = ReviewItem(
+            i,
+            SessionItem(i.toLong(), file.path, "IMG_$i.jpg", 2_000_000, 0, 0, MediaType.PHOTO, decision, folder),
+        )
+        val cats = SampleFolders[0]
+        val sections = listOf(
+            ReviewSection(Decision.DELETE, (0..2).map { entry(it, Decision.DELETE) }, 6_000_000),
+            ReviewSection(Decision.MOVE, (3..7).map { entry(it, Decision.MOVE, cats.id) }, 10_000_000, cats),
+            ReviewSection(Decision.KEEP, (8..30).map { entry(it, Decision.KEEP) }, 46_000_000),
+        )
+        val state = ReviewState(
+            name = "Camera",
+            sections = sections,
+            folders = SampleFolders,
+            deleteCount = 3,
+            moveCount = 5,
+            freedBytes = 6_000_000,
+        )
+        composeRule.setContent {
+            PhotoTheme(darkTheme = false, dynamicColor = false) {
+                ReviewScreen(ReviewScreenState.Ready(state), onBack = {}, onChange = { _, _, _ -> }, onApply = {})
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/organizer_review_light.png")
     }
 
     @Test

@@ -23,7 +23,13 @@ object OrganizerTestTags {
     const val STRIP_HANDLE = "organizer_strip_handle"
     const val SWIPE_SORT = "organizer_swipe_sort"
 
+    const val APPLY_BUTTON = "organizer_apply"
+
     fun stripItem(index: Int) = "organizer_strip_$index"
+
+    fun reviewItem(index: Int) = "organizer_review_item_$index"
+
+    fun reviewSection(key: String) = "organizer_review_section_$key"
 
     fun folderTile(id: Long) = "organizer_folder_$id"
 }

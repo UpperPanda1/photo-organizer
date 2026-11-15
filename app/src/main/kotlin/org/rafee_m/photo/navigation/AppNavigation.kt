@@ -19,6 +19,7 @@ import org.rafee_m.photo.PhotoApp
 import org.rafee_m.photo.R
 import org.rafee_m.photo.feature.home.HomeScreen
 import org.rafee_m.photo.feature.organizer.NewSessionRoute
+import org.rafee_m.photo.feature.organizer.ReviewRoute
 import org.rafee_m.photo.feature.organizer.SessionsRoute
 import org.rafee_m.photo.feature.organizer.SwipeRoute
 import org.rafee_m.photo.rememberStorageAccess
@@ -79,10 +80,10 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     onOpenReview = { backStack.open(Destination.Review(swipe.sessionId)) },
                 )
             }
-            // Placeholders: replace each with the real screen as its milestone lands.
-            entry<Destination.Review> {
-                PlaceholderScreen(stringResource(R.string.placeholder_review_title), onBack = goBack)
+            entry<Destination.Review> { review ->
+                ReviewRoute(deps = organizer, sessionId = review.sessionId, onBack = goBack)
             }
+            // Placeholders: replace each with the real screen as its milestone lands.
             entry<Destination.Deduplicator> {
                 PlaceholderScreen(stringResource(R.string.placeholder_deduplicator_title), onBack = goBack)
             }

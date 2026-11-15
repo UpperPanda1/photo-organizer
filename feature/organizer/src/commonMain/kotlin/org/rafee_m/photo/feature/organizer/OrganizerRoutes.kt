@@ -23,6 +23,8 @@ import org.rafee_m.photo.feature.organizer.folders.DropTargets
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionViewModel
+import org.rafee_m.photo.feature.organizer.review.ReviewScreen
+import org.rafee_m.photo.feature.organizer.review.ReviewViewModel
 import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
 import org.rafee_m.photo.feature.organizer.sessions.SessionsViewModel
 import org.rafee_m.photo.feature.organizer.swipe.DeckState
@@ -202,4 +204,12 @@ private fun PreloadUpcoming(screen: SwipeScreenState, deck: DeckState) {
             )
         }
     }
+}
+
+/** [onApply] is null until applying is available (it hides the button). */
+@Composable
+fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit, onApply: (() -> Unit)? = null) {
+    val viewModel = viewModel { ReviewViewModel(deps.liveSessions, deps.folders, sessionId) }
+    val screen by viewModel.state.collectAsStateWithLifecycle()
+    ReviewScreen(screen = screen, onBack = onBack, onChange = viewModel::change, onApply = onApply)
 }

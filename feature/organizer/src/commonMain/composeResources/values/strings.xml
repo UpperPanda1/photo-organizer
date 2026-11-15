@@ -73,6 +73,24 @@
     <string name="strip_item">Item %1$s</string>
     <string name="swipe_sort">Order</string>
 
+    <string name="review_title">Review</string>
+    <string name="review_section_delete">To delete</string>
+    <string name="review_section_move">Move to %1$s</string>
+    <string name="review_section_move_unknown">Move to a removed folder</string>
+    <string name="review_section_keep">Keep</string>
+    <string name="review_section_undecided">Not decided</string>
+    <string name="review_section_summary">%1$s · %2$s</string>
+    <string name="review_expand">Show</string>
+    <string name="review_collapse">Hide</string>
+    <string name="review_effect">Delete %1$s · Move %2$s · frees %3$s</string>
+    <string name="review_nothing">Nothing to delete or move.</string>
+    <string name="review_apply">Apply</string>
+    <string name="review_change_title">Change decision</string>
+    <string name="review_keep">Keep</string>
+    <string name="review_delete">Delete</string>
+    <string name="review_undecided">Decide later</string>
+    <string name="review_move_to">Move to %1$s</string>
+
     <string name="sort_newest">Newest first</string>
     <string name="sort_oldest">Oldest first</string>
     <string name="sort_name_az">Name A–Z</string>
