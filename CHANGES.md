@@ -81,6 +81,19 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Tests**: 6 new (4 pure, 2 Robolectric with a temporary folder and a fake media provider).
 - **Not verified**: real MediaStore contents and SD-card roots on a device; the pre-Android-11 SD-card detection path.
 
+### Step 5 — Session list, picker, storage access
+
+- **Added** `:feature:organizer` with the session list (multiple sessions; rename, delete) and the custom picker (storage roots, folders with breadcrumb, tick folders or single photos/videos, Photos/Videos filter, nine sort orders, Start). Back goes up a folder while browsing.
+- **Added** `LiveSession` / `LiveSessions` (`:core:data`): every screen of a session shares one in-memory engine; saves are batched (1.5 s after the last change, when the last screen leaves, and when the app goes to the background).
+- **Added** `PhotoApp` (creates the database and library on first use only), `StorageAccess.kt`, permissions in the manifest and their explanation in the F-Droid description; ViewModels scoped per screen via `lifecycle-viewmodel-navigation3`.
+- **Swipe screen** is still a placeholder (next step); a new session opens it in place of the picker.
+- **Bugs found and fixed before commit**: (1) reopening a session right after leaving it could read stale data while the closing save was still running — reopening now waits (test fails without the fix); (2) a failed save would have dropped those decisions — they are now re-queued (`SessionEngine.markUnsaved`); (3) the storage check crashed when the system cannot answer (seen under Robolectric) — it now reports "no access".
+- **Looked at the screenshots** and fixed: subtitle repeating the session name, sort chip squeezed to "Ne…", uncentred text on the access screen.
+- **New dependencies**: `kotlinx-coroutines` 1.10.2 (Coil needs it; was 1.9.0 transitively), JetBrains lifecycle 2.11.0 (same version Compose 1.12.2 already uses), `lifecycle-viewmodel-navigation3` 2.11.0, `ui-backhandler` (Compose's own).
+- **Release APK**: 1,078,018 → 1,531,237 bytes (+453 KB: Room + SQLite driver, lifecycle/ViewModel, the new screens; after R8). Lint: no issues in any category.
+- **Follow-up**: `BackHandler` (picker) is deprecated in favour of `NavigationEventHandler`; it works, switch when touching the picker next.
+- **Not verified**: the system "All files access" page and the Android 8–10 permission dialog on a device; picker performance on folders with thousands of entries (one directory is read per tap; no recursive walk).
+
 ---
 
 ## 2026-11-14 — Milestone 0: app shell

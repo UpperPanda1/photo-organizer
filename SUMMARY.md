@@ -17,6 +17,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [4.3 `:feature:home` — home screen](#43-featurehome--home-screen)
   - [4.4 `:core:session` — swipe-session rules](#44-coresession--swipe-session-rules)
   - [4.5 `:core:data` — saved sessions (Room)](#45-coredata--saved-sessions-room)
+  - [4.6 `:feature:organizer` — organizer screens](#46-featureorganizer--organizer-screens)
 - [5. Tests](#5-tests)
 - [6. Quality tooling and CI](#6-quality-tooling-and-ci)
 - [7. Scripts](#7-scripts)
@@ -46,7 +47,8 @@ Milestone 0 of [`project.md`](project.md): the app shell.
 
 | Works | Not built yet |
 |---|---|
-| App launches to a Material You home screen | Photo swiping screens, target folders, review |
+| App launches to a Material You home screen | Swipe screen, target folders, review, apply |
+| Organizer: session list (several sessions), custom folder/photo picker with filter and order, storage permission flow | |
 | Two tool cards + settings button, each opening its own screen | Deduplicator |
 | Back navigation; screen survives rotation / process death | Settings content |
 | Wallpaper-based colours on Android 12+, fixed green palette on 8–11 | Storage access (no permissions requested yet) |
@@ -66,7 +68,8 @@ photo-organizer/
 │   ├── designsystem/         Theme (colours) shared by every screen
 │   └── session/              Swipe-session rules: decisions, undo, sorting (no UI, no Android)
 ├── feature/
-│   └── home/                 Home screen
+│   ├── home/                 Home screen
+│   └── organizer/            Organizer screens: session list, picker (later: swipe, review)
 ├── build-logic/              Shared Gradle configuration ("convention plugins")
 ├── config/                   detekt and Android Lint rules
 ├── gradle/                   Version catalog + Gradle wrapper
@@ -135,10 +138,12 @@ Package `org.rafee_m.photo`. Owns everything Android-specific and wires the feat
 |---|---|
 | `app/build.gradle.kts` | App id, version, SDK levels (all read from the catalog), release shrinking (R8), lint settings, dependencies. |
 | `app/proguard-rules.pro` | Extra R8 keep rules. Empty: libraries supply their own. |
-| `app/src/main/AndroidManifest.xml` | Declares the activity, app name, icon, theme. **No permissions.** Backup disabled. Predictive back enabled. |
-| `app/src/main/kotlin/.../MainActivity.kt` | The only activity. Draws edge-to-edge, applies `PhotoTheme`, shows `AppNavigation`. |
-| `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer`, `Deduplicator`, `Settings`). |
-| `app/src/main/kotlin/.../navigation/AppNavigation.kt` | Maps each destination to its screen; owns the back stack; `open` ignores double taps, `pop` never removes the root. Defines `ScreenTransition`, the one animation used for forward, back and the back gesture. |
+| `app/src/main/AndroidManifest.xml` | Declares `PhotoApp`, the activity, app name, icon, theme, and the storage permissions (all-files access on 11+, read/write storage up to Android 10, legacy storage on 10). Backup disabled. Predictive back enabled. |
+| `app/src/main/kotlin/.../PhotoApp.kt` | The `Application`: creates the organizer's store, media library and `LiveSessions` on first use (not at start-up); `saveOpenSessions()`. |
+| `app/src/main/kotlin/.../StorageAccess.kt` | `hasStorageAccess` and `rememberStorageAccess()`: opens the system "All files access" page (11+) or asks for the storage permission (8–10); re-checks on resume. |
+| `app/src/main/kotlin/.../MainActivity.kt` | The only activity. Draws edge-to-edge, applies `PhotoTheme`, shows `AppNavigation`; saves open sessions in `onStop`. |
+| `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer` = session list, `NewSession`, `Swipe(sessionId)`, `Deduplicator`, `Settings`). |
+| `app/src/main/kotlin/.../navigation/AppNavigation.kt` | Maps each destination to its screen; owns the back stack; `open` ignores double taps, `pop` never removes the root. Defines `ScreenTransition`, the one animation used for forward, back and the back gesture. Gives each screen its own saved state and ViewModel store (cleared when the screen leaves the stack). `replaceTop` swaps the picker for the new session. |
 | `app/src/main/kotlin/.../navigation/PlaceholderScreen.kt` | Temporary "not built yet" screen with a back arrow. Delete when unused. |
 | `app/src/main/res/values/strings.xml` | App name, back label, placeholder titles and message. |
 | `app/src/main/res/values/themes.xml`, `values-night/themes.xml` | Window theme shown for the instant before Compose draws (light / dark). |
@@ -202,6 +207,7 @@ Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:sess
 | `src/androidMain/.../SessionStore.android.kt` | `SessionStore(context, inMemory = false)` — opens `photo.db` with Android's built-in SQLite (`AndroidSQLiteDriver`). One per process. |
 | `src/commonMain/.../PhotoDatabase.kt` | Room `@Database` (version 1) and its generated constructor. |
 | `src/commonMain/.../SessionDao.kt` | The SQL. Internal. |
+| `src/commonMain/.../LiveSession.kt` | `LiveSession`: one open session shared by every screen showing it — `edit { }` changes the engine, bumps `revision`, schedules one save after `DEFAULT_SAVE_DELAY_MILLIS` (1.5 s) of quiet; `flush()` saves now; a failed save keeps its changes queued. `LiveSessions`: one per process, hands out and reference-counts them, saves on last release, and makes a reopen wait for that save. `SessionWriter` / `SessionRepository`: the storage it needs (implemented by `SessionStore`). |
 | `src/commonMain/.../MediaLibrary.kt` | `MediaLibrary` interface: `roots()` (internal storage, SD cards), `list(folder)` (one directory for the picker), `scan(setup)` (all photos/videos of a session, sorted). `StorageRoot`, `FolderEntry`. |
 | `src/commonMain/.../MediaFiles.kt` | Which extensions count as photo/video (`mediaTypeOf`), picker row order, the MediaStore path filter (`pathSelection`, LIKE-escaping). |
 | `src/androidMain/.../AndroidMediaLibrary.kt` | Android implementation: folders via the file system, one directory at a time; sessions via one MediaStore query per 400 sources (sizes and dates come from the index, no file is opened). Missing "date taken" falls back to date modified. |
@@ -212,6 +218,23 @@ Media behaviour: a folder source includes its sub-folders; overlapping sources y
 
 Storage behaviour: decisions are written as partial updates (id + decision + folder), positions only when the user re-sorts, and the cursor with every save. Nothing is written per swipe unless the caller chooses to; the undo log is never stored. Enums are stored by name, so reordering an enum is safe; renaming a value needs a migration.
 
+### 4.6 `:feature:organizer` — organizer screens
+
+Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depends on `:core:data` (and through it `:core:session`) and `:core:designsystem`.
+
+| File | Role |
+|---|---|
+| `OrganizerDependencies.kt` | The store, media library and `LiveSessions` the screens need; created once by `PhotoApp`. |
+| `OrganizerRoutes.kt` | Entry points used by `:app`'s navigation: create the screen's ViewModel, collect its state, connect the stateless screen. `NewSessionRoute` also makes Back go up a folder. |
+| `SortChoice.kt` | The nine sort options shown to the user (label + `SortOrder`). To add or reorder options, edit this enum and `strings.xml`. |
+| `Formatting.kt` | `formatSize` ("2.0 MB", decimal units). |
+| `OrganizerTestTags.kt` | Test tags. |
+| `sessions/SessionsScreen.kt` | Session list: cards with name, source path, "N left of M" + progress bar, menu (rename, delete with confirmation), "New session" button, empty state. |
+| `sessions/SessionsViewModel.kt` | Session list from the store (listens only while the screen is visible), rename, delete. |
+| `picker/NewSessionScreen.kt` | Custom picker: storage roots → folders with breadcrumb; tick folders or single files; "Select this folder"; bottom panel with the selection, Photos/Videos filter, order, Start. Shows the access request first when needed. |
+| `picker/NewSessionViewModel.kt` | Browsing (cancels a slow folder when another is opened), selection (ticking a folder absorbs items ticked inside it; things inside a ticked folder show as included), options, `start` (scan → create → report id; says so if nothing was found). |
+| `src/commonMain/composeResources/values/strings.xml` | All organizer text. |
+
 ## 5. Tests
 
 UI and integration tests live in `app/src/test` and run on the JVM (no device needed) using Robolectric. Pure-logic tests live in their module's `src/commonTest` (run by `check` through the module's `allTests` task).
@@ -219,7 +242,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | File | What it proves |
 |---|---|
 | `HomeScreenTest.kt` | Both cards and the settings button are shown and clickable; each reports exactly its own tap. |
-| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; the app does not intercept Back on home (so Back leaves the app). |
+| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; organizer → session list → new session asks for storage access → back; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; the app does not intercept Back on home (so Back leaves the app). |
 | `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
 | `core/session/src/commonTest/.../SessionEngineTest.kt` | Decide/skip/undo, counters and sizes, undo limit, saved cursor correction, preload order incl. wrap-round, review edits, re-sorting only undecided items, change hand-over for batched saving. |
@@ -227,6 +250,10 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `core/data/src/commonTest/.../MediaFilesTest.kt` | Extension recognition, MediaStore path filter (escaping, no match on sibling folders with the same prefix), picker order. |
 | `AndroidMediaLibraryTest.kt` (in `app/src/test`) | Folder listing on a real temporary directory; session scan against a fake media provider (query arguments, row mapping, date fallback, duplicates and broken rows). |
 | `SessionStoreTest.kt` (in `app/src/test`) | The real Room store on Android SQLite (in memory): setup and item order round-trip, decisions + re-sort + cursor survive a reload and resume correctly, session list counts and ordering, rename/sort, delete only removes that session, empty session. |
+| `core/data/src/commonTest/.../LiveSessionTest.kt` | Saves are batched after a pause; decide→undo saves the latest state once; a failed save is retried; screens share one session and the last to leave saves it; reopening waits for the closing save; sort change stored. |
+| `NewSessionViewModelTest.kt` | Browsing and up/back, folder ticking rules, start with chosen options creates the session, empty result creates nothing, start disabled without selection or media type. |
+| `OrganizerScreensTest.kt` | Session list: empty state, card text, open, delete only after confirming, finished state. Picker: access request, open vs tick, start enabled only with a selection. |
+| `OrganizerScreenshotTest.kt` | Golden images: session list (light), empty list (dark), picker (light), access request (dark). |
 | `app/src/test/resources/robolectric.properties` | Which Android version the JVM tests emulate (36). |
 
 ## 6. Quality tooling and CI
@@ -357,7 +384,7 @@ Drawing: `app/src/main/res/drawable/ic_launcher_foreground.xml` (vector, 108×10
 
 ### 9.13 Permissions
 
-None are declared. Add a permission to `app/src/main/AndroidManifest.xml` only in the same change as the feature that uses it, and note it in the F-Droid description.
+Declared: all-files access and (Android ≤ 10) storage read/write, for the organizer. Requested from the new-session screen through `StorageAccess.kt`. Add a permission to `app/src/main/AndroidManifest.xml` only in the same change as the feature that uses it, and explain it in `fastlane/.../full_description.txt`.
 
 ### 9.14 Screen transition
 

@@ -1,0 +1,92 @@
+package org.rafee_m.photo
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.FolderEntry
+import org.rafee_m.photo.core.data.StorageRoot
+import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionInfo
+import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
+import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
+import org.rafee_m.photo.feature.organizer.picker.NewSessionState
+import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Golden images of the organizer screens. Re-record with `./gradlew :app:recordRoborazziDebug`. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class OrganizerScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun capture(name: String, darkTheme: Boolean, content: @Composable () -> Unit) {
+        composeRule.setContent { PhotoTheme(darkTheme = darkTheme, dynamicColor = false, content = content) }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    private fun sessions(list: List<SessionInfo>) = @Composable {
+        SessionsScreen(list, onBack = {}, onNewSession = {}, onOpenSession = {}, onRename = { _, _ -> }, onDelete = {})
+    }
+
+    private fun picker(state: NewSessionState, hasAccess: Boolean = true) = @Composable {
+        NewSessionScreen(state, hasAccess, NoActions)
+    }
+
+    @Test
+    fun sessionsLight() = capture("organizer_sessions_light", darkTheme = false, sessions(SampleSessions))
+
+    @Test
+    fun sessionsEmptyDark() = capture("organizer_sessions_empty_dark", darkTheme = true, sessions(emptyList()))
+
+    @Test
+    fun pickerLight() = capture("organizer_picker_light", darkTheme = false, picker(SamplePicker))
+
+    @Test
+    fun pickerAccessDark() = capture("organizer_picker_access_dark", darkTheme = true, picker(NewSessionState(), false))
+
+    private companion object {
+        val NoActions = NewSessionActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
+
+        fun session(id: Long, name: String, sources: List<String>, total: Int, undecided: Int) =
+            SessionInfo(id, SessionSetup(name, sources), 0, 0, 0, total, undecided)
+
+        val SampleSessions = listOf(
+            session(1, "Camera", listOf("/sd/DCIM/Camera"), total = 1596, undecided = 1568),
+            session(
+                2,
+                "Screenshots +1",
+                listOf("/sd/Pictures/Screenshots", "/sd/Download"),
+                total = 240,
+                undecided = 12,
+            ),
+            session(3, "Trip 2025", listOf("/sd/Pictures/Trip 2025"), total = 85, undecided = 0),
+        )
+
+        private fun entry(name: String, type: MediaType? = null, size: Long = 0) =
+            FolderEntry("/sd/DCIM/$name", name, type, size)
+
+        val SamplePicker = NewSessionState(
+            roots = listOf(StorageRoot("/sd", "", removable = false)),
+            root = StorageRoot("/sd", "", removable = false),
+            folder = "/sd/DCIM",
+            entries = listOf(
+                entry("Camera"),
+                entry("Screenshots"),
+                entry("WhatsApp"),
+                entry("IMG_0041.jpg", MediaType.PHOTO, 2_030_000),
+                entry("VID_0007.mp4", MediaType.VIDEO, 48_200_000),
+            ),
+            selected = listOf(entry("Camera"), entry("IMG_0041.jpg", MediaType.PHOTO, 2_030_000)),
+        )
+    }
+}

@@ -12,8 +12,17 @@ sealed interface Destination : NavKey {
     @Serializable
     data object Home : Destination
 
+    /** The organizer's session list. */
     @Serializable
     data object Organizer : Destination
+
+    /** Folder picker and options for a new organizer session. */
+    @Serializable
+    data object NewSession : Destination
+
+    /** Swiping through one session. */
+    @Serializable
+    data class Swipe(val sessionId: Long) : Destination
 
     @Serializable
     data object Deduplicator : Destination

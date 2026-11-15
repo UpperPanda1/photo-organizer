@@ -8,4 +8,7 @@ Planned:
 * Review every decision before anything is changed on disk
 * Find exact and similar duplicates
 
+Permissions:
+* All files access (Android 11+; storage permission on Android 8-10): needed to list your photos and folders, and to move and delete the photos you choose. Nothing is changed until you confirm on the review screen.
+
 No ads, no tracking, no internet permission.

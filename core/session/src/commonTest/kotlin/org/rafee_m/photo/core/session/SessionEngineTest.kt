@@ -170,6 +170,24 @@ class SessionEngineTest {
     }
 
     @Test
+    fun unsavedChangesGoBackIntoTheQueueWithTheirLatestState() {
+        val engine = engine(3)
+        engine.decide(Decision.KEEP)
+        engine.resort(SortOrder(SortField.NAME), seed = 0)
+        val failed = engine.drainChanges()
+        engine.setDecision(0, Decision.DELETE) // changed again while the write was failing
+
+        engine.markUnsaved(failed)
+
+        val retry = engine.drainChanges()
+        assertEquals(listOf(Decision.DELETE), retry.items.map { it.decision })
+        assertEquals(failed.order, retry.order)
+        assertFalse(engine.hasChanges)
+        engine.markUnsaved(SessionChanges(emptyList(), null, cursor = 0))
+        assertTrue(engine.hasChanges, "the cursor must be written again")
+    }
+
+    @Test
     fun skippingAloneIsWorthSavingBecauseThePositionMoved() {
         val engine = engine(2)
         engine.skip()

@@ -1,6 +1,7 @@
 package org.rafee_m.photo
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,6 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.rafee_m.photo.feature.home.HomeTestTags
+import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 
 /** Drives the real [MainActivity], so theme, navigation and manifest are exercised together. */
 @RunWith(AndroidJUnit4::class)
@@ -24,6 +26,13 @@ class AppNavigationTest {
     private fun pressSystemBack() {
         composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
+    }
+
+    private fun waitForText(text: String) {
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(text).assertIsDisplayed()
     }
 
     private fun assertOnHome() {
@@ -43,7 +52,6 @@ class AppNavigationTest {
     @Test
     fun eachEntryPointOpensItsOwnScreen() {
         val entryPoints = listOf(
-            HomeTestTags.ORGANIZER_CARD to "Swipe & Organize",
             HomeTestTags.DEDUPLICATOR_CARD to "Find Duplicates",
             HomeTestTags.SETTINGS_BUTTON to "Settings",
         )
@@ -53,6 +61,20 @@ class AppNavigationTest {
             pressSystemBack()
             assertOnHome()
         }
+    }
+
+    @Test
+    fun organizerOpensItsSessionListAndANewSessionAsksForStorageAccess() {
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("No sessions yet") // the list comes from the database, on its own thread
+
+        composeRule.onNodeWithTag(OrganizerTestTags.NEW_SESSION_BUTTON).performClick()
+        composeRule.onNodeWithText("Allow access to your photos").assertIsDisplayed()
+
+        pressSystemBack()
+        waitForText("No sessions yet")
+        pressSystemBack()
+        assertOnHome()
     }
 
     @Test
@@ -107,6 +129,7 @@ class AppNavigationTest {
     private companion object {
         /** 25 frames = 400 ms: above the shared transition's duration, well below the library default of 700 ms. */
         const val TRANSITION_BUDGET_FRAMES = 25
+        const val DATABASE_TIMEOUT_MILLIS = 5_000L
     }
 
     private fun appInterceptsBack(): Boolean {

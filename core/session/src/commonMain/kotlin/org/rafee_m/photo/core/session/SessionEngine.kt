@@ -19,6 +19,7 @@ data class SessionChanges(
  * @param cursor index of the current item as last saved; corrected if it no longer points at an undecided item.
  * @param undoLimit how many actions can be undone; older ones are forgotten. The undo log is never saved.
  */
+@Suppress("TooManyFunctions") // One function per user action plus saving; splitting would scatter one state.
 class SessionEngine(items: List<SessionItem>, cursor: Int = 0, private val undoLimit: Int = DEFAULT_UNDO_LIMIT) {
     private val items = items.toMutableList()
     private val undoLog = ArrayDeque<UndoEntry>()
@@ -129,6 +130,19 @@ class SessionEngine(items: List<SessionItem>, cursor: Int = 0, private val undoL
         return result
     }
 
+    /**
+     * Puts changes that were handed out by [drainChanges] but could not be written back into the queue, so the
+     * next save includes them. Items keep their current (possibly newer) state.
+     */
+    fun markUnsaved(changes: SessionChanges) {
+        if (changes.items.isNotEmpty()) {
+            val ids = changes.items.mapTo(HashSet()) { it.id }
+            items.forEach { if (it.id in ids && it.id !in changed) changed[it.id] = it }
+        }
+        if (changes.order != null) orderChanged = true
+        savedCursor = NOT_SAVED
+    }
+
     /** True when [drainChanges] would return something worth writing. */
     val hasChanges: Boolean get() = changed.isNotEmpty() || orderChanged || cursor != savedCursor
 
@@ -154,6 +168,7 @@ class SessionEngine(items: List<SessionItem>, cursor: Int = 0, private val undoL
 
     companion object {
         const val DEFAULT_UNDO_LIMIT = 50
+        private const val NOT_SAVED = -1
     }
 }
 

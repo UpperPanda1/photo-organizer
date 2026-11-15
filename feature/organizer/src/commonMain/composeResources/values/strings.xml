@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="organizer_title">Swipe &amp; Organize</string>
+    <string name="organizer_back">Back</string>
+    <string name="organizer_new_session">New session</string>
+    <string name="organizer_empty_title">No sessions yet</string>
+    <string name="organizer_empty_body">Pick the folders or photos you want to go through.</string>
+    <string name="organizer_progress">%1$s left of %2$s</string>
+    <string name="organizer_done">All sorted · %1$s items</string>
+    <string name="organizer_more_sources">%1$s +%2$s more</string>
+    <string name="organizer_session_menu">More options</string>
+    <string name="organizer_rename">Rename</string>
+    <string name="organizer_delete">Delete session</string>
+    <string name="organizer_delete_title">Delete this session?</string>
+    <string name="organizer_delete_body">Your decisions in this session are forgotten. No photos are deleted or moved.</string>
+    <string name="organizer_cancel">Cancel</string>
+    <string name="organizer_save">Save</string>
+    <string name="organizer_name">Name</string>
+
+    <string name="picker_title">Choose what to sort</string>
+    <string name="picker_close">Close</string>
+    <string name="picker_up">Up one folder</string>
+    <string name="picker_internal_storage">Internal storage</string>
+    <string name="picker_sd_card">SD card</string>
+    <string name="picker_empty_folder">No folders, photos or videos here.</string>
+    <string name="picker_select_this_folder">Select this folder</string>
+    <string name="picker_remove">Remove %1$s</string>
+    <string name="picker_nothing_selected">Tick folders or photos to include them.</string>
+    <string name="picker_selected_count">%1$s selected</string>
+    <string name="picker_photos">Photos</string>
+    <string name="picker_videos">Videos</string>
+    <string name="picker_sort">Order</string>
+    <string name="picker_start">Start</string>
+    <string name="picker_scanning">Looking for photos…</string>
+    <string name="picker_found_nothing">No photos or videos found in your selection.</string>
+
+    <string name="access_title">Allow access to your photos</string>
+    <string name="access_body">To move and delete photos when you apply your choices, the app needs access to all files. Nothing changes until you confirm on the review screen, and nothing leaves your device: the app has no internet access.</string>
+    <string name="access_button">Allow access</string>
+
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_name_az">Name A–Z</string>
+    <string name="sort_name_za">Name Z–A</string>
+    <string name="sort_largest">Largest first</string>
+    <string name="sort_smallest">Smallest first</string>
+    <string name="sort_modified_newest">Recently changed first</string>
+    <string name="sort_modified_oldest">Least recently changed first</string>
+    <string name="sort_random">Random</string>
+</resources>

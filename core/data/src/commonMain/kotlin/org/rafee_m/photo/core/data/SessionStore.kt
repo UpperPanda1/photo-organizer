@@ -20,7 +20,10 @@ class StoredSession(val info: SessionInfo, val items: List<SessionItem>)
  * left half-written. Writing is the caller's choice: collect changes in a `SessionEngine` and pass them to
  * [save] in batches. The undo log is not stored.
  */
-class SessionStore internal constructor(private val db: PhotoDatabase, private val now: () -> Long) {
+class SessionStore internal constructor(
+    private val db: PhotoDatabase,
+    private val now: () -> Long,
+) : SessionRepository {
     private val dao = db.sessionDao()
 
     /** All sessions, most recently used first, with their item counts. */
@@ -46,7 +49,7 @@ class SessionStore internal constructor(private val db: PhotoDatabase, private v
         id
     }
 
-    suspend fun load(id: Long): StoredSession? {
+    override suspend fun load(id: Long): StoredSession? {
         val session = dao.session(id) ?: return null
         val items = dao.items(id).map { it.toItem() }
         val info = session.toInfo(total = items.size, undecided = items.count { it.decision == Decision.UNDECIDED })
@@ -54,7 +57,7 @@ class SessionStore internal constructor(private val db: PhotoDatabase, private v
     }
 
     /** Writes what changed since the last save (see `SessionEngine.drainChanges`). */
-    suspend fun save(sessionId: Long, changes: SessionChanges) = inTransaction {
+    override suspend fun save(sessionId: Long, changes: SessionChanges) = inTransaction {
         if (changes.items.isNotEmpty()) {
             dao.updateDecisions(changes.items.map { ItemDecisionRow(it.id, it.decision, it.targetFolderId) })
         }
@@ -63,7 +66,7 @@ class SessionStore internal constructor(private val db: PhotoDatabase, private v
     }
 
     /** Stores a new sort choice. Save the re-ordered items through [save] as well. */
-    suspend fun updateSort(sessionId: Long, sort: SortOrder, seed: Long) =
+    override suspend fun updateSort(sessionId: Long, sort: SortOrder, seed: Long) =
         dao.updateSort(sessionId, sort.field, sort.ascending, seed, now())
 
     suspend fun rename(sessionId: Long, name: String) = dao.rename(sessionId, name, now())

@@ -18,4 +18,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStop() {
+        super.onStop()
+        // Decisions are saved in batches; make sure nothing is pending when the app leaves the screen.
+        (application as PhotoApp).saveOpenSessions()
+    }
 }

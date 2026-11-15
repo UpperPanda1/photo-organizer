@@ -78,6 +78,7 @@ kotlin {
 dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":feature:home"))
+    implementation(project(":feature:organizer"))
 
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)
@@ -87,10 +88,11 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation(libs.lifecycle.runtime.compose)
     implementation(libs.kotlinx.serialization.core)
 
-    // Until a feature module brings it in: lets the Robolectric tests exercise the real database.
-    testImplementation(project(":core:data"))
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.ext.junit)
