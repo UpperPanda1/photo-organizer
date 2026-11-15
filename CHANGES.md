@@ -4,15 +4,15 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
-- [2026-11-14 — Organizer: sessions, swiping, folders, review](#2026-11-14--organizer-sessions-swiping-folders-review)
+- [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
 
-## 2026-11-14 — Organizer: sessions, swiping, folders, review
+## 2026-11-14 — Organizer: sessions, swiping, folders, review, apply
 
-Work in progress; one commit per step. This entry grows with each step.
+Eleven steps, one commit each, every one through the full gate. Summary, open points and next steps at the end of this entry.
 
 ### Decisions recorded (owner's answers)
 
@@ -143,6 +143,40 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Tests**: `SessionEngine.remove` (test-first, checked to fail when disabled), 8 on real files, 3 apply runs on the real store (success, failure + retry, stop), 2 dialog tests, 1 screenshot.
 - **Release APK**: 1,746,438 bytes (+17 KB). Lint: no issues.
 - **Not verified**: real moves to an SD card (the copy-and-verify path is tested by forcing it on one volume), the media scanner call, and apply speed on thousands of files; all need a device.
+
+### Step 11 — Structure review and docs
+
+**Structure review (owner's request: no bloat, efficient):**
+
+| Area | Finding | Action |
+|---|---|---|
+| Modules | 5 modules: `:app`, `:core:session` (rules, pure Kotlin), `:core:data` (Room, media, files), `:core:designsystem`, `:feature:home`, `:feature:organizer`. The plan's `:core:model`, `:core:domain`, `:core:platform` were not created: nothing needed the split. | None |
+| Dependencies | Added only what a feature used: Room 3 + KSP, Coil 3 (+ video frames), lifecycle ViewModel/navigation3, coroutines. Not added: DI framework, DataStore, logger, bundled SQLite (≈1 MB/ABI), network module. | None |
+| Dead code | One unused string (`folders_moved`) and a test-only store constructor. | Removed |
+| Release APK | 1,078,018 → 1,746,438 bytes over the whole round (R8-minified). | — |
+| Runtime cost per swipe | O(1) engine update; no recomposition per drag frame; one batched DB write after 1.5 s of quiet; images decoded at display size, 3 preloaded, memory cache ≤ 20 %, no disk cache. | — |
+| Known costs | Review regrouping is O(items) per change on the main thread; picker reads one directory per tap; apply is sequential. | Fine for thousands; measure on a device before optimising |
+| Code style | Exceptions to detekt are annotated with their reason (DAOs, one-function-per-action ViewModels, callback holders). | — |
+
+**Docs**: `SUMMARY.md` §1 rewritten (what works / what does not), §9.17 "where to change what" for the organizer; `project.md` decisions (storage, permanent deletes, tray order, DI/images) and milestones 1–4 marked done; `CLAUDE.md` state, architecture and a screenshot pitfall; F-Droid description.
+
+### Session summary
+
+| | |
+|---|---|
+| Commits | 11 on `claude/android-photo-organizer-plan-986zd9` (one per step), all through `scripts/verify.sh` |
+| Tests | 13 → 117; detekt clean; Android Lint: no issues in any category at every step |
+| Bugs found by this round's own tests and fixed before commit | preload order at wrap-round; stale reopen of a session; dropped decisions on a failed save; drag distances distorted by the card's own transform; sort menu showing the old order; change dialog not scrolling; flaky screenshots (root cause: images still loading at capture) |
+
+### Not verified (whole round)
+
+Nothing has run on a device or emulator. Unverified there: the back-gesture animation, gesture and drag feel, haptics, the all-files-access page, real MediaStore contents and SD cards, moves across volumes, the media scanner, memory and speed with large libraries. Test it first on a copy of a few photos: deletes are permanent.
+
+### Next
+
+1. On a device: create a session from a small test folder, swipe, add a folder, review, apply; check the back transition.
+2. Settings (milestone 5): store a `SwiperConfig` (DataStore) and pass it to `SwipeRoute`; folder remove/rename/order.
+3. Recycle bin, if wanted after trying permanent deletes.
 
 ---
 

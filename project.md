@@ -1,6 +1,6 @@
 # Photo Organizer — Project Plan
 
-> Status: **approved; milestone 0 (app shell) built** · Last updated 2026-11-14 · See `CHANGES.md` for progress.
+> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed)** · Last updated 2026-11-15 · See `CHANGES.md` for progress.
 >
 > Legend: **[Decided]** = chosen by the project owner · **[Proposed]** = my recommendation, open to change · **[Verify]** = must be confirmed by a spike or doc check before we rely on it.
 
@@ -45,9 +45,9 @@ An Android app that makes it fast to clear out and organize a photo library.
 | Licence | GPL-3.0 (already in the repo; same as SD Maid SE, so reading and adapting their approach is licence-compatible). |
 | App id | **[Decided]** Not final. `org.rafee_m.photo` until the owner picks one — must be settled before F-Droid submission. |
 | Language | **[Decided]** English only for now. |
-| Storage access | **[Proposed]** "All files access" (`MANAGE_EXTERNAL_STORAGE`), possible because we are not on Play. List media via MediaStore (indexed, cheap), act on files directly. |
+| Storage access | **[Decided]** "All files access" (`MANAGE_EXTERNAL_STORAGE`) on Android 11+, storage permission on 8–10; possible because we are not on Play. List media via MediaStore (indexed, cheap), browse and act on files directly. |
 | Min Android version | **[Decided]** minSdk 26 (Android 8); legacy storage permission on 8–10. |
-| Deletes | **[Decided]** Recycle bin, kept 30 days by default. It can be disabled in settings (deletes then become permanent). |
+| Deletes | **[Decided 2026-11-15]** Permanent for now (confirmed in a dialog that says so). Recycle bin postponed — "might consider later"; the earlier plan (30-day bin, setting to disable) stands if it returns. |
 | Stats | **[Decided]** Dropping a photo on a folder counts as "kept". |
 
 ## 3. Analysis of SD Maid SE (reference implementation)
@@ -139,7 +139,7 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 | **C. Drop overlay** | tray stays one line; on drag start a full grid of all folders fades in over the top half | many folders (30+) | folders hidden until you drag |
 | **D. "More…" sheet** | last tile opens a searchable list | unlimited | two taps |
 
-**[Decided]** Default = **A (chip row)**; **B (grid)** is a setting; C + D are always available as the overflow path. No hard cap on folder count; a user-set number are *pinned* in the tray, the rest reachable by overlay/search. Ordering: manual, or most-recently-used.
+**[Decided]** Default = **A (chip row)**; **B (grid)** is a setting; C + D are always available as the overflow path. No hard cap on folder count; a user-set number are *pinned* in the tray, the rest reachable by overlay/search. Ordering: the order folders were added (built); most-recently-used as a later setting (it moves tiles under the finger mid-swipe).
 
 **Scrolling the chip row.**
 - Not carrying a photo: swipe the row sideways with a finger, as usual.
@@ -222,12 +222,12 @@ Settings
 | Navigation | Navigation 3 | In use (Android artifact 1.2.1, hosted in `:app`). Multiplatform variant only needed if another platform is added. |
 | State | `ViewModel` + `StateFlow`, one immutable UI-state per screen, events as functions | |
 | Database | **[Decided]** Room 3 (`androidx.room3`, KMP) with Android's built-in SQLite | sessions and decisions now; folders, hash cache later. In `:core:data`. Compatibility checked 2026-11-15, see `CHANGES.md` |
-| Preferences | DataStore | global settings |
-| DI | Koin | alternative: compile-time DI (Metro / kotlin-inject) |
-| Images | Coil 3 | thumbnails, video frames |
+| Preferences | DataStore | global settings — not added yet; arrives with the settings screen (all options already in `SwiperConfig`) |
+| DI | **[Built]** none: `PhotoApp` creates the few shared objects lazily and passes them in (`OrganizerDependencies`) | revisit if wiring grows |
+| Images | **[Built]** Coil 3.6: decode at display size, memory cache ≤ 20 %, no disk cache | thumbnails, video first frames |
 | Video | Media3 ExoPlayer | Android side only |
 | Async | Coroutines + Flow | bounded parallelism |
-| Logging | Kermit | |
+| Logging | Kermit | not added yet (nothing logs) |
 
 ### 5.3 Module layout
 Modules are created when their first real content exists. Built so far: `:app`, `:core:designsystem`, `:core:session`, `:core:data`, `:feature:home`. `:core:session` holds the organizer's model and rules (the session part of `:core:model` + `:core:domain` below). Target layout:
@@ -335,10 +335,10 @@ Dependencies point inward only: feature → domain → model; data and platform 
 | # | Deliverable | Proves |
 |---|---|---|
 | 0 ✅ | Project scaffold, theme, empty home screen, CI green | toolchain and F-Droid-compatible build |
-| 1 | Permission flow, media listing, thumbnails | storage approach and performance |
-| 2 | Swiper: sessions, card deck, four gestures, undo, persistence | core interaction |
-| 3 | Target folders: tray, drag-and-drop, haptics, colours | the differentiator |
-| 4 | Review + apply (delete, move, recycle bin) | data safety |
+| 1 ✅ | Permission flow, media listing, thumbnails | storage approach and performance |
+| 2 ✅ | Swiper: sessions, card deck, four gestures, undo, persistence | core interaction |
+| 3 ✅ | Target folders: tray, drag-and-drop, haptics, colours | the differentiator |
+| 4 ✅ | Review + apply (delete, move; recycle bin postponed) | data safety |
 | 5 | Settings and quick settings | configurability |
 | 6 | Deduplicator: exact | hash cache and staging pipeline |
 | 7 | Deduplicator: similar + burst | perceptual hashing |

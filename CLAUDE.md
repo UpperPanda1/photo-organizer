@@ -12,7 +12,7 @@ Standing instructions for every session in this repository.
 
 ## What this is
 
-Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestone 0 (app shell) done.
+Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker, swiping, folders, review, apply). Next: settings (milestone 5).
 
 ## Commands
 
@@ -41,7 +41,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 
 ## Architecture in one paragraph
 
-`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI, `photo.room` for a module with a Room database). `:core:session` holds the organizer's rules (pure Kotlin); `:core:data` stores them with Room. Screens are stateless composables that take data and callbacks; state holders arrive with the first stateful feature. `:app` depends on features; features never depend on each other.
+`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI, `photo.room` for a module with a Room database). `:core:session` holds the organizer's rules (pure Kotlin); `:core:data` stores them with Room. Screens are stateless composables that take data and callbacks; each has a ViewModel (scoped to its back-stack entry) created in a `*Route` function in its feature. No DI framework: `PhotoApp` builds the shared objects lazily. All swipe-screen options live in `SwiperConfig`. `:app` depends on features; features never depend on each other.
 
 ## Conventions
 

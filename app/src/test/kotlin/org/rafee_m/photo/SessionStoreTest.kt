@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.rafee_m.photo.core.data.SessionStore
+import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionEngine
@@ -20,7 +20,7 @@ import org.rafee_m.photo.core.session.SortOrder
 /** The Room-backed session store on Android's own SQLite, in memory. */
 @RunWith(AndroidJUnit4::class)
 class SessionStoreTest {
-    private val store = SessionStore(ApplicationProvider.getApplicationContext(), inMemory = true)
+    private val store = openStores(ApplicationProvider.getApplicationContext(), inMemory = true).sessions
 
     private fun item(n: Int, type: MediaType = MediaType.PHOTO) =
         SessionItem(0, "/storage/emulated/0/DCIM/My Trip/$n.jpg", "$n.jpg", n * 100L, n.toLong(), n + 1L, type)

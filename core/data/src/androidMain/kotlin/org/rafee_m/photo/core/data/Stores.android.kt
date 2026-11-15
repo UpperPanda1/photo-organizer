@@ -26,6 +26,3 @@ fun openStores(context: Context, inMemory: Boolean = false): Stores {
     val db = builder.setDriver(AndroidSQLiteDriver()).build()
     return Stores(SessionStore(db, System::currentTimeMillis), FolderStore(db))
 }
-
-/** The session store alone (tests, and code that needs no folders). */
-fun SessionStore(context: Context, inMemory: Boolean = false): SessionStore = openStores(context, inMemory).sessions

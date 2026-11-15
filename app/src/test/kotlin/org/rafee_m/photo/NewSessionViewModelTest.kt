@@ -21,8 +21,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.data.FolderEntry
 import org.rafee_m.photo.core.data.MediaLibrary
-import org.rafee_m.photo.core.data.SessionStore
 import org.rafee_m.photo.core.data.StorageRoot
+import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
@@ -48,7 +48,7 @@ class NewSessionViewModelTest {
     }
 
     private val library = FakeLibrary()
-    private val store = SessionStore(ApplicationProvider.getApplicationContext(), inMemory = true)
+    private val store = openStores(ApplicationProvider.getApplicationContext(), inMemory = true).sessions
     private lateinit var viewModel: NewSessionViewModel
 
     @Before

@@ -65,7 +65,6 @@
     <string name="folders_new_name">Folder name</string>
     <string name="folders_create_note">The folder is created when you apply your choices.</string>
     <string name="folders_add_action">Add</string>
-    <string name="folders_moved">To move</string>
 
     <string name="strip_title">Preview</string>
     <string name="strip_expand">Show preview strip</string>

@@ -39,30 +39,27 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [9.14 Screen transition](#914-screen-transition)
   - [9.15 Database schema](#915-database-schema)
   - [9.16 Swiper settings](#916-swiper-settings)
+  - [9.17 Organizer: where to change what](#917-organizer-where-to-change-what)
 
 ---
 
 ## 1. What exists today
 
-Milestone 0 of [`project.md`](project.md): the app shell.
+Milestones 0–4 of [`project.md`](project.md): the app shell and the complete organizer.
 
 | Works | Not built yet |
 |---|---|
-| App launches to a Material You home screen | Recycle bin (postponed by the owner), settings |
-| Apply: permanent delete, verified move, progress, failures and retry | |
-| Review screen: sections, change decisions | |
-| Preview strip; change the order mid-session | |
-| Target folders: chip row or grid, tap or drag to move, add folders | |
-| Swipe screen: card deck, four gestures + buttons, undo, batched saving | |
-| Organizer: session list (several sessions), custom folder/photo picker with filter and order, storage permission flow | |
-| Two tool cards + settings button, each opening its own screen | Deduplicator |
-| Back navigation; screen survives rotation / process death | Settings content |
-| Wallpaper-based colours on Android 12+, fixed green palette on 8–11 | Storage access (no permissions requested yet) |
-| Lint, tests, screenshot tests, release build, CI | Dependency injection |
-| Saved sessions in a Room database (not yet used by a screen) | |
-| Swipe-session rules (decide, skip, undo, sort) as a tested library | |
-
-The three non-home screens are **placeholders** that say "not built yet".
+| Home screen with two tool cards and a settings button; Material You colours (fixed green palette on 8–11) | Deduplicator (placeholder screen) |
+| Organizer session list: several sessions, progress, rename, delete | Settings screen (placeholder; every swiper option is already in `SwiperConfig`, see [9.16](#916-swiper-settings)) |
+| Custom picker: storage roots, folders, tick folders or single photos; photos/videos filter; nine orders | Quick-settings sheet on the swipe screen |
+| All-files-access request (storage permission on Android 8–10) | Recycle bin (postponed by the owner) |
+| Swipe screen: card deck, four gestures + icon buttons, undo, preview strip, order change mid-session | Full-screen zoom and video playback |
+| Target folders: chip row or paged grid, tap or drag a photo onto a folder, add folders | Removing / renaming / reordering folders |
+| Review: sections per decision and per folder, change any decision | Folder drop overlay and searchable "More…" list for many folders |
+| Apply: permanent delete, verified move, progress, stop, failures and retry | |
+| Decisions saved in batches; sessions survive app kill and reboot (undo log is not kept) | |
+| One short cross-fade for every screen change; back navigation; state survives rotation | |
+| Lint, detekt, 117 tests, screenshot tests, release build, CI | |
 
 ## 2. Project map
 
@@ -212,7 +209,7 @@ Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:sess
 |---|---|
 | `core/data/build.gradle.kts` | Applies `photo.room`, sets the namespace, depends on `:core:session`. |
 | `src/commonMain/.../SessionStore.kt` | **The public API.** `sessions` (Flow of all sessions with counts, latest used first), `create`, `load` (→ `StoredSession`: info + items in order), `save` (writes a `SessionChanges` batch), `updateSort`, `rename`, `removeItems` (applied items, ≤ 500 ids per statement), `delete`. Every write is one transaction. |
-| `src/androidMain/.../Stores.android.kt` | `openStores(context, inMemory = false)` → `Stores(sessions, folders)` sharing one `photo.db` on Android's built-in SQLite (`AndroidSQLiteDriver`); one per process. `SessionStore(context)` shortcut for code that needs only sessions. |
+| `src/androidMain/.../Stores.android.kt` | `openStores(context, inMemory = false)` → `Stores(sessions, folders)` sharing one `photo.db` on Android's built-in SQLite (`AndroidSQLiteDriver`); one per process. |
 | `src/commonMain/.../FolderStore.kt` | Target folders: `folders` (Flow, tray order = order added), `add(path)` (returns the existing folder for a known path). Remove/rename come with settings. |
 | `src/commonMain/.../FolderDao.kt` | Folder SQL. Internal. |
 | `src/commonMain/.../PhotoDatabase.kt` | Room `@Database` (version 2; 1→2 adds the `folder` table by automatic migration) and its generated constructor. |
@@ -454,3 +451,20 @@ All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults;
 | Undo depth | 50 | `SessionEngine.DEFAULT_UNDO_LIMIT` (pass `undoLimit`) |
 | Save delay | 1.5 s | `LiveSessions(saveDelayMillis = …)` in `PhotoApp` |
 | Default sort for new sessions | Newest first | `NewSessionState.sort` |
+
+### 9.17 Organizer: where to change what
+
+| Change | Where |
+|---|---|
+| What a swipe direction does, how far/fast a swipe must be | `SwiperConfig` (`swipeThreshold`, `flingVelocityDp`, `swapDirections`); the rule itself in `swipe/SwipeOutcome.kt` |
+| Card look, fly-off speed, rotation | `swipe/SwipeDeck.kt` (constants at the top) |
+| Top bar, action buttons, finished screen | `swipe/SwipeScreen.kt` |
+| Sort options offered | `SortChoice.kt` + `strings.xml`; the sorting itself in `:core:session` `SortOrder.kt` |
+| Which files count as photos/videos | `:core:data` `MediaFiles.kt` |
+| Folder tray layout, edge scrolling, tile look | `folders/FolderTray.kt`; colours `:core:designsystem` `FolderColors.kt` |
+| Review grouping and order of sections | `review/ReviewViewModel.kt` (`group`) |
+| What Apply does to files (rename, copy-verify, name clashes) | `:core:data` `AndroidFileOperations.kt` |
+| How often decisions are saved | `LiveSessions.DEFAULT_SAVE_DELAY_MILLIS` (1.5 s) |
+| Undo depth | `SessionEngine.DEFAULT_UNDO_LIMIT` (50) |
+| Image memory budget | `PhotoApp.IMAGE_MEMORY_SHARE` (20 % of app memory) |
+| Any text | `feature/organizer/src/commonMain/composeResources/values/strings.xml` |
