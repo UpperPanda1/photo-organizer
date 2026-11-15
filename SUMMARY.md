@@ -313,6 +313,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | `SUMMARY.md` | This file. |
 | `CHANGES.md` | What changed in each working session, newest first. |
 | `CLAUDE.md` | Standing instructions for Claude sessions: commands, rules, pitfalls. |
+| `handoff.md` | Start here in a new session: current state, start-of-session prompt, where things are, build and F-Droid notes, device checklist, upcoming to-do. |
 | `docs/plans/` | One implementation plan per milestone. |
 | `docs/resign-commits.md` | How to re-sign cloud-made commits with your GPG key. |
 | `fastlane/metadata/android/en-US/` | F-Droid listing: title, descriptions, per-version changelog (`changelogs/<versionCode>.txt`). |

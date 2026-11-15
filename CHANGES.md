@@ -174,6 +174,8 @@ Eleven steps, one commit each, every one through the full gate. Summary, open po
 
 Nothing has run on a device or emulator. Unverified there: the back-gesture animation, gesture and drag feel, haptics, the all-files-access page, real MediaStore contents and SD cards, moves across volumes, the media scanner, memory and speed with large libraries. Test it first on a copy of a few photos: deletes are permanent.
 
+**Handoff**: added `handoff.md` (start-of-session prompt, document map, build/lint/F-Droid notes, device checklist, to-do).
+
 ### Next
 
 1. On a device: create a session from a small test folder, swipe, add a folder, review, apply; check the back transition.
