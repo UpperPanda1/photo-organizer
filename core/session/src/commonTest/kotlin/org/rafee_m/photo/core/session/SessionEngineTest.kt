@@ -1,0 +1,184 @@
+package org.rafee_m.photo.core.session
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SessionEngineTest {
+    private fun item(id: Long, decision: Decision = Decision.UNDECIDED, size: Long = id * 10) = SessionItem(
+        id = id,
+        path = "/p/$id.jpg",
+        name = "$id.jpg",
+        sizeBytes = size,
+        dateTaken = id,
+        dateModified = id,
+        type = MediaType.PHOTO,
+        decision = decision,
+        targetFolderId = if (decision == Decision.MOVE) FOLDER else null,
+    )
+
+    private fun engine(count: Int, cursor: Int = 0, undoLimit: Int = 50) =
+        SessionEngine((1L..count).map { item(it) }, cursor, undoLimit)
+
+    @Test
+    fun decidingMovesToTheNextItemAndCounts() {
+        val engine = engine(3)
+        assertTrue(engine.decide(Decision.KEEP))
+        assertTrue(engine.decide(Decision.DELETE))
+        assertTrue(engine.decide(Decision.MOVE, FOLDER))
+
+        assertTrue(engine.isFinished)
+        assertNull(engine.current)
+        assertEquals(listOf(1, 1, 1, 0), DECISIONS.map { engine.totals.count(it) })
+        assertEquals(20L, engine.totals.bytes(Decision.DELETE))
+        assertEquals(30L, engine.totals.bytes(Decision.MOVE))
+        assertEquals(FOLDER, engine.itemAt(2).targetFolderId)
+        assertFalse(engine.decide(Decision.KEEP))
+    }
+
+    @Test
+    fun moveNeedsAFolderAndOtherDecisionsMustNotHaveOne() {
+        val engine = engine(1)
+        assertFailsWith<IllegalArgumentException> { engine.decide(Decision.MOVE) }
+        assertFailsWith<IllegalArgumentException> { engine.decide(Decision.KEEP, FOLDER) }
+        assertFailsWith<IllegalArgumentException> { engine.decide(Decision.UNDECIDED) }
+    }
+
+    @Test
+    fun skippedItemsComeBackAfterTheLastItem() {
+        val engine = engine(3)
+        engine.skip() // 1 stays undecided
+        engine.decide(Decision.KEEP) // 2
+        engine.decide(Decision.KEEP) // 3
+        assertEquals(1L, engine.current?.id)
+        assertFalse(engine.skip(), "the only undecided item cannot be skipped")
+        engine.decide(Decision.DELETE)
+        assertTrue(engine.isFinished)
+    }
+
+    @Test
+    fun undoRestoresDecisionCountersAndPosition() {
+        val engine = engine(3)
+        engine.decide(Decision.DELETE)
+        engine.skip()
+        engine.decide(Decision.MOVE, FOLDER)
+
+        assertTrue(engine.undo())
+        assertEquals(3L, engine.current?.id)
+        assertEquals(0, engine.totals.count(Decision.MOVE))
+        assertEquals(0L, engine.totals.bytes(Decision.MOVE))
+        assertTrue(engine.undo()) // the skip
+        assertEquals(2L, engine.current?.id)
+        assertTrue(engine.undo())
+        assertEquals(1L, engine.current?.id)
+        assertEquals(3, engine.totals.count(Decision.UNDECIDED))
+        assertFalse(engine.undo())
+        assertFalse(engine.canUndo)
+    }
+
+    @Test
+    fun undoLogKeepsOnlyTheMostRecentActions() {
+        val engine = engine(5, undoLimit = 2)
+        repeat(4) { engine.decide(Decision.KEEP) }
+        assertTrue(engine.undo())
+        assertTrue(engine.undo())
+        assertFalse(engine.undo())
+        assertEquals(2, engine.totals.count(Decision.KEEP))
+    }
+
+    @Test
+    fun savedCursorIsCorrectedToAnUndecidedItem() {
+        val items = listOf(item(1), item(2, Decision.KEEP), item(3))
+        assertEquals(2, SessionEngine(items, cursor = 1).cursor)
+        assertEquals(0, SessionEngine(items, cursor = 99).cursor)
+        assertEquals(1, SessionEngine(listOf(item(1, Decision.KEEP)), cursor = 0).cursor)
+        assertTrue(SessionEngine(emptyList()).isFinished)
+    }
+
+    @Test
+    fun upcomingListsOnlyUndecidedItemsAfterTheCurrentOne() {
+        val items = listOf(item(1), item(2, Decision.KEEP), item(3), item(4), item(5))
+        assertEquals(listOf(3L, 4L), SessionEngine(items).upcoming(2).map { it.id })
+    }
+
+    @Test
+    fun upcomingWrapsRoundToSkippedItemsInTheOrderTheyWillBeShown() {
+        val engine = engine(4)
+        engine.skip() // 1
+        engine.skip() // 2
+        engine.decide(Decision.KEEP) // 3, now on 4
+        assertEquals(listOf(1L, 2L), engine.upcoming(5).map { it.id })
+        assertEquals(emptyList(), SessionEngine(listOf(item(1))).upcoming(3))
+    }
+
+    @Test
+    fun reviewEditReopensAFinishedSessionAndForgetsUndo() {
+        val engine = engine(2)
+        engine.decide(Decision.KEEP)
+        engine.decide(Decision.KEEP)
+
+        engine.setDecision(0, Decision.UNDECIDED)
+
+        assertEquals(1L, engine.current?.id)
+        assertFalse(engine.canUndo)
+        assertEquals(1, engine.totals.count(Decision.UNDECIDED))
+    }
+
+    @Test
+    fun reviewEditOfTheCurrentItemMovesOn() {
+        val engine = engine(2)
+        engine.setDecision(0, Decision.DELETE)
+        assertEquals(2L, engine.current?.id)
+    }
+
+    @Test
+    fun resortReordersOnlyUndecidedItems() {
+        val engine = engine(5) // dates 1..5, positions 0..4
+        engine.decide(Decision.KEEP) // id 1 stays at position 0
+        engine.skip() // id 2 undecided
+        engine.decide(Decision.DELETE) // id 3 stays at position 2
+
+        engine.resort(SortOrder(SortField.DATE_TAKEN, ascending = false), seed = 0)
+
+        assertEquals(listOf(1L, 5L, 3L, 4L, 2L), (0 until engine.size).map { engine.itemAt(it).id })
+        assertEquals(5L, engine.current?.id)
+        assertFalse(engine.canUndo)
+    }
+
+    @Test
+    fun changesAreHandedOverOnceWithTheLatestStateOnly() {
+        val engine = engine(3)
+        assertFalse(engine.hasChanges)
+        engine.decide(Decision.KEEP)
+        engine.undo()
+        engine.decide(Decision.DELETE)
+        assertTrue(engine.hasChanges)
+
+        val changes = engine.drainChanges()
+        assertEquals(listOf(Decision.DELETE), changes.items.map { it.decision })
+        assertEquals(1, changes.cursor)
+        assertNull(changes.order)
+        assertFalse(engine.hasChanges)
+        val nothing = engine.drainChanges()
+        assertTrue(nothing.items.isEmpty() && nothing.order == null)
+
+        engine.resort(SortOrder(SortField.NAME, ascending = false), seed = 0)
+        assertEquals(listOf(1L, 3L, 2L), engine.drainChanges().order)
+    }
+
+    @Test
+    fun skippingAloneIsWorthSavingBecauseThePositionMoved() {
+        val engine = engine(2)
+        engine.skip()
+        assertTrue(engine.hasChanges)
+        assertEquals(1, engine.drainChanges().cursor)
+    }
+
+    private companion object {
+        const val FOLDER = 7L
+        val DECISIONS = listOf(Decision.KEEP, Decision.DELETE, Decision.MOVE, Decision.UNDECIDED)
+    }
+}

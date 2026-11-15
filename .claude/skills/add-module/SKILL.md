@@ -50,7 +50,7 @@ Create a module only when it has real content now. Groups: `feature/<name>` for 
    }
    ```
 
-   and put them in `src/commonTest/kotlin/...`. First time this is used, confirm `scripts/verify.sh` actually runs them.
+   and put them in `src/commonTest/kotlin/...`. `check` (and so `scripts/verify.sh`) runs them through the module's `allTests` task (confirmed with `:core:session`).
 6. **Docs**: add the module to `SUMMARY.md` (§2 map, §4 modules) and `CHANGES.md` — skill `update-docs`.
 7. `scripts/verify.sh`.
 

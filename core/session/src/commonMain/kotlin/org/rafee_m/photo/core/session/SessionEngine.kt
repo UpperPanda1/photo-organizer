@@ -1,0 +1,175 @@
+package org.rafee_m.photo.core.session
+
+/** What must be written to storage since the last [SessionEngine.drainChanges]. */
+data class SessionChanges(
+    /** Items whose decision changed, in their latest state. */
+    val items: List<SessionItem>,
+    /** Every item id in its new position, or null when the order did not change. */
+    val order: List<Long>?,
+    val cursor: Int,
+)
+
+/**
+ * The rules of one swipe session, held in memory: which item is current, what was decided, and undo.
+ *
+ * Costs: decide, skip, undo and the counters are O(1) apart from finding the next undecided item, which is
+ * one step on a forward pass and at most one walk over the list per pass afterwards.
+ * Not thread-safe: use from one thread (the UI thread).
+ *
+ * @param cursor index of the current item as last saved; corrected if it no longer points at an undecided item.
+ * @param undoLimit how many actions can be undone; older ones are forgotten. The undo log is never saved.
+ */
+class SessionEngine(items: List<SessionItem>, cursor: Int = 0, private val undoLimit: Int = DEFAULT_UNDO_LIMIT) {
+    private val items = items.toMutableList()
+    private val undoLog = ArrayDeque<UndoEntry>()
+    private val changed = LinkedHashMap<Long, SessionItem>()
+    private var orderChanged = false
+    private var savedCursor: Int
+
+    /** Index of the current item, or [size] when no undecided item is left. */
+    var cursor: Int = 0
+        private set
+
+    /** Item count and total size per decision, kept up to date on every change. */
+    val totals = SessionTotals()
+
+    val size: Int get() = items.size
+    val current: SessionItem? get() = items.getOrNull(cursor)
+    val isFinished: Boolean get() = cursor >= items.size
+    val canUndo: Boolean get() = undoLog.isNotEmpty()
+
+    init {
+        items.forEach { totals.add(it, +1) }
+        val start = cursor.coerceIn(0, items.size)
+        this.cursor = if (items.getOrNull(start).isUndecided()) start else nextUndecided(after = start - 1)
+        savedCursor = cursor
+    }
+
+    fun itemAt(index: Int): SessionItem = items[index]
+
+    /**
+     * Up to [limit] undecided items that will be shown after the current one, in that order (wrapping round
+     * to earlier skips like [decide] and [skip] do). Used to preload the next cards.
+     */
+    fun upcoming(limit: Int): List<SessionItem> {
+        val result = ArrayList<SessionItem>(limit)
+        for (step in 1 until items.size) {
+            if (result.size == limit) break
+            val item = items[(cursor + step).mod(items.size)]
+            if (item.isUndecided()) result += item
+        }
+        return result
+    }
+
+    /** Records [decision] for the current item and moves on. Returns false when there is no current item. */
+    fun decide(decision: Decision, targetFolderId: Long? = null): Boolean {
+        require(decision != Decision.UNDECIDED) { "Use skip() to leave an item undecided" }
+        require((decision == Decision.MOVE) == (targetFolderId != null)) { "A folder is needed exactly for MOVE" }
+        val item = current ?: return false
+        undoLog.addLast(UndoEntry(cursor, item))
+        if (undoLog.size > undoLimit) undoLog.removeFirst()
+        replace(cursor, item.copy(decision = decision, targetFolderId = targetFolderId))
+        cursor = nextUndecided(after = cursor)
+        return true
+    }
+
+    /** Leaves the current item undecided and moves to the next undecided one (wrapping round to earlier skips). */
+    fun skip(): Boolean {
+        val item = current
+        val next = nextUndecided(after = cursor)
+        if (item == null || next == cursor) return false
+        undoLog.addLast(UndoEntry(cursor, item))
+        if (undoLog.size > undoLimit) undoLog.removeFirst()
+        cursor = next
+        return true
+    }
+
+    /** Reverts the latest decide or skip and returns to that item. */
+    fun undo(): Boolean {
+        val entry = undoLog.removeLastOrNull() ?: return false
+        replace(entry.index, entry.before)
+        cursor = entry.index
+        return true
+    }
+
+    /**
+     * Changes the decision of any item (review screen). Forgets the undo log, because its entries describe a
+     * sequence of swipes that this edit is not part of.
+     */
+    fun setDecision(index: Int, decision: Decision, targetFolderId: Long? = null) {
+        require((decision == Decision.MOVE) == (targetFolderId != null)) { "A folder is needed exactly for MOVE" }
+        replace(index, items[index].copy(decision = decision, targetFolderId = targetFolderId))
+        undoLog.clear()
+        if (!current.isUndecided()) cursor = nextUndecided(after = cursor - 1)
+    }
+
+    /**
+     * Re-orders the undecided items only: decided items keep their positions and the undecided ones are
+     * redistributed over the remaining positions in the new [order]. Forgets the undo log.
+     */
+    fun resort(order: SortOrder, seed: Long) {
+        val slots = items.indices.filter { items[it].isUndecided() }
+        val sorted = slots.map { items[it] }.sortedFor(order, seed)
+        slots.forEachIndexed { i, slot -> items[slot] = sorted[i] }
+        orderChanged = true
+        undoLog.clear()
+        cursor = slots.firstOrNull() ?: items.size
+    }
+
+    /** Hands over everything that changed since the last call, for one batched write. */
+    fun drainChanges(): SessionChanges {
+        val result = SessionChanges(
+            items = changed.values.toList(),
+            order = if (orderChanged) items.map { it.id } else null,
+            cursor = cursor,
+        )
+        changed.clear()
+        orderChanged = false
+        savedCursor = cursor
+        return result
+    }
+
+    /** True when [drainChanges] would return something worth writing. */
+    val hasChanges: Boolean get() = changed.isNotEmpty() || orderChanged || cursor != savedCursor
+
+    /** First undecided index after [after], wrapping round; [size] when none is left. */
+    private fun nextUndecided(after: Int): Int {
+        for (step in 1..items.size) {
+            val index = (after + step).mod(items.size)
+            if (items[index].isUndecided()) return index
+        }
+        return items.size
+    }
+
+    private fun replace(index: Int, item: SessionItem) {
+        val old = items[index]
+        if (old == item) return
+        totals.add(old, -1)
+        totals.add(item, +1)
+        items[index] = item
+        changed[item.id] = item
+    }
+
+    private class UndoEntry(val index: Int, val before: SessionItem)
+
+    companion object {
+        const val DEFAULT_UNDO_LIMIT = 50
+    }
+}
+
+/** Running totals per decision. Read-only for callers; only [SessionEngine] updates them. */
+class SessionTotals internal constructor() {
+    private val counts = IntArray(Decision.entries.size)
+    private val bytes = LongArray(Decision.entries.size)
+
+    fun count(decision: Decision): Int = counts[decision.ordinal]
+
+    fun bytes(decision: Decision): Long = bytes[decision.ordinal]
+
+    internal fun add(item: SessionItem, sign: Int) {
+        counts[item.decision.ordinal] += sign
+        bytes[item.decision.ordinal] += sign * item.sizeBytes
+    }
+}
+
+private fun SessionItem?.isUndecided() = this?.decision == Decision.UNDECIDED

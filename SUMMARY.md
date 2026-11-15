@@ -15,6 +15,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [4.1 `:app` — the Android application](#41-app--the-android-application)
   - [4.2 `:core:designsystem` — theme](#42-coredesignsystem--theme)
   - [4.3 `:feature:home` — home screen](#43-featurehome--home-screen)
+  - [4.4 `:core:session` — swipe-session rules](#44-coresession--swipe-session-rules)
 - [5. Tests](#5-tests)
 - [6. Quality tooling and CI](#6-quality-tooling-and-ci)
 - [7. Scripts](#7-scripts)
@@ -43,11 +44,12 @@ Milestone 0 of [`project.md`](project.md): the app shell.
 
 | Works | Not built yet |
 |---|---|
-| App launches to a Material You home screen | Photo swiping, target folders, review |
+| App launches to a Material You home screen | Photo swiping screens, target folders, review |
 | Two tool cards + settings button, each opening its own screen | Deduplicator |
 | Back navigation; screen survives rotation / process death | Settings content |
 | Wallpaper-based colours on Android 12+, fixed green palette on 8–11 | Storage access (no permissions requested yet) |
 | Lint, tests, screenshot tests, release build, CI | Database, dependency injection |
+| Swipe-session rules (decide, skip, undo, sort) as a tested library | |
 
 The three non-home screens are **placeholders** that say "not built yet".
 
@@ -57,7 +59,8 @@ The three non-home screens are **placeholders** that say "not built yet".
 photo-organizer/
 ├── app/                      Android application: activity, navigation, manifest, icon, all tests
 ├── core/
-│   └── designsystem/         Theme (colours) shared by every screen
+│   ├── designsystem/         Theme (colours) shared by every screen
+│   └── session/              Swipe-session rules: decisions, undo, sorting (no UI, no Android)
 ├── feature/
 │   └── home/                 Home screen
 ├── build-logic/              Shared Gradle configuration ("convention plugins")
@@ -164,9 +167,27 @@ Package `org.rafee_m.photo.feature.home`.
 | `src/commonMain/.../HomeTestTags.kt` | Identifiers tests use to find the cards and the settings button. |
 | `src/commonMain/composeResources/values/strings.xml` | All home-screen text. |
 
+### 4.4 `:core:session` — swipe-session rules
+
+Package `org.rafee_m.photo.core.session`. Pure Kotlin (`photo.kmp.library`): no UI, no Android, no storage. Not yet used by `:app`; the organizer screens arrive in later steps.
+
+| File | Role |
+|---|---|
+| `core/session/build.gradle.kts` | Applies `photo.kmp.library`, sets the namespace, enables host tests (`commonTest`). |
+| `src/commonMain/.../SessionItem.kt` | `SessionItem` (one photo/video and its choice), `Decision` (`UNDECIDED`, `KEEP`, `DELETE`, `MOVE`), `MediaType`. |
+| `src/commonMain/.../SortOrder.kt` | `SortField` (name, date taken, date modified, size, random) + `SortOrder` (field, direction); `sortedFor(order, seed)` — stable, ties broken by id, random repeatable per seed. |
+| `src/commonMain/.../SessionEngine.kt` | `SessionEngine`: current item (`cursor`), `decide`, `skip`, `undo`, `setDecision` (review edits), `resort` (re-orders undecided items only), `upcoming` (cards to preload), `totals` (count and bytes per decision), `drainChanges` (what to write since last save). `SessionTotals`, `SessionChanges`. |
+
+Behaviour worth knowing before changing it:
+
+- **Skip** leaves an item undecided; after the last item the deck wraps round to the skipped ones. `upcoming` follows the same wrap order.
+- **Undo** covers decide and skip, up to `DEFAULT_UNDO_LIMIT` (50) actions, in memory only — never saved. `setDecision` and `resort` clear it.
+- **Saving**: the engine never writes. It records which items changed (latest state only, so decide→undo→decide writes once), whether the order changed, and the cursor; the caller saves `drainChanges()` in one batch.
+- Single-threaded: call it from the UI thread.
+
 ## 5. Tests
 
-All tests currently live in `app/src/test` and run on the JVM (no device needed) using Robolectric.
+UI and integration tests live in `app/src/test` and run on the JVM (no device needed) using Robolectric. Pure-logic tests live in their module's `src/commonTest` (run by `check` through the module's `allTests` task).
 
 | File | What it proves |
 |---|---|
@@ -174,6 +195,8 @@ All tests currently live in `app/src/test` and run on the JVM (no device needed)
 | `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; the app does not intercept Back on home (so Back leaves the app). |
 | `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
+| `core/session/src/commonTest/.../SessionEngineTest.kt` | Decide/skip/undo, counters and sizes, undo limit, saved cursor correction, preload order incl. wrap-round, review edits, re-sorting only undecided items, change hand-over for batched saving. |
+| `core/session/src/commonTest/.../SortOrderTest.kt` | Every sort field in both directions, tie-breaking, repeatable random order. |
 | `app/src/test/resources/robolectric.properties` | Which Android version the JVM tests emulate (36). |
 
 ## 6. Quality tooling and CI

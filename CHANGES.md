@@ -31,6 +31,14 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Also fixed**: `scripts/setup-android-sdk.sh` no longer worked on a fresh machine — current Android command-line tools ignore `sdkmanager --licenses`, so Gradle could not download the SDK. The script now installs the platform and build-tools itself.
 - **Not verified**: the back *gesture* animation cannot be driven in JVM tests; needs a look on a device.
 
+### Step 2 — Session rules (`:core:session`)
+
+- **Added** a pure-Kotlin module with the swipe-session rules: items and decisions, five sort fields (ascending/descending, seeded random), and `SessionEngine` (decide, skip, undo, review edits, re-sort, preload list, running totals, change hand-over for batched saving). See `SUMMARY.md` §4.4.
+- **Efficiency**: counters and sizes are kept incrementally (O(1) per action); finding the next undecided item is one step on a forward pass; re-sorting touches only undecided items. Undo is capped at 50 and never saved.
+- **Disk writes**: the engine never writes; it collects the latest state of changed items so a later step can save them in one batch.
+- **Review of my own first version** found and fixed one bug before commit: the preload list stopped at the end of the list, so the first skipped photo shown after wrap-round would not have been preloaded (test `upcomingWrapsRoundToSkippedItemsInTheOrderTheyWillBeShown`).
+- **Tests**: 15 new, in `core/session/src/commonTest`; first use of module-level host tests, confirmed to run under `scripts/verify.sh`.
+
 ---
 
 ## 2026-11-14 — Milestone 0: app shell
