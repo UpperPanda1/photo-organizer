@@ -156,13 +156,13 @@ fun ReviewScreen(
                     screen.state.sections.forEach { section ->
                         val key = section.key()
                         val open = key !in collapsed
-                        item(key = "header_$key", span = { GridItemSpan(maxLineSpan) }) {
+                        item(key = "header_$key", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_HEADER) {
                             SectionHeader(section, open) {
                                 collapsed = if (open) collapsed + key else collapsed - key
                             }
                         }
                         if (open) {
-                            items(section.items, key = { it.item.id }) { entry ->
+                            items(section.items, key = { it.item.id }, contentType = { CONTENT_THUMBNAIL }) { entry ->
                                 Thumbnail(entry) { changing = entry }
                             }
                         }
@@ -195,6 +195,10 @@ fun ReviewScreen(
         )
     }
 }
+
+// Lazy-grid content types: rows of the same type reuse each other's composition while scrolling.
+private const val CONTENT_HEADER = "header"
+private const val CONTENT_THUMBNAIL = "thumbnail"
 
 /** Minimum thumbnail width: four per row on a typical phone. */
 private val ThumbnailSize = 84.dp

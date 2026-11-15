@@ -72,6 +72,10 @@ private const val HOVER_SCALE = 1.1f
 private val EdgeZone = 48.dp
 private val EdgeScrollStep = 14.dp
 
+// Lazy-row content types: tiles of the same type reuse each other's composition.
+private const val CONTENT_FOLDER = "folder"
+private const val CONTENT_ADD = "add"
+
 /**
  * The target-folder tray: a handle (collapse, switch chips/grid) and the folders. Tapping a folder moves the
  * current photo there; a photo can also be dragged onto a tile (see [DropTargets]). Stateless apart from scroll.
@@ -162,10 +166,10 @@ private fun ChipRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        items(folders, key = { it.id }) { folder ->
+        items(folders, key = { it.id }, contentType = { CONTENT_FOLDER }) { folder ->
             FolderTile(folder, targets, onFolder, Modifier.height(40.dp), compact = true)
         }
-        item { AddTile(onAdd, Modifier.height(40.dp)) }
+        item(contentType = CONTENT_ADD) { AddTile(onAdd, Modifier.height(40.dp)) }
     }
 }
 

@@ -219,7 +219,10 @@ private fun FolderList(state: NewSessionState, actions: NewSessionActions) {
                     modifier = Modifier.padding(24.dp),
                 )
                 else -> LazyColumn(Modifier.fillMaxSize().testTag(OrganizerTestTags.PICKER_LIST)) {
-                    items(state.entries, key = { it.path }) { entry -> EntryRow(entry, state, actions) }
+                    // Folder and file rows differ in shape; the content type lets rows of the same kind be reused.
+                    items(state.entries, key = { it.path }, contentType = { it.isFolder }) { entry ->
+                        EntryRow(entry, state, actions)
+                    }
                 }
             }
         }

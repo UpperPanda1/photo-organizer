@@ -34,6 +34,13 @@ Baseline before any change (commit `c2dea71`): `scripts/verify.sh` green, 117 te
 - **Change**: the old rows are dropped as soon as another folder is opened; each folder gets its own list starting at the top; the spinner appears only after 150 ms, so quick folders do not flash it.
 - **Tests**: `NewSessionViewModelTest.whileAFolderLoadsTheFolderLeftIsNoLongerListed`, `OrganizerScreensTest.anotherFolderOpensAtItsTopNotAtTheScrollPositionOfTheLastOne`; both failed before the change.
 
+### Step 4 — Lazy-list content types, reused date formatter
+
+Checked every screen against Google's Compose performance checklist (the official `jetpack-compose-performance` Android skill). Most rules were already met (state read in the graphics layer during drags, keys on every lazy list, lifecycle-aware collection, no work in composition bodies). Two gaps fixed:
+
+- **Content types** on the lazy lists that mix item kinds: the review grid (headers, thumbnails), the folder chip row (folders, "Add"), the picker (folder rows, file rows). Items of one type can then reuse each other's composition while scrolling.
+- **Date formatter**: the card details built a new `DateFormat` on every recomposition; it is now kept and rebuilt only when the locale changes. Test `FormatDateTest` (module host test), checked to fail if the locale is ignored.
+
 ---
 
 ## 2026-11-14 — Organizer: sessions, swiping, folders, review, apply
