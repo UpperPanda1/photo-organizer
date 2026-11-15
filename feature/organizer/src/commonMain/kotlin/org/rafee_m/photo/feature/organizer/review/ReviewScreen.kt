@@ -26,11 +26,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -248,7 +248,7 @@ private fun decisionLook(decision: Decision, folder: TargetFolder?): Pair<ImageV
         Icons.AutoMirrored.Rounded.DriveFileMove to color
     }
     Decision.KEEP -> Icons.Rounded.Favorite to MaterialTheme.colorScheme.primary
-    Decision.UNDECIDED -> Icons.Rounded.HelpOutline to MaterialTheme.colorScheme.outline
+    Decision.UNDECIDED -> Icons.AutoMirrored.Rounded.HelpOutline to MaterialTheme.colorScheme.outline
 }
 
 @Composable
@@ -340,7 +340,7 @@ private fun ChangeDialog(
                     }
                 }
                 val later = stringResource(Res.string.review_undecided)
-                Option(Icons.Rounded.HelpOutline, later, decision == Decision.UNDECIDED) {
+                Option(Icons.AutoMirrored.Rounded.HelpOutline, later, decision == Decision.UNDECIDED) {
                     onPick(Decision.UNDECIDED, null)
                 }
             }

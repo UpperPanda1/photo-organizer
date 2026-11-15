@@ -11,6 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import coil3.request.allowHardware
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,7 @@ class SwipeScreenshotTest {
      * from an earlier frame. Here everything runs on the calling thread (`Dispatchers.Unconfined`), so the image
      * is complete before the capture. No memory cache and no hardware bitmaps keep each test independent.
      */
+    @OptIn(DelicateCoilApi::class) // replacing the process-wide loader is exactly what a test needs here
     @Before
     fun freshImageLoader() {
         SingletonImageLoader.reset()
@@ -150,7 +152,7 @@ class SwipeScreenshotTest {
             val item = current.copy(id = i + 10L, decision = decision, targetFolderId = folder)
             StripItem(i, item, isCurrent = false)
         }.toMutableList().apply { add(2, StripItem(99, current, isCurrent = true)) }
-        val ready = state(current) as SwipeScreenState.Ready
+        val ready = state(current)
         return SwipeScreenState.Ready(ready.state.copy(strip = strip))
     }
 

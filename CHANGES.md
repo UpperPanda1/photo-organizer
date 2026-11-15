@@ -158,6 +158,8 @@ Eleven steps, one commit each, every one through the full gate. Summary, open po
 | Known costs | Review regrouping is O(items) per change on the main thread; picker reads one directory per tap; apply is sequential. | Fine for thousands; measure on a device before optimising |
 | Code style | Exceptions to detekt are annotated with their reason (DAOs, one-function-per-action ViewModels, callback holders). | — |
 
+**CI check**: GitHub Actions failures on steps 7–9 were all the `trayGridDark` screenshot, i.e. the image-loading race fixed at the root in step 10. Three compiler warnings found in the CI log fixed (deprecated help icon → auto-mirrored, Coil reset opt-in, redundant cast); remaining: `BackHandler` (recorded follow-up) and the test-rule API every test uses.
+
 **Docs**: `SUMMARY.md` §1 rewritten (what works / what does not), §9.17 "where to change what" for the organizer; `project.md` decisions (storage, permanent deletes, tray order, DI/images) and milestones 1–4 marked done; `CLAUDE.md` state, architecture and a screenshot pitfall; F-Droid description.
 
 ### Session summary
