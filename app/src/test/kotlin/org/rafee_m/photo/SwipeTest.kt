@@ -1,0 +1,135 @@
+package org.rafee_m.photo
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
+import org.rafee_m.photo.feature.organizer.swipe.SwipeState
+import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+
+/** The swipe screen with real gestures: which decision each swipe and button produces. */
+@RunWith(AndroidJUnit4::class)
+class SwipeTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val outcomes = mutableListOf<SwipeOutcome>()
+
+    private fun item(id: Long) = SessionItem(id, "/sd/$id.jpg", "$id.jpg", 2_030_000, 0, 0, MediaType.PHOTO)
+
+    private fun state(current: SessionItem? = item(1), canUndo: Boolean = true) = SwipeState(
+        name = "Camera",
+        current = current,
+        upcoming = listOf(item(2)),
+        total = 10,
+        undecided = 8,
+        kept = 1,
+        deleted = 1,
+        moved = 0,
+        canUndo = canUndo,
+    )
+
+    private fun show(state: SwipeState, config: SwiperConfig = SwiperConfig()) = composeRule.setContent {
+        PhotoTheme(dynamicColor = false) {
+            SwipeScreen(
+                screen = SwipeScreenState.Ready(state),
+                config = config,
+                deck = rememberDeckState(),
+                onOutcome = { outcomes += it },
+                onClose = {},
+                onOpenReview = {},
+            )
+        }
+    }
+
+    private fun swipe(gesture: androidx.compose.ui.test.TouchInjectionScope.() -> Unit) {
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).performTouchInput(gesture)
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun eachSwipeDirectionMakesItsDecision() {
+        show(state())
+        swipe { swipeRight() }
+        assertEquals(listOf(SwipeOutcome.KEEP), outcomes)
+    }
+
+    @Test
+    fun swipeLeftDeletes() {
+        show(state())
+        swipe { swipeLeft() }
+        assertEquals(listOf(SwipeOutcome.DELETE), outcomes)
+    }
+
+    @Test
+    fun swipeUpSkipsAndDownUndoes() {
+        show(state())
+        swipe { swipeUp() }
+        assertEquals(listOf(SwipeOutcome.SKIP), outcomes)
+    }
+
+    @Test
+    fun swipeDownUndoes() {
+        show(state())
+        swipe { swipeDown() }
+        assertEquals(listOf(SwipeOutcome.UNDO), outcomes)
+    }
+
+    @Test
+    fun swappedDirectionsMakeRightDelete() {
+        show(state(), SwiperConfig(swapDirections = true))
+        swipe { swipeRight() }
+        assertEquals(listOf(SwipeOutcome.DELETE), outcomes)
+    }
+
+    @Test
+    fun buttonsMakeTheSameDecisions() {
+        show(state())
+        composeRule.onNodeWithTag(OrganizerTestTags.UNDO_BUTTON).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(SwipeOutcome.UNDO, SwipeOutcome.KEEP), outcomes)
+    }
+
+    @Test
+    fun undoIsOffWhenThereIsNothingToUndo() {
+        show(state(canUndo = false))
+        composeRule.onNodeWithTag(OrganizerTestTags.UNDO_BUTTON).assertIsNotEnabled()
+    }
+
+    @Test
+    fun topBarShowsTheCountsAndTheCardItsDetails() {
+        show(state())
+        composeRule.onNodeWithText("8 left").assertIsDisplayed()
+        composeRule.onNodeWithText("1.jpg").assertIsDisplayed()
+        composeRule.onNodeWithText("2.0 MB", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun finishedSessionOffersReview() {
+        show(state(current = null))
+        composeRule.onNodeWithText("All sorted").assertIsDisplayed()
+        composeRule.onNodeWithText("Review and apply").assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).assertDoesNotExist()
+    }
+}

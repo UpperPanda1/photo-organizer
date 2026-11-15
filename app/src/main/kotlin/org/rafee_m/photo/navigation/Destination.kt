@@ -24,6 +24,10 @@ sealed interface Destination : NavKey {
     @Serializable
     data class Swipe(val sessionId: Long) : Destination
 
+    /** Every decision of one session, and applying them. */
+    @Serializable
+    data class Review(val sessionId: Long) : Destination
+
     @Serializable
     data object Deduplicator : Destination
 

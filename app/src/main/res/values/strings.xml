@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Photo Organizer</string>
     <string name="nav_back">Back</string>
-    <string name="placeholder_organizer_title">Swipe &amp; Organize</string>
+    <string name="placeholder_review_title">Review</string>
     <string name="placeholder_deduplicator_title">Find Duplicates</string>
     <string name="placeholder_settings_title">Settings</string>
     <string name="placeholder_message">This part of the app is not built yet.</string>

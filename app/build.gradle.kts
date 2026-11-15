@@ -90,6 +90,8 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.video)
     implementation(libs.kotlinx.serialization.core)
 
     testImplementation(libs.kotlinx.coroutines.test)

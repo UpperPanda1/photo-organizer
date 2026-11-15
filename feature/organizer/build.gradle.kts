@@ -5,6 +5,7 @@ plugins {
 kotlin {
     android {
         namespace = "org.rafee_m.photo.feature.organizer"
+        withHostTest {}
     }
     sourceSets {
         commonMain.dependencies {
@@ -13,6 +14,10 @@ kotlin {
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.compose.ui.backhandler)
+            implementation(libs.coil.compose)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }

@@ -1,0 +1,92 @@
+package org.rafee_m.photo
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
+import org.rafee_m.photo.feature.organizer.swipe.SwipeState
+import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Golden images of the swipe screen, with a real image file decoded by the app's image loader. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class SwipeScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    /** A landscape test picture: a diagonal two-colour gradient. */
+    private fun picture(): File {
+        val bitmap = Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888)
+        val paint = Paint().apply {
+            shader = LinearGradient(0f, 0f, 1200f, 800f, 0xFF2E7D6B.toInt(), 0xFFF2C14E.toInt(), Shader.TileMode.CLAMP)
+        }
+        Canvas(bitmap).drawRect(0f, 0f, 1200f, 800f, paint)
+        return temp.newFile("IMG_20250220_101500.jpg").apply {
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        }
+    }
+
+    private fun capture(name: String, darkTheme: Boolean, screen: SwipeScreenState) {
+        composeRule.setContent {
+            PhotoTheme(darkTheme = darkTheme, dynamicColor = false) {
+                SwipeScreen(
+                    screen = screen,
+                    config = SwiperConfig(),
+                    deck = rememberDeckState(),
+                    onOutcome = {},
+                    onClose = {},
+                    onOpenReview = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    private fun state(current: SessionItem?, undecided: Int = 1568) = SwipeScreenState.Ready(
+        SwipeState(
+            name = "Camera",
+            current = current,
+            upcoming = emptyList(),
+            total = 1596,
+            undecided = undecided,
+            kept = 25,
+            deleted = 3,
+            moved = 0,
+            canUndo = true,
+        ),
+    )
+
+    @Test
+    fun swipeLight() {
+        val file = picture()
+        val item = SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.PHOTO)
+        capture("organizer_swipe_light", darkTheme = false, state(item))
+    }
+
+    @Test
+    fun finishedDark() =
+        capture("organizer_swipe_finished_dark", darkTheme = true, state(current = null, undecided = 0))
+}

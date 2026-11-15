@@ -10,4 +10,10 @@ object OrganizerTestTags {
     const val PICKER_CHECKBOX = "organizer_picker_checkbox"
     const val SORT_BUTTON = "organizer_sort_button"
     const val START_BUTTON = "organizer_start"
+    const val SWIPE_CARD = "organizer_swipe_card"
+    const val KEEP_BUTTON = "organizer_keep"
+    const val DELETE_BUTTON = "organizer_delete"
+    const val SKIP_BUTTON = "organizer_skip"
+    const val UNDO_BUTTON = "organizer_undo"
+    const val REVIEW_BUTTON = "organizer_review"
 }

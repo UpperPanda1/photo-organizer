@@ -20,6 +20,7 @@ import org.rafee_m.photo.R
 import org.rafee_m.photo.feature.home.HomeScreen
 import org.rafee_m.photo.feature.organizer.NewSessionRoute
 import org.rafee_m.photo.feature.organizer.SessionsRoute
+import org.rafee_m.photo.feature.organizer.SwipeRoute
 import org.rafee_m.photo.rememberStorageAccess
 
 /** Maps each [Destination] to its screen and owns the back stack. */
@@ -70,9 +71,17 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     onCreated = { id -> backStack.replaceTop(Destination.Swipe(id)) },
                 )
             }
+            entry<Destination.Swipe> { swipe ->
+                SwipeRoute(
+                    deps = organizer,
+                    sessionId = swipe.sessionId,
+                    onClose = goBack,
+                    onOpenReview = { backStack.open(Destination.Review(swipe.sessionId)) },
+                )
+            }
             // Placeholders: replace each with the real screen as its milestone lands.
-            entry<Destination.Swipe> {
-                PlaceholderScreen(stringResource(R.string.placeholder_organizer_title), onBack = goBack)
+            entry<Destination.Review> {
+                PlaceholderScreen(stringResource(R.string.placeholder_review_title), onBack = goBack)
             }
             entry<Destination.Deduplicator> {
                 PlaceholderScreen(stringResource(R.string.placeholder_deduplicator_title), onBack = goBack)

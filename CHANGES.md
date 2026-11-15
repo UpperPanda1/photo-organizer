@@ -94,6 +94,16 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Follow-up**: `BackHandler` (picker) is deprecated in favour of `NavigationEventHandler`; it works, switch when touching the picker next.
 - **Not verified**: the system "All files access" page and the Android 8–10 permission dialog on a device; picker performance on folders with thousands of entries (one directory is read per tap; no recursive walk).
 
+### Step 6 — Swipe screen
+
+- **Added** the swipe screen: compact top bar with counts, one-line progress, card deck filling the rest, icon-only row (delete, undo, skip, keep). Swipe right/left/up/down = keep/delete/skip/undo; buttons play the same animation. Finished state leads to review (review itself is the next steps; its destination is a placeholder).
+- **Reused from SD Maid (idea, not code)**: next card rendered under a stable key so its image is loaded before it becomes the top card; a gesture-local drag position (reading the animated value back lags behind the finger).
+- **Performance / memory**: drag, rotation, the card underneath growing and the hint icons all change only the graphics layer (no recomposition per frame); images are decoded at card size; 3 cards preloaded into a memory cache capped at 20 % of app memory; **no image disk cache** (local files would only be duplicated); one haptic tick per decision.
+- **Swiper settings**: every option is in `SwiperConfig` with its default and listed in `SUMMARY.md` §9.16, so the settings screen only stores and passes it.
+- **Tests**: 4 pure (swipe rule) + 9 UI with real touch gestures + 1 end-to-end (keep a photo, leave, the list shows the saved count) + 2 screenshots, one with a real JPEG decoded through the app's image loader.
+- **Release APK**: 1,531,237 → 1,647,694 bytes (+116 KB: Coil and its video decoder, the swipe screen). Lint: no issues.
+- **Not verified**: gesture feel, fly-off smoothness and haptics on a device; memory use with large photos; video first frames (the decoder is configured, no video was decoded in tests).
+
 ---
 
 ## 2026-11-14 — Milestone 0: app shell

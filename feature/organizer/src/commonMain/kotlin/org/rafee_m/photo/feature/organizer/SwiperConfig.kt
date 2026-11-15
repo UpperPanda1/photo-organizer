@@ -1,0 +1,21 @@
+package org.rafee_m.photo.feature.organizer
+
+/**
+ * Every option of the swipe screen that the (not yet built) settings screen will offer. Screens read it; nothing
+ * else hard-codes these values. Until settings exist, `SwiperConfig()` (the defaults) is used everywhere.
+ * See SUMMARY.md "Swiper settings" for the list and where each one applies.
+ */
+data class SwiperConfig(
+    /** Left = keep, right = delete instead of the reverse (left-handed use). */
+    val swapDirections: Boolean = false,
+    /** Name, size and date at the bottom of the card. */
+    val showDetails: Boolean = true,
+    /** One short vibration when a swipe or a folder drop is accepted. */
+    val haptics: Boolean = true,
+    /** How far (fraction of the card's width or height) a card must be dragged to count as a swipe. */
+    val swipeThreshold: Float = 0.3f,
+    /** A quicker flick than this (dp per second) counts as a swipe even when short. */
+    val flingVelocityDp: Float = 1200f,
+    /** Cards decoded ahead of time beyond the one under the top card. More = smoother, more memory. */
+    val preloadCount: Int = 3,
+)

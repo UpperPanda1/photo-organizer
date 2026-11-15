@@ -38,6 +38,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [9.13 Permissions](#913-permissions)
   - [9.14 Screen transition](#914-screen-transition)
   - [9.15 Database schema](#915-database-schema)
+  - [9.16 Swiper settings](#916-swiper-settings)
 
 ---
 
@@ -47,7 +48,8 @@ Milestone 0 of [`project.md`](project.md): the app shell.
 
 | Works | Not built yet |
 |---|---|
-| App launches to a Material You home screen | Swipe screen, target folders, review, apply |
+| App launches to a Material You home screen | Target folders, preview strip, review, apply |
+| Swipe screen: card deck, four gestures + buttons, undo, batched saving | |
 | Organizer: session list (several sessions), custom folder/photo picker with filter and order, storage permission flow | |
 | Two tool cards + settings button, each opening its own screen | Deduplicator |
 | Back navigation; screen survives rotation / process death | Settings content |
@@ -139,10 +141,10 @@ Package `org.rafee_m.photo`. Owns everything Android-specific and wires the feat
 | `app/build.gradle.kts` | App id, version, SDK levels (all read from the catalog), release shrinking (R8), lint settings, dependencies. |
 | `app/proguard-rules.pro` | Extra R8 keep rules. Empty: libraries supply their own. |
 | `app/src/main/AndroidManifest.xml` | Declares `PhotoApp`, the activity, app name, icon, theme, and the storage permissions (all-files access on 11+, read/write storage up to Android 10, legacy storage on 10). Backup disabled. Predictive back enabled. |
-| `app/src/main/kotlin/.../PhotoApp.kt` | The `Application`: creates the organizer's store, media library and `LiveSessions` on first use (not at start-up); `saveOpenSessions()`. |
+| `app/src/main/kotlin/.../PhotoApp.kt` | The `Application`: creates the organizer's store, media library and `LiveSessions` on first use (not at start-up); `saveOpenSessions()`; the one Coil image loader (memory cache ≤ 20 % of app memory, **no disk cache**, video first frames). |
 | `app/src/main/kotlin/.../StorageAccess.kt` | `hasStorageAccess` and `rememberStorageAccess()`: opens the system "All files access" page (11+) or asks for the storage permission (8–10); re-checks on resume. |
 | `app/src/main/kotlin/.../MainActivity.kt` | The only activity. Draws edge-to-edge, applies `PhotoTheme`, shows `AppNavigation`; saves open sessions in `onStop`. |
-| `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer` = session list, `NewSession`, `Swipe(sessionId)`, `Deduplicator`, `Settings`). |
+| `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer` = session list, `NewSession`, `Swipe(sessionId)`, `Review(sessionId)` (placeholder), `Deduplicator`, `Settings`). |
 | `app/src/main/kotlin/.../navigation/AppNavigation.kt` | Maps each destination to its screen; owns the back stack; `open` ignores double taps, `pop` never removes the root. Defines `ScreenTransition`, the one animation used for forward, back and the back gesture. Gives each screen its own saved state and ViewModel store (cleared when the screen leaves the stack). `replaceTop` swaps the picker for the new session. |
 | `app/src/main/kotlin/.../navigation/PlaceholderScreen.kt` | Temporary "not built yet" screen with a back arrow. Delete when unused. |
 | `app/src/main/res/values/strings.xml` | App name, back label, placeholder titles and message. |
@@ -225,7 +227,13 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | File | Role |
 |---|---|
 | `OrganizerDependencies.kt` | The store, media library and `LiveSessions` the screens need; created once by `PhotoApp`. |
-| `OrganizerRoutes.kt` | Entry points used by `:app`'s navigation: create the screen's ViewModel, collect its state, connect the stateless screen. `NewSessionRoute` also makes Back go up a folder. |
+| `OrganizerRoutes.kt` | Entry points used by `:app`'s navigation: create the screen's ViewModel, collect its state, connect the stateless screen. `NewSessionRoute` also makes Back go up a folder. `SwipeRoute` adds haptics and preloads the next `preloadCount` cards into the memory cache at card size. |
+| `SwiperConfig.kt` | **Every swipe-screen option the future settings screen will offer**, with defaults (see [9.16](#916-swiper-settings)). |
+| `Platform.kt` (+ `src/androidMain/.../Platform.android.kt`) | `imageModel(path)` (a `File` on Android, so paths are never URI-parsed) and `formatDate`. |
+| `swipe/SwipeOutcome.kt` | `swipeOutcome(...)`: the pure rule turning a finished drag (distance, speed, card size) into keep / delete / skip / undo / nothing. Change gesture feel here or via `SwiperConfig`. |
+| `swipe/SwipeDeck.kt` | The card stack: top card follows the finger (graphics layer only, no recomposition per frame), next card waits underneath under a stable key so its image is already loaded; fly-off animation; drag hint icons; `MediaCard` (image fitted at card size, video badge, name · size · date). `DeckState` lets buttons play the same motion. |
+| `swipe/SwipeScreen.kt` | Top bar (close, name, "N left", kept/delete/move counts, review), one-line progress, deck, icon-only action row (delete, undo, skip, keep; 56 dp), finished / loading / missing states. |
+| `swipe/SwipeViewModel.kt` | Opens the session through `LiveSessions`, turns each change into a `SwipeState`, releases it (→ save) when the screen goes. |
 | `SortChoice.kt` | The nine sort options shown to the user (label + `SortOrder`). To add or reorder options, edit this enum and `strings.xml`. |
 | `Formatting.kt` | `formatSize` ("2.0 MB", decimal units). |
 | `OrganizerTestTags.kt` | Test tags. |
@@ -242,7 +250,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | File | What it proves |
 |---|---|
 | `HomeScreenTest.kt` | Both cards and the settings button are shown and clickable; each reports exactly its own tap. |
-| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; organizer → session list → new session asks for storage access → back; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; the app does not intercept Back on home (so Back leaves the app). |
+| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; the app does not intercept Back on home (so Back leaves the app). |
 | `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
 | `core/session/src/commonTest/.../SessionEngineTest.kt` | Decide/skip/undo, counters and sizes, undo limit, saved cursor correction, preload order incl. wrap-round, review edits, re-sorting only undecided items, change hand-over for batched saving. |
@@ -253,6 +261,9 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `core/data/src/commonTest/.../LiveSessionTest.kt` | Saves are batched after a pause; decide→undo saves the latest state once; a failed save is retried; screens share one session and the last to leave saves it; reopening waits for the closing save; sort change stored. |
 | `NewSessionViewModelTest.kt` | Browsing and up/back, folder ticking rules, start with chosen options creates the session, empty result creates nothing, start disabled without selection or media type. |
 | `OrganizerScreensTest.kt` | Session list: empty state, card text, open, delete only after confirming, finished state. Picker: access request, open vs tick, start enabled only with a selection. |
+| `feature/organizer/src/commonTest/.../SwipeOutcomeTest.kt` | Swipe rule: long drags, short drags snap back, flicks only in the direction moved, swapped directions. |
+| `SwipeTest.kt` | Real touch gestures on the card (right/left/up/down, swapped), buttons, undo disabled, top-bar counts and card details, finished state. |
+| `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light) and the finished state (dark). |
 | `OrganizerScreenshotTest.kt` | Golden images: session list (light), empty list (dark), picker (light), access request (dark). |
 | `app/src/test/resources/robolectric.properties` | Which Android version the JVM tests emulate (36). |
 
@@ -398,3 +409,20 @@ Declared: all-files access and (Android ≤ 10) storage read/write, for the orga
 4. Add a test that opens a version-N database and checks the data after migrating.
 
 Until the first public release a version-1 schema change could also just edit version 1, but anyone with a debug build installed must then clear the app's data.
+
+### 9.16 Swiper settings
+
+All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults; screens read them from there, so the settings screen only has to store a `SwiperConfig` and pass it to `SwipeRoute`. Two values belong to the session layer instead and are passed where it is created (`PhotoApp`):
+
+| Setting | Default | Where it applies |
+|---|---|---|
+| `swapDirections` | off | Right = keep, left = delete; swapped for left-handed use (`swipeOutcome`, hint icons) |
+| `showDetails` | on | Name · size · date strip on the card |
+| `haptics` | on | One tick per accepted swipe (later also folder drops) |
+| `swipeThreshold` | 0.3 | Fraction of the card's width/height a drag must pass |
+| `flingVelocityDp` | 1200 dp/s | A quicker flick counts even when short |
+| `preloadCount` | 3 | Cards decoded ahead beyond the one underneath (memory vs smoothness) |
+| Folder tray / grid rows / preview strip | (next steps) | Added to `SwiperConfig` with their features |
+| Undo depth | 50 | `SessionEngine.DEFAULT_UNDO_LIMIT` (pass `undoLimit`) |
+| Save delay | 1.5 s | `LiveSessions(saveDelayMillis = …)` in `PhotoApp` |
+| Default sort for new sessions | Newest first | `NewSessionState.sort` |
