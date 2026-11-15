@@ -39,6 +39,39 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Review of my own first version** found and fixed one bug before commit: the preload list stopped at the end of the list, so the first skipped photo shown after wrap-round would not have been preloaded (test `upcomingWrapsRoundToSkippedItemsInTheOrderTheyWillBeShown`).
 - **Tests**: 15 new, in `core/session/src/commonTest`; first use of module-level host tests, confirmed to run under `scripts/verify.sh`.
 
+### Step 3 — Saved sessions (`:core:data`, Room)
+
+**Room decision — what was checked (2026-11-15):**
+
+| Question | Finding | Consequence |
+|---|---|---|
+| Which Room? | Room 3.0.3 (`androidx.room3`) is stable (3.0.0 on 2026-07-01, 3.0.3 on 2026-09-09); it is the KMP-first line. Room 2.8.5 also exists. | Room 3: new code, no reason to start on the older API. |
+| Kotlin 2.4.21 / AGP 9.3.3 / Gradle 9.7.0 | Room 3.0.x compiler is built against Kotlin 2.3.20 and needs KSP. KSP 2.3.14 (KSP2, not tied to one Kotlin version; 2.3.10 fixed Kotlin 2.4 module names and AGP 9 built-in Kotlin). | Proven by building: code generation, compile, tests and R8 release build all pass with these versions. |
+| KMP Android library plugin (`com.android.kotlin.multiplatform.library`) | Works; the KSP configuration is `kspAndroid`. KSP and Room plugins cannot be applied by id from a module because `build-logic` is an included build. | New convention plugin `photo.room` applies both; versions in the catalog. |
+| SQLite driver | Room 3 requires a driver. `BundledSQLiteDriver` ships native SQLite (≈1 MB per CPU architecture). `AndroidSQLiteDriver` uses the system SQLite and is already a dependency of `room3-runtime-android`. 3.0.2 fixed a deadlock specific to this driver. | `AndroidSQLiteDriver`: no APK growth, no native binaries (F-Droid). |
+| R8 | `room3-runtime-android` ships the keep rule for the generated database. | No rule in `app/proguard-rules.pro`. |
+| F-Droid | Apache-2.0 AndroidX libraries from Google's Maven, no native code with this driver. | OK. |
+| Threading | All DAO calls are `suspend`; Room runs them on its own dispatcher (IO by default). | Nothing blocks the UI thread. |
+
+**Added:**
+- `:core:data` with `SessionStore` (create, load, save a batch of changes, sort, rename, delete, observe the list with counts), tables `session` and `item`, exported schema v1.
+- `SessionSetup` / `SessionInfo` in `:core:session`.
+- `photo.room` convention plugin; KSP and Room Gradle plugins on `build-logic`'s classpath.
+
+**Technical choices:**
+
+| Choice | Reason |
+|---|---|
+| Separate `:core:data` instead of putting Room into `:core:session` (plan said two new modules; this is a third) | Keeps code generation and the Android dependency out of the rules module, whose tests run as plain JVM tests in seconds. Room's docs recommend concentrating Room in one module. |
+| Partial updates (`@Update(entity = …)` with id + decision + folder) | Saving a decision writes three columns, not the whole row. |
+| Positions rewritten only when the order changes | A normal save is a handful of small updates. |
+| Store tests in `app/src/test` (Robolectric) | Android's SQLite driver needs an Android runtime; Robolectric is already set up there. Module-level host tests have none. |
+| Target folders table not added yet | Arrives with the folder step as schema version 2, which also proves migrations work before release. |
+
+**Tests:** 6 new (`SessionStoreTest`). Checked they catch real defects: skipping the position update and corrupting the media-type filter each made a test fail.
+
+**Not verified:** a database on a real device or after an app upgrade (no migrations exist yet). Lint does not analyse `:core:data` until `:app` depends on it for real (it is only a test dependency now).
+
 ---
 
 ## 2026-11-14 — Milestone 0: app shell

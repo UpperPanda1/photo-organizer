@@ -18,6 +18,7 @@ dependencyResolutionManagement {
 rootProject.name = "photo-organizer"
 
 include(":app")
+include(":core:data")
 include(":core:designsystem")
 include(":core:session")
 include(":feature:home")

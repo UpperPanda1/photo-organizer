@@ -12,6 +12,9 @@ naming:
     constantPattern: '[A-Z][A-Za-z0-9_]*'
 
 complexity:
+  TooManyFunctions:
+    # A Room DAO is a list of queries; splitting it only to satisfy a count adds nothing.
+    ignoreAnnotated: ['Dao']
   LongParameterList:
     ignoreAnnotated: ['Composable']
     ignoreDefaultParameters: true

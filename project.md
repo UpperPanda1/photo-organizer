@@ -221,7 +221,7 @@ Settings
 | Dynamic colour | Android `dynamicColorScheme` (12+), generated scheme elsewhere | platform-specific |
 | Navigation | Navigation 3 | In use (Android artifact 1.2.1, hosted in `:app`). Multiplatform variant only needed if another platform is added. |
 | State | `ViewModel` + `StateFlow`, one immutable UI-state per screen, events as functions | |
-| Database | Room (KMP) | sessions, decisions, folders, hash cache **[Verify KMP status]** |
+| Database | **[Decided]** Room 3 (`androidx.room3`, KMP) with Android's built-in SQLite | sessions and decisions now; folders, hash cache later. In `:core:data`. Compatibility checked 2026-11-15, see `CHANGES.md` |
 | Preferences | DataStore | global settings |
 | DI | Koin | alternative: compile-time DI (Metro / kotlin-inject) |
 | Images | Coil 3 | thumbnails, video frames |
@@ -230,7 +230,7 @@ Settings
 | Logging | Kermit | |
 
 ### 5.3 Module layout
-Modules are created when their first real content exists. Built so far: `:app`, `:core:designsystem`, `:feature:home`. Target layout:
+Modules are created when their first real content exists. Built so far: `:app`, `:core:designsystem`, `:core:session`, `:core:data`, `:feature:home`. `:core:session` holds the organizer's model and rules (the session part of `:core:model` + `:core:domain` below). Target layout:
 ```
 :app                 Android entry point, manifest, permissions
 :core:model          plain data types

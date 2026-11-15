@@ -41,7 +41,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 
 ## Architecture in one paragraph
 
-`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI). Screens are stateless composables that take data and callbacks; state holders arrive with the first stateful feature. `:app` depends on features; features never depend on each other.
+`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI, `photo.room` for a module with a Room database). `:core:session` holds the organizer's rules (pure Kotlin); `:core:data` stores them with Room. Screens are stateless composables that take data and callbacks; state holders arrive with the first stateful feature. `:app` depends on features; features never depend on each other.
 
 ## Conventions
 
@@ -59,6 +59,8 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **Upgrading versions**: Kotlin, AGP and Gradle must be mutually compatible — check https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html before raising any of them. Compose may then require a higher `compileSdk`; the build error names it.
 - **Back on the root screen**: do not assert that the activity finishes; Android 12+ moves the task to the background instead. Assert on `onBackPressedDispatcher.hasEnabledCallbacks()`.
 - **Font scale in Robolectric**: device qualifiers have no font-scale field; provide a `Density` with `fontScale` via `LocalDensity`.
+- **Third-party Gradle plugins** (KSP, Room) cannot be applied by id from a module: put them on `build-logic`'s classpath and apply them from a convention plugin (see `photo.room`).
+- **Room 3** is `androidx.room3` (not `androidx.room`): KSP only, all DAO functions `suspend` or `Flow`. A schema change needs a version bump, a migration and the new exported schema committed.
 - **detekt** treats a file with a single top-level declaration as needing a matching file name.
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 

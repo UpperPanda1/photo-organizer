@@ -16,6 +16,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [4.2 `:core:designsystem` — theme](#42-coredesignsystem--theme)
   - [4.3 `:feature:home` — home screen](#43-featurehome--home-screen)
   - [4.4 `:core:session` — swipe-session rules](#44-coresession--swipe-session-rules)
+  - [4.5 `:core:data` — saved sessions (Room)](#45-coredata--saved-sessions-room)
 - [5. Tests](#5-tests)
 - [6. Quality tooling and CI](#6-quality-tooling-and-ci)
 - [7. Scripts](#7-scripts)
@@ -35,6 +36,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [9.12 App icon](#912-app-icon)
   - [9.13 Permissions](#913-permissions)
   - [9.14 Screen transition](#914-screen-transition)
+  - [9.15 Database schema](#915-database-schema)
 
 ---
 
@@ -48,7 +50,8 @@ Milestone 0 of [`project.md`](project.md): the app shell.
 | Two tool cards + settings button, each opening its own screen | Deduplicator |
 | Back navigation; screen survives rotation / process death | Settings content |
 | Wallpaper-based colours on Android 12+, fixed green palette on 8–11 | Storage access (no permissions requested yet) |
-| Lint, tests, screenshot tests, release build, CI | Database, dependency injection |
+| Lint, tests, screenshot tests, release build, CI | Dependency injection |
+| Saved sessions in a Room database (not yet used by a screen) | |
 | Swipe-session rules (decide, skip, undo, sort) as a tested library | |
 
 The three non-home screens are **placeholders** that say "not built yet".
@@ -59,6 +62,7 @@ The three non-home screens are **placeholders** that say "not built yet".
 photo-organizer/
 ├── app/                      Android application: activity, navigation, manifest, icon, all tests
 ├── core/
+│   ├── data/                 Saved sessions: Room database (schemas/ = exported schema per version)
 │   ├── designsystem/         Theme (colours) shared by every screen
 │   └── session/              Swipe-session rules: decisions, undo, sorting (no UI, no Android)
 ├── feature/
@@ -74,7 +78,7 @@ photo-organizer/
 └── *.md                      project.md, SUMMARY.md, CHANGES.md, CLAUDE.md
 ```
 
-Dependency direction: `:app` → `:feature:*` and `:core:*`. Feature modules never depend on each other or on `:app`.
+Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`. Feature modules never depend on each other or on `:app`.
 
 `core/` and `feature/` modules are **Kotlin Multiplatform** modules with Android as their only target for now. Their code lives in `src/commonMain` (platform-neutral) and `src/androidMain` (Android-only). `:app` is a plain Android module.
 
@@ -114,9 +118,10 @@ Shared build configuration, so a module's own `build.gradle.kts` stays a few lin
 |---|---|---|
 | `build-logic/src/main/kotlin/photo.kmp.library.gradle.kts` | `photo.kmp.library` | Kotlin Multiplatform with the Android target, compile/min SDK and JVM target from the catalog, detekt. Use for modules **without** UI. |
 | `build-logic/src/main/kotlin/photo.kmp.compose.gradle.kts` | `photo.kmp.compose` | Everything above **plus** Compose, Material 3, icons and Compose resources (strings/images). Use for modules **with** UI. |
+| `build-logic/src/main/kotlin/photo.room.gradle.kts` | `photo.room` | Everything `photo.kmp.library` gives **plus** KSP, the Room compiler (Android target), the Room runtime and the schema export folder `schemas/`. Use for a module that holds a Room database. |
 | `build-logic/src/main/kotlin/photo.detekt.gradle.kts` | `photo.detekt` | detekt + formatting rules, wired into `check`. |
 | `build-logic/src/main/kotlin/Catalog.kt` | — | Helpers that let the plugins above read `libs.versions.toml`. |
-| `build-logic/build.gradle.kts`, `build-logic/settings.gradle.kts` | — | Build of the plugins themselves. |
+| `build-logic/build.gradle.kts`, `build-logic/settings.gradle.kts` | — | Build of the plugins themselves; also puts the Android, Kotlin, Compose, detekt, KSP and Room Gradle plugins on the classpath. |
 
 To add another platform later (desktop, iOS), add its target in `photo.kmp.library.gradle.kts`; every shared module picks it up.
 
@@ -169,12 +174,13 @@ Package `org.rafee_m.photo.feature.home`.
 
 ### 4.4 `:core:session` — swipe-session rules
 
-Package `org.rafee_m.photo.core.session`. Pure Kotlin (`photo.kmp.library`): no UI, no Android, no storage. Not yet used by `:app`; the organizer screens arrive in later steps.
+Package `org.rafee_m.photo.core.session`. Pure Kotlin (`photo.kmp.library`): no UI, no Android, no storage. Used by `:core:data`; the organizer screens arrive in later steps.
 
 | File | Role |
 |---|---|
 | `core/session/build.gradle.kts` | Applies `photo.kmp.library`, sets the namespace, enables host tests (`commonTest`). |
 | `src/commonMain/.../SessionItem.kt` | `SessionItem` (one photo/video and its choice), `Decision` (`UNDECIDED`, `KEEP`, `DELETE`, `MOVE`), `MediaType`. |
+| `src/commonMain/.../SessionInfo.kt` | `SessionSetup` (name, sources, media types, sort, random seed — what is chosen when starting) and `SessionInfo` (a saved session as listed: setup, cursor, timestamps, total and undecided counts). |
 | `src/commonMain/.../SortOrder.kt` | `SortField` (name, date taken, date modified, size, random) + `SortOrder` (field, direction); `sortedFor(order, seed)` — stable, ties broken by id, random repeatable per seed. |
 | `src/commonMain/.../SessionEngine.kt` | `SessionEngine`: current item (`cursor`), `decide`, `skip`, `undo`, `setDecision` (review edits), `resort` (re-orders undecided items only), `upcoming` (cards to preload), `totals` (count and bytes per decision), `drainChanges` (what to write since last save). `SessionTotals`, `SessionChanges`. |
 
@@ -184,6 +190,22 @@ Behaviour worth knowing before changing it:
 - **Undo** covers decide and skip, up to `DEFAULT_UNDO_LIMIT` (50) actions, in memory only — never saved. `setDecision` and `resort` clear it.
 - **Saving**: the engine never writes. It records which items changed (latest state only, so decide→undo→decide writes once), whether the order changed, and the cursor; the caller saves `drainChanges()` in one batch.
 - Single-threaded: call it from the UI thread.
+
+### 4.5 `:core:data` — saved sessions (Room)
+
+Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:session` to its users (`api`). Not yet used by `:app` except in tests.
+
+| File | Role |
+|---|---|
+| `core/data/build.gradle.kts` | Applies `photo.room`, sets the namespace, depends on `:core:session`. |
+| `src/commonMain/.../SessionStore.kt` | **The public API.** `sessions` (Flow of all sessions with counts, latest used first), `create`, `load` (→ `StoredSession`: info + items in order), `save` (writes a `SessionChanges` batch), `updateSort`, `rename`, `delete`. Every write is one transaction. |
+| `src/androidMain/.../SessionStore.android.kt` | `SessionStore(context, inMemory = false)` — opens `photo.db` with Android's built-in SQLite (`AndroidSQLiteDriver`). One per process. |
+| `src/commonMain/.../PhotoDatabase.kt` | Room `@Database` (version 1) and its generated constructor. |
+| `src/commonMain/.../SessionDao.kt` | The SQL. Internal. |
+| `src/commonMain/.../Entities.kt` | Tables `session` and `item` (deleting a session deletes its items), plus partial rows for cheap updates. Internal. |
+| `core/data/schemas/.../1.json` | Exported schema of version 1, generated by the build. Commit it; never edit by hand. |
+
+Storage behaviour: decisions are written as partial updates (id + decision + folder), positions only when the user re-sorts, and the cursor with every save. Nothing is written per swipe unless the caller chooses to; the undo log is never stored. Enums are stored by name, so reordering an enum is safe; renaming a value needs a migration.
 
 ## 5. Tests
 
@@ -197,13 +219,14 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
 | `core/session/src/commonTest/.../SessionEngineTest.kt` | Decide/skip/undo, counters and sizes, undo limit, saved cursor correction, preload order incl. wrap-round, review edits, re-sorting only undecided items, change hand-over for batched saving. |
 | `core/session/src/commonTest/.../SortOrderTest.kt` | Every sort field in both directions, tie-breaking, repeatable random order. |
+| `SessionStoreTest.kt` (in `app/src/test`) | The real Room store on Android SQLite (in memory): setup and item order round-trip, decisions + re-sort + cursor survive a reload and resume correctly, session list counts and ordering, rename/sort, delete only removes that session, empty session. |
 | `app/src/test/resources/robolectric.properties` | Which Android version the JVM tests emulate (36). |
 
 ## 6. Quality tooling and CI
 
 | File | Role |
 |---|---|
-| `config/detekt/detekt.yml` | detekt overrides: Composable naming, the `rafee_m` underscore, magic numbers in property declarations, formatting on, 120 columns. |
+| `config/detekt/detekt.yml` | detekt overrides: Composable naming, the `rafee_m` underscore, magic numbers in property declarations, Room DAOs exempt from the function-count rule, formatting on, 120 columns. |
 | `config/lint/lint.xml` | Android Lint overrides: silences "newer version available" checks (versions are pinned deliberately). |
 | `.github/workflows/ci.yml` | On every push to `main` / `claude/**` and every pull request: runs `scripts/verify.sh`; uploads reports if it fails. |
 
@@ -332,3 +355,12 @@ None are declared. Add a permission to `app/src/main/AndroidManifest.xml` only i
 ### 9.14 Screen transition
 
 `app/.../navigation/AppNavigation.kt` → `ScreenTransition` (a 220 ms cross-fade, `SCREEN_TRANSITION_MILLIS`). It is passed to `NavDisplay` three times: `transitionSpec` (forward), `popTransitionSpec` (toolbar arrow / back button) and `predictivePopTransitionSpec` (back gesture). Keep the three identical unless a different feel per path is wanted; leaving one out brings back the library default for that path (700 ms fade, or shrink-to-70 % for the gesture). If the duration grows past ~350 ms, raise `TRANSITION_BUDGET_FRAMES` in `AppNavigationTest.kt`.
+
+### 9.15 Database schema
+
+1. Change the entity in `core/data/src/commonMain/.../Entities.kt` (and the DAO / `SessionStore` mapping).
+2. Raise `version` in `PhotoDatabase.kt` and add the migration: for added columns/tables usually `autoMigrations = [AutoMigration(from = N, to = N + 1)]` in `@Database`; otherwise a `Migration` object.
+3. Build: Room writes `core/data/schemas/.../<N+1>.json`. Commit it next to the old ones.
+4. Add a test that opens a version-N database and checks the data after migrating.
+
+Until the first public release a version-1 schema change could also just edit version 1, but anyone with a debug build installed must then clear the app's data.

@@ -89,6 +89,8 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.kotlinx.serialization.core)
 
+    // Until a feature module brings it in: lets the Robolectric tests exercise the real database.
+    testImplementation(project(":core:data"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.ext.junit)
