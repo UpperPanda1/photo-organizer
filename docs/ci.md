@@ -13,7 +13,7 @@ Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 A newer push to a branch cancels the older build of that branch.
 
-**Gradle cache**: the MIT-licensed `basic` provider of `gradle/actions/setup-gradle` (the default provider is a proprietary component). It is saved after pushes to any branch here, not only `main`, because the work happens on long-lived branches; pull requests only read it.
+**Gradle cache**: the MIT-licensed `basic` provider of `gradle/actions/setup-gradle` (the default provider is a proprietary component). It is saved after pushes to any branch here, not only `main`, because the work happens on long-lived branches; pull requests only read it. Measured on 2026-11-15: a cold run took about 12 minutes; the next run with the cache, after a docs-only change, 1 min 23 s.
 
 ## Which APK to install
 

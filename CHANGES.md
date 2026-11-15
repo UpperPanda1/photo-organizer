@@ -69,7 +69,7 @@ Checked every screen against Google's Compose performance checklist (the officia
 
 **Verified locally**: the exact CI command `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` succeeds.
 
-**Verified on GitHub** (run 43747498794, commit `ddb5ba1`): success in 12 min 48 s (cold: no cache existed yet). The pull-request run for the same commit was skipped, so one build per push. Both artifacts uploaded (`photo-organizer-benchmark-apk` 1.6 MB, `photo-organizer-debug-apk` 19.5 MB). The Gradle cache was saved ("Entry saved"). No Node.js 20 deprecation warning.
+**Verified on GitHub** (run 43747498794, commit `ddb5ba1`): success in 12 min 48 s (cold: no cache existed yet). The pull-request run for the same commit was skipped, so one build per push. Both artifacts uploaded (`photo-organizer-benchmark-apk` 1.6 MB, `photo-organizer-debug-apk` 19.5 MB). The Gradle cache was saved ("Entry saved"). No Node.js 20 deprecation warning. The next run (43748756908, commit `93c60e0`, docs-only change) restored that cache and finished in **1 min 23 s** (verify and both APKs: 53 s), against 11–13 min per cold run before. A change to code or build files will take longer than that, since only unchanged tasks come from the cache.
 
 ### Step 7 — Findings recorded, performance skill, docs reviewed
 
@@ -84,7 +84,7 @@ Checked every screen against Google's Compose performance checklist (the officia
 | Commits | 7 on `claude/android-photo-organizer-plan-986zd9`, each through `scripts/verify.sh` |
 | Tests | 117 → 124, each new one checked to fail without its fix (or, for the frame guard, with the behaviour broken on purpose); detekt clean; Android Lint no issues in any category at every step |
 | Release build | APK file 1,746,434 bytes throughout (padded); `classes.dex` 2,932,316 → 2,935,688 bytes (+3.4 KB) |
-| CI | 4 builds per push → 1; cache now saved from branch pushes; installable optimized APK uploaded |
+| CI | 4 builds per push → 1; cache saved from branch pushes (cold ~12 min, warm docs-only run 1 min 23 s); installable optimized APK uploaded |
 
 ### Not verified (whole session)
 
