@@ -7,10 +7,14 @@ plugins {
 kotlin {
     android {
         namespace = "org.rafee_m.photo.core.data"
+        withHostTest {}
     }
     sourceSets {
         commonMain.dependencies {
             api(project(":core:session"))
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }

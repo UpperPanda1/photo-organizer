@@ -1,0 +1,126 @@
+package org.rafee_m.photo.core.data
+
+import android.content.ContentResolver
+import android.content.Context
+import android.database.Cursor
+import android.os.Build
+import android.os.Environment
+import android.os.storage.StorageManager
+import android.provider.MediaStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.core.session.sortedFor
+import java.io.File
+
+/**
+ * Lists folders through the file system (cheap: one directory at a time) and builds sessions from the
+ * MediaStore index, so no file is opened to learn its size or date.
+ */
+class AndroidMediaLibrary(context: Context) : MediaLibrary {
+    private val app = context.applicationContext
+    private val resolver: ContentResolver = app.contentResolver
+
+    override fun roots(): List<StorageRoot> {
+        val primary = Environment.getExternalStorageDirectory()
+        val roots = mutableListOf(StorageRoot(primary.absolutePath, label = "", removable = false))
+        val storage = app.getSystemService(StorageManager::class.java)
+        if (storage != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            storage.storageVolumes.filter { it.isRemovable }.forEach { volume ->
+                val dir = volume.directory ?: return@forEach
+                roots += StorageRoot(dir.absolutePath, volume.getDescription(app), removable = true)
+            }
+        } else {
+            // Before Android 11: derive card roots from the app's own folder on each volume.
+            app.getExternalFilesDirs(null).drop(1).filterNotNull().forEach { appDir ->
+                val root = appDir.absolutePath.substringBefore("/Android/")
+                roots += StorageRoot(root, File(root).name, removable = true)
+            }
+        }
+        return roots
+    }
+
+    override suspend fun list(folder: String): List<FolderEntry> = withContext(Dispatchers.IO) {
+        val children = File(folder).listFiles() ?: return@withContext emptyList()
+        children.asSequence()
+            .filter { !it.name.startsWith(".") }
+            .mapNotNull { file ->
+                when {
+                    file.isDirectory -> FolderEntry(file.absolutePath, file.name, type = null)
+                    else -> mediaTypeOf(file.name)?.let { FolderEntry(file.absolutePath, file.name, it, file.length()) }
+                }
+            }
+            .sortedWith(FolderEntryOrder)
+            .toList()
+    }
+
+    override suspend fun scan(setup: SessionSetup): List<SessionItem> = withContext(Dispatchers.IO) {
+        val (folders, files) = setup.sources.partition { File(it).isDirectory }
+        val types = setup.mediaTypes.map { it.mediaStoreType() }
+        val byPath = LinkedHashMap<String, SessionItem>()
+        // Bounded number of SQL arguments per query (SQLite allows 999).
+        (folders.map { it to true } + files.map { it to false }).chunked(MAX_PATHS_PER_QUERY).forEach { chunk ->
+            val (folderChunk, fileChunk) = chunk.partition { it.second }
+            val paths = pathSelection(folderChunk.map { it.first }, fileChunk.map { it.first })
+            val clause = "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${types.joinToString()}) AND ${paths.clause}"
+            resolver.query(filesUri(), Projection, clause, paths.args.toTypedArray(), null)?.use { cursor ->
+                cursor.forEachItem { item -> byPath.putIfAbsent(item.path, item) }
+            }
+        }
+        byPath.values.toList().sortedFor(setup.sort, setup.seed)
+    }
+
+    private fun filesUri() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+    } else {
+        MediaStore.Files.getContentUri("external")
+    }
+
+    private companion object {
+        const val MAX_PATHS_PER_QUERY = 400
+        const val VIDEO = MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+        const val MILLIS_PER_SECOND = 1000L
+        const val COLUMN_DATE_TAKEN = "datetaken" // MediaStore.MediaColumns.DATE_TAKEN, readable on all versions
+        val Projection = arrayOf(
+            MediaStore.Files.FileColumns.DATA,
+            MediaStore.Files.FileColumns.DISPLAY_NAME,
+            MediaStore.Files.FileColumns.SIZE,
+            MediaStore.Files.FileColumns.DATE_MODIFIED,
+            COLUMN_DATE_TAKEN,
+            MediaStore.Files.FileColumns.MEDIA_TYPE,
+        )
+
+        fun MediaType.mediaStoreType() = when (this) {
+            MediaType.PHOTO -> MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
+            MediaType.VIDEO -> MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+        }
+
+        /** Maps rows to items; rows without a path are skipped. Dates are milliseconds. */
+        fun Cursor.forEachItem(action: (SessionItem) -> Unit) {
+            val path = getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATA)
+            val name = getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME)
+            val size = getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)
+            val modified = getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED)
+            val taken = getColumnIndexOrThrow(COLUMN_DATE_TAKEN)
+            val type = getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
+            while (moveToNext()) {
+                val filePath = getString(path) ?: continue
+                val modifiedMillis = getLong(modified) * MILLIS_PER_SECOND
+                action(
+                    SessionItem(
+                        id = 0,
+                        path = filePath,
+                        name = getString(name) ?: File(filePath).name,
+                        sizeBytes = getLong(size),
+                        // Date taken is missing for many screenshots and downloads; fall back to modified.
+                        dateTaken = getLong(taken).takeIf { it > 0 } ?: modifiedMillis,
+                        dateModified = modifiedMillis,
+                        type = if (getInt(type) == VIDEO) MediaType.VIDEO else MediaType.PHOTO,
+                    ),
+                )
+            }
+        }
+    }
+}

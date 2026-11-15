@@ -72,6 +72,15 @@ Work in progress; one commit per step. This entry grows with each step.
 
 **Not verified:** a database on a real device or after an app upgrade (no migrations exist yet). Lint does not analyse `:core:data` until `:app` depends on it for real (it is only a test dependency now).
 
+### Step 4 — Media listing (`MediaLibrary`)
+
+- **Added** `MediaLibrary` (`:core:data`) with an Android implementation: storage roots, one-directory listing for the picker, and a session scan through MediaStore.
+- **Efficiency**: the picker reads one directory per tap (no recursive walk); a session scan is one indexed MediaStore query per 400 sources and opens no files; results are de-duplicated by path in one pass and sorted once.
+- **Choice**: sessions contain what MediaStore indexes (same as gallery apps); un-indexed files (e.g. under `.nomedia`) are not included. Recorded in `SUMMARY.md` §4.5.
+- **No permission declared yet**: it arrives with the screen that requests it (next step), per `CLAUDE.md`.
+- **Tests**: 6 new (4 pure, 2 Robolectric with a temporary folder and a fake media provider).
+- **Not verified**: real MediaStore contents and SD-card roots on a device; the pre-Android-11 SD-card detection path.
+
 ---
 
 ## 2026-11-14 — Milestone 0: app shell
