@@ -16,4 +16,10 @@ object OrganizerTestTags {
     const val SKIP_BUTTON = "organizer_skip"
     const val UNDO_BUTTON = "organizer_undo"
     const val REVIEW_BUTTON = "organizer_review"
+    const val TRAY_HANDLE = "organizer_tray_handle"
+    const val TRAY_STYLE = "organizer_tray_style"
+    const val ADD_FOLDER = "organizer_add_folder"
+    const val USE_FOLDER = "organizer_use_folder"
+
+    fun folderTile(id: Long) = "organizer_folder_$id"
 }

@@ -9,7 +9,7 @@ import coil3.video.VideoFrameDecoder
 import kotlinx.coroutines.MainScope
 import org.rafee_m.photo.core.data.AndroidMediaLibrary
 import org.rafee_m.photo.core.data.LiveSessions
-import org.rafee_m.photo.core.data.SessionStore
+import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.feature.organizer.OrganizerDependencies
 
 /**
@@ -21,8 +21,13 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
     private val appScope = MainScope()
 
     private val organizerLazy = lazy {
-        val store = SessionStore(this)
-        OrganizerDependencies(store, AndroidMediaLibrary(this), LiveSessions(store, appScope))
+        val stores = openStores(this)
+        OrganizerDependencies(
+            store = stores.sessions,
+            folders = stores.folders,
+            library = AndroidMediaLibrary(this),
+            liveSessions = LiveSessions(stores.sessions, appScope),
+        )
     }
     val organizer: OrganizerDependencies by organizerLazy
 

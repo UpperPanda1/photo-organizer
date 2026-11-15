@@ -48,7 +48,8 @@ Milestone 0 of [`project.md`](project.md): the app shell.
 
 | Works | Not built yet |
 |---|---|
-| App launches to a Material You home screen | Target folders, preview strip, review, apply |
+| App launches to a Material You home screen | Preview strip, review, apply |
+| Target folders: chip row or grid, tap or drag to move, add folders | |
 | Swipe screen: card deck, four gestures + buttons, undo, batched saving | |
 | Organizer: session list (several sessions), custom folder/photo picker with filter and order, storage permission flow | |
 | Two tool cards + settings button, each opening its own screen | Deduplicator |
@@ -162,6 +163,7 @@ Package `org.rafee_m.photo.core.designsystem`.
 |---|---|
 | `core/designsystem/build.gradle.kts` | Applies `photo.kmp.compose`, sets the namespace. |
 | `src/commonMain/.../theme/PhotoTheme.kt` | `PhotoTheme(darkTheme, dynamicColor) { ... }` — wrap any UI in this. Picks wallpaper colours when available, otherwise the fallback palette. |
+| `src/commonMain/.../theme/FolderColors.kt` | `folderColors(index)` / `folderAccent(index)`: eight distinct hues pulled 15 % towards the current primary colour (so they follow the wallpaper), as tile background + text for light and dark. Change the hues or blend amounts here. |
 | `src/commonMain/.../theme/FallbackColors.kt` | The fixed light and dark palettes (seed `#386A20`, green). |
 | `src/androidMain/.../theme/DynamicColor.android.kt` | Android implementation of wallpaper colours (Android 12+, otherwise "none"). |
 
@@ -187,6 +189,7 @@ Package `org.rafee_m.photo.core.session`. Pure Kotlin (`photo.kmp.library`): no 
 |---|---|
 | `core/session/build.gradle.kts` | Applies `photo.kmp.library`, sets the namespace, enables host tests (`commonTest`). |
 | `src/commonMain/.../SessionItem.kt` | `SessionItem` (one photo/video and its choice), `Decision` (`UNDECIDED`, `KEEP`, `DELETE`, `MOVE`), `MediaType`. |
+| `src/commonMain/.../TargetFolder.kt` | `TargetFolder` (id, path, name, colour index). Shared by all sessions; created on disk only when a move into it is applied. |
 | `src/commonMain/.../SessionInfo.kt` | `SessionSetup` (name, sources, media types, sort, random seed — what is chosen when starting) and `SessionInfo` (a saved session as listed: setup, cursor, timestamps, total and undecided counts). |
 | `src/commonMain/.../SortOrder.kt` | `SortField` (name, date taken, date modified, size, random) + `SortOrder` (field, direction); `sortedFor(order, seed)` — stable, ties broken by id, random repeatable per seed. |
 | `src/commonMain/.../SessionEngine.kt` | `SessionEngine`: current item (`cursor`), `decide`, `skip`, `undo`, `setDecision` (review edits), `resort` (re-orders undecided items only), `upcoming` (cards to preload), `totals` (count and bytes per decision), `drainChanges` (what to write since last save). `SessionTotals`, `SessionChanges`. |
@@ -206,15 +209,17 @@ Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:sess
 |---|---|
 | `core/data/build.gradle.kts` | Applies `photo.room`, sets the namespace, depends on `:core:session`. |
 | `src/commonMain/.../SessionStore.kt` | **The public API.** `sessions` (Flow of all sessions with counts, latest used first), `create`, `load` (→ `StoredSession`: info + items in order), `save` (writes a `SessionChanges` batch), `updateSort`, `rename`, `delete`. Every write is one transaction. |
-| `src/androidMain/.../SessionStore.android.kt` | `SessionStore(context, inMemory = false)` — opens `photo.db` with Android's built-in SQLite (`AndroidSQLiteDriver`). One per process. |
-| `src/commonMain/.../PhotoDatabase.kt` | Room `@Database` (version 1) and its generated constructor. |
+| `src/androidMain/.../Stores.android.kt` | `openStores(context, inMemory = false)` → `Stores(sessions, folders)` sharing one `photo.db` on Android's built-in SQLite (`AndroidSQLiteDriver`); one per process. `SessionStore(context)` shortcut for code that needs only sessions. |
+| `src/commonMain/.../FolderStore.kt` | Target folders: `folders` (Flow, tray order = order added), `add(path)` (returns the existing folder for a known path). Remove/rename come with settings. |
+| `src/commonMain/.../FolderDao.kt` | Folder SQL. Internal. |
+| `src/commonMain/.../PhotoDatabase.kt` | Room `@Database` (version 2; 1→2 adds the `folder` table by automatic migration) and its generated constructor. |
 | `src/commonMain/.../SessionDao.kt` | The SQL. Internal. |
 | `src/commonMain/.../LiveSession.kt` | `LiveSession`: one open session shared by every screen showing it — `edit { }` changes the engine, bumps `revision`, schedules one save after `DEFAULT_SAVE_DELAY_MILLIS` (1.5 s) of quiet; `flush()` saves now; a failed save keeps its changes queued. `LiveSessions`: one per process, hands out and reference-counts them, saves on last release, and makes a reopen wait for that save. `SessionWriter` / `SessionRepository`: the storage it needs (implemented by `SessionStore`). |
 | `src/commonMain/.../MediaLibrary.kt` | `MediaLibrary` interface: `roots()` (internal storage, SD cards), `list(folder)` (one directory for the picker), `scan(setup)` (all photos/videos of a session, sorted). `StorageRoot`, `FolderEntry`. |
 | `src/commonMain/.../MediaFiles.kt` | Which extensions count as photo/video (`mediaTypeOf`), picker row order, the MediaStore path filter (`pathSelection`, LIKE-escaping). |
 | `src/androidMain/.../AndroidMediaLibrary.kt` | Android implementation: folders via the file system, one directory at a time; sessions via one MediaStore query per 400 sources (sizes and dates come from the index, no file is opened). Missing "date taken" falls back to date modified. |
-| `src/commonMain/.../Entities.kt` | Tables `session` and `item` (deleting a session deletes its items), plus partial rows for cheap updates. Internal. |
-| `core/data/schemas/.../1.json` | Exported schema of version 1, generated by the build. Commit it; never edit by hand. |
+| `src/commonMain/.../Entities.kt` | Tables `session`, `item` (deleting a session deletes its items) and `folder` (unique path), plus partial rows for cheap updates. Internal. |
+| `core/data/schemas/.../1.json`, `2.json` | Exported schema per version, generated by the build. Commit them; never edit by hand. The migration test builds a version-1 database from `1.json`. |
 
 Media behaviour: a folder source includes its sub-folders; overlapping sources yield each file once; files MediaStore does not index (e.g. under a `.nomedia` folder) are not part of a session — the same set a gallery app shows. Hidden files and folders (name starts with `.`) are not listed in the picker. To support another file type, add its extension in `MediaFiles.kt`.
 
@@ -231,9 +236,13 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `SwiperConfig.kt` | **Every swipe-screen option the future settings screen will offer**, with defaults (see [9.16](#916-swiper-settings)). |
 | `Platform.kt` (+ `src/androidMain/.../Platform.android.kt`) | `imageModel(path)` (a `File` on Android, so paths are never URI-parsed) and `formatDate`. |
 | `swipe/SwipeOutcome.kt` | `swipeOutcome(...)`: the pure rule turning a finished drag (distance, speed, card size) into keep / delete / skip / undo / nothing. Change gesture feel here or via `SwiperConfig`. |
-| `swipe/SwipeDeck.kt` | The card stack: top card follows the finger (graphics layer only, no recomposition per frame), next card waits underneath under a stable key so its image is already loaded; fly-off animation; drag hint icons; `MediaCard` (image fitted at card size, video badge, name · size · date). `DeckState` lets buttons play the same motion. |
+| `swipe/SwipeDeck.kt` | The card stack (gesture read before the graphics layer, in untransformed coordinates; drop onto a folder tile = move; release over the tray elsewhere = nothing; the card shrinks while over the tray): top card follows the finger (graphics layer only, no recomposition per frame), next card waits underneath under a stable key so its image is already loaded; fly-off animation; drag hint icons; `MediaCard` (image fitted at card size, video badge, name · size · date). `DeckState` lets buttons play the same motion. |
 | `swipe/SwipeScreen.kt` | Top bar (close, name, "N left", kept/delete/move counts, review), one-line progress, deck, icon-only action row (delete, undo, skip, keep; 56 dp), finished / loading / missing states. |
-| `swipe/SwipeViewModel.kt` | Opens the session through `LiveSessions`, turns each change into a `SwipeState`, releases it (→ save) when the screen goes. |
+| `folders/FolderTray.kt` | The tray: handle (collapse; switch chips ↔ grid), chip row (`LazyRow`) or grid (4 columns × `gridRows`, pages with dots, fixed height), "Add" tile. Carrying a photo near an edge scrolls the chips / flips the grid page; these loops run only while a card is carried. |
+| `folders/DropTargets.kt` | Where tiles are on screen, where the carrying finger is, `hovered` tile and `overTray` (derived; change only on enter/leave). |
+| `folders/FolderBrowser.kt`, `folders/AddFolderDialog.kt` | Add a target folder: browse folders, use the shown one, or name a new one inside it (created at apply time). |
+| `swipe/TrayUi.kt` | The tray's content and callbacks as passed to `SwipeScreen` (null = no tray). |
+| `swipe/SwipeViewModel.kt` | Opens the session through `LiveSessions`, turns each change into a `SwipeState`, releases it (→ save) when the screen goes. Folders, `move(folderId)`, `addFolder(path)`. |
 | `SortChoice.kt` | The nine sort options shown to the user (label + `SortOrder`). To add or reorder options, edit this enum and `strings.xml`. |
 | `Formatting.kt` | `formatSize` ("2.0 MB", decimal units). |
 | `OrganizerTestTags.kt` | Test tags. |
@@ -263,7 +272,9 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `OrganizerScreensTest.kt` | Session list: empty state, card text, open, delete only after confirming, finished state. Picker: access request, open vs tick, start enabled only with a selection. |
 | `feature/organizer/src/commonTest/.../SwipeOutcomeTest.kt` | Swipe rule: long drags, short drags snap back, flicks only in the direction moved, swapped directions. |
 | `SwipeTest.kt` | Real touch gestures on the card (right/left/up/down, swapped), buttons, undo disabled, top-bar counts and card details, finished state. |
-| `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light) and the finished state (dark). |
+| `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light), the tray as chips (light) and grid (dark), and the finished state (dark). Resets Coil's singleton before each test. |
+| `FolderTrayTest.kt` | Real taps and drags: tap a tile = move; drag the card onto a chip or grid tile = move; release on the tray elsewhere = nothing; style switch and collapse; add-folder dialog. |
+| `DatabaseMigrationTest.kt` | A version-1 database file (built from `1.json`) keeps its sessions after upgrading; folders keep insertion order and are not duplicated. |
 | `OrganizerScreenshotTest.kt` | Golden images: session list (light), empty list (dark), picker (light), access request (dark). |
 | `app/src/test/resources/robolectric.properties` | Which Android version the JVM tests emulate (36). |
 
@@ -422,7 +433,11 @@ All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults;
 | `swipeThreshold` | 0.3 | Fraction of the card's width/height a drag must pass |
 | `flingVelocityDp` | 1200 dp/s | A quicker flick counts even when short |
 | `preloadCount` | 3 | Cards decoded ahead beyond the one underneath (memory vs smoothness) |
-| Folder tray / grid rows / preview strip | (next steps) | Added to `SwiperConfig` with their features |
+| `trayVisible` | on | Show the folder tray |
+| `trayStyle` | chips | Chip row or grid when a session opens (the handle switches it for that screen) |
+| `gridRows` | 2 | Grid rows (1–3) |
+| `pageFlipDelayMillis` | 600 ms | Hold at a grid edge before the page flips |
+| Preview strip | (next step) | Added with its feature |
 | Undo depth | 50 | `SessionEngine.DEFAULT_UNDO_LIMIT` (pass `undoLimit`) |
 | Save delay | 1.5 s | `LiveSessions(saveDelayMillis = …)` in `PhotoApp` |
 | Default sort for new sessions | Newest first | `NewSessionState.sort` |

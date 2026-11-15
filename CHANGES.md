@@ -104,6 +104,17 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Release APK**: 1,531,237 → 1,647,694 bytes (+116 KB: Coil and its video decoder, the swipe screen). Lint: no issues.
 - **Not verified**: gesture feel, fly-off smoothness and haptics on a device; memory use with large photos; video first frames (the decoder is configured, no video was decoded in tests).
 
+### Step 7 — Target folders
+
+- **Added** the folder tray above the card: chip row (default) or grid (4 × 2, pages with dots), collapsible, style switch on its handle. Tap a folder or drag the photo onto it = keep and move there at apply time; the hovered tile grows, gets an outline and one haptic tick on entry. Releasing over the tray but not on a folder does nothing (never keep/delete); the card shrinks while over the tray so the tiles stay visible. Carrying a photo to an edge scrolls the chips or (after 600 ms) flips the grid page.
+- **Added** target folders in the database: schema version 2 with a `folder` table, automatic migration 1→2 (tested on a real version-1 file), `FolderStore`; "Add" opens a folder browser (pick a folder or name a new one, created only when applied). Folder colours from an eight-hue palette pulled towards the theme's primary colour.
+- **Bug found by the new drag tests and fixed**: the card's gesture was read inside its own moving, scaled graphics layer, so drag distances shrank as the card moved; it is now read in untransformed coordinates. (The swipe tests had passed only because the card lags a frame behind in tests.)
+- **Looked at the screenshots** and fixed: card details invisible in dark theme (theme colour turned dark; now fixed white over the photo's scrim), grid tile names cut to "Docu…" (tiles now show two lines without the dot).
+- **Flaky screenshot found and fixed**: in the full suite one image rendered stretched. Cause: Coil's process-wide loader outlives Robolectric's per-test Application. Image tests now reset it; the full suite matched all golden images in two consecutive runs. Not an app bug (the app has one Application).
+- **Choices**: tray order = order added (most-recently-used would move tiles under the finger; a later setting). Removing/renaming folders waits for the settings screen, because a removed folder must first be cleared from pending moves. Tray style and collapse are remembered for the screen only until settings exist.
+- **Release APK**: 1,647,694 → 1,697,030 bytes (+49 KB). Lint: no issues.
+- **Not verified**: drag-and-drop feel and haptic ticks on a device; edge auto-scroll and page flip (no automated test drives them).
+
 ---
 
 ## 2026-11-14 — Milestone 0: app shell

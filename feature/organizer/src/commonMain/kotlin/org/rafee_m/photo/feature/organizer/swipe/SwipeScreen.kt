@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.folders.FolderTray
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.swipe_close
 import org.rafee_m.photo.feature.organizer.resources.swipe_delete
@@ -75,6 +76,8 @@ fun SwipeScreen(
     onClose: () -> Unit,
     onOpenReview: () -> Unit,
     modifier: Modifier = Modifier,
+    tray: TrayUi? = null,
+    onMove: (Long) -> Unit = {},
 ) {
     val state = (screen as? SwipeScreenState.Ready)?.state
     Scaffold(
@@ -111,6 +114,19 @@ fun SwipeScreen(
                     if (current == null) {
                         Finished(onOpenReview)
                     } else {
+                        if (tray != null) {
+                            FolderTray(
+                                folders = tray.folders,
+                                style = tray.style,
+                                expanded = tray.expanded,
+                                config = config,
+                                targets = tray.targets,
+                                onFolder = tray.onFolder,
+                                onAdd = tray.onAdd,
+                                onToggleExpanded = tray.onToggleExpanded,
+                                onToggleStyle = tray.onToggleStyle,
+                            )
+                        }
                         SwipeDeck(
                             current = current,
                             next = state.upcoming.firstOrNull(),
@@ -118,6 +134,8 @@ fun SwipeScreen(
                             config = config,
                             onOutcome = onOutcome,
                             modifier = Modifier.weight(1f),
+                            targets = tray?.targets,
+                            onMove = onMove,
                         )
                         ActionRow(deck, state.canUndo, onOutcome)
                     }

@@ -3,14 +3,20 @@ package org.rafee_m.photo.feature.organizer.swipe
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.rafee_m.photo.core.data.FolderStore
 import org.rafee_m.photo.core.data.LiveSession
 import org.rafee_m.photo.core.data.LiveSessions
+import org.rafee_m.photo.core.data.MediaLibrary
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.SessionEngine
 import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
 
 /** What the swipe screen shows. */
 data class SwipeState(
@@ -42,12 +48,21 @@ sealed interface SwipeScreenState {
  */
 class SwipeViewModel(
     private val sessions: LiveSessions,
+    private val folderStore: FolderStore,
+    library: MediaLibrary,
     private val sessionId: Long,
     private val preloadCount: Int,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<SwipeScreenState>(SwipeScreenState.Loading)
     val state: StateFlow<SwipeScreenState> = mutableState.asStateFlow()
     private var live: LiveSession? = null
+
+    /** The target folders, in tray order. */
+    val folders: StateFlow<List<TargetFolder>> =
+        folderStore.folders.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    /** Browsing for the "add folder" dialog. */
+    val folderBrowser = FolderBrowser(library, viewModelScope)
 
     init {
         viewModelScope.launch {
@@ -69,6 +84,13 @@ class SwipeViewModel(
     fun skip() = act { skip() }
 
     fun undo() = act { undo() }
+
+    /** Keep the current photo and move it into [folderId] when the session is applied. */
+    fun move(folderId: Long) = act { decide(Decision.MOVE, folderId) }
+
+    fun addFolder(path: String) {
+        viewModelScope.launch { folderStore.add(path) }
+    }
 
     private fun act(change: SessionEngine.() -> Boolean) {
         live?.edit(change)
@@ -92,5 +114,9 @@ class SwipeViewModel(
             moved = totals.count(Decision.MOVE),
             canUndo = engine.canUndo,
         )
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

@@ -52,6 +52,16 @@ internal data class ItemEntity(
     val targetFolderId: Long?,
 )
 
+/** A target folder (version 2). [position] is the order in the tray: the order folders were added. */
+@Entity(tableName = "folder", indices = [Index("path", unique = true)])
+internal data class FolderEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val path: String,
+    val name: String,
+    val colorIndex: Int,
+    val position: Int,
+)
+
 /** Partial row for saving a decision without rewriting the whole item. */
 internal data class ItemDecisionRow(
     val id: Long,

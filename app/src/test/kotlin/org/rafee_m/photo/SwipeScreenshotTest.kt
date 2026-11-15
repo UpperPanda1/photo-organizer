@@ -8,7 +8,9 @@ import android.graphics.Shader
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.SingletonImageLoader
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -16,10 +18,14 @@ import org.junit.runner.RunWith
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.TrayStyle
+import org.rafee_m.photo.feature.organizer.folders.DropTargets
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeState
+import org.rafee_m.photo.feature.organizer.swipe.TrayUi
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -36,6 +42,13 @@ class SwipeScreenshotTest {
     @get:Rule
     val temp = TemporaryFolder()
 
+    /**
+     * Coil's image loader is a process-wide singleton, but Robolectric creates a new Application for every test;
+     * a loader left over from an earlier test (bound to its old context) made images render differently.
+     */
+    @Before
+    fun freshImageLoader() = SingletonImageLoader.reset()
+
     /** A landscape test picture: a diagonal two-colour gradient. */
     private fun picture(): File {
         val bitmap = Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888)
@@ -48,7 +61,7 @@ class SwipeScreenshotTest {
         }
     }
 
-    private fun capture(name: String, darkTheme: Boolean, screen: SwipeScreenState) {
+    private fun capture(name: String, darkTheme: Boolean, screen: SwipeScreenState, trayStyle: TrayStyle? = null) {
         composeRule.setContent {
             PhotoTheme(darkTheme = darkTheme, dynamicColor = false) {
                 SwipeScreen(
@@ -58,6 +71,9 @@ class SwipeScreenshotTest {
                     onOutcome = {},
                     onClose = {},
                     onOpenReview = {},
+                    tray = trayStyle?.let {
+                        TrayUi(SampleFolders, it, expanded = true, DropTargets(), {}, {}, {}, {})
+                    },
                 )
             }
         }
@@ -84,6 +100,23 @@ class SwipeScreenshotTest {
         val file = picture()
         val item = SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.PHOTO)
         capture("organizer_swipe_light", darkTheme = false, state(item))
+    }
+
+    @Test
+    fun trayChipsLight() =
+        capture("organizer_tray_chips_light", darkTheme = false, state(sampleItem()), TrayStyle.CHIPS)
+
+    @Test
+    fun trayGridDark() = capture("organizer_tray_grid_dark", darkTheme = true, state(sampleItem()), TrayStyle.GRID)
+
+    private fun sampleItem(): SessionItem {
+        val file = picture()
+        return SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.PHOTO)
+    }
+
+    private companion object {
+        val SampleFolders = listOf("Cats", "Family", "Trips 2025", "Documents", "Screenshots", "Recipes", "Work")
+            .mapIndexed { i, name -> TargetFolder(i.toLong(), "/sd/Pictures/$name", name, i) }
     }
 
     @Test

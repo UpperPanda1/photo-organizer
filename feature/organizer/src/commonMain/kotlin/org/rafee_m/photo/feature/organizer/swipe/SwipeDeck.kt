@@ -42,10 +42,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +56,7 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.folders.DropTargets
 import org.rafee_m.photo.feature.organizer.formatDate
 import org.rafee_m.photo.feature.organizer.formatSize
 import org.rafee_m.photo.feature.organizer.imageModel
@@ -66,7 +69,14 @@ private const val FLY_OFF_MILLIS = 180
 private const val HINT_GAIN = 3f
 private const val HINT_MIN_SCALE = 0.6f
 private const val DETAILS_SCRIM_ALPHA = 0.6f
+private const val CARRIED_SCALE = 0.5f
 private val CardShape = RoundedCornerShape(28.dp)
+
+/**
+ * Text and icons drawn over the photo itself, on a dark scrim. Deliberately not a theme role: it must stay light
+ * in both light and dark theme (`inverseOnSurface` turns dark in dark theme and disappears).
+ */
+private val OnPhoto = Color.White
 
 /**
  * Position of the top card. Lives outside composition: a drag only changes the graphics layer (no
@@ -79,6 +89,9 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
     /** Card size in pixels, set by the deck's layout. */
     internal var width = 1f
     internal var height = 1f
+
+    /** Top-left of the card area in root coordinates, to place the finger relative to the folder tiles. */
+    internal var origin = Offset.Zero
 
     /** True while a card is flying off; input is ignored until the next card is up. */
     internal var busy = false
@@ -109,6 +122,16 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
         }
     }
 
+    /** Flies the card up towards the folder tray, then reports the drop. */
+    fun playMove(onDone: () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            offset.animateTo(Offset(offset.value.x, -height * FLY_OFF_FACTOR), tween(FLY_OFF_MILLIS))
+            onDone()
+        }
+    }
+
     /** Puts the new top card in the middle and accepts input again. */
     internal suspend fun reset() {
         offset.snapTo(Offset.Zero)
@@ -134,13 +157,16 @@ fun SwipeDeck(
     config: SwiperConfig,
     onOutcome: (SwipeOutcome) -> Unit,
     modifier: Modifier = Modifier,
+    targets: DropTargets? = null,
+    onMove: (Long) -> Unit = {},
 ) {
     val flingVelocityPx = with(LocalDensity.current) { config.flingVelocityDp.dp.toPx() }
     LaunchedEffect(current.id) { deck.reset() }
     Box(
-        modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp).onSizeChanged {
-            deck.width = it.width.toFloat().coerceAtLeast(1f)
-            deck.height = it.height.toFloat().coerceAtLeast(1f)
+        modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp).onGloballyPositioned {
+            deck.width = it.size.width.toFloat().coerceAtLeast(1f)
+            deck.height = it.size.height.toFloat().coerceAtLeast(1f)
+            deck.origin = it.positionInRoot()
         },
     ) {
         // Bottom to top, so the current card is drawn last (on top).
@@ -151,7 +177,8 @@ fun SwipeDeck(
                     item = item,
                     showDetails = isTop && config.showDetails,
                     modifier = if (isTop) {
-                        Modifier.testTag(OrganizerTestTags.SWIPE_CARD).topCard(deck, config, flingVelocityPx, onOutcome)
+                        Modifier.testTag(OrganizerTestTags.SWIPE_CARD)
+                            .topCard(deck, config, flingVelocityPx, onOutcome, targets, onMove)
                     } else {
                         Modifier.graphicsLayer {
                             // Grows to full size as the top card is dragged away.
@@ -169,24 +196,30 @@ fun SwipeDeck(
     }
 }
 
+/**
+ * The top card's gesture and motion. The gesture is read before the graphics layer, in the card's untransformed
+ * layout space: reading it inside the moving, scaled layer would shrink and distort every drag distance.
+ */
+@Suppress("LongParameterList")
 private fun Modifier.topCard(
     deck: DeckState,
     config: SwiperConfig,
     flingVelocityPx: Float,
     onOutcome: (SwipeOutcome) -> Unit,
-): Modifier = graphicsLayer {
-    val (x, y) = deck.offset.value
-    translationX = x
-    translationY = y
-    rotationZ = x / deck.width * MAX_ROTATION_DEGREES
-}.pointerInput(config) {
+    targets: DropTargets?,
+    onMove: (Long) -> Unit,
+): Modifier = pointerInput(config, targets) {
     val tracker = VelocityTracker()
     // The gesture keeps its own running position: reading the animated value back could lag behind the finger.
     var position = Offset.Zero
+    var startOffset = Offset.Zero
+    var grabbedAt = Offset.Zero
     detectDragGestures(
-        onDragStart = {
+        onDragStart = { start ->
             tracker.resetTracking()
             position = deck.offset.value
+            startOffset = position
+            grabbedAt = start
         },
         onDrag = { change, amount ->
             if (!deck.busy) {
@@ -194,28 +227,57 @@ private fun Modifier.topCard(
                 tracker.addPointerInputChange(change)
                 position += amount
                 deck.moveTo(position)
+                targets?.finger = deck.origin + grabbedAt + (position - startOffset)
             }
         },
         onDragEnd = {
-            if (!deck.busy) {
-                val velocity = tracker.calculateVelocity()
-                val outcome = swipeOutcome(
-                    dx = position.x,
-                    dy = position.y,
-                    vx = velocity.x,
-                    vy = velocity.y,
-                    width = deck.width,
-                    height = deck.height,
-                    threshold = config.swipeThreshold,
-                    flingVelocity = flingVelocityPx,
-                    swapDirections = config.swapDirections,
-                )
-                deck.play(outcome, onOutcome)
+            val folder = targets?.hovered
+            val overTray = targets?.overTray == true
+            targets?.finger = null
+            when {
+                deck.busy -> Unit
+                folder != null -> deck.playMove { onMove(folder) }
+                // Released over the tray but not on a folder: never counts as keep or delete.
+                overTray -> deck.play(SwipeOutcome.NONE) {}
+                else -> {
+                    val outcome = deck.outcomeOf(position, tracker.calculateVelocity(), config, flingVelocityPx)
+                    deck.play(outcome, onOutcome)
+                }
             }
         },
-        onDragCancel = { deck.play(SwipeOutcome.NONE) {} },
+        onDragCancel = {
+            targets?.finger = null
+            deck.play(SwipeOutcome.NONE) {}
+        },
     )
+}.graphicsLayer {
+    val (x, y) = deck.offset.value
+    translationX = x
+    translationY = y
+    rotationZ = x / deck.width * MAX_ROTATION_DEGREES
+    // Over the folder tray the card shrinks, so the tiles under the finger stay visible.
+    val scale = if (targets?.overTray == true) CARRIED_SCALE else 1f
+    scaleX = scale
+    scaleY = scale
 }
+
+/** What releasing the card at [position] with [velocity] means (see [swipeOutcome]). */
+private fun DeckState.outcomeOf(
+    position: Offset,
+    velocity: Velocity,
+    config: SwiperConfig,
+    flingVelocityPx: Float,
+) = swipeOutcome(
+    dx = position.x,
+    dy = position.y,
+    vx = velocity.x,
+    vy = velocity.y,
+    width = width,
+    height = height,
+    threshold = config.swipeThreshold,
+    flingVelocity = flingVelocityPx,
+    swapDirections = config.swapDirections,
+)
 
 /** One photo or video, fitted into a rounded card, with optional details at the bottom. */
 @Composable
@@ -243,7 +305,7 @@ internal fun MediaCard(
                 Icon(
                     Icons.Rounded.PlayCircle,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.inverseOnSurface,
+                    tint = OnPhoto,
                     modifier = Modifier.align(Alignment.Center).size(64.dp),
                 )
             }
@@ -265,14 +327,14 @@ private fun Details(item: SessionItem, modifier: Modifier = Modifier) {
         Text(
             item.name,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.inverseOnSurface,
+            color = OnPhoto,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             "${formatSize(item.sizeBytes)} · ${formatDate(item.dateTaken)}",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.inverseOnSurface,
+            color = OnPhoto,
         )
     }
 }

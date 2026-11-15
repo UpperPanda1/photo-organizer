@@ -3,6 +3,11 @@ package org.rafee_m.photo.feature.organizer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -12,6 +17,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import kotlinx.coroutines.flow.drop
+import org.rafee_m.photo.feature.organizer.folders.AddFolderDialog
+import org.rafee_m.photo.feature.organizer.folders.DropTargets
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionViewModel
@@ -22,6 +30,7 @@ import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeViewModel
+import org.rafee_m.photo.feature.organizer.swipe.TrayUi
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
 
 // Entry points for :app's navigation: each creates its screen's state holder and connects it to the
@@ -88,19 +97,31 @@ fun SwipeRoute(
     onOpenReview: () -> Unit,
     config: SwiperConfig = SwiperConfig(),
 ) {
-    val viewModel = viewModel { SwipeViewModel(deps.liveSessions, sessionId, config.preloadCount) }
+    val viewModel = viewModel {
+        SwipeViewModel(deps.liveSessions, deps.folders, deps.library, sessionId, config.preloadCount)
+    }
     val screen by viewModel.state.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
     val deck = rememberDeckState()
     val haptics = LocalHapticFeedback.current
+    val tick = { if (config.haptics) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+    val targets = remember { DropTargets() }
+    var trayStyle by rememberSaveable { mutableStateOf(config.trayStyle) }
+    var trayExpanded by rememberSaveable { mutableStateOf(true) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    // One short tick when a carried photo enters a folder tile; nothing while it stays there.
+    LaunchedEffect(targets) {
+        snapshotFlow { targets.hovered }.drop(1).collect { hovered ->
+            if (hovered != null && config.haptics) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        }
+    }
     PreloadUpcoming(screen, deck)
     SwipeScreen(
         screen = screen,
         config = config,
         deck = deck,
         onOutcome = { outcome ->
-            if (config.haptics && outcome != SwipeOutcome.NONE) {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            }
+            if (outcome != SwipeOutcome.NONE) tick()
             when (outcome) {
                 SwipeOutcome.KEEP -> viewModel.keep()
                 SwipeOutcome.DELETE -> viewModel.delete()
@@ -111,7 +132,46 @@ fun SwipeRoute(
         },
         onClose = onClose,
         onOpenReview = onOpenReview,
+        tray = if (!config.trayVisible) {
+            null
+        } else {
+            TrayUi(
+                folders = folders,
+                style = trayStyle,
+                expanded = trayExpanded,
+                targets = targets,
+                onFolder = { folder ->
+                    deck.playMove {
+                        tick()
+                        viewModel.move(folder.id)
+                    }
+                },
+                onAdd = {
+                    viewModel.folderBrowser.start()
+                    adding = true
+                },
+                onToggleExpanded = { trayExpanded = !trayExpanded },
+                onToggleStyle = { trayStyle = if (trayStyle == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS },
+            )
+        },
+        onMove = { folderId ->
+            tick()
+            viewModel.move(folderId)
+        },
     )
+    if (adding) {
+        val browser by viewModel.folderBrowser.state.collectAsStateWithLifecycle()
+        AddFolderDialog(
+            state = browser,
+            onOpen = viewModel.folderBrowser::open,
+            onUp = viewModel.folderBrowser::up,
+            onAdd = { path ->
+                viewModel.addFolder(path)
+                adding = false
+            },
+            onDismiss = { adding = false },
+        )
+    }
 }
 
 /**

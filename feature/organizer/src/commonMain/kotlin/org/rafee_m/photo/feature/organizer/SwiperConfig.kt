@@ -5,6 +5,15 @@ package org.rafee_m.photo.feature.organizer
  * else hard-codes these values. Until settings exist, `SwiperConfig()` (the defaults) is used everywhere.
  * See SUMMARY.md "Swiper settings" for the list and where each one applies.
  */
+/** How the target-folder tray is laid out. */
+enum class TrayStyle {
+    /** One scrolling line of folder chips: the most room for the photo. */
+    CHIPS,
+
+    /** Pages of a 4-column grid with [SwiperConfig.gridRows] rows: more folders visible at once. */
+    GRID,
+}
+
 data class SwiperConfig(
     /** Left = keep, right = delete instead of the reverse (left-handed use). */
     val swapDirections: Boolean = false,
@@ -18,4 +27,12 @@ data class SwiperConfig(
     val flingVelocityDp: Float = 1200f,
     /** Cards decoded ahead of time beyond the one under the top card. More = smoother, more memory. */
     val preloadCount: Int = 3,
+    /** Show the target-folder tray at all. */
+    val trayVisible: Boolean = true,
+    /** Tray layout when a session opens; the tray handle switches it for the current screen. */
+    val trayStyle: TrayStyle = TrayStyle.CHIPS,
+    /** Rows of the grid tray (1 to 3). */
+    val gridRows: Int = 2,
+    /** Holding a photo this long at a grid edge flips the page. */
+    val pageFlipDelayMillis: Long = 600,
 )

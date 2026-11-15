@@ -1,0 +1,169 @@
+package org.rafee_m.photo
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.TrayStyle
+import org.rafee_m.photo.feature.organizer.folders.AddFolderDialog
+import org.rafee_m.photo.feature.organizer.folders.DropTargets
+import org.rafee_m.photo.feature.organizer.folders.FolderBrowserState
+import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
+import org.rafee_m.photo.feature.organizer.swipe.SwipeState
+import org.rafee_m.photo.feature.organizer.swipe.TrayUi
+import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+
+/** The target-folder tray on the swipe screen, driven with real taps and drags. */
+@RunWith(AndroidJUnit4::class)
+class FolderTrayTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val outcomes = mutableListOf<SwipeOutcome>()
+    private val moves = mutableListOf<Long>()
+    private val folders = listOf(TargetFolder(7, "/sd/Cats", "Cats", 0), TargetFolder(8, "/sd/Trips", "Trips", 1))
+
+    private fun show(style: TrayStyle = TrayStyle.CHIPS) = composeRule.setContent {
+        PhotoTheme(dynamicColor = false) {
+            val deck = rememberDeckState()
+            val targets = remember { DropTargets() }
+            var currentStyle by remember { mutableStateOf(style) }
+            var expanded by remember { mutableStateOf(true) }
+            SwipeScreen(
+                screen = SwipeScreenState.Ready(
+                    SwipeState(
+                        name = "Camera",
+                        current = SessionItem(1, "/sd/1.jpg", "1.jpg", 1, 0, 0, MediaType.PHOTO),
+                        upcoming = emptyList(),
+                        total = 3,
+                        undecided = 3,
+                        kept = 0,
+                        deleted = 0,
+                        moved = 0,
+                        canUndo = false,
+                    ),
+                ),
+                config = SwiperConfig(),
+                deck = deck,
+                onOutcome = { outcomes += it },
+                onClose = {},
+                onOpenReview = {},
+                tray = TrayUi(
+                    folders = folders,
+                    style = currentStyle,
+                    expanded = expanded,
+                    targets = targets,
+                    onFolder = { deck.playMove { moves += it.id } },
+                    onAdd = {},
+                    onToggleExpanded = { expanded = !expanded },
+                    onToggleStyle = {
+                        currentStyle = if (currentStyle == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS
+                    },
+                ),
+                onMove = { moves += it },
+            )
+        }
+    }
+
+    /** Drags the card from its centre to [target] (root coordinates) and lets go. */
+    private fun dragCardTo(target: Offset) {
+        val card = composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD)
+        val cardTopLeft = card.fetchSemanticsNode().boundsInRoot.topLeft
+        card.performTouchInput {
+            down(center)
+            val end = target - cardTopLeft
+            for (step in 1..STEPS) moveTo(center + (end - center) * (step / STEPS.toFloat()))
+            up()
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun centerOf(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center
+
+    @Test
+    fun tappingAFolderMovesThePhotoThere() {
+        show()
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(8)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(8L), moves)
+    }
+
+    @Test
+    fun draggingThePhotoOntoAFolderMovesItThere() {
+        show()
+        dragCardTo(centerOf(OrganizerTestTags.folderTile(7)))
+        assertEquals(listOf(7L), moves)
+        assertEquals(emptyList<SwipeOutcome>(), outcomes)
+    }
+
+    @Test
+    fun releasingOverTheTrayButNotOnAFolderDoesNothing() {
+        show()
+        // On the tray's handle row, right of the folder label: part of the tray, not a folder.
+        val handle = centerOf(OrganizerTestTags.TRAY_HANDLE)
+        val width = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.width
+        dragCardTo(Offset(width * 0.6f, handle.y))
+        assertEquals(emptyList<Long>(), moves)
+        assertEquals(emptyList<SwipeOutcome>(), outcomes)
+    }
+
+    @Test
+    fun theGridWorksTheSameWay() {
+        show(TrayStyle.GRID)
+        dragCardTo(centerOf(OrganizerTestTags.folderTile(8)))
+        assertEquals(listOf(8L), moves)
+    }
+
+    @Test
+    fun handleSwitchesStyleAndCollapsesTheTray() {
+        show()
+        composeRule.onNodeWithTag(OrganizerTestTags.TRAY_STYLE).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(7)).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.TRAY_HANDLE).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(7)).assertDoesNotExist()
+    }
+
+    @Test
+    fun addFolderDialogOffersTheShownFolder() {
+        var added: String? = null
+        composeRule.setContent {
+            PhotoTheme(dynamicColor = false) {
+                AddFolderDialog(
+                    state = FolderBrowserState(folder = "/sd/Pictures", subfolders = listOf("/sd/Pictures/Cats")),
+                    onOpen = {},
+                    onUp = {},
+                    onAdd = { added = it },
+                    onDismiss = {},
+                )
+            }
+        }
+        composeRule.onNodeWithText("Cats").assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.USE_FOLDER).performClick()
+        assertEquals("/sd/Pictures", added)
+    }
+
+    private companion object {
+        const val STEPS = 20
+    }
+}

@@ -1,0 +1,85 @@
+package org.rafee_m.photo
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.openStores
+import org.rafee_m.photo.core.session.Decision
+import java.io.File
+
+/**
+ * Upgrading keeps the user's sessions: a database written by version 1 of the schema (built here from the
+ * committed `1.json`) opens with today's code.
+ */
+@RunWith(AndroidJUnit4::class)
+class DatabaseMigrationTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    private fun schema(version: Int): JSONObject {
+        val file = File("../core/data/schemas/org.rafee_m.photo.core.data.PhotoDatabase/$version.json")
+        return JSONObject(file.readText()).getJSONObject("database")
+    }
+
+    private fun createVersion1Database() {
+        val database = schema(1)
+        val path = context.getDatabasePath("photo.db").apply { parentFile?.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
+            val entities = database.getJSONArray("entities")
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                val table = entity.getString("tableName")
+                db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                val indices = entity.optJSONArray("indices")
+                for (j in 0 until (indices?.length() ?: 0)) {
+                    db.execSQL(indices!!.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+                }
+            }
+            val setup = database.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            db.execSQL(
+                "INSERT INTO session VALUES (1, 'Old', '/sd/DCIM', 1, 'DATE_TAKEN', 0, 0, 1, 0, 0)",
+            )
+            db.execSQL(
+                "INSERT INTO item VALUES (1, 1, 0, '/sd/DCIM/a.jpg', 'a.jpg', 5, 1, 1, 'PHOTO', 'DELETE', NULL)",
+            )
+            db.execSQL(
+                "INSERT INTO item VALUES (2, 1, 1, '/sd/DCIM/b.jpg', 'b.jpg', 5, 2, 2, 'PHOTO', 'UNDECIDED', NULL)",
+            )
+            db.version = 1
+        }
+    }
+
+    @Test
+    fun version1SessionsSurviveTheUpgradeAndFoldersWorkAfterwards() = runBlocking {
+        createVersion1Database()
+
+        val stores = openStores(context)
+        val session = stores.sessions.load(1)!!
+        val folder = stores.folders.add("/sd/Pictures/Cats/")
+
+        assertEquals("Old", session.info.setup.name)
+        assertEquals(1, session.info.cursor)
+        assertEquals(listOf(Decision.DELETE, Decision.UNDECIDED), session.items.map { it.decision })
+        assertEquals("Cats", folder.name)
+        assertEquals(listOf(folder), stores.folders.folders.first())
+    }
+
+    @Test
+    fun foldersKeepTheOrderTheyWereAddedInAndAreNotDuplicated() = runBlocking {
+        val folders = openStores(context, inMemory = true).folders
+        val cats = folders.add("/sd/Cats")
+        val trips = folders.add("/sd/Trips")
+        val again = folders.add("/sd/Cats/")
+
+        assertEquals(cats, again)
+        assertEquals(listOf("Cats", "Trips"), folders.folders.first().map { it.name })
+        assertEquals(listOf(0, 1), listOf(cats.colorIndex, trips.colorIndex))
+    }
+}
