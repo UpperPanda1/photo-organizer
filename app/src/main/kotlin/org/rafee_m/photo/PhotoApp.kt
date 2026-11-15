@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.video.VideoFrameDecoder
 import kotlinx.coroutines.MainScope
+import org.rafee_m.photo.core.data.AndroidFileOperations
 import org.rafee_m.photo.core.data.AndroidMediaLibrary
 import org.rafee_m.photo.core.data.LiveSessions
 import org.rafee_m.photo.core.data.openStores
@@ -27,6 +28,7 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
             folders = stores.folders,
             library = AndroidMediaLibrary(this),
             liveSessions = LiveSessions(stores.sessions, appScope),
+            files = AndroidFileOperations(this),
         )
     }
     val organizer: OrganizerDependencies by organizerLazy

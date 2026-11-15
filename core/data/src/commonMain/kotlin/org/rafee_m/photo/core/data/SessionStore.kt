@@ -71,12 +71,20 @@ class SessionStore internal constructor(
 
     suspend fun rename(sessionId: Long, name: String) = dao.rename(sessionId, name, now())
 
+    /** Forgets items whose decision has been applied (they no longer exist where the session knew them). */
+    suspend fun removeItems(ids: Collection<Long>) = inTransaction {
+        // Bounded number of SQL arguments per statement.
+        ids.chunked(MAX_IDS_PER_STATEMENT).forEach { dao.deleteItems(it) }
+    }
+
     /** Removes the session and its items. Files on disk are not touched. */
     suspend fun delete(sessionId: Long) = dao.delete(sessionId)
 
     private suspend fun <T> inTransaction(block: suspend () -> T): T =
         db.useWriterConnection { connection -> connection.immediateTransaction { block() } }
 }
+
+private const val MAX_IDS_PER_STATEMENT = 500
 
 private fun SessionItem.toEntity(sessionId: Long, position: Int) = ItemEntity(
     sessionId = sessionId,

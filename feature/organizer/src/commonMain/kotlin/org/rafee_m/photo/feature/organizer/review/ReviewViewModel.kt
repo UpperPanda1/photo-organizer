@@ -2,14 +2,21 @@ package org.rafee_m.photo.feature.organizer.review
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.rafee_m.photo.core.data.FailureReason
+import org.rafee_m.photo.core.data.FileOperations
+import org.rafee_m.photo.core.data.FileResult
 import org.rafee_m.photo.core.data.FolderStore
 import org.rafee_m.photo.core.data.LiveSession
 import org.rafee_m.photo.core.data.LiveSessions
+import org.rafee_m.photo.core.data.SessionStore
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.SessionEngine
 import org.rafee_m.photo.core.session.SessionItem
@@ -38,6 +45,19 @@ data class ReviewState(
     val hasWork: Boolean get() = deleteCount + moveCount > 0
 }
 
+/** One item that could not be applied, and why. It keeps its decision, so Apply can retry it. */
+data class ApplyFailure(val item: SessionItem, val reason: FailureReason)
+
+/** Progress of applying the session's decisions to the files. */
+sealed interface ApplyState {
+    data object Idle : ApplyState
+
+    data class Running(val done: Int, val total: Int) : ApplyState
+
+    /** [stopped]: cancelled before the end; what was not reached is unchanged. */
+    data class Finished(val applied: Int, val failures: List<ApplyFailure>, val stopped: Boolean) : ApplyState
+}
+
 /** Loading, missing, or ready, like the swipe screen. */
 sealed interface ReviewScreenState {
     data object Loading : ReviewScreenState
@@ -51,11 +71,17 @@ sealed interface ReviewScreenState {
 class ReviewViewModel(
     private val sessions: LiveSessions,
     folderStore: FolderStore,
+    private val store: SessionStore,
+    private val files: FileOperations,
     sessionId: Long,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<ReviewScreenState>(ReviewScreenState.Loading)
     val state: StateFlow<ReviewScreenState> = mutableState.asStateFlow()
     private var live: LiveSession? = null
+
+    private val mutableApply = MutableStateFlow<ApplyState>(ApplyState.Idle)
+    val apply: StateFlow<ApplyState> = mutableApply.asStateFlow()
+    private var applying: Job? = null
 
     init {
         viewModelScope.launch {
@@ -74,6 +100,72 @@ class ReviewViewModel(
     /** Changes one item's decision; [folderId] is needed for [Decision.MOVE]. */
     fun change(index: Int, decision: Decision, folderId: Long? = null) {
         live?.edit { setDecision(index, decision, folderId) }
+    }
+
+    /**
+     * Deletes and moves the files the user confirmed, one by one. Applied items leave the session (store and
+     * memory) in batches; failures keep their decision for a retry. Safe to interrupt: what was applied is recorded
+     * (a repeat finds deleted files gone and moved files in place).
+     */
+    fun startApply() {
+        val session = live ?: return
+        if (applying?.isActive == true) return
+        val folders = (state.value as? ReviewScreenState.Ready)?.state?.folders.orEmpty().associate { it.id to it.path }
+        val engine = session.engine
+        val work = (0 until engine.size).map(engine::itemAt)
+            .filter { it.decision == Decision.DELETE || it.decision == Decision.MOVE }
+        applying = viewModelScope.launch {
+            val applied = mutableListOf<Long>()
+            val failures = mutableListOf<ApplyFailure>()
+            val touched = mutableListOf<String>()
+            var committed = 0
+            suspend fun commit() {
+                val batch = applied.subList(committed, applied.size).toList()
+                if (batch.isEmpty()) return
+                store.removeItems(batch)
+                session.edit { remove(batch.toSet()) }
+                committed = applied.size
+            }
+            var finished = false
+            mutableApply.value = ApplyState.Running(0, work.size)
+            try {
+                work.forEachIndexed { index, item ->
+                    when (val result = applyOne(item, folders)) {
+                        is FileResult.Done -> {
+                            applied += item.id
+                            touched += item.path
+                            result.newPath?.let(touched::add)
+                        }
+                        is FileResult.Failed -> failures += ApplyFailure(item, result.reason)
+                    }
+                    if (applied.size - committed >= COMMIT_BATCH) commit()
+                    mutableApply.value = ApplyState.Running(index + 1, work.size)
+                }
+                finished = true
+            } finally {
+                withContext(NonCancellable) {
+                    commit()
+                    files.announce(touched)
+                    mutableApply.value = ApplyState.Finished(applied.size, failures, stopped = !finished)
+                }
+            }
+        }
+    }
+
+    /** Stops after the file being worked on. */
+    fun cancelApply() {
+        applying?.cancel()
+    }
+
+    /** Back to the review after reading the result. */
+    fun dismissApplyResult() {
+        if (mutableApply.value is ApplyState.Finished) mutableApply.value = ApplyState.Idle
+    }
+
+    private suspend fun applyOne(item: SessionItem, folders: Map<Long, String>): FileResult = when (item.decision) {
+        Decision.DELETE -> files.delete(item.path)
+        else -> folders[item.targetFolderId]?.let { files.move(item.path, it) }
+            ?: FileResult.Failed(FailureReason.UNKNOWN_FOLDER)
     }
 
     override fun onCleared() {
@@ -118,3 +210,6 @@ internal fun group(session: LiveSession, folders: List<TargetFolder>): ReviewSta
 }
 
 private const val UNKNOWN_FOLDER = -1L
+
+/** Applied items are removed from the session in groups this size (and at the end). */
+private const val COMMIT_BATCH = 50

@@ -24,6 +24,8 @@ object OrganizerTestTags {
     const val SWIPE_SORT = "organizer_swipe_sort"
 
     const val APPLY_BUTTON = "organizer_apply"
+    const val CONFIRM_APPLY = "organizer_confirm_apply"
+    const val CLOSE_RESULT = "organizer_close_result"
 
     fun stripItem(index: Int) = "organizer_strip_$index"
 

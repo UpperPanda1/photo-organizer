@@ -110,7 +110,7 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Added** target folders in the database: schema version 2 with a `folder` table, automatic migration 1→2 (tested on a real version-1 file), `FolderStore`; "Add" opens a folder browser (pick a folder or name a new one, created only when applied). Folder colours from an eight-hue palette pulled towards the theme's primary colour.
 - **Bug found by the new drag tests and fixed**: the card's gesture was read inside its own moving, scaled graphics layer, so drag distances shrank as the card moved; it is now read in untransformed coordinates. (The swipe tests had passed only because the card lags a frame behind in tests.)
 - **Looked at the screenshots** and fixed: card details invisible in dark theme (theme colour turned dark; now fixed white over the photo's scrim), grid tile names cut to "Docu…" (tiles now show two lines without the dot).
-- **Flaky screenshot found and fixed** (completed in step 8): in the full suite the photo sometimes rendered stretched, never when the class ran alone. Resetting Coil's process-wide loader was not enough; the cause was hardware bitmaps, which Robolectric's simulated graphics does not render reliably once earlier tests have run. Image screenshot tests now use a loader without hardware bitmaps; four consecutive full-suite runs then matched. In step 9 a second source appeared (one thumbnail cropped differently): the memory cache let an image decoded for one size serve another, depending on timing. The test loader now also has no memory cache; three further full-suite runs matched every golden image. The app keeps both hardware bitmaps and the memory cache.
+- **Flaky screenshots — real cause found in step 10** (earlier explanations were wrong): in the full suite a photo sometimes appeared stretched, cropped differently, or not at all. My first two fixes (resetting Coil's singleton in step 7, then no hardware bitmaps / no memory cache in steps 8–9) only changed the timing. The cause: Coil decodes on a background thread and the test's wait-for-idle does not wait for it, so the capture could catch an image mid-load. The test image loader now runs on the calling thread (`Dispatchers.Unconfined`), so images are complete before capture; three consecutive full-suite runs matched, and the re-recorded images were byte-identical to the committed ones. Test-only; the app loader is unchanged.
 - **Choices**: tray order = order added (most-recently-used would move tiles under the finger; a later setting). Removing/renaming folders waits for the settings screen, because a removed folder must first be cleared from pending moves. Tray style and collapse are remembered for the screen only until settings exist.
 - **Release APK**: 1,647,694 → 1,697,030 bytes (+49 KB). Lint: no issues.
 - **Not verified**: drag-and-drop feel and haptic ticks on a device; edge auto-scroll and page flip (no automated test drives them).
@@ -133,6 +133,16 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Release APK**: 1,729,650 bytes (+33 KB). Lint: no issues.
 - **Seen once**: the Robolectric test process aborted (SIGABRT, native graphics) on a single-test run; two retries passed. Not reproduced since; could show up as a rare CI flake.
 - **Not verified**: grouping time on a very large session (O(items) on the main thread per change; fine for thousands, not measured for 50 000).
+
+### Step 10 — Apply
+
+- **Added** applying from the review screen: confirmation stating that deletions are permanent, then one file at a time with progress (can be stopped, not dismissed), then a result listing failures with their reason. Failed items keep their decision; pressing Apply again retries them.
+- **Data safety**: moves on one volume are renames; across volumes the copy is written to a temporary name, compared by size and SHA-256 with the original, and only then published and the original deleted. A different file with the same name is never overwritten (`name (1).jpg`); an identical file already in the target means only the original is removed. Every operation is safe to repeat, so an interrupted apply (app killed, stopped) can simply be run again. Applied items leave the session (store and memory) every 50 and at the end, including when stopped.
+- **Gallery apps** are told about every changed path once, at the end (media scanner).
+- **Deletes are permanent** as decided; the recycle bin stays postponed.
+- **Tests**: `SessionEngine.remove` (test-first, checked to fail when disabled), 8 on real files, 3 apply runs on the real store (success, failure + retry, stop), 2 dialog tests, 1 screenshot.
+- **Release APK**: 1,746,438 bytes (+17 KB). Lint: no issues.
+- **Not verified**: real moves to an SD card (the copy-and-verify path is tested by forcing it on one volume), the media scanner call, and apply speed on thousands of files; all need a device.
 
 ---
 

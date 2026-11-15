@@ -23,6 +23,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.FailureReason
+import org.rafee_m.photo.core.data.FileOperations
 import org.rafee_m.photo.core.data.LiveSessions
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
@@ -32,6 +34,8 @@ import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.review.ApplyFailure
+import org.rafee_m.photo.feature.organizer.review.ApplyState
 import org.rafee_m.photo.feature.organizer.review.ReviewItem
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
 import org.rafee_m.photo.feature.organizer.review.ReviewScreenState
@@ -70,7 +74,7 @@ class ReviewTest {
                 Triple(stores.sessions.create(SessionSetup("s", listOf("/sd")), decided), cats, trips)
             }
             val swipe = runBlocking { sessions.acquire(id)!! }
-            val review = ReviewViewModel(sessions, stores.folders, id)
+            val review = ReviewViewModel(sessions, stores.folders, stores.sessions, NoFiles, id)
 
             val state = awaitReady(review) { it.sections.size == 5 }
             assertEquals(
@@ -91,6 +95,12 @@ class ReviewTest {
         }
     }
 
+    private object NoFiles : FileOperations {
+        override suspend fun delete(path: String) = error("not used")
+        override suspend fun move(path: String, targetFolder: String) = error("not used")
+        override fun announce(paths: Collection<String>) = Unit
+    }
+
     private fun awaitReady(viewModel: ReviewViewModel, condition: (ReviewState) -> Boolean): ReviewState = runBlocking {
         withTimeout(5_000) {
             viewModel.state.first { it is ReviewScreenState.Ready && condition(it.state) } as ReviewScreenState.Ready
@@ -100,13 +110,14 @@ class ReviewTest {
     private val changes = mutableListOf<Triple<Int, Decision, Long?>>()
     private var applied = 0
 
-    private fun show(state: ReviewState) = composeRule.setContent {
+    private fun show(state: ReviewState, apply: ApplyState = ApplyState.Idle) = composeRule.setContent {
         PhotoTheme(dynamicColor = false) {
             ReviewScreen(
                 screen = ReviewScreenState.Ready(state),
                 onBack = {},
                 onChange = { index, decision, folder -> changes += Triple(index, decision, folder) },
-                onApply = { applied++ },
+                apply = apply,
+                onConfirmApply = { applied++ },
             )
         }
     }
@@ -151,7 +162,28 @@ class ReviewTest {
         show(sampleState())
         composeRule.onNodeWithText("Delete 1 · Move 0 · frees 1.0 MB").assertIsDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.APPLY_BUTTON).assertIsEnabled().performClick()
+        assertEquals("nothing happens before confirming", 0, applied)
+        composeRule.onNodeWithText(
+            "1 will be deleted permanently and 0 moved into their folders. " +
+                "Deleted photos and videos cannot be recovered.",
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.CONFIRM_APPLY).performClick()
         assertEquals(1, applied)
+    }
+
+    @Test
+    fun progressAndResultWithFailuresAreShown() {
+        show(sampleState(), ApplyState.Running(done = 1, total = 3))
+        composeRule.onNodeWithText("Applying… 1 of 3").assertIsDisplayed()
+        composeRule.onNodeWithText("Stop").assertIsDisplayed()
+    }
+
+    @Test
+    fun resultListsFailuresWithTheirReason() {
+        val failure = ApplyFailure(item(9, Decision.DELETE), FailureReason.NOT_ALLOWED)
+        show(sampleState(), ApplyState.Finished(applied = 2, failures = listOf(failure), stopped = false))
+        composeRule.onNodeWithText("2 applied.").assertIsDisplayed()
+        composeRule.onNodeWithText("9.jpg: not allowed by the system").assertIsDisplayed()
     }
 
     @Test

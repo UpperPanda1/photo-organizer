@@ -206,10 +206,20 @@ private fun PreloadUpcoming(screen: SwipeScreenState, deck: DeckState) {
     }
 }
 
-/** [onApply] is null until applying is available (it hides the button). */
 @Composable
-fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit, onApply: (() -> Unit)? = null) {
-    val viewModel = viewModel { ReviewViewModel(deps.liveSessions, deps.folders, sessionId) }
+fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit) {
+    val viewModel = viewModel {
+        ReviewViewModel(deps.liveSessions, deps.folders, deps.store, deps.files, sessionId)
+    }
     val screen by viewModel.state.collectAsStateWithLifecycle()
-    ReviewScreen(screen = screen, onBack = onBack, onChange = viewModel::change, onApply = onApply)
+    val apply by viewModel.apply.collectAsStateWithLifecycle()
+    ReviewScreen(
+        screen = screen,
+        onBack = onBack,
+        onChange = viewModel::change,
+        apply = apply,
+        onConfirmApply = viewModel::startApply,
+        onStopApply = viewModel::cancelApply,
+        onCloseResult = viewModel::dismissApplyResult,
+    )
 }

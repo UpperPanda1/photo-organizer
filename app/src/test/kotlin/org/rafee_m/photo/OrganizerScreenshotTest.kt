@@ -8,15 +8,24 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.FailureReason
 import org.rafee_m.photo.core.data.FolderEntry
 import org.rafee_m.photo.core.data.StorageRoot
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionInfo
+import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionState
+import org.rafee_m.photo.feature.organizer.review.ApplyFailure
+import org.rafee_m.photo.feature.organizer.review.ApplyState
+import org.rafee_m.photo.feature.organizer.review.ReviewScreen
+import org.rafee_m.photo.feature.organizer.review.ReviewScreenState
+import org.rafee_m.photo.feature.organizer.review.ReviewSection
+import org.rafee_m.photo.feature.organizer.review.ReviewState
 import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -53,6 +62,22 @@ class OrganizerScreenshotTest {
 
     @Test
     fun pickerAccessDark() = capture("organizer_picker_access_dark", darkTheme = true, picker(NewSessionState(), false))
+
+    @Test
+    fun applyResultLight() = capture("organizer_apply_result_light", darkTheme = false) {
+        val failed = SessionItem(9, "/sd/DCIM/IMG_0009.jpg", "IMG_0009.jpg", 1, 0, 0, MediaType.PHOTO, Decision.DELETE)
+        val keep = ReviewSection(Decision.KEEP, emptyList(), 0)
+        ReviewScreen(
+            screen = ReviewScreenState.Ready(ReviewState("Camera", listOf(keep), emptyList(), 1, 0, 1)),
+            onBack = {},
+            onChange = { _, _, _ -> },
+            apply = ApplyState.Finished(
+                applied = 27,
+                failures = listOf(ApplyFailure(failed, FailureReason.NOT_ALLOWED)),
+                stopped = false,
+            ),
+        )
+    }
 
     private companion object {
         val NoActions = NewSessionActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})

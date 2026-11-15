@@ -124,6 +124,21 @@ class SessionEngine(items: List<SessionItem>, cursor: Int = 0, private val undoL
         cursor = slots.firstOrNull() ?: items.size
     }
 
+    /**
+     * Drops items whose decision has been applied (deleted or moved on disk). Positions after them shift, so the
+     * undo log is cleared; the current item stays current if it is still there. O(items).
+     */
+    fun remove(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        val currentId = current?.id
+        items.filter { it.id in ids }.forEach { totals.add(it, -1) }
+        items.removeAll { it.id in ids }
+        ids.forEach { changed.remove(it) }
+        undoLog.clear()
+        val kept = items.indexOfFirst { it.id == currentId }
+        cursor = if (kept >= 0) kept else nextUndecided(after = -1)
+    }
+
     /** Hands over everything that changed since the last call, for one batched write. */
     fun drainChanges(): SessionChanges {
         val result = SessionChanges(

@@ -96,7 +96,8 @@ internal fun ReviewSection.key(): String = folder?.let { "move_${it.id}" } ?: de
 /**
  * Every decision of the session, grouped (delete, move per folder, keep, undecided) with counts and sizes, as a
  * thumbnail grid. Tap a thumbnail to change its decision. One primary Apply button shows what applying will do.
- * Stateless apart from which sections are open. [onApply] null hides the button.
+ * Apply asks for confirmation, then shows progress (can be stopped) and the result with any failures.
+ * Stateless apart from which sections are open.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,9 +105,13 @@ fun ReviewScreen(
     screen: ReviewScreenState,
     onBack: () -> Unit,
     onChange: (index: Int, decision: Decision, folderId: Long?) -> Unit,
-    onApply: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    apply: ApplyState = ApplyState.Idle,
+    onConfirmApply: () -> Unit = {},
+    onStopApply: () -> Unit = {},
+    onCloseResult: () -> Unit = {},
 ) {
+    var confirming by remember { mutableStateOf(false) }
     val state = (screen as? ReviewScreenState.Ready)?.state
     // Keep and undecided can be thousands of photos: closed until asked for.
     var collapsed by rememberSaveable { mutableStateOf(setOf(Decision.KEEP.key(), Decision.UNDECIDED.key())) }
@@ -134,7 +139,7 @@ fun ReviewScreen(
                 },
             )
         },
-        bottomBar = { if (state != null && onApply != null) ApplyBar(state, onApply) },
+        bottomBar = { if (state != null) ApplyBar(state) { confirming = true } },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (screen) {
@@ -166,6 +171,17 @@ fun ReviewScreen(
             }
         }
     }
+    if (confirming && state != null) {
+        ConfirmApplyDialog(
+            state = state,
+            onConfirm = {
+                confirming = false
+                onConfirmApply()
+            },
+            onDismiss = { confirming = false },
+        )
+    }
+    ApplyProgress(apply, onStopApply, onCloseResult)
     val target = changing
     if (target != null && state != null) {
         ChangeDialog(

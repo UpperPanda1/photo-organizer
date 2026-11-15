@@ -61,6 +61,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **Font scale in Robolectric**: device qualifiers have no font-scale field; provide a `Density` with `fontScale` via `LocalDensity`.
 - **Third-party Gradle plugins** (KSP, Room) cannot be applied by id from a module: put them on `build-logic`'s classpath and apply them from a convention plugin (see `photo.room`).
 - **Room 3** is `androidx.room3` (not `androidx.room`): KSP only, all DAO functions `suspend` or `Flow`. A schema change needs a version bump, a migration and the new exported schema committed.
+- **Screenshots with images**: Coil decodes in the background and `waitForIdle` does not wait for it. Tests that capture images must install a loader with `coroutineContext(Dispatchers.Unconfined)` (see `SwipeScreenshotTest`), or golden images flake.
 - **detekt** treats a file with a single top-level declaration as needing a matching file name.
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 

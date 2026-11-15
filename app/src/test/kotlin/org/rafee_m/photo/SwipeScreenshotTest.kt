@@ -13,6 +13,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.request.allowHardware
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.Dispatchers
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -54,16 +55,21 @@ class SwipeScreenshotTest {
     val temp = TemporaryFolder()
 
     /**
-     * A deterministic image loader for golden images. Coil's loader is a process-wide singleton that outlives
-     * Robolectric's per-test Application; its memory cache let an image decoded for one size serve another
-     * (timing-dependent crops), and hardware bitmaps render unreliably under Robolectric. The app keeps both.
+     * A deterministic image loader for golden images. The app's loader decodes on a background thread, which the
+     * test does not wait for: an image could be captured not loaded yet, half-decoded at another size, or stretched
+     * from an earlier frame. Here everything runs on the calling thread (`Dispatchers.Unconfined`), so the image
+     * is complete before the capture. No memory cache and no hardware bitmaps keep each test independent.
      */
     @Before
     fun freshImageLoader() {
         SingletonImageLoader.reset()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         SingletonImageLoader.setUnsafe(
-            ImageLoader.Builder(context).allowHardware(false).memoryCache(null).build(),
+            ImageLoader.Builder(context)
+                .coroutineContext(Dispatchers.Unconfined)
+                .allowHardware(false)
+                .memoryCache(null)
+                .build(),
         )
     }
 
@@ -176,7 +182,7 @@ class SwipeScreenshotTest {
         )
         composeRule.setContent {
             PhotoTheme(darkTheme = false, dynamicColor = false) {
-                ReviewScreen(ReviewScreenState.Ready(state), onBack = {}, onChange = { _, _, _ -> }, onApply = {})
+                ReviewScreen(ReviewScreenState.Ready(state), onBack = {}, onChange = { _, _, _ -> })
             }
         }
         composeRule.waitForIdle()

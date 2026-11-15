@@ -131,6 +131,32 @@ class SessionEngineTest {
     }
 
     @Test
+    fun removingAppliedItemsUpdatesCountsPositionAndPendingSaves() {
+        val engine = engine(5)
+        engine.decide(Decision.DELETE) // 1
+        engine.decide(Decision.KEEP) // 2
+        engine.decide(Decision.DELETE) // 3, now on 4
+
+        engine.remove(setOf(1L, 3L))
+
+        assertEquals(listOf(2L, 4L, 5L), (0 until engine.size).map { engine.itemAt(it).id })
+        assertEquals(4L, engine.current?.id)
+        assertEquals(0, engine.totals.count(Decision.DELETE))
+        assertEquals(0L, engine.totals.bytes(Decision.DELETE))
+        assertEquals(2, engine.totals.count(Decision.UNDECIDED))
+        assertFalse(engine.canUndo, "undo entries point at positions that no longer exist")
+        assertEquals(listOf(2L), engine.drainChanges().items.map { it.id }, "removed items are not saved again")
+    }
+
+    @Test
+    fun removingEverythingFinishesTheSession() {
+        val engine = engine(2)
+        engine.remove(setOf(1L, 2L))
+        assertTrue(engine.isFinished)
+        assertEquals(0, engine.size)
+    }
+
+    @Test
     fun reviewEditReopensAFinishedSessionAndForgetsUndo() {
         val engine = engine(2)
         engine.decide(Decision.KEEP)

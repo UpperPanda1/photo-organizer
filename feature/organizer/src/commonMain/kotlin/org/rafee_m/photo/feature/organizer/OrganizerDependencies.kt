@@ -1,5 +1,6 @@
 package org.rafee_m.photo.feature.organizer
 
+import org.rafee_m.photo.core.data.FileOperations
 import org.rafee_m.photo.core.data.FolderStore
 import org.rafee_m.photo.core.data.LiveSessions
 import org.rafee_m.photo.core.data.MediaLibrary
@@ -11,4 +12,5 @@ class OrganizerDependencies(
     val folders: FolderStore,
     val library: MediaLibrary,
     val liveSessions: LiveSessions,
+    val files: FileOperations,
 )

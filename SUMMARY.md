@@ -48,7 +48,8 @@ Milestone 0 of [`project.md`](project.md): the app shell.
 
 | Works | Not built yet |
 |---|---|
-| App launches to a Material You home screen | Apply (delete and move files) |
+| App launches to a Material You home screen | Recycle bin (postponed by the owner), settings |
+| Apply: permanent delete, verified move, progress, failures and retry | |
 | Review screen: sections, change decisions | |
 | Preview strip; change the order mid-session | |
 | Target folders: chip row or grid, tap or drag to move, add folders | |
@@ -194,7 +195,7 @@ Package `org.rafee_m.photo.core.session`. Pure Kotlin (`photo.kmp.library`): no 
 | `src/commonMain/.../TargetFolder.kt` | `TargetFolder` (id, path, name, colour index). Shared by all sessions; created on disk only when a move into it is applied. |
 | `src/commonMain/.../SessionInfo.kt` | `SessionSetup` (name, sources, media types, sort, random seed — what is chosen when starting) and `SessionInfo` (a saved session as listed: setup, cursor, timestamps, total and undecided counts). |
 | `src/commonMain/.../SortOrder.kt` | `SortField` (name, date taken, date modified, size, random) + `SortOrder` (field, direction); `sortedFor(order, seed)` — stable, ties broken by id, random repeatable per seed. |
-| `src/commonMain/.../SessionEngine.kt` | `SessionEngine`: current item (`cursor`), `decide`, `skip`, `undo`, `setDecision` (review edits), `resort` (re-orders undecided items only), `jumpTo` (strip tap; not undoable), `upcoming` (cards to preload), `totals` (count and bytes per decision), `drainChanges` (what to write since last save). `SessionTotals`, `SessionChanges`. |
+| `src/commonMain/.../SessionEngine.kt` | `SessionEngine`: current item (`cursor`), `decide`, `skip`, `undo`, `setDecision` (review edits), `remove` (applied items leave the session), `resort` (re-orders undecided items only), `jumpTo` (strip tap; not undoable), `upcoming` (cards to preload), `totals` (count and bytes per decision), `drainChanges` (what to write since last save). `SessionTotals`, `SessionChanges`. |
 
 Behaviour worth knowing before changing it:
 
@@ -210,12 +211,14 @@ Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:sess
 | File | Role |
 |---|---|
 | `core/data/build.gradle.kts` | Applies `photo.room`, sets the namespace, depends on `:core:session`. |
-| `src/commonMain/.../SessionStore.kt` | **The public API.** `sessions` (Flow of all sessions with counts, latest used first), `create`, `load` (→ `StoredSession`: info + items in order), `save` (writes a `SessionChanges` batch), `updateSort`, `rename`, `delete`. Every write is one transaction. |
+| `src/commonMain/.../SessionStore.kt` | **The public API.** `sessions` (Flow of all sessions with counts, latest used first), `create`, `load` (→ `StoredSession`: info + items in order), `save` (writes a `SessionChanges` batch), `updateSort`, `rename`, `removeItems` (applied items, ≤ 500 ids per statement), `delete`. Every write is one transaction. |
 | `src/androidMain/.../Stores.android.kt` | `openStores(context, inMemory = false)` → `Stores(sessions, folders)` sharing one `photo.db` on Android's built-in SQLite (`AndroidSQLiteDriver`); one per process. `SessionStore(context)` shortcut for code that needs only sessions. |
 | `src/commonMain/.../FolderStore.kt` | Target folders: `folders` (Flow, tray order = order added), `add(path)` (returns the existing folder for a known path). Remove/rename come with settings. |
 | `src/commonMain/.../FolderDao.kt` | Folder SQL. Internal. |
 | `src/commonMain/.../PhotoDatabase.kt` | Room `@Database` (version 2; 1→2 adds the `folder` table by automatic migration) and its generated constructor. |
 | `src/commonMain/.../SessionDao.kt` | The SQL. Internal. |
+| `src/commonMain/.../FileOperations.kt` | `FileOperations` (delete, move, announce to gallery apps), `FileResult`, `FailureReason`, `numberedName` ("a (1).jpg"). Every operation is safe to repeat. |
+| `src/androidMain/.../AndroidFileOperations.kt` | Plain file access: delete; move = rename on the same volume, otherwise copy to `.name.part` → compare size + SHA-256 → publish → delete original; name clash = keep both (`name (1).jpg`), identical file already there = only remove the original; already-moved source = done. Media scanner told about every changed path. `testFileOperations(allowRename)` for tests. |
 | `src/commonMain/.../LiveSession.kt` | `LiveSession`: one open session shared by every screen showing it — `edit { }` changes the engine, bumps `revision`, schedules one save after `DEFAULT_SAVE_DELAY_MILLIS` (1.5 s) of quiet; `flush()` saves now; a failed save keeps its changes queued. `LiveSessions`: one per process, hands out and reference-counts them, saves on last release, and makes a reopen wait for that save. `SessionWriter` / `SessionRepository`: the storage it needs (implemented by `SessionStore`). |
 | `src/commonMain/.../MediaLibrary.kt` | `MediaLibrary` interface: `roots()` (internal storage, SD cards), `list(folder)` (one directory for the picker), `scan(setup)` (all photos/videos of a session, sorted). `StorageRoot`, `FolderEntry`. |
 | `src/commonMain/.../MediaFiles.kt` | Which extensions count as photo/video (`mediaTypeOf`), picker row order, the MediaStore path filter (`pathSelection`, LIKE-escaping). |
@@ -234,7 +237,7 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | File | Role |
 |---|---|
 | `OrganizerDependencies.kt` | The store, media library and `LiveSessions` the screens need; created once by `PhotoApp`. |
-| `OrganizerRoutes.kt` | Entry points used by `:app`'s navigation: create the screen's ViewModel, collect its state, connect the stateless screen. `NewSessionRoute` also makes Back go up a folder. `ReviewRoute` connects the review screen (Apply arrives in the next step). `SwipeRoute` adds haptics and preloads the next `preloadCount` cards into the memory cache at card size. |
+| `OrganizerRoutes.kt` | Entry points used by `:app`'s navigation: create the screen's ViewModel, collect its state, connect the stateless screen. `NewSessionRoute` also makes Back go up a folder. `ReviewRoute` connects the review screen and applying. `SwipeRoute` adds haptics and preloads the next `preloadCount` cards into the memory cache at card size. |
 | `SwiperConfig.kt` | **Every swipe-screen option the future settings screen will offer**, with defaults (see [9.16](#916-swiper-settings)). |
 | `Platform.kt` (+ `src/androidMain/.../Platform.android.kt`) | `imageModel(path)` (a `File` on Android, so paths are never URI-parsed) and `formatDate`. |
 | `swipe/SwipeOutcome.kt` | `swipeOutcome(...)`: the pure rule turning a finished drag (distance, speed, card size) into keep / delete / skip / undo / nothing. Change gesture feel here or via `SwiperConfig`. |
@@ -244,8 +247,9 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `folders/DropTargets.kt` | Where tiles are on screen, where the carrying finger is, `hovered` tile and `overTray` (derived; change only on enter/leave). |
 | `folders/FolderBrowser.kt`, `folders/AddFolderDialog.kt` | Add a target folder: browse folders, use the shown one, or name a new one inside it (created at apply time). |
 | `swipe/PreviewStrip.kt` | Collapsible strip of 44 dp thumbnails around the current item (4 before, 12 after): decided ones dimmed with a keep/delete/move badge, current one outlined, tap an undecided one to jump there. `StripUi` (in `SwipeScreen.kt`) passes its state and callbacks. |
-| `review/ReviewViewModel.kt` | Opens the same `LiveSession` as the swipe screen; regroups in one pass (O(items)) on every change into sections: delete, move per folder (tray order), keep, undecided; totals for the Apply bar. `change(index, decision, folderId)`. |
-| `review/ReviewScreen.kt` | Section headers (icon in the decision's or folder's colour, count · size, collapse; keep and undecided start closed), lazy thumbnail grid (≥ 84 dp, decoded at thumbnail size), change-decision dialog (scrolls), Apply bar with the effect ("Delete 3 · Move 25 · frees 14 MB"). |
+| `review/ReviewViewModel.kt` | Opens the same `LiveSession` as the swipe screen; regroups in one pass (O(items)) on every change into sections: delete, move per folder (tray order), keep, undecided; totals for the Apply bar. `change(index, decision, folderId)`. **Apply** (`startApply`, `cancelApply`, `dismissApplyResult`, `ApplyState`): one file at a time; applied items removed from store and session every 50 and at the end (also when stopped); failures keep their decision; touched paths announced once. |
+| `review/ReviewScreen.kt` | Section headers (icon in the decision's or folder's colour, count · size, collapse; keep and undecided start closed), lazy thumbnail grid (≥ 84 dp, decoded at thumbnail size), change-decision dialog (scrolls), Apply bar with the effect ("Delete 3 · Move 25 · frees 14 MB"); Apply opens the dialogs below. |
+| `review/ApplyDialogs.kt` | Confirmation ("deleted permanently, cannot be recovered"), progress that can only be stopped, result with failures and reasons. |
 | `swipe/TrayUi.kt` | The tray's content and callbacks as passed to `SwipeScreen` (null = no tray). |
 | `swipe/SwipeViewModel.kt` | Opens the session through `LiveSessions`, turns each change into a `SwipeState`, releases it (→ save) when the screen goes. Folders, `move(folderId)`, `addFolder(path)`, `jumpTo(index)`, `changeSort(choice)` (new random seed for a random order). |
 | `SortChoice.kt` | The nine sort options shown to the user (label + `SortOrder`). To add or reorder options, edit this enum and `strings.xml`. |
@@ -273,16 +277,18 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `AndroidMediaLibraryTest.kt` (in `app/src/test`) | Folder listing on a real temporary directory; session scan against a fake media provider (query arguments, row mapping, date fallback, duplicates and broken rows). |
 | `SessionStoreTest.kt` (in `app/src/test`) | The real Room store on Android SQLite (in memory): setup and item order round-trip, decisions + re-sort + cursor survive a reload and resume correctly, session list counts and ordering, rename/sort, delete only removes that session, empty session. |
 | `core/data/src/commonTest/.../LiveSessionTest.kt` | Saves are batched after a pause; decide→undo saves the latest state once; a failed save is retried; screens share one session and the last to leave saves it; reopening waits for the closing save; sort change stored. |
+| `FileOperationsTest.kt` | Real files in a temporary folder: delete (and repeat), move with folder creation, name clash numbering, identical file already there, repeat after interruption, copy-and-verify path (no rename), move into its own folder, numbered names. |
+| `ApplyTest.kt` | Apply on the real store with a fake file layer: deletes and moves exactly the decided items and forgets only those; a failure keeps its decision and is retried; stopping keeps finished work and leaves the rest unchanged. |
 | `ReviewTest.kt` | Grouping on the real store (order of sections, per-folder moves, totals) and that a review change shows on the swipe screen's session; screen: section totals, closed sections open on tap, change via dialog, Apply text and disabled state. |
 | `SwipeViewModelTest.kt` | Swipe state holder on the real store: actions/undo/counts/preload, strip window and jumping, changing the order mid-session (only undecided items move; order and a folder move are saved). |
 | `NewSessionViewModelTest.kt` | Browsing and up/back, folder ticking rules, start with chosen options creates the session, empty result creates nothing, start disabled without selection or media type. |
 | `OrganizerScreensTest.kt` | Session list: empty state, card text, open, delete only after confirming, finished state. Picker: access request, open vs tick, start enabled only with a selection. |
 | `feature/organizer/src/commonTest/.../SwipeOutcomeTest.kt` | Swipe rule: long drags, short drags snap back, flicks only in the direction moved, swapped directions. |
 | `SwipeTest.kt` | Real touch gestures on the card (right/left/up/down, swapped), buttons, undo disabled, top-bar counts and card details, finished state. |
-| `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light), the tray as chips (light) and grid (dark), the review screen (light), and the finished state (dark). Installs a deterministic image loader before each test: no hardware bitmaps, no memory cache (both made golden images timing-dependent under Robolectric; the app keeps both). |
+| `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light), the tray as chips (light) and grid (dark), the review screen (light), and the finished state (dark). Installs a deterministic image loader before each test: decoding on the calling thread so images are complete before capture (the app's loader decodes in the background, which tests do not wait for), no memory cache, no hardware bitmaps. |
 | `FolderTrayTest.kt` | Real taps and drags: tap a tile = move; drag the card onto a chip or grid tile = move; release on the tray elsewhere = nothing; style switch and collapse; add-folder dialog. |
 | `DatabaseMigrationTest.kt` | A version-1 database file (built from `1.json`) keeps its sessions after upgrading; folders keep insertion order and are not duplicated. |
-| `OrganizerScreenshotTest.kt` | Golden images: session list (light), empty list (dark), picker (light), access request (dark). |
+| `OrganizerScreenshotTest.kt` | Golden images: session list (light), empty list (dark), picker (light), access request (dark), apply result with a failure (light). |
 | `app/src/test/resources/robolectric.properties` | Which Android version the JVM tests emulate (36). |
 
 ## 6. Quality tooling and CI

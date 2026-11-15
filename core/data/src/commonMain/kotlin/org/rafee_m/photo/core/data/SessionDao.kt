@@ -49,6 +49,9 @@ internal interface SessionDao {
     @Query("UPDATE session SET name = :name, updatedAt = :now WHERE id = :id")
     suspend fun rename(id: Long, name: String, now: Long)
 
+    @Query("DELETE FROM item WHERE id IN (:ids)")
+    suspend fun deleteItems(ids: List<Long>)
+
     @Query("DELETE FROM session WHERE id = :id")
     suspend fun delete(id: Long)
 }

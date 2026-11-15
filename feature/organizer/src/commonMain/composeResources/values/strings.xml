@@ -91,6 +91,23 @@
     <string name="review_undecided">Decide later</string>
     <string name="review_move_to">Move to %1$s</string>
 
+    <string name="apply_confirm_title">Apply these changes?</string>
+    <string name="apply_confirm_body">%1$s will be deleted permanently and %2$s moved into their folders. Deleted photos and videos cannot be recovered.</string>
+    <string name="apply_confirm_button">Delete and move</string>
+    <string name="apply_running">Applying… %1$s of %2$s</string>
+    <string name="apply_stop">Stop</string>
+    <string name="apply_done_title">Done</string>
+    <string name="apply_stopped_title">Stopped</string>
+    <string name="apply_done_body">%1$s applied.</string>
+    <string name="apply_stopped_body">%1$s applied. The rest are unchanged; apply again to continue.</string>
+    <string name="apply_failures">%1$s could not be applied and keep their decision. Apply again to retry:</string>
+    <string name="apply_close">Close</string>
+    <string name="failure_missing">file not found</string>
+    <string name="failure_not_allowed">not allowed by the system</string>
+    <string name="failure_copy_mismatch">copy did not match, original kept</string>
+    <string name="failure_no_target_folder">target folder could not be created</string>
+    <string name="failure_unknown_folder">target folder was removed</string>
+
     <string name="sort_newest">Newest first</string>
     <string name="sort_oldest">Oldest first</string>
     <string name="sort_name_az">Name A–Z</string>
