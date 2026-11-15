@@ -37,7 +37,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **Docs travel with code**: update `SUMMARY.md` when files or responsibilities change, add to the current session's entry in `CHANGES.md`, update this file when commands or rules change (skill `update-docs`).
 - **Commits**: author `Rafee-M <69535896+Rafee-M@users.noreply.github.com>`, no AI attribution or session links in messages, unsigned from cloud sessions (owner re-signs, see `docs/resign-commits.md`). Commit or push only when asked.
 - **F-Droid constraints**: free-software dependencies only; no Play Services, Firebase, analytics, ads; no `INTERNET` permission; no binaries in the repo.
-- **Battery and performance** rules in `project.md` §5.6 are requirements.
+- **Battery and performance** rules in `project.md` §5.6 are requirements. Judge speed only on the benchmark APK, never the debug one; skill `performance`, findings in `docs/performance.md`.
 - **Permissions**: declare one only together with the feature that uses it.
 
 ## Architecture in one paragraph

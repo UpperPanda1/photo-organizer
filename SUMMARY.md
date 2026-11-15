@@ -320,12 +320,14 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | `handoff.md` | Start here in a new session: current state, start-of-session prompt, where things are, build and F-Droid notes, device checklist, upcoming to-do. |
 | `docs/plans/` | One implementation plan per milestone. |
 | `docs/resign-commits.md` | How to re-sign cloud-made commits with your GPG key. |
+| `docs/performance.md` | Performance review: findings with evidence, what was checked and found fine, what needs a device, next steps, rules for future work. |
 | `docs/ci.md` | What CI runs and when, which APK to install (benchmark, not debug), the optional shared test signing key, what is not set up yet. |
 | `fastlane/metadata/android/en-US/` | F-Droid listing: title, descriptions, per-version changelog (`changelogs/<versionCode>.txt`). |
 | `.claude/skills/setup-android-sdk/` | Skill: get a fresh cloud container building. |
 | `.claude/skills/verify-build/` | Skill: run and interpret verification. |
 | `.claude/skills/add-module/` | Skill: add a new `core` or `feature` module. |
 | `.claude/skills/update-docs/` | Skill: keep `SUMMARY.md`, `CHANGES.md`, `CLAUDE.md` current. |
+| `.claude/skills/performance/` | Skill: what to do when the app is reported slow, and the performance checklist for any UI, list, image, start-up or storage change. |
 
 ## 9. How to change things
 

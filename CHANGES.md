@@ -69,6 +69,31 @@ Checked every screen against Google's Compose performance checklist (the officia
 
 **Verified locally**: the exact CI command `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` succeeds. The GitHub run is checked after pushing (below).
 
+### Step 7 — Findings recorded, performance skill, docs reviewed
+
+- **`docs/performance.md`**: every finding with its evidence, what was checked and found fine, what needs a device, next steps in order of expected effect, ten rules for future work.
+- **Skill `performance`** (`.claude/skills/performance/`): what to do when the app is reported slow (first: which APK), the checklist for any UI, list, image, start-up or storage change, and how to prove a performance fix without a device. Checked that every command and symbol it names exists and works. Not pressure-tested with separate agents.
+- **Docs reviewed**: `project.md` (status; §5.2 images; new §5.6 rule 9 and a status note; §6 CI/CD as built vs planned; §8 start prompt now only in `handoff.md`, Android skills, references), `handoff.md` (state, device checklist, to-do, known issues), `SUMMARY.md`, `CLAUDE.md` (benchmark command, performance rule, thumbnail test-loader pitfall).
+
+### Session summary
+
+| | |
+|---|---|
+| Commits | 7 on `claude/android-photo-organizer-plan-986zd9`, each through `scripts/verify.sh` |
+| Tests | 117 → 124, each new one checked to fail without its fix (or, for the frame guard, with the behaviour broken on purpose); detekt clean; Android Lint no issues in any category at every step |
+| Release build | APK file 1,746,434 bytes throughout (padded); `classes.dex` 2,932,316 → 2,935,688 bytes (+3.4 KB) |
+| CI | 4 builds per push → 1; cache now saved from branch pushes; installable optimized APK uploaded |
+
+### Not verified (whole session)
+
+No device or emulator here. Unmeasured: start-up time, frame times while swiping and scrolling, the gain from each fix, system thumbnails on real storage, picker listing on large folders. The largest expected gain, using the benchmark APK instead of the debug one, is a build-configuration fact (sizes, flags and profile checked in the APKs), not a measured speed-up.
+
+### Next
+
+1. Install `photo-organizer-benchmark-apk` from the latest CI run and repeat the checks in `handoff.md` §9; report what still feels slow.
+2. Baseline profile and benchmarks on an emulator in CI (`docs/performance.md` §4).
+3. Settings (milestone 5).
+
 ---
 
 ## 2026-11-14 — Organizer: sessions, swiping, folders, review, apply

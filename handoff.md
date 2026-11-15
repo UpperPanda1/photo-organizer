@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-15, after milestone 4.
+Everything a new session needs to start working. Last updated 2026-11-15, after the performance review and CI/CD rework.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list or a command changes.
 
 ## Contents
@@ -47,7 +47,8 @@ Task: <describe the task here>
 
 - **Done:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, tap or drag), review screen, apply (permanent delete, verified move, stop, retry failures).
 - **Not built:** settings (placeholder screen), deduplicator (placeholder screen), recycle bin (postponed by the owner).
-- **Quality:** 117 tests, detekt and Android Lint clean, release APK 1,746,434 bytes. CI green on commit `c8ddd00`.
+- **Performance review done** (2026-11-15): findings, fixes, next steps and rules in `docs/performance.md`. The biggest cause of the slowness seen on the phone was the **debug** APK; install the **benchmark** APK from CI instead (`docs/ci.md`).
+- **Quality:** 124 tests, detekt and Android Lint clean, release APK 1,746,434 bytes (`classes.dex` 2,935,688 bytes; compare dex size, the APK file is padded). CI: one workflow, see `docs/ci.md`.
 - **Never run on a device yet.** See [section 9](#9-to-check-on-a-device).
 - **Branch:** `claude/android-photo-organizer-plan-986zd9`, open pull request `UpperPanda1/photo-organizer#1`. Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
@@ -62,8 +63,10 @@ Task: <describe the task here>
 | `project.md` | The spec: goals, decisions (§2), feature design (§4), technical design and performance rules (§5), milestones (§9) | Scope or a design decision changes |
 | `docs/plans/` | Per-milestone implementation plans | A new milestone is planned |
 | `docs/resign-commits.md` | Re-signing cloud commits with the owner's GPG key | — |
+| `docs/performance.md` | Performance findings with evidence, what was checked, next steps, rules for future work | After a performance change or measurement |
+| `docs/ci.md` | What CI runs, which APK to install, optional shared test signing key | When the workflow changes |
 | `fastlane/metadata/android/en-US/` | F-Droid listing text and changelogs | Features, permissions or `versionCode` change |
-| `.claude/skills/` | Procedures: `setup-android-sdk`, `verify-build`, `add-module`, `update-docs` | A procedure changes |
+| `.claude/skills/` | Procedures: `setup-android-sdk`, `verify-build`, `add-module`, `update-docs`, `performance` | A procedure changes |
 
 ## 4. Where the code is
 
@@ -94,6 +97,7 @@ Full file-by-file table: `SUMMARY.md` §2–§5. In short:
 | Android Lint (covers all modules through `:app`) | `./gradlew :app:lintDebug` → `app/build/reports/lint-results-debug.html` |
 | Debug APK | `./gradlew :app:assembleDebug` → `app/build/outputs/apk/debug/` |
 | Release APK (R8, unsigned) | `./gradlew :app:assembleRelease` → `app/build/outputs/apk/release/` |
+| Benchmark APK (release code, debug key: install this to judge speed) | `./gradlew :app:assembleBenchmark` → `app/build/outputs/apk/benchmark/` |
 | Re-record screenshots after an intended visual change | `./gradlew :app:recordRoborazziDebug`, then look at the images |
 
 Lint treats warnings as errors. Failure diagnosis table: `.claude/skills/verify-build/SKILL.md`.
@@ -128,7 +132,7 @@ Full rules in `CLAUDE.md`. Summary:
 
 ## 9. To check on a device
 
-Nothing has run on a phone yet. Use a folder of **copies**: deletes are permanent.
+Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci.md`), not the debug one, and a folder of **copies**: deletes are permanent. The first start after installing is the slowest (the start-up profile is compiled in the background afterwards).
 
 1. **Back transition:** back gesture and back arrow both give a short cross-fade, no "zoomed out" screen.
 2. **Permission:** "Allow access" opens the system all-files-access page; returning grants it (Android 8–10: normal dialog).
@@ -137,7 +141,7 @@ Nothing has run on a phone yet. Use a folder of **copies**: deletes are permanen
 5. **Folders:** add a folder, tap a tile, drag a photo onto a tile, edge scrolling in the chip row, page flip in the grid.
 6. **Persistence:** kill the app mid-session; reopening resumes at the same photo with decisions kept.
 7. **Review and apply:** decisions grouped correctly; Apply moves and deletes the right files; gallery app shows the result; a move to an SD card works.
-8. **Performance:** a folder with thousands of photos: scan time, swipe smoothness, memory.
+8. **Performance:** start-up (cold, after a day); a folder with thousands of photos: picker listing time, scan time, swipe smoothness, review-grid scrolling (thumbnails now come from the system cache), memory. Compare with the notes in `docs/performance.md` §3.
 
 Record findings in `CHANGES.md`; turn each problem into a failing test before fixing it.
 
@@ -146,15 +150,17 @@ Record findings in `CHANGES.md`; turn each problem into a failing test before fi
 In order (milestones from `project.md` §9):
 
 1. **Device check** ([section 9](#9-to-check-on-a-device)) and fixes from it.
-2. **Milestone 5, settings:**
+2. **Performance follow-ups** (`docs/performance.md` §4): app-specific baseline profile and startup/jank benchmarks on an emulator in CI; only then the smaller items listed there, each measured.
+3. **CI/CD**: optionally add the `TEST_SIGNING_KEYSTORE` secret (`docs/ci.md`); decide the release signing key before release APKs on GitHub Releases.
+4. **Milestone 5, settings:**
    - Store `SwiperConfig` (DataStore, added then) and pass it to `SwipeRoute`; every option is already listed in `SUMMARY.md` §9.16.
    - General settings: theme, dynamic colour.
    - Target folders: remove, rename, reorder, colour (removing must clear pending moves in sessions).
    - Quick-settings sheet on the swipe screen (`project.md` §4.6).
-3. **Recycle bin**, if the owner wants it back (decision in `project.md` §2).
-4. **Organizer polish:** full-screen zoom and video playback (`project.md` §4.3), folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders.
-5. **Milestones 6–7, deduplicator:** exact duplicates with a hash cache, then similar photos and burst mode (`project.md` §3.4, §4.8).
-6. **Milestone 8, release:** accessibility pass, baseline profile and benchmarks, final application id, F-Droid submission.
+5. **Recycle bin**, if the owner wants it back (decision in `project.md` §2).
+6. **Organizer polish:** full-screen zoom and video playback (`project.md` §4.3), folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders.
+7. **Milestones 6–7, deduplicator:** exact duplicates with a hash cache, then similar photos and burst mode (`project.md` §3.4, §4.8).
+8. **Milestone 8, release:** accessibility pass, baseline profile and benchmarks, final application id, F-Droid submission.
 
 ## 11. Known issues and follow-ups
 
@@ -163,3 +169,6 @@ In order (milestones from `project.md` §9):
 - Review regrouping is O(items) on the main thread per change; measure with a large session before optimising.
 - A single Robolectric native-graphics abort (SIGABRT) was seen once locally; not reproduced. If CI flakes this way, re-run before investigating.
 - Tray style and collapsed state are remembered only per screen until settings exist.
+- System thumbnails (`MediaThumbnail`) are tested against a fake MediaStore only; check them on a device (videos, SD card, a file MediaStore has not indexed yet).
+- Without the `TEST_SIGNING_KEYSTORE` secret each CI APK has a new signature: uninstall before installing a newer one (this deletes the app's sessions).
+- The release APK file size barely moves with code changes (AGP pads it); record `classes.dex` size.

@@ -1,6 +1,6 @@
 # Photo Organizer — Project Plan
 
-> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed)** · Last updated 2026-11-15 · See `CHANGES.md` for progress.
+> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); performance review done (`docs/performance.md`)** · Last updated 2026-11-15 · See `CHANGES.md` for progress.
 >
 > Legend: **[Decided]** = chosen by the project owner · **[Proposed]** = my recommendation, open to change · **[Verify]** = must be confirmed by a spike or doc check before we rely on it.
 
@@ -224,7 +224,7 @@ Settings
 | Database | **[Decided]** Room 3 (`androidx.room3`, KMP) with Android's built-in SQLite | sessions and decisions now; folders, hash cache later. In `:core:data`. Compatibility checked 2026-11-15, see `CHANGES.md` |
 | Preferences | DataStore | global settings — not added yet; arrives with the settings screen (all options already in `SwiperConfig`) |
 | DI | **[Built]** none: `PhotoApp` creates the few shared objects lazily and passes them in (`OrganizerDependencies`) | revisit if wiring grows |
-| Images | **[Built]** Coil 3.6: decode at display size, memory cache ≤ 20 %, no disk cache | thumbnails, video first frames |
+| Images | **[Built]** Coil 3.6: decode at display size, memory cache ≤ 20 %, no disk cache; previews from the system's thumbnail cache (`MediaThumbnail`, Android 10+) | thumbnails, video first frames |
 | Video | Media3 ExoPlayer | Android side only |
 | Async | Coroutines + Flow | bounded parallelism |
 | Logging | Kermit | not added yet (nothing logs) |
@@ -267,6 +267,9 @@ Dependencies point inward only: feature → domain → model; data and platform 
 6. Database writes batched and off the main thread; UI updates optimistic.
 7. Animations on the graphics layer only (no recomposition per frame); single-shot haptics.
 8. Baseline profile and R8 for release; startup and scroll benchmarks tracked.
+9. Speed is judged only on a release-like build (the `benchmark` build type / CI artifact), never on the debug APK.
+
+Status (2026-11-15, details in `docs/performance.md`): rules 1–7 met by the code as reviewed; rule 2 now also for previews (system thumbnails). Rule 8: R8 and the libraries' start-up profile are in place; the app's own baseline profile and the benchmarks need an emulator and are not built yet.
 
 ## 6. Quality
 
@@ -280,7 +283,7 @@ Dependencies point inward only: feature → domain → model; data and platform 
 | Coverage | Kover, threshold on `:core:domain` | every push |
 | Performance | Macrobenchmark (startup, swipe jank) | before release |
 
-**CI/CD (GitHub Actions):** `check` (lint + tests + debug build) on push/PR → nightly device tests → on version tag: signed release APK attached to a GitHub Release.
+**CI/CD (GitHub Actions):** built — one workflow on every push (`scripts/verify.sh`: detekt, lint, tests, screenshots, release build) that also uploads an installable optimized APK (`benchmark`) and the debug APK (`docs/ci.md`). Planned — nightly device tests and benchmarks on an emulator; on a version tag, a signed release APK attached to a GitHub Release (needs the release signing key as secrets).
 
 **Working rules:** test first for domain logic; a bug fix starts with a failing test; no merge with red CI; never disable a test to get green.
 
@@ -301,24 +304,13 @@ Dependencies point inward only: feature → domain → model; data and platform 
 | `handoff.md` | What was just done, current state, next tasks, known issues | when the owner asks |
 | `docs/decisions/NNN-title.md` | One short record per significant technical decision | as decisions are made |
 
-**Start-of-session prompt (to live at the top of `handoff.md`):**
-```
-1. Read CLAUDE.md fully, then handoff.md, then the sections of project.md relevant to the task.
-2. Restate the task and what "done" means. Ask if anything essential is unclear.
-3. Look at the existing code for the area before writing anything; follow its conventions.
-4. Plan briefly. Make the smallest correct change. No unrelated edits.
-5. Domain logic: write the failing test first. Bug: reproduce with a test first.
-6. Before claiming done run: ./gradlew detekt ktlintCheck lint test  (and screenshot/UI tests if UI changed).
-   Report real output. If something could not be verified, say so.
-7. Battery and performance rules in project.md §5.6 are requirements, not suggestions.
-8. Do not commit, push, or open a PR unless asked. Update handoff.md only when asked.
-```
+**Start-of-session prompt**: kept in one place, `handoff.md` §1.
 
 ### Skills and plugins visible in this session
 - **Useful and enabled:** `superpowers` (brainstorming, planning, test-driven development, debugging, verification), `feature-dev`, `engineering` (architecture, testing strategy, code review), `design` (critique, accessibility review, design system, UX copy), `code-review`, `security-review`.
 - **Enabled but needs sign-in:** `context7` (up-to-date library documentation — the most valuable one for this project) and `figma`. Authorise them in claude.ai connector settings.
 - **Not relevant:** bio-research, data, research-superpowers, writing studio.
-- **Gap:** nothing Android/Compose-specific is enabled. Options: add a community Compose/KMP skill, or write a small project skill once conventions settle.
+- **Android-specific:** Google publishes official Android skills (github.com/android/skills, e.g. `jetpack-compose-performance`); its checklist was used for the 2026-11-15 review. Project skills in `.claude/skills/`: `setup-android-sdk`, `verify-build`, `add-module`, `update-docs`, `performance`.
 
 ### Reference material
 - Material 3 guidelines — https://m3.material.io
@@ -328,6 +320,10 @@ Dependencies point inward only: feature → domain → model; data and platform 
 - Navigation 3 in Compose Multiplatform — https://kotlinlang.org/docs/multiplatform/compose-navigation-3.html
 - Now in Android (architecture and modularisation reference) — https://github.com/android/nowinandroid
 - Android storage: manage all files — https://developer.android.com/training/data-storage/manage-all-files
+- Shared media and thumbnails (`loadThumbnail`, file-path performance) — https://developer.android.com/training/data-storage/shared/media
+- Compose performance (release builds, baseline profiles, best practices) — https://developer.android.com/develop/ui/compose/performance
+- Baseline profiles — https://developer.android.com/topic/performance/baselineprofiles/overview
+- Google's Android skills (Compose performance checklist) — https://github.com/android/skills
 - F-Droid developer FAQ and inclusion policy — https://f-droid.org/docs/
 - SD Maid SE source — https://github.com/d4rken-org/sdmaid-se
 
