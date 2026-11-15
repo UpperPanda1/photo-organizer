@@ -67,7 +67,9 @@ Checked every screen against Google's Compose performance checklist (the officia
 - Actions updated to `checkout@v7`, `setup-java@v6`, `setup-gradle@v6`, `upload-artifact@v7` (release notes checked: no breaking change that affects this workflow). `actionlint` clean.
 - Optional secret `TEST_SIGNING_KEYSTORE`: one signature for all test APKs, so a new build installs over the last one and keeps the sessions. How to create it: `docs/ci.md`.
 
-**Verified locally**: the exact CI command `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` succeeds. The GitHub run is checked after pushing (below).
+**Verified locally**: the exact CI command `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` succeeds.
+
+**Verified on GitHub** (run 43747498794, commit `ddb5ba1`): success in 12 min 48 s (cold: no cache existed yet). The pull-request run for the same commit was skipped, so one build per push. Both artifacts uploaded (`photo-organizer-benchmark-apk` 1.6 MB, `photo-organizer-debug-apk` 19.5 MB). The Gradle cache was saved ("Entry saved"). No Node.js 20 deprecation warning.
 
 ### Step 7 — Findings recorded, performance skill, docs reviewed
 
