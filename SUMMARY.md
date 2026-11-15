@@ -33,6 +33,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [9.11 Lint and style rules](#911-lint-and-style-rules)
   - [9.12 App icon](#912-app-icon)
   - [9.13 Permissions](#913-permissions)
+  - [9.14 Screen transition](#914-screen-transition)
 
 ---
 
@@ -129,7 +130,7 @@ Package `org.rafee_m.photo`. Owns everything Android-specific and wires the feat
 | `app/src/main/AndroidManifest.xml` | Declares the activity, app name, icon, theme. **No permissions.** Backup disabled. Predictive back enabled. |
 | `app/src/main/kotlin/.../MainActivity.kt` | The only activity. Draws edge-to-edge, applies `PhotoTheme`, shows `AppNavigation`. |
 | `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer`, `Deduplicator`, `Settings`). |
-| `app/src/main/kotlin/.../navigation/AppNavigation.kt` | Maps each destination to its screen; owns the back stack; `open` ignores double taps, `pop` never removes the root. |
+| `app/src/main/kotlin/.../navigation/AppNavigation.kt` | Maps each destination to its screen; owns the back stack; `open` ignores double taps, `pop` never removes the root. Defines `ScreenTransition`, the one animation used for forward, back and the back gesture. |
 | `app/src/main/kotlin/.../navigation/PlaceholderScreen.kt` | Temporary "not built yet" screen with a back arrow. Delete when unused. |
 | `app/src/main/res/values/strings.xml` | App name, back label, placeholder titles and message. |
 | `app/src/main/res/values/themes.xml`, `values-night/themes.xml` | Window theme shown for the instant before Compose draws (light / dark). |
@@ -170,7 +171,7 @@ All tests currently live in `app/src/test` and run on the JVM (no device needed)
 | File | What it proves |
 |---|---|
 | `HomeScreenTest.kt` | Both cards and the settings button are shown and clickable; each reports exactly its own tap. |
-| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; system back and the toolbar arrow return home; the current screen survives activity recreation; the app does not intercept Back on home (so Back leaves the app). |
+| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; the app does not intercept Back on home (so Back leaves the app). |
 | `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
 | `app/src/test/resources/robolectric.properties` | Which Android version the JVM tests emulate (36). |
@@ -190,7 +191,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | File | Role |
 |---|---|
 | `scripts/verify.sh` | **The** verification command: detekt, lint, tests, screenshot comparison, release build. CI runs the same script. |
-| `scripts/setup-android-sdk.sh` | One-time setup on a machine without Android Studio: installs SDK command-line tools, accepts licences, writes `local.properties`. |
+| `scripts/setup-android-sdk.sh` | One-time setup on a machine without Android Studio: installs SDK command-line tools, the SDK platform and build-tools (accepting their licences), writes `local.properties`. |
 
 ## 8. Documentation and skills
 
@@ -304,3 +305,7 @@ Drawing: `app/src/main/res/drawable/ic_launcher_foreground.xml` (vector, 108×10
 ### 9.13 Permissions
 
 None are declared. Add a permission to `app/src/main/AndroidManifest.xml` only in the same change as the feature that uses it, and note it in the F-Droid description.
+
+### 9.14 Screen transition
+
+`app/.../navigation/AppNavigation.kt` → `ScreenTransition` (a 220 ms cross-fade, `SCREEN_TRANSITION_MILLIS`). It is passed to `NavDisplay` three times: `transitionSpec` (forward), `popTransitionSpec` (toolbar arrow / back button) and `predictivePopTransitionSpec` (back gesture). Keep the three identical unless a different feel per path is wanted; leaving one out brings back the library default for that path (700 ms fade, or shrink-to-70 % for the gesture). If the duration grows past ~350 ms, raise `TRANSITION_BUDGET_FRAMES` in `AppNavigationTest.kt`.

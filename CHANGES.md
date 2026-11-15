@@ -4,8 +4,32 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-14 — Organizer: sessions, swiping, folders, review](#2026-11-14--organizer-sessions-swiping-folders-review)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-14 — Organizer: sessions, swiping, folders, review
+
+Work in progress; one commit per step. This entry grows with each step.
+
+### Decisions recorded (owner's answers)
+
+| Question | Answer |
+|---|---|
+| Storage access | "All files access" (`MANAGE_EXTERNAL_STORAGE`), legacy storage permission on Android 8–10 |
+| Deletes at Apply | Permanent for now; recycle bin postponed ("might consider later") |
+| Database | Room (see step 3 for the compatibility findings) |
+| Build mirror | Container-local Maven Central mirror approved again for this session |
+
+### Step 1 — Screen transition
+
+- **Finding** (read from the navigation3-ui 1.2.1 source): `NavDisplay` was used with its defaults, which differ per path — forward and toolbar-arrow back are 700 ms cross-fades, while the system back gesture shrinks the leaving screen to 70 %. That shrink is the "zoomed out" screen seen on a device.
+- **Change**: one 220 ms cross-fade (`ScreenTransition` in `AppNavigation.kt`) for forward, back and the back gesture.
+- **Test**: `leavingAScreenFinishesWithinTheSharedTransitionTime` — fails with the library defaults, passes with the change.
+- **Also fixed**: `scripts/setup-android-sdk.sh` no longer worked on a fresh machine — current Android command-line tools ignore `sdkmanager --licenses`, so Gradle could not download the SDK. The script now installs the platform and build-tools itself.
+- **Not verified**: the back *gesture* animation cannot be driven in JVM tests; needs a look on a device.
 
 ---
 

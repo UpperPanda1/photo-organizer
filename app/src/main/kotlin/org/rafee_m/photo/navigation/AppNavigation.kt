@@ -1,5 +1,9 @@
 package org.rafee_m.photo.navigation
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,6 +25,11 @@ fun AppNavigation(modifier: Modifier = Modifier) {
         backStack = backStack,
         modifier = modifier,
         onBack = goBack,
+        // One transition for every way of changing screen. The library defaults differ per path
+        // (700 ms fades, and a shrink-to-70 % on system back), which looked slow and inconsistent.
+        transitionSpec = { ScreenTransition },
+        popTransitionSpec = { ScreenTransition },
+        predictivePopTransitionSpec = { ScreenTransition },
         entryProvider = entryProvider {
             entry<Destination.Home> {
                 HomeScreen(
@@ -42,6 +51,14 @@ fun AppNavigation(modifier: Modifier = Modifier) {
         },
     )
 }
+
+private const val SCREEN_TRANSITION_MILLIS = 220
+
+/** Short cross-fade between screens. Fades run on the graphics layer, so they cost no recomposition. */
+private val ScreenTransition = ContentTransform(
+    targetContentEnter = fadeIn(tween(SCREEN_TRANSITION_MILLIS)),
+    initialContentExit = fadeOut(tween(SCREEN_TRANSITION_MILLIS)),
+)
 
 /** Opens [destination] unless it is already on top (guards against double taps). */
 private fun NavBackStack<NavKey>.open(destination: Destination) {

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Prepares a machine without Android Studio (cloud container, CI image) to build this project:
-# installs the Android command-line tools, accepts the SDK licences and writes local.properties.
-# The SDK platform and build-tools themselves are downloaded by Gradle on the first build.
+# installs the Android command-line tools, the SDK platform and build-tools, and writes local.properties.
 # Safe to re-run.
 #
 # Usage: scripts/setup-android-sdk.sh
@@ -11,6 +10,8 @@ PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SDK_DIR="${ANDROID_HOME:-$HOME/android-sdk}"
 REPO_URL="https://dl.google.com/android/repository"
 SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+# The build-tools version the Android Gradle Plugin in use asks for; the build error names it if this is stale.
+BUILD_TOOLS_VERSION="36.0.0"
 
 if [[ ! -x "$SDKMANAGER" ]]; then
   echo "Installing Android command-line tools into $SDK_DIR"
@@ -25,8 +26,18 @@ if [[ ! -x "$SDKMANAGER" ]]; then
   mv "$tmp/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
 fi
 
-# Accepting the licences is what allows Gradle to download SDK packages by itself.
-yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null || true
+# Install what the build needs and accept its licences. (Newer command-line tools ignore
+# `sdkmanager --licenses`, so Gradle can no longer be left to download these by itself.)
+compile_sdk="$(sed -n 's/^android-compileSdk = "\(.*\)"/\1/p' "$PROJECT_DIR/gradle/libs.versions.toml")"
+# Recent platforms are published as "android-<n>.0", older ones as "android-<n>"; take whichever exists.
+installed=""
+for platform in "android-${compile_sdk}.0" "android-${compile_sdk}"; do
+  yes 2>/dev/null | "$SDKMANAGER" "platforms;$platform" >/dev/null 2>&1 || true
+  if [[ -d "$SDK_DIR/platforms/$platform" ]]; then installed="$platform"; break; fi
+done
+[[ -n "$installed" ]] || { echo "SDK platform ${compile_sdk} could not be installed" >&2; exit 1; }
+yes 2>/dev/null | "$SDKMANAGER" "build-tools;${BUILD_TOOLS_VERSION}" >/dev/null 2>&1 || true
+[[ -d "$SDK_DIR/build-tools/${BUILD_TOOLS_VERSION}" ]] || { echo "Build-tools ${BUILD_TOOLS_VERSION} could not be installed" >&2; exit 1; }
 
 echo "sdk.dir=$SDK_DIR" > "$PROJECT_DIR/local.properties"
 echo "Android SDK ready at $SDK_DIR"

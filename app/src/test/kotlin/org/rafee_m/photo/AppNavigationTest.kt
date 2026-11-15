@@ -72,6 +72,27 @@ class AppNavigationTest {
     }
 
     /**
+     * Forward, back-arrow and system-back share one short transition; the library defaults (700 ms fades and a
+     * shrink on system back) made leaving a screen look slow and inconsistent.
+     */
+    @Test
+    fun leavingAScreenFinishesWithinTheSharedTransitionTime() {
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        // With the clock paused, each frame needs an explicit idle so the transition's coroutines run.
+        repeat(TRANSITION_BUDGET_FRAMES) {
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+        }
+
+        composeRule.onNodeWithText(placeholderMessage).assertDoesNotExist()
+        assertOnHome()
+    }
+
+    /**
      * On the home screen the app must not intercept Back, so the system handles it and leaves the app.
      * (Asserted through the dispatcher because what "leaving" does to the activity differs per Android version.)
      */
@@ -81,6 +102,11 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
         composeRule.waitForIdle()
         assertEquals(true, appInterceptsBack())
+    }
+
+    private companion object {
+        /** 25 frames = 400 ms: above the shared transition's duration, well below the library default of 700 ms. */
+        const val TRANSITION_BUDGET_FRAMES = 25
     }
 
     private fun appInterceptsBack(): Boolean {
