@@ -33,6 +33,9 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
     }
     val organizer: OrganizerDependencies by organizerLazy
 
+    /** Whether [organizer] has been created yet (tests check that start-up does not create it). */
+    internal val organizerCreated: Boolean get() = organizerLazy.isInitialized()
+
     /**
      * The one image loader. Photos are local, so there is no disk cache (it would only duplicate files and write
      * to storage); decoded images are kept in a memory cache of at most [IMAGE_MEMORY_SHARE] of the app's memory.

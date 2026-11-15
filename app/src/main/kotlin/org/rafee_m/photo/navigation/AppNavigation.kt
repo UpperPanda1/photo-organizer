@@ -29,7 +29,9 @@ import org.rafee_m.photo.rememberStorageAccess
 fun AppNavigation(modifier: Modifier = Modifier) {
     val backStack = rememberNavBackStack(Destination.Home)
     val goBack: () -> Unit = { backStack.pop() }
-    val organizer = (LocalContext.current.applicationContext as PhotoApp).organizer
+    // Read `app.organizer` only inside the organizer's screens: it opens the database on first use, and the
+    // home screen must not pay for that at start-up.
+    val app = LocalContext.current.applicationContext as PhotoApp
 
     NavDisplay(
         backStack = backStack,
@@ -55,7 +57,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             }
             entry<Destination.Organizer> {
                 SessionsRoute(
-                    deps = organizer,
+                    deps = app.organizer,
                     onBack = goBack,
                     onNewSession = { backStack.open(Destination.NewSession) },
                     onOpenSession = { id -> backStack.open(Destination.Swipe(id)) },
@@ -64,7 +66,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             entry<Destination.NewSession> {
                 val access = rememberStorageAccess()
                 NewSessionRoute(
-                    deps = organizer,
+                    deps = app.organizer,
                     hasAccess = access.granted,
                     onRequestAccess = access.request,
                     onClose = goBack,
@@ -74,14 +76,14 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             }
             entry<Destination.Swipe> { swipe ->
                 SwipeRoute(
-                    deps = organizer,
+                    deps = app.organizer,
                     sessionId = swipe.sessionId,
                     onClose = goBack,
                     onOpenReview = { backStack.open(Destination.Review(swipe.sessionId)) },
                 )
             }
             entry<Destination.Review> { review ->
-                ReviewRoute(deps = organizer, sessionId = review.sessionId, onBack = goBack)
+                ReviewRoute(deps = app.organizer, sessionId = review.sessionId, onBack = goBack)
             }
             // Placeholders: replace each with the real screen as its milestone lands.
             entry<Destination.Deduplicator> {

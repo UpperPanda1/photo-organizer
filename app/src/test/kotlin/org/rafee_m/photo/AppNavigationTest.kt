@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +54,16 @@ class AppNavigationTest {
     @Test
     fun startsOnHome() {
         assertOnHome()
+    }
+
+    @Test
+    fun startingTheAppDoesNotCreateTheOrganizersObjects() {
+        assertOnHome()
+        // Database, media library and sessions are built when the organizer is first opened, not at start-up.
+        assertFalse((composeRule.activity.application as PhotoApp).organizerCreated)
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        composeRule.waitForIdle()
+        assertTrue((composeRule.activity.application as PhotoApp).organizerCreated)
     }
 
     @Test

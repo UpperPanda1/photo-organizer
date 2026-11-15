@@ -4,9 +4,29 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-15 — Performance review and CI/CD](#2026-11-15--performance-review-and-cicd)
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-15 — Performance review and CI/CD
+
+Owner's report: the app feels slow and stuttery (start-up, navigation, the picker, swiping, buttons on the review screen); tested with the **debug APK** from CI. Task: review structure and code for what makes it slow, fix it without costing battery, make CI/CD sound, record the findings for future work. Findings with evidence are collected in `docs/performance.md` (last step).
+
+Baseline before any change (commit `c2dea71`): `scripts/verify.sh` green, 117 tests, Android Lint no issues in any category, release APK 1,746,434 bytes (already contains the libraries' baseline profile, `assets/dexopt/baseline.prof`, 8 KB; no app-specific one).
+
+### Step 1 — Organizer objects created on first use, not at start-up
+
+- **Finding**: `PhotoApp` says the database, media library and sessions are "created on first use, so starting the app does not open the database", but `AppNavigation` read `app.organizer` while composing the home screen, so all of it was built on the main thread before the first frame.
+- **Change**: navigation reads `app.organizer` only inside the organizer's screens.
+- **Test**: `AppNavigationTest.startingTheAppDoesNotCreateTheOrganizersObjects` (failed before the change, passes after).
+
+### Step 2 — Swipe hand-over checked frame by frame
+
+- **Suspected and ruled out**: a one-frame blink after each swipe (the card underneath becoming the top card while the deck still holds the old card's fly-off offset). Stepping the test clock one frame at a time shows the next photo stays in place in every frame, so there is no such blink. No code change.
+- **Kept as a guard**: `SwipeFrameTest`. Checked that it fails when the deck no longer re-centres the new top card.
 
 ---
 

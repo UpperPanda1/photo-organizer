@@ -142,7 +142,7 @@ Package `org.rafee_m.photo`. Owns everything Android-specific and wires the feat
 | `app/build.gradle.kts` | App id, version, SDK levels (all read from the catalog), release shrinking (R8), lint settings, dependencies. |
 | `app/proguard-rules.pro` | Extra R8 keep rules. Empty: libraries supply their own. |
 | `app/src/main/AndroidManifest.xml` | Declares `PhotoApp`, the activity, app name, icon, theme, and the storage permissions (all-files access on 11+, read/write storage up to Android 10, legacy storage on 10). Backup disabled. Predictive back enabled. |
-| `app/src/main/kotlin/.../PhotoApp.kt` | The `Application`: creates the organizer's store, media library and `LiveSessions` on first use (not at start-up); `saveOpenSessions()`; the one Coil image loader (memory cache ≤ 20 % of app memory, **no disk cache**, video first frames). |
+| `app/src/main/kotlin/.../PhotoApp.kt` | The `Application`: creates the organizer's store, media library and `LiveSessions` on first use (not at start-up; only the organizer's screens read `organizer`, and `organizerCreated` lets tests check it); `saveOpenSessions()`; the one Coil image loader (memory cache ≤ 20 % of app memory, **no disk cache**, video first frames). |
 | `app/src/main/kotlin/.../StorageAccess.kt` | `hasStorageAccess` and `rememberStorageAccess()`: opens the system "All files access" page (11+) or asks for the storage permission (8–10); re-checks on resume. |
 | `app/src/main/kotlin/.../MainActivity.kt` | The only activity. Draws edge-to-edge, applies `PhotoTheme`, shows `AppNavigation`; saves open sessions in `onStop`. |
 | `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer` = session list, `NewSession`, `Swipe(sessionId)`, `Review(sessionId)`, `Deduplicator`, `Settings`). |
@@ -265,7 +265,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | File | What it proves |
 |---|---|
 | `HomeScreenTest.kt` | Both cards and the settings button are shown and clickable; each reports exactly its own tap. |
-| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; the app does not intercept Back on home (so Back leaves the app). |
+| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; start-up does not create the organizer's objects (database, media library); the app does not intercept Back on home (so Back leaves the app). |
 | `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
 | `core/session/src/commonTest/.../SessionEngineTest.kt` | Decide/skip/undo, counters and sizes, undo limit, saved cursor correction, preload order incl. wrap-round, review edits, re-sorting only undecided items, change hand-over for batched saving. |
@@ -283,6 +283,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `feature/organizer/src/commonTest/.../SwipeOutcomeTest.kt` | Swipe rule: long drags, short drags snap back, flicks only in the direction moved, swapped directions. |
 | `SwipeTest.kt` | Real touch gestures on the card (right/left/up/down, swapped), buttons, undo disabled, top-bar counts and card details, finished state. |
 | `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light), the tray as chips (light) and grid (dark), the review screen (light), and the finished state (dark). Installs a deterministic image loader before each test: decoding on the calling thread so images are complete before capture (the app's loader decodes in the background, which tests do not wait for), no memory cache, no hardware bitmaps. |
+| `SwipeFrameTest.kt` | Frame by frame after a Keep: the photo underneath stays fully on screen while it becomes the top card (no blink at the hand-over). |
 | `FolderTrayTest.kt` | Real taps and drags: tap a tile = move; drag the card onto a chip or grid tile = move; release on the tray elsewhere = nothing; style switch and collapse; add-folder dialog. |
 | `DatabaseMigrationTest.kt` | A version-1 database file (built from `1.json`) keeps its sessions after upgrading; folders keep insertion order and are not duplicated. |
 | `OrganizerScreenshotTest.kt` | Golden images: session list (light), empty list (dark), picker (light), access request (dark), apply result with a failure (light). |
