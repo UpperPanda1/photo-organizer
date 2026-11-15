@@ -139,7 +139,7 @@ Package `org.rafee_m.photo`. Owns everything Android-specific and wires the feat
 
 | File | Role |
 |---|---|
-| `app/build.gradle.kts` | App id, version, SDK levels (all read from the catalog), release shrinking (R8), lint settings, dependencies. |
+| `app/build.gradle.kts` | App id, version, SDK levels (all read from the catalog), release shrinking (R8), the `benchmark` build type (release code signed with the debug key, id suffix `.benchmark`: the APK to judge speed with), lint settings, dependencies. |
 | `app/proguard-rules.pro` | Extra R8 keep rules. Empty: libraries supply their own. |
 | `app/src/main/AndroidManifest.xml` | Declares `PhotoApp`, the activity, app name, icon, theme, and the storage permissions (all-files access on 11+, read/write storage up to Android 10, legacy storage on 10). Backup disabled. Predictive back enabled. |
 | `app/src/main/kotlin/.../PhotoApp.kt` | The `Application`: creates the organizer's store, media library and `LiveSessions` on first use (not at start-up; only the organizer's screens read `organizer`, and `organizerCreated` lets tests check it); `saveOpenSessions()`; the one Coil image loader (memory cache ≤ 20 % of app memory, **no disk cache**, video first frames, system thumbnails for previews). |
@@ -298,7 +298,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 |---|---|
 | `config/detekt/detekt.yml` | detekt overrides: Composable naming, the `rafee_m` underscore, magic numbers in property declarations, Room DAOs exempt from the function-count rule, formatting on, 120 columns. |
 | `config/lint/lint.xml` | Android Lint overrides: silences "newer version available" checks (versions are pinned deliberately). |
-| `.github/workflows/ci.yml` | On every push to `main` / `claude/**` and every pull request: runs `scripts/verify.sh`; uploads reports if it fails. |
+| `.github/workflows/ci.yml` | The only workflow. On pushes to `main` / `claude/**` (and pull requests from forks): `scripts/verify.sh` plus the benchmark and debug APKs in one Gradle run; uploads both APKs, or the reports if it fails. Gradle cache (MIT `basic` provider) saved from pushes to any branch. Optional secret `TEST_SIGNING_KEYSTORE`. Details: `docs/ci.md`. |
 
 Lint runs with **warnings treated as errors**. Library modules are linted through `:app` (`checkDependencies = true`).
 
@@ -320,6 +320,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | `handoff.md` | Start here in a new session: current state, start-of-session prompt, where things are, build and F-Droid notes, device checklist, upcoming to-do. |
 | `docs/plans/` | One implementation plan per milestone. |
 | `docs/resign-commits.md` | How to re-sign cloud-made commits with your GPG key. |
+| `docs/ci.md` | What CI runs and when, which APK to install (benchmark, not debug), the optional shared test signing key, what is not set up yet. |
 | `fastlane/metadata/android/en-US/` | F-Droid listing: title, descriptions, per-version changelog (`changelogs/<versionCode>.txt`). |
 | `.claude/skills/setup-android-sdk/` | Skill: get a fresh cloud container building. |
 | `.claude/skills/verify-build/` | Skill: run and interpret verification. |

@@ -81,7 +81,7 @@ Full file-by-file table: `SUMMARY.md` §2–§5. In short:
 | `gradle/libs.versions.toml` | Every version and the app identity (application id, version code/name, SDK levels) |
 | `config/` | detekt and Android Lint rules |
 | `scripts/` | `verify.sh` (the gate), `setup-android-sdk.sh` |
-| `.github/workflows/` | `ci.yml` (runs `verify.sh`), `build_debug.yml` (debug APK artifact, kept 14 days) |
+| `.github/workflows/` | `ci.yml`: the only workflow — `verify.sh` plus the benchmark and debug APK artifacts (kept 14 days); see `docs/ci.md` |
 
 ## 5. Build, test, lint
 

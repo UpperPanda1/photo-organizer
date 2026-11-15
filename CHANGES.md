@@ -48,6 +48,27 @@ Checked every screen against Google's Compose performance checklist (the officia
 - **Tests**: `MediaThumbnailsTest` (a fake MediaStore with a thumbnail that looks different from the photo: the system one is used; without a MediaStore entry the file is decoded at the requested size). Checked that the first fails when the system path is switched off. Screenshot goldens unchanged.
 - **Not verified**: speed and look of system thumbnails on a device (sharpness at 84 dp, videos, SD card files).
 
+### Step 6 — CI/CD: one build per push, a fast APK to install, current actions
+
+**Findings** (from the workflow files and the run logs on GitHub):
+
+| Finding | Evidence | Effect |
+|---|---|---|
+| The APK the owner installs is the **debug** build | `build_debug.yml` uploaded only `assembleDebug`; the release APK is unsigned, so it cannot be installed | Built locally from the same commit: debug APK 20.0 MB with **17 dex files, 64.8 MB of code** (no R8), **no start-up profile**, debuggable; release 1.75 MB, 1 dex file of 2.9 MB, with the profile. Google: "Never profile or benchmark debuggable builds; ART runtime verification severely degrades performance." This is the largest single cause of the slowness the owner saw. |
+| **Four full builds per push** | Both workflows ran on `push` to `claude/**` **and** on `pull_request`; the branch has an open pull request, and the concurrency groups (keyed on `github.ref`) differ between the two events | 4× the CI minutes, and the same work twice in each workflow |
+| **Gradle cache never saved** | Log: "Cache is read-only: will not save state"; "244 executed, 10 from cache". `setup-gradle` saves only on the default branch, and all work is on `claude/**` | Every run cold: about 11 min (verify) and 6 min (debug APK) |
+| Actions two to three majors old | `checkout`, `setup-java`, `setup-gradle`, `upload-artifact` all `@v4`; log warns Node.js 20 is deprecated and forced to 24 | Future breakage |
+
+**Changes:**
+
+- `benchmark` build type in `app/build.gradle.kts`: the release build (R8, not debuggable, start-up profile), signed with the debug key, app id `org.rafee_m.photo.benchmark`. Checked with `apksigner` / `aapt2`: debug-key signature, no `debuggable` flag, `assets/dexopt/baseline.prof` present, same dex as release.
+- One workflow (`ci.yml`; `build_debug.yml` removed): pushes build this repository's branches, pull requests only from forks; `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` in **one** Gradle run; artifacts `photo-organizer-benchmark-apk` (use this one) and `photo-organizer-debug-apk`; reports on failure.
+- Gradle cache saved after pushes to any branch (pull requests read only), with the MIT-licensed `basic` provider: `setup-gradle` v6's default cache provider is a proprietary component.
+- Actions updated to `checkout@v7`, `setup-java@v6`, `setup-gradle@v6`, `upload-artifact@v7` (release notes checked: no breaking change that affects this workflow). `actionlint` clean.
+- Optional secret `TEST_SIGNING_KEYSTORE`: one signature for all test APKs, so a new build installs over the last one and keeps the sessions. How to create it: `docs/ci.md`.
+
+**Verified locally**: the exact CI command `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` succeeds. The GitHub run is checked after pushing (below).
+
 ---
 
 ## 2026-11-14 — Organizer: sessions, swiping, folders, review, apply

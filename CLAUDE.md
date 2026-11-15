@@ -23,7 +23,8 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 | One test class | `./gradlew :app:testDebugUnitTest --tests '*AppNavigationTest'` |
 | Style + static analysis | `./gradlew detekt` |
 | Android Lint | `./gradlew :app:lintDebug` |
-| Debug APK | `./gradlew :app:assembleDebug` |
+| Debug APK (slow: never judge speed with it) | `./gradlew :app:assembleDebug` |
+| Optimized APK to install and judge speed (release code, debug key) | `./gradlew :app:assembleBenchmark` |
 | Re-record screenshots (after an intended visual change) | `./gradlew :app:recordRoborazziDebug` |
 | Fresh container setup | `scripts/setup-android-sdk.sh` (see skill `setup-android-sdk`) |
 
