@@ -48,7 +48,8 @@ Milestone 0 of [`project.md`](project.md): the app shell.
 
 | Works | Not built yet |
 |---|---|
-| App launches to a Material You home screen | Preview strip, review, apply |
+| App launches to a Material You home screen | Review, apply |
+| Preview strip; change the order mid-session | |
 | Target folders: chip row or grid, tap or drag to move, add folders | |
 | Swipe screen: card deck, four gestures + buttons, undo, batched saving | |
 | Organizer: session list (several sessions), custom folder/photo picker with filter and order, storage permission flow | |
@@ -192,7 +193,7 @@ Package `org.rafee_m.photo.core.session`. Pure Kotlin (`photo.kmp.library`): no 
 | `src/commonMain/.../TargetFolder.kt` | `TargetFolder` (id, path, name, colour index). Shared by all sessions; created on disk only when a move into it is applied. |
 | `src/commonMain/.../SessionInfo.kt` | `SessionSetup` (name, sources, media types, sort, random seed — what is chosen when starting) and `SessionInfo` (a saved session as listed: setup, cursor, timestamps, total and undecided counts). |
 | `src/commonMain/.../SortOrder.kt` | `SortField` (name, date taken, date modified, size, random) + `SortOrder` (field, direction); `sortedFor(order, seed)` — stable, ties broken by id, random repeatable per seed. |
-| `src/commonMain/.../SessionEngine.kt` | `SessionEngine`: current item (`cursor`), `decide`, `skip`, `undo`, `setDecision` (review edits), `resort` (re-orders undecided items only), `upcoming` (cards to preload), `totals` (count and bytes per decision), `drainChanges` (what to write since last save). `SessionTotals`, `SessionChanges`. |
+| `src/commonMain/.../SessionEngine.kt` | `SessionEngine`: current item (`cursor`), `decide`, `skip`, `undo`, `setDecision` (review edits), `resort` (re-orders undecided items only), `jumpTo` (strip tap; not undoable), `upcoming` (cards to preload), `totals` (count and bytes per decision), `drainChanges` (what to write since last save). `SessionTotals`, `SessionChanges`. |
 
 Behaviour worth knowing before changing it:
 
@@ -237,12 +238,13 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `Platform.kt` (+ `src/androidMain/.../Platform.android.kt`) | `imageModel(path)` (a `File` on Android, so paths are never URI-parsed) and `formatDate`. |
 | `swipe/SwipeOutcome.kt` | `swipeOutcome(...)`: the pure rule turning a finished drag (distance, speed, card size) into keep / delete / skip / undo / nothing. Change gesture feel here or via `SwiperConfig`. |
 | `swipe/SwipeDeck.kt` | The card stack (gesture read before the graphics layer, in untransformed coordinates; drop onto a folder tile = move; release over the tray elsewhere = nothing; the card shrinks while over the tray): top card follows the finger (graphics layer only, no recomposition per frame), next card waits underneath under a stable key so its image is already loaded; fly-off animation; drag hint icons; `MediaCard` (image fitted at card size, video badge, name · size · date). `DeckState` lets buttons play the same motion. |
-| `swipe/SwipeScreen.kt` | Top bar (close, name, "N left", kept/delete/move counts, review), one-line progress, deck, icon-only action row (delete, undo, skip, keep; 56 dp), finished / loading / missing states. |
+| `swipe/SwipeScreen.kt` | Top bar (close, name, "N left", kept/delete/move counts, order menu, review), preview strip, folder tray, one-line progress, deck, icon-only action row (delete, undo, skip, keep; 56 dp), finished / loading / missing states. |
 | `folders/FolderTray.kt` | The tray: handle (collapse; switch chips ↔ grid), chip row (`LazyRow`) or grid (4 columns × `gridRows`, pages with dots, fixed height), "Add" tile. Carrying a photo near an edge scrolls the chips / flips the grid page; these loops run only while a card is carried. |
 | `folders/DropTargets.kt` | Where tiles are on screen, where the carrying finger is, `hovered` tile and `overTray` (derived; change only on enter/leave). |
 | `folders/FolderBrowser.kt`, `folders/AddFolderDialog.kt` | Add a target folder: browse folders, use the shown one, or name a new one inside it (created at apply time). |
+| `swipe/PreviewStrip.kt` | Collapsible strip of 44 dp thumbnails around the current item (4 before, 12 after): decided ones dimmed with a keep/delete/move badge, current one outlined, tap an undecided one to jump there. `StripUi` (in `SwipeScreen.kt`) passes its state and callbacks. |
 | `swipe/TrayUi.kt` | The tray's content and callbacks as passed to `SwipeScreen` (null = no tray). |
-| `swipe/SwipeViewModel.kt` | Opens the session through `LiveSessions`, turns each change into a `SwipeState`, releases it (→ save) when the screen goes. Folders, `move(folderId)`, `addFolder(path)`. |
+| `swipe/SwipeViewModel.kt` | Opens the session through `LiveSessions`, turns each change into a `SwipeState`, releases it (→ save) when the screen goes. Folders, `move(folderId)`, `addFolder(path)`, `jumpTo(index)`, `changeSort(choice)` (new random seed for a random order). |
 | `SortChoice.kt` | The nine sort options shown to the user (label + `SortOrder`). To add or reorder options, edit this enum and `strings.xml`. |
 | `Formatting.kt` | `formatSize` ("2.0 MB", decimal units). |
 | `OrganizerTestTags.kt` | Test tags. |
@@ -268,11 +270,12 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `AndroidMediaLibraryTest.kt` (in `app/src/test`) | Folder listing on a real temporary directory; session scan against a fake media provider (query arguments, row mapping, date fallback, duplicates and broken rows). |
 | `SessionStoreTest.kt` (in `app/src/test`) | The real Room store on Android SQLite (in memory): setup and item order round-trip, decisions + re-sort + cursor survive a reload and resume correctly, session list counts and ordering, rename/sort, delete only removes that session, empty session. |
 | `core/data/src/commonTest/.../LiveSessionTest.kt` | Saves are batched after a pause; decide→undo saves the latest state once; a failed save is retried; screens share one session and the last to leave saves it; reopening waits for the closing save; sort change stored. |
+| `SwipeViewModelTest.kt` | Swipe state holder on the real store: actions/undo/counts/preload, strip window and jumping, changing the order mid-session (only undecided items move; order and a folder move are saved). |
 | `NewSessionViewModelTest.kt` | Browsing and up/back, folder ticking rules, start with chosen options creates the session, empty result creates nothing, start disabled without selection or media type. |
 | `OrganizerScreensTest.kt` | Session list: empty state, card text, open, delete only after confirming, finished state. Picker: access request, open vs tick, start enabled only with a selection. |
 | `feature/organizer/src/commonTest/.../SwipeOutcomeTest.kt` | Swipe rule: long drags, short drags snap back, flicks only in the direction moved, swapped directions. |
 | `SwipeTest.kt` | Real touch gestures on the card (right/left/up/down, swapped), buttons, undo disabled, top-bar counts and card details, finished state. |
-| `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light), the tray as chips (light) and grid (dark), and the finished state (dark). Resets Coil's singleton before each test. |
+| `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light), the tray as chips (light) and grid (dark), and the finished state (dark). Installs an image loader without hardware bitmaps before each test (Robolectric renders hardware bitmaps unreliably; the app keeps them). |
 | `FolderTrayTest.kt` | Real taps and drags: tap a tile = move; drag the card onto a chip or grid tile = move; release on the tray elsewhere = nothing; style switch and collapse; add-folder dialog. |
 | `DatabaseMigrationTest.kt` | A version-1 database file (built from `1.json`) keeps its sessions after upgrading; folders keep insertion order and are not duplicated. |
 | `OrganizerScreenshotTest.kt` | Golden images: session list (light), empty list (dark), picker (light), access request (dark). |
@@ -437,7 +440,7 @@ All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults;
 | `trayStyle` | chips | Chip row or grid when a session opens (the handle switches it for that screen) |
 | `gridRows` | 2 | Grid rows (1–3) |
 | `pageFlipDelayMillis` | 600 ms | Hold at a grid edge before the page flips |
-| Preview strip | (next step) | Added with its feature |
+| `stripVisible` | on | Show the preview strip (its handle collapses it for the screen) |
 | Undo depth | 50 | `SessionEngine.DEFAULT_UNDO_LIMIT` (pass `undoLimit`) |
 | Save delay | 1.5 s | `LiveSessions(saveDelayMillis = …)` in `PhotoApp` |
 | Default sort for new sessions | Newest first | `NewSessionState.sort` |

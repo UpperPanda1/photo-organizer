@@ -115,6 +115,22 @@ class SessionEngineTest {
     }
 
     @Test
+    fun jumpingGoesOnlyToUndecidedItemsAndKeepsUndoWorking() {
+        val engine = engine(4)
+        engine.decide(Decision.KEEP) // 1
+        assertFalse(engine.jumpTo(0), "decided items are not jumped to")
+        assertFalse(engine.jumpTo(9))
+        assertTrue(engine.jumpTo(3))
+        assertEquals(4L, engine.current?.id)
+        assertTrue(engine.hasChanges, "the new position is worth saving")
+
+        engine.decide(Decision.DELETE) // 4, then on to the next undecided (wraps to 2)
+        assertEquals(2L, engine.current?.id)
+        engine.undo()
+        assertEquals(4L, engine.current?.id)
+    }
+
+    @Test
     fun reviewEditReopensAFinishedSessionAndForgetsUndo() {
         val engine = engine(2)
         engine.decide(Decision.KEEP)

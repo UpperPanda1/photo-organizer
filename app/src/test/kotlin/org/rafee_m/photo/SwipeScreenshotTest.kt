@@ -7,8 +7,11 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.request.allowHardware
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Before
 import org.junit.Rule
@@ -16,12 +19,15 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.TrayStyle
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
+import org.rafee_m.photo.feature.organizer.swipe.StripItem
+import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeState
@@ -47,7 +53,11 @@ class SwipeScreenshotTest {
      * a loader left over from an earlier test (bound to its old context) made images render differently.
      */
     @Before
-    fun freshImageLoader() = SingletonImageLoader.reset()
+    fun freshImageLoader() {
+        SingletonImageLoader.reset()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        SingletonImageLoader.setUnsafe(ImageLoader.Builder(context).allowHardware(false).build())
+    }
 
     /** A landscape test picture: a diagonal two-colour gradient. */
     private fun picture(): File {
@@ -62,6 +72,7 @@ class SwipeScreenshotTest {
     }
 
     private fun capture(name: String, darkTheme: Boolean, screen: SwipeScreenState, trayStyle: TrayStyle? = null) {
+        val withChrome = trayStyle != null
         composeRule.setContent {
             PhotoTheme(darkTheme = darkTheme, dynamicColor = false) {
                 SwipeScreen(
@@ -74,6 +85,8 @@ class SwipeScreenshotTest {
                     tray = trayStyle?.let {
                         TrayUi(SampleFolders, it, expanded = true, DropTargets(), {}, {}, {}, {})
                     },
+                    strip = if (withChrome) StripUi(expanded = true, onToggleExpanded = {}, onJump = {}) else null,
+                    onSort = if (withChrome) ({}) else null,
                 )
             }
         }
@@ -104,7 +117,7 @@ class SwipeScreenshotTest {
 
     @Test
     fun trayChipsLight() =
-        capture("organizer_tray_chips_light", darkTheme = false, state(sampleItem()), TrayStyle.CHIPS)
+        capture("organizer_tray_chips_light", darkTheme = false, stateWithStrip(), TrayStyle.CHIPS)
 
     @Test
     fun trayGridDark() = capture("organizer_tray_grid_dark", darkTheme = true, state(sampleItem()), TrayStyle.GRID)
@@ -112,6 +125,19 @@ class SwipeScreenshotTest {
     private fun sampleItem(): SessionItem {
         val file = picture()
         return SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.PHOTO)
+    }
+
+    /** The tray screenshots also show the preview strip: two decided items, the current one, three to come. */
+    private fun stateWithStrip(): SwipeScreenState {
+        val current = sampleItem()
+        val decisions = listOf(Decision.KEEP, Decision.DELETE, Decision.UNDECIDED, Decision.UNDECIDED, Decision.MOVE)
+        val strip = decisions.mapIndexed { i, decision ->
+            val folder = if (decision == Decision.MOVE) 1L else null
+            val item = current.copy(id = i + 10L, decision = decision, targetFolderId = folder)
+            StripItem(i, item, isCurrent = false)
+        }.toMutableList().apply { add(2, StripItem(99, current, isCurrent = true)) }
+        val ready = state(current) as SwipeScreenState.Ready
+        return SwipeScreenState.Ready(ready.state.copy(strip = strip))
     }
 
     private companion object {

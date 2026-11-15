@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -22,6 +24,8 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -33,6 +37,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.folders.FolderTray
 import org.rafee_m.photo.feature.organizer.resources.Res
@@ -59,6 +68,7 @@ import org.rafee_m.photo.feature.organizer.resources.swipe_moved
 import org.rafee_m.photo.feature.organizer.resources.swipe_review
 import org.rafee_m.photo.feature.organizer.resources.swipe_review_apply
 import org.rafee_m.photo.feature.organizer.resources.swipe_skip
+import org.rafee_m.photo.feature.organizer.resources.swipe_sort
 import org.rafee_m.photo.feature.organizer.resources.swipe_undo
 
 /**
@@ -78,6 +88,8 @@ fun SwipeScreen(
     modifier: Modifier = Modifier,
     tray: TrayUi? = null,
     onMove: (Long) -> Unit = {},
+    strip: StripUi? = null,
+    onSort: ((SortChoice) -> Unit)? = null,
 ) {
     val state = (screen as? SwipeScreenState.Ready)?.state
     Scaffold(
@@ -89,6 +101,7 @@ fun SwipeScreen(
                     IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(Res.string.swipe_close)) }
                 },
                 actions = {
+                    if (state != null && onSort != null) SortAction(state.sort, onSort)
                     if (state != null) {
                         IconButton(
                             onClick = onOpenReview,
@@ -114,6 +127,9 @@ fun SwipeScreen(
                     if (current == null) {
                         Finished(onOpenReview)
                     } else {
+                        if (strip != null) {
+                            PreviewStrip(state.strip, strip.expanded, strip.onToggleExpanded, strip.onJump)
+                        }
                         if (tray != null) {
                             FolderTray(
                                 folders = tray.folders,
@@ -140,6 +156,32 @@ fun SwipeScreen(
                         ActionRow(deck, state.canUndo, onOutcome)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Preview strip state and callbacks; null in [SwipeScreen] hides the strip. */
+class StripUi(val expanded: Boolean, val onToggleExpanded: () -> Unit, val onJump: (Int) -> Unit)
+
+/** Top-bar button to change the order of the photos not yet decided. */
+@Composable
+private fun SortAction(current: SortChoice, onSort: (SortChoice) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag(OrganizerTestTags.SWIPE_SORT)) {
+            Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(Res.string.swipe_sort))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            SortChoice.entries.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(choice.label)) },
+                    onClick = {
+                        open = false
+                        onSort(choice)
+                    },
+                    leadingIcon = if (choice == current) ({ Icon(Icons.Rounded.Check, null) }) else null,
+                )
             }
         }
     }

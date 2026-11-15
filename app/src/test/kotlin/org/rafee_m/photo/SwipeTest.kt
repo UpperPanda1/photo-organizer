@@ -17,10 +17,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.swipe.StripItem
+import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
@@ -49,6 +53,9 @@ class SwipeTest {
         canUndo = canUndo,
     )
 
+    private val jumps = mutableListOf<Int>()
+    private val sorts = mutableListOf<SortChoice>()
+
     private fun show(state: SwipeState, config: SwiperConfig = SwiperConfig()) = composeRule.setContent {
         PhotoTheme(dynamicColor = false) {
             SwipeScreen(
@@ -58,6 +65,8 @@ class SwipeTest {
                 onOutcome = { outcomes += it },
                 onClose = {},
                 onOpenReview = {},
+                strip = StripUi(expanded = true, onToggleExpanded = {}, onJump = { jumps += it }),
+                onSort = { sorts += it },
             )
         }
     }
@@ -123,6 +132,28 @@ class SwipeTest {
         composeRule.onNodeWithText("8 left").assertIsDisplayed()
         composeRule.onNodeWithText("1.jpg").assertIsDisplayed()
         composeRule.onNodeWithText("2.0 MB", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun stripJumpsOnlyToUndecidedItems() {
+        val decided = item(5).copy(decision = Decision.KEEP)
+        show(
+            state().copy(
+                strip = listOf(StripItem(0, decided, false), StripItem(1, item(1), true), StripItem(2, item(2), false)),
+            ),
+        )
+        composeRule.onNodeWithTag(OrganizerTestTags.stripItem(0)).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.stripItem(1)).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.stripItem(2)).performClick()
+        assertEquals(listOf(2), jumps)
+    }
+
+    @Test
+    fun sortMenuChangesTheOrder() {
+        show(state())
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_SORT).performClick()
+        composeRule.onNodeWithText("Largest first").performClick()
+        assertEquals(listOf(SortChoice.LARGEST), sorts)
     }
 
     @Test

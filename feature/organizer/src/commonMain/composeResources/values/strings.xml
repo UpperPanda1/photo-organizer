@@ -67,6 +67,12 @@
     <string name="folders_add_action">Add</string>
     <string name="folders_moved">To move</string>
 
+    <string name="strip_title">Preview</string>
+    <string name="strip_expand">Show preview strip</string>
+    <string name="strip_collapse">Hide preview strip</string>
+    <string name="strip_item">Item %1$s</string>
+    <string name="swipe_sort">Order</string>
+
     <string name="sort_newest">Newest first</string>
     <string name="sort_oldest">Oldest first</string>
     <string name="sort_name_az">Name A–Z</string>

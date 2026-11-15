@@ -71,8 +71,9 @@ class LiveSession internal constructor(
 
     /** Re-orders the undecided items and stores the new choice. */
     fun changeSort(sort: SortOrder, seed: Long) {
-        edit { resort(sort, seed) }
+        // Store the choice first: edit() tells screens to redraw, and they read it from info.
         info = info.copy(setup = info.setup.copy(sort = sort, seed = seed))
+        edit { resort(sort, seed) }
         scope.launch { saveLock.withLock { writer.updateSort(id, sort, seed) } }
     }
 

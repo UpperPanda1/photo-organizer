@@ -20,6 +20,10 @@ object OrganizerTestTags {
     const val TRAY_STYLE = "organizer_tray_style"
     const val ADD_FOLDER = "organizer_add_folder"
     const val USE_FOLDER = "organizer_use_folder"
+    const val STRIP_HANDLE = "organizer_strip_handle"
+    const val SWIPE_SORT = "organizer_swipe_sort"
+
+    fun stripItem(index: Int) = "organizer_strip_$index"
 
     fun folderTile(id: Long) = "organizer_folder_$id"
 }

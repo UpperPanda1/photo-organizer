@@ -85,6 +85,13 @@ class SessionEngine(items: List<SessionItem>, cursor: Int = 0, private val undoL
         return true
     }
 
+    /** Makes the undecided item at [index] the current one (preview strip). Not an undoable action. */
+    fun jumpTo(index: Int): Boolean {
+        if (index == cursor || !items.getOrNull(index).isUndecided()) return false
+        cursor = index
+        return true
+    }
+
     /** Reverts the latest decide or skip and returns to that item. */
     fun undo(): Boolean {
         val entry = undoLog.removeLastOrNull() ?: return false

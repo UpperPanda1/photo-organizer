@@ -35,4 +35,6 @@ data class SwiperConfig(
     val gridRows: Int = 2,
     /** Holding a photo this long at a grid edge flips the page. */
     val pageFlipDelayMillis: Long = 600,
+    /** Show the strip of small thumbnails around the current photo. */
+    val stripVisible: Boolean = true,
 )

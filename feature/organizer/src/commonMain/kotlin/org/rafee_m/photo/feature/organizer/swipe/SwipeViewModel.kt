@@ -16,7 +16,12 @@ import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.SessionEngine
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
+import kotlin.random.Random
+
+/** One thumbnail in the preview strip: an item, where it is in the session, and whether it is the current one. */
+data class StripItem(val index: Int, val item: SessionItem, val isCurrent: Boolean)
 
 /** What the swipe screen shows. */
 data class SwipeState(
@@ -31,6 +36,9 @@ data class SwipeState(
     val deleted: Int,
     val moved: Int,
     val canUndo: Boolean,
+    /** Thumbnails around the current item, in session order. */
+    val strip: List<StripItem> = emptyList(),
+    val sort: SortChoice = SortChoice.NEWEST,
 )
 
 /** Loading: the session is being opened. Missing: it no longer exists. */
@@ -46,6 +54,7 @@ sealed interface SwipeScreenState {
  * Drives one session's swipe screen through the shared [LiveSession]: every action is an in-memory change
  * (instant), saved in batches by the live session.
  */
+@Suppress("TooManyFunctions") // One function per user action on the screen.
 class SwipeViewModel(
     private val sessions: LiveSessions,
     private val folderStore: FolderStore,
@@ -85,6 +94,15 @@ class SwipeViewModel(
 
     fun undo() = act { undo() }
 
+    /** Makes the undecided item at [index] current (tap in the preview strip). */
+    fun jumpTo(index: Int) = act { jumpTo(index) }
+
+    /** Re-orders the undecided items. A new random order gets a new seed; other orders ignore it. */
+    fun changeSort(choice: SortChoice) {
+        val session = live ?: return
+        session.changeSort(choice.order, seed = Random.nextLong())
+    }
+
     /** Keep the current photo and move it into [folderId] when the session is applied. */
     fun move(folderId: Long) = act { decide(Decision.MOVE, folderId) }
 
@@ -113,10 +131,22 @@ class SwipeViewModel(
             deleted = totals.count(Decision.DELETE),
             moved = totals.count(Decision.MOVE),
             canUndo = engine.canUndo,
+            strip = strip(engine),
+            sort = SortChoice.of(session.info.setup.sort),
         )
+    }
+
+    /** A window of items around the current one; cost is the window size, not the session size. */
+    private fun strip(engine: SessionEngine): List<StripItem> {
+        if (engine.isFinished) return emptyList()
+        val from = (engine.cursor - STRIP_BEFORE).coerceAtLeast(0)
+        val to = (engine.cursor + STRIP_AFTER).coerceAtMost(engine.size - 1)
+        return (from..to).map { StripItem(it, engine.itemAt(it), it == engine.cursor) }
     }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val STRIP_BEFORE = 4
+        const val STRIP_AFTER = 12
     }
 }

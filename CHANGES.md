@@ -110,10 +110,19 @@ Work in progress; one commit per step. This entry grows with each step.
 - **Added** target folders in the database: schema version 2 with a `folder` table, automatic migration 1→2 (tested on a real version-1 file), `FolderStore`; "Add" opens a folder browser (pick a folder or name a new one, created only when applied). Folder colours from an eight-hue palette pulled towards the theme's primary colour.
 - **Bug found by the new drag tests and fixed**: the card's gesture was read inside its own moving, scaled graphics layer, so drag distances shrank as the card moved; it is now read in untransformed coordinates. (The swipe tests had passed only because the card lags a frame behind in tests.)
 - **Looked at the screenshots** and fixed: card details invisible in dark theme (theme colour turned dark; now fixed white over the photo's scrim), grid tile names cut to "Docu…" (tiles now show two lines without the dot).
-- **Flaky screenshot found and fixed**: in the full suite one image rendered stretched. Cause: Coil's process-wide loader outlives Robolectric's per-test Application. Image tests now reset it; the full suite matched all golden images in two consecutive runs. Not an app bug (the app has one Application).
+- **Flaky screenshot found and fixed** (completed in step 8): in the full suite the photo sometimes rendered stretched, never when the class ran alone. Resetting Coil's process-wide loader was not enough; the cause was hardware bitmaps, which Robolectric's simulated graphics does not render reliably once earlier tests have run. Image screenshot tests now use a loader without hardware bitmaps; four consecutive full-suite runs (two of them the full gate from a clean build) matched every golden image. The app keeps hardware bitmaps (less memory on a device).
 - **Choices**: tray order = order added (most-recently-used would move tiles under the finger; a later setting). Removing/renaming folders waits for the settings screen, because a removed folder must first be cleared from pending moves. Tray style and collapse are remembered for the screen only until settings exist.
 - **Release APK**: 1,647,694 → 1,697,030 bytes (+49 KB). Lint: no issues.
 - **Not verified**: drag-and-drop feel and haptic ticks on a device; edge auto-scroll and page flip (no automated test drives them).
+
+### Step 8 — Preview strip and changing the order
+
+- **Added** the preview strip above the tray: thumbnails around the current photo (decoded at 44 dp), decided ones dimmed with a badge, tap an undecided one to jump there (`SessionEngine.jumpTo`, test-first). Collapsible. Window of 17 items, so cost does not grow with the session.
+- **Added** an order menu in the swipe screen's top bar: re-orders only the undecided photos (as `project.md` §4.5 asks), saves the choice; a random order gets a new seed.
+- **Bug found and fixed**: changing the order redrew the screen before the new choice was stored, so the menu still ticked the old order. Caught by `SwipeViewModelTest` (fails without the fix). A pure test of the same thing could not reproduce the main-thread timing and was removed rather than kept as false coverage.
+- **Flaky test found and fixed**: view-model tests read the state once while, in tests only, the database's thread was still updating it; they now wait for the expected state (6 consecutive passing runs). The app runs these updates on the main thread.
+- **Release APK**: 1,697,074 bytes (+44 bytes). Lint: no issues.
+- **Not verified**: strip scrolling feel on a device.
 
 ---
 

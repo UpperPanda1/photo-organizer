@@ -26,6 +26,7 @@ import org.rafee_m.photo.feature.organizer.picker.NewSessionViewModel
 import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
 import org.rafee_m.photo.feature.organizer.sessions.SessionsViewModel
 import org.rafee_m.photo.feature.organizer.swipe.DeckState
+import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
@@ -109,6 +110,7 @@ fun SwipeRoute(
     var trayStyle by rememberSaveable { mutableStateOf(config.trayStyle) }
     var trayExpanded by rememberSaveable { mutableStateOf(true) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var stripExpanded by rememberSaveable { mutableStateOf(true) }
     // One short tick when a carried photo enters a folder tile; nothing while it stays there.
     LaunchedEffect(targets) {
         snapshotFlow { targets.hovered }.drop(1).collect { hovered ->
@@ -158,6 +160,12 @@ fun SwipeRoute(
             tick()
             viewModel.move(folderId)
         },
+        strip = if (config.stripVisible) {
+            StripUi(stripExpanded, onToggleExpanded = { stripExpanded = !stripExpanded }, onJump = viewModel::jumpTo)
+        } else {
+            null
+        },
+        onSort = viewModel::changeSort,
     )
     if (adding) {
         val browser by viewModel.folderBrowser.state.collectAsStateWithLifecycle()

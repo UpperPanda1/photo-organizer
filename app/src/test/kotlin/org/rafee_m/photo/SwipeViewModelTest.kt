@@ -1,0 +1,134 @@
+package org.rafee_m.photo
+
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.AndroidMediaLibrary
+import org.rafee_m.photo.core.data.LiveSessions
+import org.rafee_m.photo.core.data.Stores
+import org.rafee_m.photo.core.data.openStores
+import org.rafee_m.photo.core.session.Decision
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.core.session.SortField
+import org.rafee_m.photo.core.session.SortOrder
+import org.rafee_m.photo.feature.organizer.SortChoice
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
+import org.rafee_m.photo.feature.organizer.swipe.SwipeState
+import org.rafee_m.photo.feature.organizer.swipe.SwipeViewModel
+
+/** The swipe screen's state holder on the real store: actions, preview strip, order changes, saving. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
+class SwipeViewModelTest {
+    private lateinit var stores: Stores
+    private lateinit var sessions: LiveSessions
+    private var id = 0L
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        stores = openStores(context, inMemory = true)
+        sessions = LiveSessions(stores.sessions, MainScope(), saveDelayMillis = 0)
+        id = runBlocking {
+            stores.sessions.create(
+                SessionSetup("s", listOf("/sd"), sort = SortOrder(SortField.DATE_TAKEN, ascending = true)),
+                (1..6).map {
+                    SessionItem(0, "/sd/$it.jpg", "$it.jpg", it * 10L, it.toLong(), it.toLong(), MediaType.PHOTO)
+                },
+            )
+        }
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel() = SwipeViewModel(
+        sessions,
+        stores.folders,
+        AndroidMediaLibrary(ApplicationProvider.getApplicationContext()),
+        id,
+        preloadCount = 2,
+    )
+
+    /**
+     * Waits for a loaded state matching [condition]. In these tests the database answers on its own thread and the
+     * test dispatcher continues there, so a state is awaited rather than read once (the app runs on the main thread).
+     */
+    private fun SwipeViewModel.ready(condition: (SwipeState) -> Boolean = { true }): SwipeState = runBlocking {
+        withTimeout(TIMEOUT_MILLIS) {
+            state.first { it is SwipeScreenState.Ready && condition(it.state) } as SwipeScreenState.Ready
+        }.state
+    }
+
+    @Test
+    fun actionsUpdateCountsCurrentItemAndPreload() {
+        val vm = viewModel()
+        assertEquals("1.jpg", vm.ready().current?.name)
+        assertEquals(listOf("2.jpg", "3.jpg", "4.jpg"), vm.ready().upcoming.map { it.name })
+
+        vm.keep()
+        vm.delete()
+        vm.skip()
+        vm.undo()
+
+        val state = vm.ready { it.undecided == 4 && it.current?.name == "3.jpg" }
+        assertEquals("3.jpg", state.current?.name)
+        assertEquals(1 to 1, state.kept to state.deleted)
+        assertEquals(4, state.undecided)
+    }
+
+    @Test
+    fun stripShowsNeighboursAndJumpsToAnUndecidedOne() {
+        val vm = viewModel()
+        vm.ready() // the screen offers no actions before the session is loaded
+        vm.keep()
+        val afterKeep = vm.ready { it.kept == 1 }
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), afterKeep.strip.map { it.index })
+        assertEquals(1, afterKeep.strip.single { it.isCurrent }.index)
+
+        vm.jumpTo(4)
+
+        assertEquals("5.jpg", vm.ready { it.current?.name != "2.jpg" }.current?.name)
+    }
+
+    @Test
+    fun changingTheOrderReordersOnlyUndecidedItemsAndIsSaved() {
+        val vm = viewModel()
+        vm.ready()
+        vm.keep() // 1.jpg stays first
+        vm.ready { it.kept == 1 }
+        vm.changeSort(SortChoice.LARGEST)
+
+        val state = vm.ready { it.current?.name != "2.jpg" }
+        assertEquals(SortChoice.LARGEST, state.sort)
+        assertEquals("6.jpg", state.current?.name)
+        vm.move(folderId = 1)
+        runBlocking { sessions.acquire(id)!!.flush() }
+
+        val saved = runBlocking { stores.sessions.load(id) }!!
+        assertEquals(SortOrder(SortField.SIZE, ascending = false), saved.info.setup.sort)
+        assertEquals(listOf("1.jpg", "6.jpg", "5.jpg"), saved.items.take(3).map { it.name })
+        assertEquals(Decision.MOVE, saved.items[1].decision)
+        assertEquals(1L, saved.items[1].targetFolderId)
+    }
+
+    private companion object {
+        const val TIMEOUT_MILLIS = 5_000L
+    }
+}
