@@ -40,6 +40,11 @@ data class SwiperConfig(
     val trayVisible: Boolean = true,
     /** Above or below the photo. Carrying a photo to a folder works towards whichever side the tray is on. */
     val trayPosition: TrayPosition = TrayPosition.TOP,
+    /**
+     * How far (fraction of the card's height) a card dragged towards the tray turns into the small preview carried
+     * beside the finger. Leaving the card area towards the tray, or reaching the tray, does it at once.
+     */
+    val carryThreshold: Float = 0.45f,
     /** Tray layout when a session opens; the tray handle switches it for the current screen. */
     val trayStyle: TrayStyle = TrayStyle.CHIPS,
     /** Rows of the grid tray (1 to 3). */

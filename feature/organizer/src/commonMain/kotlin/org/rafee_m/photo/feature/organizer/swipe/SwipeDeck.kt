@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -53,6 +54,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -74,7 +76,17 @@ private const val FLY_OFF_MILLIS = 180
 private const val HINT_GAIN = 3f
 private const val HINT_MIN_SCALE = 0.6f
 private const val DETAILS_SCRIM_ALPHA = 0.6f
-private const val CARRIED_SCALE = 0.5f
+
+/** The carried preview: its size (fraction of the card), opacity, and gap to the finger on each axis. */
+private const val CARRIED_SCALE = 0.3f
+private const val CARRIED_ALPHA = 0.75f
+private val CarryGap = 24.dp
+
+/** Time to blend between the full card and the carried preview. */
+private const val CARRY_MILLIS = 150
+
+/** How much smaller a preview dropped onto a folder gets while it fades out. */
+private const val DROP_SHRINK = 0.5f
 private val CardShape = RoundedCornerShape(28.dp)
 
 /**
@@ -99,6 +111,16 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
     /** The card [offset] belongs to; [NO_CARD] until the first card is up. */
     private var owner by mutableLongStateOf(NO_CARD)
 
+    /** 0 = full card, 1 = small preview carried beside the finger (blends between the two). */
+    private val carry = Animatable(0f)
+    private var carrying = false
+
+    /** 0..1 while a carried preview fades into the folder it was dropped on. */
+    private val dropping = Animatable(0f)
+
+    /** Where the finger holds the card, in the card's layout coordinates at rest (finger = grab + offset). */
+    internal var grab = Offset.Zero
+
     /** Card size in pixels, set by the deck's layout. */
     internal var width = 1f
     internal var height = 1f
@@ -115,6 +137,19 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
 
     /** The offset of card [id]: the dragged or flying offset for its owner, at rest for any other card. */
     internal fun offsetOf(id: Long): Offset = if (id == owner) offset.value else Offset.Zero
+
+    /** How far card [id] has turned into the carried preview (0 for any card but the owner). */
+    internal fun carryOf(id: Long): Float = if (id == owner) carry.value else 0f
+
+    /** How far card [id] has faded into a folder (0 for any card but the owner). */
+    internal fun droppingOf(id: Long): Float = if (id == owner) dropping.value else 0f
+
+    /** Turns the card into the carried preview, or back; animates only when the state changes. */
+    internal fun carry(on: Boolean) {
+        if (on == carrying) return
+        carrying = on
+        scope.launch { carry.animateTo(if (on) 1f else 0f, tween(CARRY_MILLIS)) }
+    }
 
     /** The owner's current offset, where a drag continues from. */
     internal val current: Offset get() = offset.value
@@ -134,6 +169,8 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
             SwipeOutcome.UNDO, SwipeOutcome.NONE -> null
         }
         if (target != null) busy = true
+        // A decision or a snap back shows the whole card again.
+        carry(false)
         scope.launch {
             if (target == null) {
                 offset.animateTo(Offset.Zero, spring())
@@ -144,12 +181,16 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
         }
     }
 
-    /** Flies the card towards the folder tray, then reports the drop. */
+    /** A carried preview fades into its folder; a whole card (tapped folder) flies towards the tray. Then reports. */
     fun playMove(onDone: () -> Unit) {
         if (busy) return
         busy = true
         scope.launch {
-            offset.animateTo(Offset(offset.value.x, towardTray * height * FLY_OFF_FACTOR), tween(FLY_OFF_MILLIS))
+            if (carrying) {
+                dropping.animateTo(1f, tween(FLY_OFF_MILLIS))
+            } else {
+                offset.animateTo(Offset(offset.value.x, towardTray * height * FLY_OFF_FACTOR), tween(FLY_OFF_MILLIS))
+            }
             onDone()
         }
     }
@@ -157,6 +198,9 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
     /** Gives the offset to the new top card [id], in the middle, and accepts input again. */
     internal suspend fun reset(id: Long) {
         offset.snapTo(Offset.Zero)
+        carry.snapTo(0f)
+        dropping.snapTo(0f)
+        carrying = false
         owner = id
         busy = false
     }
@@ -242,23 +286,22 @@ private fun Modifier.topCard(
 ): Modifier = pointerInput(config, targets, canSkip) {
     val tracker = VelocityTracker()
     // The gesture keeps its own running position: reading the animated value back could lag behind the finger.
+    // The card trails the finger by the touch slop; the finger itself is read from the pointer (exact, also for
+    // which folder is under it).
     var position = Offset.Zero
-    var startOffset = Offset.Zero
-    var grabbedAt = Offset.Zero
     detectDragGestures(
-        onDragStart = { start ->
+        onDragStart = {
             tracker.resetTracking()
             position = deck.current
-            startOffset = position
-            grabbedAt = start
         },
         onDrag = { change, amount ->
             if (!deck.busy) {
                 change.consume()
                 tracker.addPointerInputChange(change)
                 position += amount
+                deck.grab = change.position - position
                 deck.moveTo(position)
-                targets?.finger = deck.origin + grabbedAt + (position - startOffset)
+                if (targets != null) deck.follow(targets, deck.origin + change.position, position.y, config)
             }
         },
         onDragEnd = {
@@ -283,14 +326,56 @@ private fun Modifier.topCard(
         },
     )
 }.graphicsLayer {
-    val (x, y) = deck.offsetOf(id)
-    translationX = x
-    translationY = y
-    rotationZ = x / deck.width * MAX_ROTATION_DEGREES
-    // Over the folder tray the card shrinks, so the tiles under the finger stay visible.
-    val scale = if (targets?.overTray == true) CARRIED_SCALE else 1f
+    val offset = deck.offsetOf(id)
+    val carried = deck.carryOf(id)
+    // Carried: a small preview beside the finger, on the side away from the tray (see carriedTopLeft).
+    val moved = if (carried == 0f) offset else lerp(offset, deck.carriedTranslation(offset, CarryGap.toPx()), carried)
+    translationX = moved.x
+    translationY = moved.y
+    rotationZ = offset.x / deck.width * MAX_ROTATION_DEGREES * (1 - carried)
+    val dropped = deck.droppingOf(id)
+    val scale = lerp(1f, CARRIED_SCALE, carried) * (1 - DROP_SHRINK * dropped)
     scaleX = scale
     scaleY = scale
+    alpha = lerp(1f, CARRIED_ALPHA, carried) * (1 - dropped)
+}
+
+/**
+ * The translation that puts the card, scaled to [CARRIED_SCALE] around its centre, at [carriedTopLeft] for the
+ * finger at [offset] (the finger moves with the drag), kept within the card area horizontally.
+ */
+private fun DeckState.carriedTranslation(offset: Offset, gap: Float): Offset {
+    val small = Offset(width * CARRIED_SCALE, height * CARRIED_SCALE)
+    val topLeft = carriedTopLeft(
+        finger = origin + grab + offset,
+        width = small.x,
+        height = small.y,
+        gap = gap,
+        trayAtBottom = towardTray > 0,
+        minX = origin.x,
+        maxX = origin.x + width,
+    )
+    // Layer translation moves the layout centre; the scaled card stays centred on it.
+    return topLeft + small / 2f - (origin + Offset(width, height) / 2f)
+}
+
+/**
+ * Reports the [finger] to the folder tiles and turns the card into the carried preview, or back ([isCarried]);
+ * only with a folder on screen to carry it to (none while the tray is collapsed).
+ */
+private fun DeckState.follow(targets: DropTargets, finger: Offset, dragY: Float, config: SwiperConfig) {
+    targets.finger = finger
+    carry(
+        targets.hasTiles && isCarried(
+            dragY = dragY,
+            fingerY = finger.y,
+            cardTop = origin.y,
+            cardBottom = origin.y + height,
+            threshold = config.carryThreshold,
+            trayAtBottom = towardTray > 0,
+            overTray = targets.overTray,
+        ),
+    )
 }
 
 /** What releasing the card at [position] with [velocity] means (see [swipeOutcome]). */
@@ -401,7 +486,8 @@ private fun HintIcon(deck: DeckState, id: Long, direction: Direction, icon: Imag
                 Direction.DOWN -> y / deck.height
             }
             val dominant = if (horizontal) abs(x) >= abs(y) else abs(y) > abs(x)
-            alpha = if (dominant) (along * HINT_GAIN).coerceIn(0f, 1f) else 0f
+            // Hidden while carried: the drop target, not a swipe, is what letting go means then.
+            alpha = if (dominant) (along * HINT_GAIN).coerceIn(0f, 1f) * (1 - deck.carryOf(id)) else 0f
             scaleX = HINT_MIN_SCALE + (1 - HINT_MIN_SCALE) * alpha
             scaleY = scaleX
         },

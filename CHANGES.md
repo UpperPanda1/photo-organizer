@@ -51,6 +51,27 @@ Baseline (commit `34358e1`, clean tree, `scripts/verify.sh :app:assembleBenchmar
 - **Tests**: `FolderTrayTest.holdingAPhotoStillLetsTheScreenRest` (before: `OutOfMemoryError` after 65 s of test-clock frames; after: passes) and `holdingAPhotoAtTheRowsRightEndScrollsItToTheLastFolder` (edge scrolling had no test; checked to fail with the scroll step removed).
 - **Verified**: `scripts/verify.sh` green; 136 tests; Android Lint 0 issues; release `classes.dex` 2,939,320 bytes (−84).
 
+### Step 4 — Carrying a photo to a folder
+
+What the owner asked for, and where it is:
+
+| Ask | Built |
+|---|---|
+| Small preview also once the card is dragged 45 % towards the folders, while held | `isCarried`: drag ≥ `SwiperConfig.carryThreshold` (0.45) of the card's height towards the tray, **or** finger past the card area on the tray's side, **or** finger over the tray. Measured on how far the *card* moved (it trails the finger by the touch slop). Only with a folder tile on screen (not with the tray collapsed or no folders). |
+| Mirrored with the folders at the bottom | Same rules with "towards the tray" = down (`trayPosition = BOTTOM`). |
+| Preview's top-right corner at the finger's bottom-left (folders on top); top-left of the finger (folders at the bottom), with a gap | `carriedTopLeft`: top-right corner one 24 dp gap left of and below the finger; with the tray at the bottom the bottom-right corner one gap left of and above it, so the preview always sits on the side away from the folders. Near the left screen edge it is kept on screen (still below/above the finger, so the folder under it stays visible). "Top left of finger (folder down mode)" was read as "the preview sits to the top-left of the finger": a preview hanging *down* from the finger would cover the folders below it. |
+| Even smaller, 75 % opacity | 0.3 of the card (was 0.5), alpha 0.75, no rotation. |
+| Easy to drag, folders easy to see | Preview never under the finger; hint icons hidden while carried; 150 ms blend in and out instead of a jump; a drop fades the preview into the folder instead of the old full-size card flying off. |
+| Configurable for the settings screen | `trayPosition` and `carryThreshold` in `SwiperConfig` (`SUMMARY.md` §9.16); read on every composition, so a changed setting applies at once. |
+
+- **Release rules unchanged** (`project.md` §4.3): on a tile = move; on the tray elsewhere = nothing; anywhere else the normal swipe rule, so released past the threshold it skips (tray on top) or undoes (tray at the bottom; down = undo).
+- **Bug fixed on the way**: the finger position used for "which folder is under it" was the drag start plus the card's movement, which leaves out the touch slop (8 dp on a phone): near a tile's edge the wrong folder, or none, could be chosen. It is now the pointer's own position (`origin + change.position`). Found because the new corner test was off by exactly the slop (4 px in the test).
+- **Battery**: graphics-layer work only, during a drag the user is doing; the preview's state is two `Animatable`s that animate only when carrying starts, stops or drops. No recomposition per frame. The 75 % alpha costs an off-screen layer only while carrying. All carry values follow the card's owner like the offset (step 1), so they cannot leak into the next card's first frame.
+- **Tests**: `CarryTest` (8 pure-rule tests: line at 45 % each way, only towards the tray, finger past the card, over the tray, corner placement both ways, left-edge clamp; seen failing to compile first); `FolderTrayTest` (preview size and corner measured to 1.5 px with the tray on top and at the bottom; a shorter drag keeps the whole photo; collapsed tray = no carrying; released elsewhere = skip). Mutation checks: carrying without a tile on screen, and a carry line at 0.3, each fail their test.
+- **Screenshots** `organizer_carry_top_light`, `organizer_carry_bottom_light` (held over "Family"): looked at; preview size, opacity, side and gap as intended; the chip under the finger uncovered and highlighted.
+- **Verified**: `scripts/verify.sh` green; 151 tests; Android Lint 0 issues; release `classes.dex` 2,940,860 bytes (+1,540).
+- **Not verified**: how it feels on a phone (thumb size, the gap, the blend time, whether 45 % is the right line). Each is one constant or setting.
+
 ---
 
 ## 2026-11-15 — Performance review and CI/CD

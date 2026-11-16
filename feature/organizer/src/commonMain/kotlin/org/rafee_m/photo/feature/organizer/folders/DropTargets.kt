@@ -33,6 +33,9 @@ class DropTargets {
     /** True while the finger is over the tray band. */
     val overTray: Boolean by derivedStateOf { finger?.let { trayBounds.contains(it) } == true }
 
+    /** True while at least one folder tile is on screen to drop onto (none: tray collapsed, or no folders). */
+    val hasTiles: Boolean get() = tiles.isNotEmpty()
+
     fun register(folderId: Long, bounds: Rect) {
         tiles[folderId] = bounds
     }

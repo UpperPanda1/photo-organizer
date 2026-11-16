@@ -5,8 +5,11 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.ImageLoader
@@ -25,6 +28,7 @@ import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.TrayStyle
@@ -96,6 +100,7 @@ class SwipeScreenshotTest {
         screen: SwipeScreenState,
         trayStyle: TrayStyle? = null,
         config: SwiperConfig = SwiperConfig(),
+        holdOnFolder: Long? = null,
     ) {
         val withChrome = trayStyle != null
         composeRule.setContent {
@@ -116,7 +121,21 @@ class SwipeScreenshotTest {
             }
         }
         composeRule.waitForIdle()
+        if (holdOnFolder != null) carryTo(holdOnFolder)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    /** Drags the photo onto the folder tile [id] and keeps holding it: the carried preview over the tray. */
+    private fun carryTo(id: Long) {
+        val card = composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD)
+        val target = composeRule.onNodeWithTag(OrganizerTestTags.folderTile(id)).fetchSemanticsNode().boundsInRoot
+            .center - card.fetchSemanticsNode().boundsInRoot.topLeft
+        card.performTouchInput {
+            val start = Offset(width * 0.6f, height * 0.5f)
+            down(start)
+            for (step in 1..DRAG_STEPS) moveTo(start + (target - start) * (step / DRAG_STEPS.toFloat()))
+        }
+        composeRule.waitForIdle()
     }
 
     private fun state(current: SessionItem?, undecided: Int = 1568) = SwipeScreenState.Ready(
@@ -154,6 +173,25 @@ class SwipeScreenshotTest {
     )
 
     @Test
+    fun carriedToTheTrayLight() = capture(
+        "organizer_carry_top_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        holdOnFolder = 1,
+    )
+
+    @Test
+    fun carriedToTheTrayBelowLight() = capture(
+        "organizer_carry_bottom_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        SwiperConfig(trayPosition = TrayPosition.BOTTOM),
+        holdOnFolder = 1,
+    )
+
+    @Test
     fun trayGridDark() = capture("organizer_tray_grid_dark", darkTheme = true, state(sampleItem()), TrayStyle.GRID)
 
     private fun sampleItem(): SessionItem {
@@ -175,6 +213,7 @@ class SwipeScreenshotTest {
     }
 
     private companion object {
+        const val DRAG_STEPS = 20
         val SampleFolders = listOf("Cats", "Family", "Trips 2025", "Documents", "Screenshots", "Recipes", "Work")
             .mapIndexed { i, name -> TargetFolder(i.toLong(), "/sd/Pictures/$name", name, i) }
     }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -155,6 +156,34 @@ class FolderTrayTest {
         composeRule.mainClock.autoAdvance = true
     }
 
+    /**
+     * Presses the card at [from] (a fraction of its size), drags it by [by] (fractions too) and keeps holding it.
+     * Returns the finger in root coordinates. Release with [letGo].
+     */
+    private fun holdCard(from: Offset, by: Offset): Offset {
+        val card = composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD)
+        val bounds = card.fetchSemanticsNode().boundsInRoot
+        val start = Offset(bounds.width * from.x, bounds.height * from.y)
+        val move = Offset(bounds.width * by.x, bounds.height * by.y)
+        card.performTouchInput {
+            down(start)
+            for (step in 1..STEPS) moveTo(start + move * (step / STEPS.toFloat()))
+        }
+        composeRule.waitForIdle()
+        return bounds.topLeft + start + move
+    }
+
+    private fun letGo() {
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).performTouchInput { up() }
+        composeRule.waitForIdle()
+    }
+
+    private val cardWidth get() = boundsOf(OrganizerTestTags.SWIPE_CARD).width
+    private val gap get() = with(composeRule.density) { 24.dp.toPx() }
+
+    private fun assertNear(expected: Float, actual: Float, what: String) =
+        assertEquals(what, expected, actual, TOLERANCE_PX)
+
     @Test
     fun tappingAFolderMovesThePhotoThere() {
         show()
@@ -233,6 +262,60 @@ class FolderTrayTest {
     }
 
     @Test
+    fun draggedUpPastTheCarryLineThePhotoBecomesASmallPreviewBelowLeftOfTheFinger() {
+        show()
+        val full = cardWidth
+        // From near the bottom, 60 % up (the card moves a touch-slop less): the finger is still inside the card area.
+        val finger = holdCard(from = Offset(0.7f, 0.9f), by = Offset(0f, -0.6f))
+        val photo = photoBounds()
+        assertNear(full * CARRIED_SCALE, photo.width, "preview width")
+        assertNear(finger.x - gap, photo.right, "preview right edge")
+        assertNear(finger.y + gap, photo.top, "preview top edge")
+        letGo()
+    }
+
+    @Test
+    fun aShorterDragKeepsTheWholePhoto() {
+        show()
+        val full = cardWidth
+        holdCard(from = Offset(0.7f, 0.9f), by = Offset(0f, -0.4f))
+        assertNear(full, photoBounds().width, "photo width")
+        letGo()
+    }
+
+    @Test
+    fun withTheTrayBelowThePhotoIsCarriedDownAndSitsAboveLeftOfTheFinger() {
+        show(config = bottomTray)
+        val full = cardWidth
+        val finger = holdCard(from = Offset(0.7f, 0.1f), by = Offset(0f, 0.6f))
+        val photo = photoBounds()
+        assertNear(full * CARRIED_SCALE, photo.width, "preview width")
+        assertNear(finger.x - gap, photo.right, "preview right edge")
+        assertNear(finger.y - gap, photo.bottom, "preview bottom edge")
+        letGo()
+    }
+
+    @Test
+    fun withTheTrayCollapsedThereIsNothingToCarryTo() {
+        show()
+        composeRule.onNodeWithTag(OrganizerTestTags.TRAY_HANDLE).performClick()
+        val full = cardWidth
+        holdCard(from = Offset(0.7f, 0.9f), by = Offset(0f, -0.6f))
+        assertNear(full, photoBounds().width, "photo width")
+        letGo()
+    }
+
+    @Test
+    fun releasingACarriedPhotoAwayFromTheTraySkipsIt() {
+        show()
+        holdCard(from = Offset(0.7f, 0.9f), by = Offset(0f, -0.6f))
+        assertTrue("not carried", photoBounds().width < cardWidth / 2)
+        letGo()
+        assertEquals(listOf(SwipeOutcome.SKIP), outcomes)
+        assertEquals(emptyList<Long>(), moves)
+    }
+
+    @Test
     fun handleSwitchesStyleAndCollapsesTheTray() {
         show()
         composeRule.onNodeWithTag(OrganizerTestTags.TRAY_STYLE).performClick()
@@ -263,5 +346,7 @@ class FolderTrayTest {
     private companion object {
         const val STEPS = 20
         const val EDGE_SCROLL_MILLIS = 3_000L
+        const val CARRIED_SCALE = 0.3f
+        const val TOLERANCE_PX = 1.5f
     }
 }
