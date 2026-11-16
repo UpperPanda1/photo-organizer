@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +25,7 @@ import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.TrayStyle
 import org.rafee_m.photo.feature.organizer.folders.AddFolderDialog
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
@@ -44,7 +47,10 @@ class FolderTrayTest {
     private val moves = mutableListOf<Long>()
     private val folders = listOf(TargetFolder(7, "/sd/Cats", "Cats", 0), TargetFolder(8, "/sd/Trips", "Trips", 1))
 
-    private fun show(style: TrayStyle = TrayStyle.CHIPS) = composeRule.setContent {
+    private fun show(
+        style: TrayStyle = TrayStyle.CHIPS,
+        config: SwiperConfig = SwiperConfig(),
+    ) = composeRule.setContent {
         PhotoTheme(dynamicColor = false) {
             val deck = rememberDeckState()
             val targets = remember { DropTargets() }
@@ -64,7 +70,7 @@ class FolderTrayTest {
                         canUndo = false,
                     ),
                 ),
-                config = SwiperConfig(),
+                config = config,
                 deck = deck,
                 onOutcome = { outcomes += it },
                 onClose = {},
@@ -101,6 +107,14 @@ class FolderTrayTest {
 
     private fun centerOf(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.center
 
+    private fun boundsOf(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    /** The photo inside the card's graphics layer: unlike the card's tag, its bounds move with the card. */
+    private fun photoBounds() =
+        composeRule.onNodeWithContentDescription("1.jpg", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    private val bottomTray = SwiperConfig(trayPosition = TrayPosition.BOTTOM)
+
     @Test
     fun tappingAFolderMovesThePhotoThere() {
         show()
@@ -133,6 +147,49 @@ class FolderTrayTest {
         show(TrayStyle.GRID)
         dragCardTo(centerOf(OrganizerTestTags.folderTile(8)))
         assertEquals(listOf(8L), moves)
+    }
+
+    @Test
+    fun theTrayIsAboveThePhotoByDefault() {
+        show()
+        assertTrue(boundsOf(OrganizerTestTags.folderTile(7)).bottom <= boundsOf(OrganizerTestTags.SWIPE_CARD).top)
+    }
+
+    @Test
+    fun theTrayCanSitBetweenThePhotoAndTheButtons() {
+        show(config = bottomTray)
+        val tile = boundsOf(OrganizerTestTags.folderTile(7))
+        assertTrue(boundsOf(OrganizerTestTags.SWIPE_CARD).bottom <= boundsOf(OrganizerTestTags.TRAY_HANDLE).top)
+        assertTrue(tile.bottom <= boundsOf(OrganizerTestTags.KEEP_BUTTON).top)
+    }
+
+    @Test
+    fun draggingDownOntoAFolderBelowMovesItThere() {
+        show(config = bottomTray)
+        dragCardTo(centerOf(OrganizerTestTags.folderTile(8)))
+        assertEquals(listOf(8L), moves)
+        assertEquals(emptyList<SwipeOutcome>(), outcomes) // not an undo
+    }
+
+    @Test
+    fun releasingOverATrayBelowButNotOnAFolderDoesNothing() {
+        show(config = bottomTray)
+        val handle = centerOf(OrganizerTestTags.TRAY_HANDLE)
+        val width = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.width
+        dragCardTo(Offset(width * 0.6f, handle.y))
+        assertEquals(emptyList<Long>(), moves)
+        assertEquals(emptyList<SwipeOutcome>(), outcomes)
+    }
+
+    @Test
+    fun aTappedFolderPullsThePhotoTowardsTheTray() {
+        show(config = bottomTray)
+        val before = photoBounds()
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(7)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(7L), moves)
+        // Flown down out of the card area (clipped at the screen's bottom edge), not up.
+        assertTrue("photo at ${photoBounds()}, was $before", photoBounds().top > before.bottom)
     }
 
     @Test

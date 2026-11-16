@@ -35,6 +35,15 @@ Baseline (commit `34358e1`, clean tree, `scripts/verify.sh :app:assembleBenchmar
 - **Verified**: `scripts/verify.sh` green; 128 tests; Android Lint 0 issues; release `classes.dex` 2,936,676 bytes (+544). Screenshot goldens unchanged (`canSkip` defaults to true).
 - Found on the way: a card's test tag sits before its graphics layer, so its bounds do not move with the card; position checks use the photo inside the card (noted in the test).
 
+### Step 3 — Folder tray above or below the photo (setting)
+
+- **`SwiperConfig.trayPosition`** (`TOP` default, `BOTTOM`): with `BOTTOM` the tray sits between the photo and the buttons. Read on every composition, so a value from the coming settings screen applies at once, mid-session.
+- The deck is drawn over its neighbours (`zIndex`), so a card dragged onto the tray stays on top on either side. With the tray on top this also means a card swiped down passes over the buttons instead of under them.
+- Tapping a folder flies the card towards the tray (down when the tray is below); the tray's handle arrow points the way it folds.
+- **Tests**: `FolderTrayTest` (tray above by default; between photo and buttons; drop onto a tile below = move, not undo; release on the tray below but not on a tile = nothing; tapped folder pulls the photo down). Mutation check: with the tray always on top and the fly direction fixed upward, the placement and direction tests fail. The two drop tests are position-agnostic by design.
+- **Verified**: `scripts/verify.sh` green; 134 tests; Android Lint 0 issues; release `classes.dex` 2,939,404 bytes (+2,728). `SwipeScreen` reached detekt's complexity limit; the tray-and-deck layout moved into `TrayAndDeck`.
+- **Screenshot** `organizer_tray_chips_bottom_light` added and looked at; all existing goldens re-recorded pixel-identical.
+
 ---
 
 ## 2026-11-15 — Performance review and CI/CD

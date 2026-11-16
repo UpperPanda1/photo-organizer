@@ -26,6 +26,7 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.TrayStyle
 import org.rafee_m.photo.feature.organizer.addMediaThumbnails
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
@@ -89,13 +90,19 @@ class SwipeScreenshotTest {
         }
     }
 
-    private fun capture(name: String, darkTheme: Boolean, screen: SwipeScreenState, trayStyle: TrayStyle? = null) {
+    private fun capture(
+        name: String,
+        darkTheme: Boolean,
+        screen: SwipeScreenState,
+        trayStyle: TrayStyle? = null,
+        config: SwiperConfig = SwiperConfig(),
+    ) {
         val withChrome = trayStyle != null
         composeRule.setContent {
             PhotoTheme(darkTheme = darkTheme, dynamicColor = false) {
                 SwipeScreen(
                     screen = screen,
-                    config = SwiperConfig(),
+                    config = config,
                     deck = rememberDeckState(),
                     onOutcome = {},
                     onClose = {},
@@ -136,6 +143,15 @@ class SwipeScreenshotTest {
     @Test
     fun trayChipsLight() =
         capture("organizer_tray_chips_light", darkTheme = false, stateWithStrip(), TrayStyle.CHIPS)
+
+    @Test
+    fun trayChipsBottomLight() = capture(
+        "organizer_tray_chips_bottom_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        SwiperConfig(trayPosition = TrayPosition.BOTTOM),
+    )
 
     @Test
     fun trayGridDark() = capture("organizer_tray_grid_dark", darkTheme = true, state(sampleItem()), TrayStyle.GRID)

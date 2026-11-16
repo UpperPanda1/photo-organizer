@@ -14,6 +14,15 @@ enum class TrayStyle {
     GRID,
 }
 
+/** Where the target-folder tray sits on the swipe screen. */
+enum class TrayPosition {
+    /** Above the photo, under the preview strip: photos are carried up to it. */
+    TOP,
+
+    /** Below the photo, above the buttons: photos are carried down to it. */
+    BOTTOM,
+}
+
 data class SwiperConfig(
     /** Left = keep, right = delete instead of the reverse (left-handed use). */
     val swapDirections: Boolean = false,
@@ -29,6 +38,8 @@ data class SwiperConfig(
     val preloadCount: Int = 3,
     /** Show the target-folder tray at all. */
     val trayVisible: Boolean = true,
+    /** Above or below the photo. Carrying a photo to a folder works towards whichever side the tray is on. */
+    val trayPosition: TrayPosition = TrayPosition.TOP,
     /** Tray layout when a session opens; the tray handle switches it for the current screen. */
     val trayStyle: TrayStyle = TrayStyle.CHIPS,
     /** Rows of the grid tray (1 to 3). */

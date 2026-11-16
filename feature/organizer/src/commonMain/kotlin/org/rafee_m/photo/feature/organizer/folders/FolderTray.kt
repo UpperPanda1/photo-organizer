@@ -56,6 +56,7 @@ import org.rafee_m.photo.core.designsystem.theme.folderColors
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.TrayStyle
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.folders_add
@@ -99,8 +100,10 @@ fun FolderTray(
             modifier = Modifier.fillMaxWidth().height(36.dp).padding(start = 4.dp, end = 4.dp),
         ) {
             IconButton(onClick = onToggleExpanded, modifier = Modifier.testTag(OrganizerTestTags.TRAY_HANDLE)) {
+                // The arrow points the way the tray folds: towards the screen edge it sits on.
+                val foldsUp = expanded == (config.trayPosition == TrayPosition.TOP)
                 Icon(
-                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    if (foldsUp) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                     stringResource(if (expanded) Res.string.folders_collapse else Res.string.folders_expand),
                 )
             }

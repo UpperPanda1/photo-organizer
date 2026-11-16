@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -59,6 +60,7 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
 import org.rafee_m.photo.feature.organizer.formatDate
 import org.rafee_m.photo.feature.organizer.formatSize
@@ -104,6 +106,9 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
     /** Top-left of the card area in root coordinates, to place the finger relative to the folder tiles. */
     internal var origin = Offset.Zero
 
+    /** Which way a card flies when it goes into a folder: towards the tray (-1 = up, +1 = down). */
+    internal var towardTray = -1f
+
     /** True while a card is flying off; input is ignored until the next card is up. */
     internal var busy = false
         private set
@@ -139,12 +144,12 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
         }
     }
 
-    /** Flies the card up towards the folder tray, then reports the drop. */
+    /** Flies the card towards the folder tray, then reports the drop. */
     fun playMove(onDone: () -> Unit) {
         if (busy) return
         busy = true
         scope.launch {
-            offset.animateTo(Offset(offset.value.x, -height * FLY_OFF_FACTOR), tween(FLY_OFF_MILLIS))
+            offset.animateTo(Offset(offset.value.x, towardTray * height * FLY_OFF_FACTOR), tween(FLY_OFF_MILLIS))
             onDone()
         }
     }
@@ -185,6 +190,7 @@ fun SwipeDeck(
 ) {
     val flingVelocityPx = with(LocalDensity.current) { config.flingVelocityDp.dp.toPx() }
     LaunchedEffect(current.id) { deck.reset(current.id) }
+    SideEffect { deck.towardTray = if (config.trayPosition == TrayPosition.BOTTOM) 1f else -1f }
     Box(
         modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp).onGloballyPositioned {
             deck.width = it.size.width.toFloat().coerceAtLeast(1f)

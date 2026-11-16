@@ -3,6 +3,7 @@ package org.rafee_m.photo.feature.organizer.swipe
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,10 +50,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.folders.FolderTray
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.swipe_close
@@ -130,36 +134,56 @@ fun SwipeScreen(
                         if (strip != null) {
                             PreviewStrip(state.strip, strip.expanded, strip.onToggleExpanded, strip.onJump)
                         }
-                        if (tray != null) {
-                            FolderTray(
-                                folders = tray.folders,
-                                style = tray.style,
-                                expanded = tray.expanded,
-                                config = config,
-                                targets = tray.targets,
-                                onFolder = tray.onFolder,
-                                onAdd = tray.onAdd,
-                                onToggleExpanded = tray.onToggleExpanded,
-                                onToggleStyle = tray.onToggleStyle,
-                            )
-                        }
-                        SwipeDeck(
-                            current = current,
-                            next = state.upcoming.firstOrNull(),
-                            deck = deck,
-                            config = config,
-                            canSkip = state.canSkip,
-                            onOutcome = onOutcome,
-                            modifier = Modifier.weight(1f),
-                            targets = tray?.targets,
-                            onMove = onMove,
-                        )
+                        TrayAndDeck(state, current, config, deck, tray, onOutcome, onMove)
                         ActionRow(deck, state.canUndo, state.canSkip, onOutcome)
                     }
                 }
             }
         }
     }
+}
+
+/** The deck taking the remaining height, with the folder tray above or below it ([SwiperConfig.trayPosition]). */
+@Suppress("LongParameterList") // The deck's inputs, passed through.
+@Composable
+private fun ColumnScope.TrayAndDeck(
+    state: SwipeState,
+    current: SessionItem,
+    config: SwiperConfig,
+    deck: DeckState,
+    tray: TrayUi?,
+    onOutcome: (SwipeOutcome) -> Unit,
+    onMove: (Long) -> Unit,
+) {
+    if (tray != null && config.trayPosition == TrayPosition.TOP) Tray(tray, config)
+    SwipeDeck(
+        current = current,
+        next = state.upcoming.firstOrNull(),
+        deck = deck,
+        config = config,
+        canSkip = state.canSkip,
+        onOutcome = onOutcome,
+        // Drawn over its neighbours, so a dragged card stays on top of the tray on either side.
+        modifier = Modifier.weight(1f).zIndex(1f),
+        targets = tray?.targets,
+        onMove = onMove,
+    )
+    if (tray != null && config.trayPosition == TrayPosition.BOTTOM) Tray(tray, config)
+}
+
+@Composable
+private fun Tray(tray: TrayUi, config: SwiperConfig) {
+    FolderTray(
+        folders = tray.folders,
+        style = tray.style,
+        expanded = tray.expanded,
+        config = config,
+        targets = tray.targets,
+        onFolder = tray.onFolder,
+        onAdd = tray.onAdd,
+        onToggleExpanded = tray.onToggleExpanded,
+        onToggleStyle = tray.onToggleStyle,
+    )
 }
 
 /** Preview strip state and callbacks; null in [SwipeScreen] hides the strip. */
