@@ -179,6 +179,7 @@ fun SwipeDeck(
     config: SwiperConfig,
     onOutcome: (SwipeOutcome) -> Unit,
     modifier: Modifier = Modifier,
+    canSkip: Boolean = true,
     targets: DropTargets? = null,
     onMove: (Long) -> Unit = {},
 ) {
@@ -200,7 +201,7 @@ fun SwipeDeck(
                     showDetails = isTop && config.showDetails,
                     modifier = if (isTop) {
                         Modifier.testTag(OrganizerTestTags.SWIPE_CARD)
-                            .topCard(item.id, deck, config, flingVelocityPx, onOutcome, targets, onMove)
+                            .topCard(item.id, deck, config, canSkip, flingVelocityPx, onOutcome, targets, onMove)
                     } else {
                         Modifier.graphicsLayer {
                             // Grows to full size as the top card is dragged away.
@@ -227,11 +228,12 @@ private fun Modifier.topCard(
     id: Long,
     deck: DeckState,
     config: SwiperConfig,
+    canSkip: Boolean,
     flingVelocityPx: Float,
     onOutcome: (SwipeOutcome) -> Unit,
     targets: DropTargets?,
     onMove: (Long) -> Unit,
-): Modifier = pointerInput(config, targets) {
+): Modifier = pointerInput(config, targets, canSkip) {
     val tracker = VelocityTracker()
     // The gesture keeps its own running position: reading the animated value back could lag behind the finger.
     var position = Offset.Zero
@@ -264,7 +266,8 @@ private fun Modifier.topCard(
                 overTray -> deck.play(SwipeOutcome.NONE) {}
                 else -> {
                     val outcome = deck.outcomeOf(position, tracker.calculateVelocity(), config, flingVelocityPx)
-                    deck.play(outcome, onOutcome)
+                    // A skip that would change nothing would fly the card off with nothing to replace it.
+                    deck.play(if (outcome == SwipeOutcome.SKIP && !canSkip) SwipeOutcome.NONE else outcome, onOutcome)
                 }
             }
         },

@@ -94,6 +94,16 @@ class SwipeViewModelTest {
     }
 
     @Test
+    fun skipIsOfferedUntilOnlyOnePhotoIsLeft() {
+        val vm = viewModel()
+        assertEquals(true, vm.ready().canSkip)
+        repeat(4) { vm.keep() }
+        assertEquals(true, vm.ready { it.undecided == 2 }.canSkip)
+        vm.keep()
+        assertEquals(false, vm.ready { it.undecided == 1 }.canSkip)
+    }
+
+    @Test
     fun stripShowsNeighboursAndJumpsToAnUndecidedOne() {
         val vm = viewModel()
         vm.ready() // the screen offers no actions before the session is loaded

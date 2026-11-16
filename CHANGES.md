@@ -27,6 +27,14 @@ Baseline (commit `34358e1`, clean tree, `scripts/verify.sh :app:assembleBenchmar
 - **Verified**: `scripts/verify.sh` green; 126 tests; Android Lint 0 issues; release `classes.dex` 2,936,132 bytes (+444).
 - **Not verified**: on a device (no emulator here). The looper test reproduces Android's message order, not a GPU frame.
 
+### Step 2 — Skipping the only photo left froze the deck
+
+- **Found while tracing the hand-over** (not reported): `SessionEngine.skip()` changes nothing when no other photo is undecided. The card still flew off; with no new card, the reset effect (keyed on the current card) never ran, so the photo stayed off screen and every button and gesture was ignored (the deck stayed "busy") until Undo.
+- **Fix**: `SwipeState.canSkip` (false exactly when `skip()` would change nothing: no upcoming undecided item). The skip button is disabled then, like Undo with nothing to undo, and a swipe up settles back instead of flying off.
+- **Tests**: `SwipeTest.skippingTheOnlyPhotoLeftLeavesItOnScreenAndTheDeckUsable` (before the fix: the photo stuck at the top edge, 9 px visible, and Keep ignored); `SwipeViewModelTest.skipIsOfferedUntilOnlyOnePhotoIsLeft` (checked to fail with `canSkip` always true).
+- **Verified**: `scripts/verify.sh` green; 128 tests; Android Lint 0 issues; release `classes.dex` 2,936,676 bytes (+544). Screenshot goldens unchanged (`canSkip` defaults to true).
+- Found on the way: a card's test tag sits before its graphics layer, so its bounds do not move with the card; position checks use the photo inside the card (noted in the test).
+
 ---
 
 ## 2026-11-15 — Performance review and CI/CD

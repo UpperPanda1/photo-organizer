@@ -3,6 +3,7 @@ package org.rafee_m.photo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -118,6 +119,23 @@ class SwipeTest {
         composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
         composeRule.waitForIdle()
         assertEquals(listOf(SwipeOutcome.UNDO, SwipeOutcome.KEEP), outcomes)
+    }
+
+    @Test
+    fun skippingTheOnlyPhotoLeftLeavesItOnScreenAndTheDeckUsable() {
+        // Nothing else is undecided, so a skip changes nothing and no other card replaces this one.
+        show(state().copy(upcoming = emptyList(), undecided = 1, canSkip = false))
+        composeRule.onNodeWithTag(OrganizerTestTags.SKIP_BUTTON).assertIsNotEnabled()
+        // The photo inside the card's graphics layer: its bounds move with the card (the card's tag does not).
+        val photo = composeRule.onNodeWithContentDescription("1.jpg", useUnmergedTree = true)
+        val atRest = photo.fetchSemanticsNode().boundsInRoot
+        swipe { swipeUp() }
+        composeRule.onNodeWithTag(OrganizerTestTags.SKIP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertEquals(atRest, photo.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(SwipeOutcome.KEEP), outcomes.filter { it != SwipeOutcome.NONE })
     }
 
     @Test

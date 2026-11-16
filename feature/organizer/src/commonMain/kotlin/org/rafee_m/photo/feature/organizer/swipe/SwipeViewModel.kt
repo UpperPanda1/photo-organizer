@@ -36,6 +36,8 @@ data class SwipeState(
     val deleted: Int,
     val moved: Int,
     val canUndo: Boolean,
+    /** False when no other item is undecided: a skip would change nothing (the card must stay). */
+    val canSkip: Boolean = true,
     /** Thumbnails around the current item, in session order. */
     val strip: List<StripItem> = emptyList(),
     val sort: SortChoice = SortChoice.NEWEST,
@@ -121,16 +123,18 @@ class SwipeViewModel(
     private fun snapshot(session: LiveSession): SwipeState {
         val engine = session.engine
         val totals = engine.totals
+        val upcoming = engine.upcoming(preloadCount + 1)
         return SwipeState(
             name = session.info.setup.name,
             current = engine.current,
-            upcoming = engine.upcoming(preloadCount + 1),
+            upcoming = upcoming,
             total = engine.size,
             undecided = totals.count(Decision.UNDECIDED),
             kept = totals.count(Decision.KEEP),
             deleted = totals.count(Decision.DELETE),
             moved = totals.count(Decision.MOVE),
             canUndo = engine.canUndo,
+            canSkip = upcoming.isNotEmpty(), // the same condition as SessionEngine.skip()
             strip = strip(engine),
             sort = SortChoice.of(session.info.setup.sort),
         )

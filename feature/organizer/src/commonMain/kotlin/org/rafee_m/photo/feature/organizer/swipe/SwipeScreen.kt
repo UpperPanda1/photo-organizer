@@ -148,12 +148,13 @@ fun SwipeScreen(
                             next = state.upcoming.firstOrNull(),
                             deck = deck,
                             config = config,
+                            canSkip = state.canSkip,
                             onOutcome = onOutcome,
                             modifier = Modifier.weight(1f),
                             targets = tray?.targets,
                             onMove = onMove,
                         )
-                        ActionRow(deck, state.canUndo, onOutcome)
+                        ActionRow(deck, state.canUndo, state.canSkip, onOutcome)
                     }
                 }
             }
@@ -226,7 +227,7 @@ private fun Count(icon: ImageVector, count: Int, label: String, tint: Color) {
 
 /** Delete, undo, skip, keep: the same as the swipe directions, for one-handed tapping and accessibility. */
 @Composable
-private fun ActionRow(deck: DeckState, canUndo: Boolean, onOutcome: (SwipeOutcome) -> Unit) {
+private fun ActionRow(deck: DeckState, canUndo: Boolean, canSkip: Boolean, onOutcome: (SwipeOutcome) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -245,9 +246,12 @@ private fun ActionRow(deck: DeckState, canUndo: Boolean, onOutcome: (SwipeOutcom
             OrganizerTestTags.UNDO_BUTTON,
             enabled = canUndo,
         ) { onOutcome(SwipeOutcome.UNDO) }
-        ActionButton(Icons.Rounded.SkipNext, stringResource(Res.string.swipe_skip), OrganizerTestTags.SKIP_BUTTON) {
-            deck.play(SwipeOutcome.SKIP, onOutcome)
-        }
+        ActionButton(
+            Icons.Rounded.SkipNext,
+            stringResource(Res.string.swipe_skip),
+            OrganizerTestTags.SKIP_BUTTON,
+            enabled = canSkip,
+        ) { deck.play(SwipeOutcome.SKIP, onOutcome) }
         ActionButton(
             Icons.Rounded.Favorite,
             stringResource(Res.string.swipe_keep),
