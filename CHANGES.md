@@ -4,10 +4,28 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position](#2026-11-16--swipe-screen-flash-after-a-swipe-carrying-a-photo-to-a-folder-tray-position)
 - [2026-11-15 — Performance review and CI/CD](#2026-11-15--performance-review-and-cicd)
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position
+
+Owner's report: performance feels good, but (1) after a swipe another image flashes for a split second; (2) dragging a photo towards the folders shrinks it only once the finger leaves the photo area. Wanted: also shrink once the card is dragged 45 % of its height towards the folders; a tray that can sit at the bottom (above the buttons), with the same rules mirrored; while carrying, the photo beside the finger (its top-right corner below-left of the finger with folders on top, above-left with folders at the bottom), with a gap, smaller and at 75 % opacity; folder position configurable for the coming settings screen; no battery cost.
+
+Baseline (commit `34358e1`, clean tree, `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug`): green in 10 min 43 s (cold container), 125 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 2,935,688 bytes. Maven Central answered 429 under load; the container-local mirror was applied (owner's approval in the session prompt; nothing in the repository).
+
+### Step 1 — The flash after every swipe
+
+- **Cause** (proven, see test): when the top card has flown off, the card underneath becomes the top card in a recomposition, and the deck is re-centred for it by `LaunchedEffect(current.id) { deck.reset() }`. On a phone an effect runs in a main-thread message *after* the frame in which it was started is drawn. That frame drew the new top card with the old card's fly-off offset, i.e. off screen, and the card under it (the photo after next, already grown to full size) in plain view. One frame per swipe: the "flash of another image".
+- **Why the earlier check missed it**: `SwipeFrameTest` (2026-11-15, step 2) uses the Compose test rule, which runs effects before the next layout (v1: unconfined; v2's `advanceTimeByFrame` also runs them first; tried both). The frame in question never exists there.
+- **New test** `SwipeHandOverTest`: the real activity on Robolectric's paused main looper, stepped one message at a time, checking the photos' on-screen bounds after each message. Before the fix: after message 34 the next photo was 0 px on screen and the one after it 296 px (full card); message 35 (the effect) put them back. Fails before the fix, passes after.
+- **Fix**: the deck's offset now belongs to one card (`DeckState.owner`, set by the reset). Every other card, including a card that has just become the top card, draws at rest, whenever the effect runs. The drag-hint icons and the scale of the card underneath read the same per-card offset.
+- **Verified**: `scripts/verify.sh` green; 126 tests; Android Lint 0 issues; release `classes.dex` 2,936,132 bytes (+444).
+- **Not verified**: on a device (no emulator here). The looper test reproduces Android's message order, not a GPU frame.
 
 ---
 

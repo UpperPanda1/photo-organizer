@@ -27,9 +27,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,10 +84,18 @@ private val OnPhoto = Color.White
 /**
  * Position of the top card. Lives outside composition: a drag only changes the graphics layer (no
  * recomposition per frame), and the buttons can play the same fly-off as a swipe.
+ *
+ * The offset belongs to one card ([owner]); every other card draws at rest. When a card has flown off, the card
+ * underneath becomes the top card in a frame of its own, and the reset for it (an effect) runs only after that
+ * frame is drawn: without the owner it would be drawn once at the old card's fly-off position, uncovering the photo
+ * after it (a one-frame flash after every swipe, see `SwipeHandOverTest`).
  */
 @Stable
 class DeckState internal constructor(private val scope: CoroutineScope) {
-    internal val offset = Animatable(Offset.Zero, Offset.VectorConverter)
+    private val offset = Animatable(Offset.Zero, Offset.VectorConverter)
+
+    /** The card [offset] belongs to; [NO_CARD] until the first card is up. */
+    private var owner by mutableLongStateOf(NO_CARD)
 
     /** Card size in pixels, set by the deck's layout. */
     internal var width = 1f
@@ -96,6 +107,12 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
     /** True while a card is flying off; input is ignored until the next card is up. */
     internal var busy = false
         private set
+
+    /** The offset of card [id]: the dragged or flying offset for its owner, at rest for any other card. */
+    internal fun offsetOf(id: Long): Offset = if (id == owner) offset.value else Offset.Zero
+
+    /** The owner's current offset, where a drag continues from. */
+    internal val current: Offset get() = offset.value
 
     /** Moves the card to [position] at once; called for every drag event. */
     internal fun moveTo(position: Offset) {
@@ -132,10 +149,15 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
         }
     }
 
-    /** Puts the new top card in the middle and accepts input again. */
-    internal suspend fun reset() {
+    /** Gives the offset to the new top card [id], in the middle, and accepts input again. */
+    internal suspend fun reset(id: Long) {
         offset.snapTo(Offset.Zero)
+        owner = id
         busy = false
+    }
+
+    private companion object {
+        const val NO_CARD = Long.MIN_VALUE
     }
 }
 
@@ -161,7 +183,7 @@ fun SwipeDeck(
     onMove: (Long) -> Unit = {},
 ) {
     val flingVelocityPx = with(LocalDensity.current) { config.flingVelocityDp.dp.toPx() }
-    LaunchedEffect(current.id) { deck.reset() }
+    LaunchedEffect(current.id) { deck.reset(current.id) }
     Box(
         modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp).onGloballyPositioned {
             deck.width = it.size.width.toFloat().coerceAtLeast(1f)
@@ -178,18 +200,18 @@ fun SwipeDeck(
                     showDetails = isTop && config.showDetails,
                     modifier = if (isTop) {
                         Modifier.testTag(OrganizerTestTags.SWIPE_CARD)
-                            .topCard(deck, config, flingVelocityPx, onOutcome, targets, onMove)
+                            .topCard(item.id, deck, config, flingVelocityPx, onOutcome, targets, onMove)
                     } else {
                         Modifier.graphicsLayer {
                             // Grows to full size as the top card is dragged away.
-                            val progress = (abs(deck.offset.value.x) / deck.width).coerceAtMost(1f)
+                            val progress = (abs(deck.offsetOf(current.id).x) / deck.width).coerceAtMost(1f)
                             val scale = UNDER_CARD_SCALE + (1 - UNDER_CARD_SCALE) * progress
                             scaleX = scale
                             scaleY = scale
                         }
                     },
                 ) {
-                    if (isTop) DragHints(deck, config.swapDirections)
+                    if (isTop) DragHints(deck, item.id, config.swapDirections)
                 }
             }
         }
@@ -202,6 +224,7 @@ fun SwipeDeck(
  */
 @Suppress("LongParameterList")
 private fun Modifier.topCard(
+    id: Long,
     deck: DeckState,
     config: SwiperConfig,
     flingVelocityPx: Float,
@@ -217,7 +240,7 @@ private fun Modifier.topCard(
     detectDragGestures(
         onDragStart = { start ->
             tracker.resetTracking()
-            position = deck.offset.value
+            position = deck.current
             startOffset = position
             grabbedAt = start
         },
@@ -251,7 +274,7 @@ private fun Modifier.topCard(
         },
     )
 }.graphicsLayer {
-    val (x, y) = deck.offset.value
+    val (x, y) = deck.offsetOf(id)
     translationX = x
     translationY = y
     rotationZ = x / deck.width * MAX_ROTATION_DEGREES
@@ -343,24 +366,24 @@ private enum class Direction { LEFT, RIGHT, UP, DOWN }
 
 /** Icons that fade in as the card is dragged, showing what letting go will do. Graphics-layer only. */
 @Composable
-private fun DragHints(deck: DeckState, swapDirections: Boolean) {
+private fun DragHints(deck: DeckState, id: Long, swapDirections: Boolean) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val keepSide = if (swapDirections) Direction.LEFT else Direction.RIGHT
         val deleteSide = if (swapDirections) Direction.RIGHT else Direction.LEFT
-        HintIcon(deck, keepSide, Icons.Rounded.Favorite, MaterialTheme.colorScheme.primary)
-        HintIcon(deck, deleteSide, Icons.Rounded.Delete, MaterialTheme.colorScheme.error)
-        HintIcon(deck, Direction.UP, Icons.Rounded.SkipNext, MaterialTheme.colorScheme.secondary)
-        HintIcon(deck, Direction.DOWN, Icons.AutoMirrored.Rounded.Undo, MaterialTheme.colorScheme.secondary)
+        HintIcon(deck, id, keepSide, Icons.Rounded.Favorite, MaterialTheme.colorScheme.primary)
+        HintIcon(deck, id, deleteSide, Icons.Rounded.Delete, MaterialTheme.colorScheme.error)
+        HintIcon(deck, id, Direction.UP, Icons.Rounded.SkipNext, MaterialTheme.colorScheme.secondary)
+        HintIcon(deck, id, Direction.DOWN, Icons.AutoMirrored.Rounded.Undo, MaterialTheme.colorScheme.secondary)
     }
 }
 
 @Composable
-private fun HintIcon(deck: DeckState, direction: Direction, icon: ImageVector, color: Color) {
+private fun HintIcon(deck: DeckState, id: Long, direction: Direction, icon: ImageVector, color: Color) {
     Surface(
         shape = CircleShape,
         color = color,
         modifier = Modifier.size(88.dp).graphicsLayer {
-            val (x, y) = deck.offset.value
+            val (x, y) = deck.offsetOf(id)
             val horizontal = direction == Direction.LEFT || direction == Direction.RIGHT
             val along = when (direction) {
                 Direction.RIGHT -> x / deck.width

@@ -26,8 +26,10 @@ import org.rafee_m.photo.feature.organizer.swipe.SwipeState
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
 
 /**
- * Frame-by-frame look at the hand-over between two cards: the photo waiting underneath must stay on screen in
- * every frame while it becomes the top card (a single frame drawn elsewhere shows as a blink after each swipe).
+ * Frame-by-frame look at the fly-off and hand-over between two cards: the photo waiting underneath must stay on
+ * screen in every frame while it becomes the top card (a single frame drawn elsewhere shows as a blink after each
+ * swipe). The Compose test rule runs effects before the next layout, so it cannot see the frame a phone draws
+ * between the hand-over and the deck's reset effect; `SwipeHandOverTest` checks that one.
  */
 @RunWith(AndroidJUnit4::class)
 class SwipeFrameTest {
