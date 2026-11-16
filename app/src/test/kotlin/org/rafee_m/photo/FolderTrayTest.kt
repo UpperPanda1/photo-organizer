@@ -45,7 +45,7 @@ class FolderTrayTest {
 
     private val outcomes = mutableListOf<SwipeOutcome>()
     private val moves = mutableListOf<Long>()
-    private val folders = listOf(TargetFolder(7, "/sd/Cats", "Cats", 0), TargetFolder(8, "/sd/Trips", "Trips", 1))
+    private var folders = listOf(TargetFolder(7, "/sd/Cats", "Cats", 0), TargetFolder(8, "/sd/Trips", "Trips", 1))
 
     private fun show(
         style: TrayStyle = TrayStyle.CHIPS,
@@ -114,6 +114,46 @@ class FolderTrayTest {
         composeRule.onNodeWithContentDescription("1.jpg", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     private val bottomTray = SwiperConfig(trayPosition = TrayPosition.BOTTOM)
+
+    /**
+     * Holding a photo still, away from the tray's edges, must let the screen rest: no frame is requested. Before
+     * the fix the chip row asked for a frame every frame while any photo was held, so `waitForIdle` never returned
+     * (the test clock ran until the heap was exhausted); on a phone that is 60-120 frames a second for nothing.
+     */
+    @Test
+    fun holdingAPhotoStillLetsTheScreenRest() {
+        show()
+        val card = composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD)
+        card.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -height * 0.1f))
+        }
+        composeRule.waitForIdle() // returns only once no more frames are wanted
+        card.performTouchInput { up() }
+        composeRule.waitForIdle()
+        assertEquals(emptyList<SwipeOutcome>(), outcomes)
+    }
+
+    @Test
+    fun holdingAPhotoAtTheRowsRightEndScrollsItToTheLastFolder() {
+        folders = (1L..12L).map { TargetFolder(it, "/sd/Folder $it", "Folder $it", it.toInt()) }
+        show()
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(12)).assertDoesNotExist()
+        val card = composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD)
+        val cardTopLeft = card.fetchSemanticsNode().boundsInRoot.topLeft
+        val row = boundsOf(OrganizerTestTags.folderTile(1))
+        val width = composeRule.onRoot().fetchSemanticsNode().boundsInRoot.width
+        val edge = Offset(width - 4f, row.center.y) - cardTopLeft
+        composeRule.mainClock.autoAdvance = false
+        card.performTouchInput {
+            down(center)
+            for (step in 1..STEPS) moveTo(center + (edge - center) * (step / STEPS.toFloat()))
+        }
+        composeRule.mainClock.advanceTimeBy(EDGE_SCROLL_MILLIS)
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(12)).assertIsDisplayed()
+        card.performTouchInput { up() }
+        composeRule.mainClock.autoAdvance = true
+    }
 
     @Test
     fun tappingAFolderMovesThePhotoThere() {
@@ -222,5 +262,6 @@ class FolderTrayTest {
 
     private companion object {
         const val STEPS = 20
+        const val EDGE_SCROLL_MILLIS = 3_000L
     }
 }

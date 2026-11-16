@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -147,19 +148,14 @@ private fun ChipRow(
     val list = rememberLazyListState()
     val edge = with(LocalDensity.current) { EdgeZone.toPx() }
     val step = with(LocalDensity.current) { EdgeScrollStep.toPx() }
-    // Carrying a photo near the row's left or right end scrolls it. Runs only while a card is carried.
+    // Carrying a photo near the row's left or right end scrolls it, one step per frame. Frames are requested only
+    // while the finger is in an edge zone and the row can still move that way: a photo held anywhere else costs
+    // no frames at all.
     LaunchedEffect(targets) {
-        snapshotFlow { targets.finger != null }.collectLatest { carrying ->
-            while (carrying) {
+        snapshotFlow { edgeDirection(targets, edge) }.collectLatest { direction ->
+            while (direction != 0 && list.canScroll(direction)) {
                 withFrameMillis { }
-                val finger = targets.finger ?: continue
-                val band = targets.trayBounds
-                if (finger.y in band.top..band.bottom) {
-                    when {
-                        finger.x < band.left + edge -> list.scrollBy(-step)
-                        finger.x > band.right - edge -> list.scrollBy(step)
-                    }
-                }
+                list.scrollBy(direction * step)
             }
         }
     }
@@ -175,6 +171,20 @@ private fun ChipRow(
         item(contentType = CONTENT_ADD) { AddTile(onAdd, Modifier.height(40.dp)) }
     }
 }
+
+/** -1 / +1 while a carried photo's finger is in the tray's left / right edge zone of width [edge], else 0. */
+private fun edgeDirection(targets: DropTargets, edge: Float): Int {
+    val finger = targets.finger ?: return 0
+    val band = targets.trayBounds
+    return when {
+        finger.y !in band.top..band.bottom -> 0
+        finger.x < band.left + edge -> -1
+        finger.x > band.right - edge -> 1
+        else -> 0
+    }
+}
+
+private fun LazyListState.canScroll(direction: Int) = if (direction < 0) canScrollBackward else canScrollForward
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -219,16 +229,7 @@ private val GridRowHeight = 62.dp
 private fun FlipPageAtEdges(pager: PagerState, targets: DropTargets, delayMillis: Long) {
     val edge = with(LocalDensity.current) { EdgeZone.toPx() }
     LaunchedEffect(pager, targets) {
-        snapshotFlow {
-            val finger = targets.finger ?: return@snapshotFlow 0
-            val band = targets.trayBounds
-            when {
-                finger.y !in band.top..band.bottom -> 0
-                finger.x < band.left + edge -> -1
-                finger.x > band.right - edge -> 1
-                else -> 0
-            }
-        }.collectLatest { direction ->
+        snapshotFlow { edgeDirection(targets, edge) }.collectLatest { direction ->
             if (direction != 0) {
                 delay(delayMillis)
                 val page = (pager.currentPage + direction).coerceIn(0, pager.pageCount - 1)

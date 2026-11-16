@@ -44,6 +44,13 @@ Baseline (commit `34358e1`, clean tree, `scripts/verify.sh :app:assembleBenchmar
 - **Verified**: `scripts/verify.sh` green; 134 tests; Android Lint 0 issues; release `classes.dex` 2,939,404 bytes (+2,728). `SwipeScreen` reached detekt's complexity limit; the tray-and-deck layout moved into `TrayAndDeck`.
 - **Screenshot** `organizer_tray_chips_bottom_light` added and looked at; all existing goldens re-recorded pixel-identical.
 
+### Step 4a — Holding a photo no longer keeps the screen redrawing
+
+- **Found while testing step 4** (a held card made `waitForIdle` run until the heap ran out): the chip row's edge-scroll effect looped `withFrameMillis {}` for as long as **any** photo was held, wherever the finger was. On a phone that asks for a new frame 60–120 times a second for the whole drag, even with the finger still in the middle of the screen: work for the CPU, GPU and display pipeline that does nothing.
+- **Fix**: the edge direction is a `snapshotFlow`; frames are requested only while the finger is in an edge zone of the tray and the row can still move that way (it stops at the end of the row). The grid's page flip reuses the same edge rule (it already used no frame loop).
+- **Tests**: `FolderTrayTest.holdingAPhotoStillLetsTheScreenRest` (before: `OutOfMemoryError` after 65 s of test-clock frames; after: passes) and `holdingAPhotoAtTheRowsRightEndScrollsItToTheLastFolder` (edge scrolling had no test; checked to fail with the scroll step removed).
+- **Verified**: `scripts/verify.sh` green; 136 tests; Android Lint 0 issues; release `classes.dex` 2,939,320 bytes (−84).
+
 ---
 
 ## 2026-11-15 — Performance review and CI/CD
