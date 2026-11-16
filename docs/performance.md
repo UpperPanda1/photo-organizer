@@ -1,4 +1,4 @@
-# Performance review — 2026-11-15
+# Performance review — 2026-11-15, updated 2026-11-16
 
 The owner found the app slow and stuttery on a phone: start-up, screen changes, the picker, swiping, buttons on the review screen. They had installed the **debug** APK from CI. This file records what was checked, what was found (with evidence), what was changed, and what is left. The rules at the end apply to all future work; the `performance` skill (`.claude/skills/performance/SKILL.md`) is the short checklist.
 
@@ -7,6 +7,7 @@ Sources used: Android's Compose performance guide (developer.android.com/develop
 ## Contents
 
 - [1. Findings](#1-findings)
+  - [1.1 Swipe screen, 2026-11-16](#11-swipe-screen-2026-11-16)
 - [2. Checked and found fine](#2-checked-and-found-fine)
 - [3. What could not be verified here](#3-what-could-not-be-verified-here)
 - [4. Next steps, in order of expected effect](#4-next-steps-in-order-of-expected-effect)
@@ -23,9 +24,22 @@ Sources used: Android's Compose performance guide (developer.android.com/develop
 | E | Compose | Mixed lazy lists without `contentType`; a `DateFormat` built on every recomposition of the card details. | Google's Compose performance checklist. | Step 4. |
 | F | CI | Four full builds per push (two workflows × push and pull-request events); Gradle cache never saved (only the default branch saves, all work is on `claude/**`), about 11 min per cold run; actions two to three majors old (Node.js 20 warnings). | Workflow files; run list and logs on GitHub. | Step 6. |
 
+### 1.1 Swipe screen, 2026-11-16
+
+The owner reported, on a device, "a split-second flash of another image" after each swipe, and asked for a better carry-to-folder gesture without battery cost. Steps in `CHANGES.md`, 2026-11-16.
+
+| # | Area | Finding | Evidence | Fix |
+|---|---|---|---|---|
+| G | Swipe hand-over | **One wrong frame after every swipe.** The new top card was re-centred by `LaunchedEffect(current.id) { deck.reset() }`. On a phone, an effect started by a recomposition runs in a main-thread message **after** that frame's layout and draw. The first frame of the new top card therefore used the old card's fly-off offset (off screen) and showed the photo after it at full size. The 2026-11-15 review had "ruled this out" with the Compose test rule, which runs effects before layout, so the frame never exists in such a test. | `SwipeHandOverTest` (activity on Robolectric's paused looper, stepped message by message): after message 34 the next photo was 0 px on screen and the one after it 296 px; message 35 (the effect) restored them. | Step 1: the deck's visual state belongs to one card (`DeckState.owner`); any other card draws at rest whenever the effect runs. |
+| H | Battery | **Frames requested for the whole of every drag.** The chip row's edge-scroll effect looped `withFrameMillis {}` while any photo was held, wherever the finger was: 60–120 frames a second for nothing, for as long as the user holds a photo (which the carry gesture invites). | `FolderTrayTest.holdingAPhotoStillLetsTheScreenRest`: `waitForIdle` never returned (test clock ran until `OutOfMemoryError`). | Step 4a: frames only while the finger is in an edge zone and the row can still scroll. |
+| I | Accuracy | The finger position used to find the folder under it left out the touch slop (about 8 dp on a phone), so near a tile's edge the wrong folder, or none, could be hit. | The new carried-preview corner test was off by exactly the slop. | Step 4: the pointer's own position. |
+| J | Robustness | Skipping the only photo left flew it off with no card to replace it; the deck stayed busy, so all input was ignored until Undo. | `SwipeTest.skippingTheOnlyPhotoLeftLeavesItOnScreenAndTheDeckUsable`. | Step 2: `canSkip`. |
+
+**Lesson for testing**: the Compose test rule (v1 and v2) runs `LaunchedEffect`s before the next layout. Anything that must be right in the *first* frame after a change (hand-overs, resets, recycled items) needs the looper-stepping technique of `SwipeHandOverTest`, or a design that does not depend on effect timing at all (preferred, see rule 11).
+
 ## 2. Checked and found fine
 
-- **Swipe deck**: dragging, rotation, the card underneath growing and the hint icons change only the graphics layer (no recomposition per frame). The next card is composed under a stable key, so its image is ready; three more are preloaded into the memory cache at card size. A suspected one-frame blink at the hand-over was ruled out frame by frame (`SwipeFrameTest`, kept as a guard).
+- **Swipe deck**: dragging, rotation, the card underneath growing, the hint icons and the carried preview change only the graphics layer (no recomposition per frame). The next card is composed under a stable key, so its image is ready; three more are preloaded into the memory cache at card size. (The 2026-11-15 note that a hand-over blink was "ruled out" was wrong: see finding G.)
 - **Per swipe**: O(1) engine update, a 17-item strip window, no database write until 1.5 s of quiet (one batched transaction), one haptic tick.
 - **Navigation**: one 220 ms cross-fade for every way of changing screen (graphics layer only). Screens hold their own ViewModels, cleared when they leave the stack.
 - **Data**: every DAO call is `suspend` and runs on Room's own threads; writes are batched in transactions; partial updates only; session list collected only while visible.
@@ -48,7 +62,8 @@ There is no device or emulator in the cloud container. Not measured, only reason
 3. **Startup and jank benchmarks** in the same module (`StartupTimingMetric`, `FrameTimingMetric`), run before releases.
 4. **Review regrouping off the main thread** if a large session (10 000+ items) shows lag when changing a decision: today it is one O(items) pass on the main thread per change.
 5. **Picker listing**: if a large folder is slow on a device, read attributes once per entry (`java.nio.file.Files.readAttributes`) and measure again.
-6. **Drop-target positions**: tiles report their bounds with `onGloballyPositioned` (fires on every scroll frame). Google recommends `onLayoutRectChanged` or reading coordinates when the drag happens; change it if profiling shows the tray costs frames while scrolling.
+6. **Device check of the swipe screen** (`handoff.md` §11): the flash gone, the carried preview's size, gap and 45 % line comfortable with a thumb, the tray at the bottom. Then a `FrameTimingMetric` swipe benchmark (step 3) would put a number on the hand-over and on holding a photo.
+7. **Drop-target positions**: tiles report their bounds with `onGloballyPositioned` (fires on every scroll frame). Google recommends `onLayoutRectChanged` or reading coordinates when the drag happens; change it if profiling shows the tray costs frames while scrolling.
 
 ## 5. Rules for future work
 
@@ -64,3 +79,5 @@ These add to `project.md` §5.6 (which stays the requirement).
 8. **Main thread**: file, database and MediaStore work in `suspend` functions on IO threads; the engine stays O(1) per action; a whole-session pass is acceptable per user action, not per frame.
 9. **Measure what you claim**: a performance change needs either a test that fails without it, a benchmark, or a named device measurement. Otherwise say in `CHANGES.md` that it is unmeasured.
 10. **Size**: record release `classes.dex` size, not only the APK file size.
+11. **First frame after a change must be right without effects**: never rely on a `LaunchedEffect` to reset visual state for new content (it runs after the frame is drawn). Tie the state to the item it belongs to (as `DeckState.owner` does), or compute it from the new content directly. Check with the looper-stepping test pattern (`SwipeHandOverTest`), not the Compose test rule.
+12. **No frame loops without a reason on screen**: a `while (...) { withFrameNanos {} }` (or `withFrameMillis`) must stop as soon as there is nothing to animate; drive it from a `snapshotFlow` of the condition. A held pointer must let the screen go idle (`FolderTrayTest.holdingAPhotoStillLetsTheScreenRest` is the pattern).

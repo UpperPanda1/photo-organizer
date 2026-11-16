@@ -72,6 +72,33 @@ What the owner asked for, and where it is:
 - **Verified**: `scripts/verify.sh` green; 151 tests; Android Lint 0 issues; release `classes.dex` 2,940,860 bytes (+1,540).
 - **Not verified**: how it feels on a phone (thumb size, the gap, the blend time, whether 45 % is the right line). Each is one constant or setting.
 
+### Step 5 — Findings recorded, skills, CI review
+
+- **`docs/performance.md`** §1.1: findings G–J with evidence (one wrong frame per swipe, frames requested during every drag, finger off by the touch slop, deck frozen after skipping the last photo), a testing lesson, a correction of the 2026-11-15 "ruled out" note, and rules 11–12 (first frame right without effects; no frame loop without something to move).
+- **Skill `performance`**: checklist rows for both rules; how to prove frame-vs-effect order (looper stepping), idle frames (hold a pointer and `waitForIdle`), and positions of moving content.
+- **New skill `swipe-deck`**: the deck's invariants (each one a bug found this session), the carry rules, and how to test a deck change. Every symbol it names was checked to exist.
+- **`CLAUDE.md`**: three pitfalls (effects after the frame on a phone, tags before `graphicsLayer`, a held pointer that never lets `waitForIdle` return). **`project.md`** §4.3: carrying and tray position marked as built, with the rules. **`handoff.md`**: state, numbers, device checklist (flash, carrying, bottom tray), settings to-do, two new risks.
+- **CI review** (workflow file and the log of run 43843388208): one build per push, newer push cancels, current actions, wrapper validated by `setup-gradle`, artifacts and failure reports: sound, no workflow change. Robolectric's runtime jars do not slow the run (tests took 15 s). One finding, documented in `docs/ci.md` with the remedy for when it matters: the `basic` cache entry is keyed on the build files and never re-saved, so cache hits drift down between build-file changes (195 executed / 126 from cache, 3 min).
+
+### Session summary
+
+| | |
+|---|---|
+| Commits | 6 (steps 1, 2, 3, 4a, 4, 5) on `claude/android-photo-organizer-plan-986zd9`, each through `scripts/verify.sh` |
+| Tests | 125 → 151, each new behaviour test seen failing first (or by mutation); detekt clean; Android Lint no issues at every step |
+| Release `classes.dex` | 2,935,688 → 2,940,860 bytes (+5.2 KB) |
+| Screenshots | 3 new goldens (bottom tray, carried preview with the tray on top and at the bottom), looked at; all 13 existing ones unchanged |
+
+### Not verified (whole session)
+
+No device or emulator here. The flash fix is proven against Android's message order (Robolectric's real looper), not on a GPU; the carry gesture's feel (45 % line, 24 dp gap, 0.3 size, 150 ms blend) and the bottom tray are verified only by tests and screenshots. Battery effects are argued from the code (no frame loop while holding, graphics-layer only), not measured.
+
+### Next
+
+1. Install the benchmark APK from this branch's CI run and go through `handoff.md` §11 items 4–5 (flash, carrying, bottom tray via a test build).
+2. Settings (milestone 5): store `SwiperConfig`, including `trayPosition` and `carryThreshold`.
+3. Baseline profile and frame-timing benchmarks on an emulator in CI (`docs/performance.md` §4).
+
 ---
 
 ## 2026-11-15 — Performance review and CI/CD

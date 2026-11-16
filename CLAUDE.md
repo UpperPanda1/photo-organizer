@@ -42,7 +42,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 
 ## Architecture in one paragraph
 
-`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI, `photo.room` for a module with a Room database). `:core:session` holds the organizer's rules (pure Kotlin); `:core:data` stores them with Room. Screens are stateless composables that take data and callbacks; each has a ViewModel (scoped to its back-stack entry) created in a `*Route` function in its feature. No DI framework: `PhotoApp` builds the shared objects lazily. All swipe-screen options live in `SwiperConfig`. `:app` depends on features; features never depend on each other.
+`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI, `photo.room` for a module with a Room database). `:core:session` holds the organizer's rules (pure Kotlin); `:core:data` stores them with Room. Screens are stateless composables that take data and callbacks; each has a ViewModel (scoped to its back-stack entry) created in a `*Route` function in its feature. No DI framework: `PhotoApp` builds the shared objects lazily. All swipe-screen options live in `SwiperConfig` (including the tray's position and when a dragged photo becomes the carried preview); skill `swipe-deck` lists the deck's invariants. `:app` depends on features; features never depend on each other.
 
 ## Conventions
 
@@ -63,6 +63,9 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **Third-party Gradle plugins** (KSP, Room) cannot be applied by id from a module: put them on `build-logic`'s classpath and apply them from a convention plugin (see `photo.room`).
 - **Room 3** is `androidx.room3` (not `androidx.room`): KSP only, all DAO functions `suspend` or `Flow`. A schema change needs a version bump, a migration and the new exported schema committed.
 - **Screenshots with images**: Coil decodes in the background and `waitForIdle` does not wait for it. Tests that capture images must install a loader with `coroutineContext(Dispatchers.Unconfined)` (see `SwipeScreenshotTest`), or golden images flake. Such a test loader also needs `.components { addMediaThumbnails() }`, or thumbnails (review grid, strip) fail to load.
+- **Effects run after the frame on a phone, before layout in tests**: a `LaunchedEffect` that resets visual state for new content leaves one wrong frame on a device that the Compose test rule (v1 or v2) never shows. Design visual state so it is right without the effect (see `DeckState.owner`); to test frame-exact behaviour step the main looper (`SwipeHandOverTest`).
+- **Test tags and moving content**: a tag placed before `graphicsLayer` in a modifier chain reports the untransformed bounds; assert positions on a node inside the layer.
+- **Holding a pointer in a test**: `waitForIdle()` with a finger down never returns if something requests frames continuously (the test runs until out of memory). That is a real battery bug, not a test problem.
 - **detekt** treats a file with a single top-level declaration as needing a matching file name.
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 

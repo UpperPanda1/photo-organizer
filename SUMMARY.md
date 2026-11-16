@@ -329,7 +329,8 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | `.claude/skills/verify-build/` | Skill: run and interpret verification. |
 | `.claude/skills/add-module/` | Skill: add a new `core` or `feature` module. |
 | `.claude/skills/update-docs/` | Skill: keep `SUMMARY.md`, `CHANGES.md`, `CLAUDE.md` current. |
-| `.claude/skills/performance/` | Skill: what to do when the app is reported slow, and the performance checklist for any UI, list, image, start-up or storage change. |
+| `.claude/skills/performance/` | Skill: what to do when the app is reported slow, the performance checklist for any UI, list, image, start-up or storage change, and how to prove frame-exact behaviour without a device. |
+| `.claude/skills/swipe-deck/` | Skill: the swipe deck's invariants (per-card visual state, finger position, no idle frame loops, both tray positions), the carry gesture's rules, and how to test a deck change. |
 
 ## 9. How to change things
 

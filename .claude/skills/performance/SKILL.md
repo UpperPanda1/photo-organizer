@@ -23,12 +23,17 @@ Requirements: `project.md` §5.6. Findings, evidence and next steps: `docs/perfo
 | Fast-changing values | Drag, animation, scroll: read in `graphicsLayer {}` / `offset {}` / draw lambdas, not in composition. |
 | Composition bodies | No formatter, `Path`, regex or other heavy allocation per recomposition. |
 | Content that changes | Clear the old content at once; spinner only after ~150 ms (`DelayedProgress` in the picker). |
+| First frame after a change | Never reset visual state in a `LaunchedEffect` for new content: on a phone it runs after that frame is drawn (one wrong frame = a "flash"). Tie the state to its item (`DeckState.owner`). |
+| Frame loops | `while { withFrameNanos {} }` only while there is something to move; drive it from a `snapshotFlow` of the condition. A held finger must let the screen go idle. |
 | Threads | Files, database, MediaStore: `suspend` + IO. Engine work O(1) per action. |
 | Battery | No background work the user did not start; no polling; one haptic per decision. |
 
 ## Proving it here (no device, no emulator)
 
 - **Frame by frame**: `composeRule.mainClock.autoAdvance = false`, then `advanceTimeByFrame()` and inspect bounds per frame (see `SwipeFrameTest`). Bounds are clipped to the screen: an off-screen node reads as narrower, not as "outside".
+- **Frame vs. effect order (what a phone does)**: the Compose test rule (v1 and v2) runs effects before layout, so it never shows the frame drawn between a recomposition and its `LaunchedEffect`. Host the screen in a real activity and step Robolectric's paused main looper one message at a time (`shadowOf(Looper.getMainLooper()).runOneTask()`), reading semantics after each message: `SwipeHandOverTest` is the template.
+- **Nothing keeps asking for frames**: hold a pointer down (`performTouchInput { down(..); moveBy(..) }` without `up()`) and call `waitForIdle()`: it returns only if no frames are requested (`FolderTrayTest.holdingAPhotoStillLetsTheScreenRest`). A frame loop shows up as a test that runs until `OutOfMemoryError`.
+- **Positions of moving content**: read bounds of a node *inside* the graphics layer (e.g. the photo's content description); a test tag placed before `graphicsLayer` in the modifier chain reports the untransformed layout.
 - **Work not done**: assert the expensive object or call does not happen (see `AppNavigationTest.startingTheAppDoesNotCreateTheOrganizersObjects`, `MediaThumbnailsTest`).
 - **Mutation check**: break the fix on purpose, confirm the test fails, restore.
 - **Size**: compare release `classes.dex`, not the APK file (AGP pads the APK):
@@ -43,3 +48,4 @@ Requirements: `project.md` §5.6. Findings, evidence and next steps: `docs/perfo
 - Claiming a speed-up without a failing test, benchmark or device measurement.
 - Decoding a full photo for a thumbnail (`imageModel` in a grid).
 - Reading `PhotoApp.organizer` in `AppNavigation`'s body instead of inside an entry.
+- "Ruling out" a frame-timing bug with the Compose test rule (it cannot see it; 2026-11-15 did exactly that).

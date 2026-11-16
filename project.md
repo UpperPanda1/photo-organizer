@@ -129,7 +129,9 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 | Tap a folder tile | Same, without dragging (faster one-handed) |
 | Tap photo | Full-screen, pinch to zoom; videos play |
 
-**Drag-to-folder and swipe-up share a direction.** Proposed resolution: once a drag starts, the card shrinks toward the finger so the tray stays visible; releasing **over a tile** assigns the folder, releasing upward **anywhere else** past the threshold skips. A tile under the finger scales up, takes its accent colour, and gives one short haptic tick on entry (and a confirm tick on drop). No continuous vibration — it costs battery and feels noisy.
+**Drag-to-folder and swipe-up share a direction.** **[Built 2026-11-16]** Once the card is dragged 45 % of its height towards the tray (setting `carryThreshold`), the finger leaves the card area on the tray's side, or the finger is over the tray, the card becomes a small preview (0.3 of the card, 75 % opaque) beside the finger on the side away from the tray, with a gap, so the folder under the finger stays visible. Releasing **over a tile** assigns the folder (the preview fades into it); over the tray elsewhere does nothing; **anywhere else** the normal swipe rule applies (past the threshold upward = skip). A tile under the finger scales up, takes its accent colour, and gives one short haptic tick on entry (and a confirm tick on drop). No continuous vibration — it costs battery and feels noisy.
+
+**Tray position [Built 2026-11-16]**: above the photo (default) or below it, above the buttons (setting `trayPosition`). Every carry rule mirrors: with the tray at the bottom the photo is carried down and its preview sits above-left of the finger.
 
 ### 4.4 Target folders — display options
 | Option | Looks like | Good for | Limit |

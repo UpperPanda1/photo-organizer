@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-16, after the performance review, the CI/CD rework and their re-check.
+Everything a new session needs to start working. Last updated 2026-11-16, after the swipe-screen session (flash after a swipe, carrying a photo to a folder, tray position).
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -46,7 +46,7 @@ While working:
 - Think, act, prove. Smallest correct change. Tests first for logic and bug fixes, and see each new test fail
   without the change; a test that passes at once must be shown to fail on a deliberately broken version.
   Never weaken a test.
-- Load the project skill that fits the work: verify-build, performance, add-module, update-docs.
+- Load the project skill that fits the work: verify-build, performance, swipe-deck, add-module, update-docs.
 - Before each commit: scripts/verify.sh green; lint issues and classes.dex size compared with the baseline;
   recorded screenshots looked at; SUMMARY.md and CHANGES.md updated, and handoff.md / project.md / CLAUDE.md
   when the state, to-do, design or rules change.
@@ -75,24 +75,25 @@ Each line exists because of something that happened, or is the project's working
 | 5. Ask which APK | The owner's slowness report came from the debug APK: 20 MB, 64.8 MB of unshrunk dex, no start-up profile, debuggable. Release-like build: 1.75 MB. See `docs/performance.md`. |
 | 6. One step = one commit | Lets the owner review and revert single changes; each commit passes the gate on its own. |
 | Tests fail first; mutation check | A frame-by-frame test passed at once and turned out to be blind (screen-clipped bounds). Breaking the code on purpose exposed it; the fixed test now catches the break. |
-| Load the project skill | Skills hold procedures that `CLAUDE.md` only names (diagnosis table, performance checklist, module recipe, doc checklist). |
+| Load the project skill | Skills hold procedures that `CLAUDE.md` only names (diagnosis table, performance checklist, deck invariants, module recipe, doc checklist). |
+| Tests fail first (frame timing) | 2026-11-16: the flash after every swipe had been "ruled out" with the Compose test rule, which runs effects before layout and so cannot show the wrong frame a phone draws. The looper-stepping test (`SwipeHandOverTest`) reproduced it at once. |
 | Follow the CI run | Workflow mistakes only show on GitHub, or in a review of every path a trigger can take: the first version of the new workflow left same-repository pull requests from branches other than `main` / `claude/**` without any build (fixed 2026-11-16). Each push to a branch with an open pull request used to start four builds; this was found in the run list, not locally. |
 | No device in the cloud | No KVM: no emulator. UI is verified by Robolectric and Roborazzi only; anything about feel, speed or real storage must be listed as unverified. |
 
 ## 3. Where things stand
 
-**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, tap or drag), review screen, apply (permanent delete, verified move, stop, retry failures). Performance review done (2026-11-15): `docs/performance.md`.
+**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). Performance review done (2026-11-15) and extended (2026-11-16): `docs/performance.md`.
 
 **Not built:** settings (placeholder screen), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-11-16, all tasks rerun with `--rerun-tasks`):
+**Numbers to compare against** (2026-11-16, end of the swipe-screen session):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 125, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 151, 0 failing | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 2,935,688 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 2,940,860 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
@@ -115,7 +116,7 @@ Each line exists because of something that happened, or is the project's working
 | `docs/plans/` | Per-milestone implementation plans | A new milestone is planned |
 | `docs/resign-commits.md` | Re-signing cloud commits with the owner's GPG key | — |
 | `fastlane/metadata/android/en-US/` | F-Droid listing text and changelogs | Features, permissions or `versionCode` change |
-| `.claude/skills/` | Procedures: `setup-android-sdk`, `verify-build`, `add-module`, `update-docs`, `performance` | A procedure changes |
+| `.claude/skills/` | Procedures: `setup-android-sdk`, `verify-build`, `add-module`, `update-docs`, `performance`, `swipe-deck` | A procedure changes |
 
 ## 5. Where the code is
 
@@ -202,8 +203,10 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
 1. **Back transition:** back gesture and back arrow both give a short cross-fade, no "zoomed out" screen.
 2. **Permission:** "Allow access" opens the system all-files-access page; returning grants it (Android 8–10: normal dialog).
 3. **Picker:** storage roots, folders, SD card listed; opening a folder clears the old list at once and starts at the top; ticking folders and single photos; Start creates a session.
-4. **Swiping:** right keep, left delete, up skip, down undo; buttons do the same; next card appears instantly; haptics feel right.
+4. **Swiping:** right keep, left delete, up skip, down undo; buttons do the same; next card appears instantly with **no flash of another photo** (fixed 2026-11-16; watch closely, also after Skip and after a folder drop); haptics feel right; with one photo left, Skip is greyed out and a swipe up springs back.
 5. **Folders:** add a folder, tap a tile, drag a photo onto a tile, edge scrolling in the chip row, page flip in the grid.
+   - **Carrying** (2026-11-16): drag a photo up slowly; at about 45 % it becomes a small, see-through preview below-left of the thumb. Is the folder under the thumb always visible? Is the gap big enough for a thumb, and the 45 % line comfortable? Releasing in the photo area after that skips, on the tray off a folder does nothing, on a folder moves (the preview fades out).
+   - **Tray at the bottom**: set `trayPosition = TrayPosition.BOTTOM` in `SwipeRoute`'s default config for a test build (no settings screen yet) and repeat downwards.
 6. **Persistence:** kill the app mid-session; reopening resumes at the same photo with decisions kept.
 7. **Review and apply:** decisions grouped correctly; thumbnails sharp enough at grid size (including videos and SD-card files); Apply moves and deletes the right files; gallery app shows the result; a move to an SD card works.
 8. **Performance:** cold start (right after install and again a day later); a folder with thousands of photos: picker listing time, scan time, swipe smoothness, review-grid scrolling, memory. Compare with `docs/performance.md` §3.
@@ -218,7 +221,7 @@ In order. The reason for each position is in brackets.
 2. **Performance follow-ups** (`docs/performance.md` §4): app-specific baseline profile and startup/jank benchmarks on an emulator in CI first; the smaller items there only when a measurement points at them. [Gives the numbers that every other performance change must be judged by.]
 3. **CI/CD**: owner adds the `TEST_SIGNING_KEYSTORE` secret if wanted (`docs/ci.md`); decide the release signing key before release APKs on GitHub Releases. [Owner decisions; small work once decided.]
 4. **Milestone 5, settings:** [Next feature milestone; its options are already collected.]
-   - Store `SwiperConfig` (DataStore, added then) and pass it to `SwipeRoute`; every option is already listed in `SUMMARY.md` §9.16.
+   - Store `SwiperConfig` (DataStore, added then) and pass it to `SwipeRoute`; every option is already listed in `SUMMARY.md` §9.16, including `trayPosition` (folders above/below the photo) and `carryThreshold`. Both are read on every composition, so a change applies at once; `trayStyle` is copied into screen state once (`rememberSaveable`) and needs keying on the config if it should follow a live change.
    - General settings: theme, dynamic colour.
    - Target folders: remove, rename, reorder, colour (removing must clear pending moves in sessions).
    - Quick-settings sheet on the swipe screen (`project.md` §4.6).
@@ -238,6 +241,8 @@ In order. The reason for each position is in brackets.
 | `BackHandler` in the picker is deprecated (`NavigationEventHandler`) | Compiler warning; future removal | Switch when touching the picker |
 | Tests use the deprecated `createComposeRule` | Compiler warnings; future removal | Migrate to the `v2` API in one sweep (its dispatcher queues work, so some tests need explicit waits) |
 | One Robolectric native-graphics abort (SIGABRT) seen once | Rare CI flake | Re-run before investigating |
+| Carry gesture tuned without a device (45 % line, 24 dp gap, 0.3 size, 150 ms blend) | Feels off with a real thumb | Section 11, item 5; each is one constant in `SwipeDeck.kt` or a `SwiperConfig` value |
+| With the tray at the bottom, a carried photo released in the photo area past the threshold counts as **undo** (down = undo) | Surprise for users of the bottom tray | Ask the owner after a device try; the rule is in `SwipeDeck.kt` `onDragEnd` |
 | Tray style and collapsed state remembered only per screen | Minor annoyance | Settings (milestone 5) |
 | Release APK file size is padded | Size changes go unnoticed | Track `classes.dex` (section 6) |
 | Application id provisional | Cannot change after the first F-Droid release | Decide before submission |
