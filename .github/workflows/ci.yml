@@ -1,10 +1,10 @@
 name: CI
 
-# One build per change: pushes build this repository's branches; pull requests are built only when they come from
-# a fork (a pull request from a branch here already has the push build's checks on its commits).
+# One build per change: a push to any branch of this repository is built; pull requests are built only when they
+# come from a fork (a pull request from a branch here already has the push build's checks on its commits).
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: ["**"] # every branch, no tags
   pull_request:
   workflow_dispatch:
 

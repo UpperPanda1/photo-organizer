@@ -6,7 +6,7 @@ Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 | Event | What happens |
 |---|---|
-| Push to `main` or `claude/**` | One job: `scripts/verify.sh` (detekt, Android Lint, all tests, screenshot comparison, release build) plus the two installable APKs, in one Gradle run. |
+| Push to any branch | One job: `scripts/verify.sh` (detekt, Android Lint, all tests, screenshot comparison, release build) plus the two installable APKs, in one Gradle run. |
 | Pull request from a fork | The same job. |
 | Pull request from a branch of this repository | Nothing extra: the push build of that branch already reports its checks on the same commits. |
 | Run workflow (Actions tab) | The same job, on demand. |

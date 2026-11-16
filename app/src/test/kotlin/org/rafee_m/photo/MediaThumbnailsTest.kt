@@ -33,6 +33,7 @@ import org.rafee_m.photo.feature.organizer.addMediaThumbnails
 import org.robolectric.Robolectric
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.io.FileNotFoundException
 
 /** Thumbnails come from the system's thumbnail cache when MediaStore knows the file, else from the file itself. */
 @RunWith(AndroidJUnit4::class)
@@ -87,6 +88,18 @@ class MediaThumbnailsTest {
         assertEquals("content://media/external_primary/images/media/$MEDIA_ID", provider.openedUri)
     }
 
+    @Test
+    fun aPhotoTheSystemCannotMakeAThumbnailForIsDecodedFromTheFile() {
+        val photo = jpeg("big.jpg", 1200, 800, Color.BLUE)
+        val provider = Robolectric.setupContentProvider(ThumbnailProvider::class.java, MediaStore.AUTHORITY)
+        provider.known = photo.path to File(temp.root, "missing-thumb.jpg") // MediaStore knows it, no thumbnail
+
+        val bitmap = load(photo.path)
+
+        assertEquals("blue", bitmap.centreColour())
+        assertEquals("content://media/external_primary/images/media/$MEDIA_ID", provider.openedUri)
+    }
+
     /** Media rows by path and the thumbnails behind them, as MediaStore answers them. */
     class ThumbnailProvider : ContentProvider() {
         var known: Pair<String, File>? = null
@@ -126,6 +139,7 @@ class MediaThumbnailsTest {
         ): AssetFileDescriptor {
             openedUri = uri.toString()
             val file = known!!.second
+            if (!file.exists()) throw FileNotFoundException(file.path) // what MediaStore does without a thumbnail
             val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             return AssetFileDescriptor(descriptor, 0, file.length())
         }

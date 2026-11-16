@@ -286,7 +286,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `SwipeTest.kt` | Real touch gestures on the card (right/left/up/down, swapped), buttons, undo disabled, top-bar counts and card details, finished state. |
 | `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light), the tray as chips (light) and grid (dark), the review screen (light), and the finished state (dark). Installs a deterministic image loader before each test: decoding on the calling thread so images are complete before capture (the app's loader decodes in the background, which tests do not wait for), no memory cache, no hardware bitmaps, the thumbnail fetcher registered (no MediaStore in tests, so files are decoded). |
 | `SwipeFrameTest.kt` | Frame by frame after a Keep: the photo underneath stays fully on screen while it becomes the top card (no blink at the hand-over). |
-| `MediaThumbnailsTest.kt` | Previews use the system's thumbnail when a (fake) MediaStore knows the file, and decode the file at the requested size when it does not. |
+| `MediaThumbnailsTest.kt` | Previews use the system's thumbnail when a (fake) MediaStore knows the file; decode the file at the requested size when MediaStore does not know it or cannot make a thumbnail. |
 | `FolderTrayTest.kt` | Real taps and drags: tap a tile = move; drag the card onto a chip or grid tile = move; release on the tray elsewhere = nothing; style switch and collapse; add-folder dialog. |
 | `DatabaseMigrationTest.kt` | A version-1 database file (built from `1.json`) keeps its sessions after upgrading; folders keep insertion order and are not duplicated. |
 | `OrganizerScreenshotTest.kt` | Golden images: session list (light), empty list (dark), picker (light), access request (dark), apply result with a failure (light). |
@@ -298,7 +298,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 |---|---|
 | `config/detekt/detekt.yml` | detekt overrides: Composable naming, the `rafee_m` underscore, magic numbers in property declarations, Room DAOs exempt from the function-count rule, formatting on, 120 columns. |
 | `config/lint/lint.xml` | Android Lint overrides: silences "newer version available" checks (versions are pinned deliberately). |
-| `.github/workflows/ci.yml` | The only workflow. On pushes to `main` / `claude/**` (and pull requests from forks): `scripts/verify.sh` plus the benchmark and debug APKs in one Gradle run; uploads both APKs, or the reports if it fails. Gradle cache (MIT `basic` provider) saved from pushes to any branch. Optional secret `TEST_SIGNING_KEYSTORE`. Details: `docs/ci.md`. |
+| `.github/workflows/ci.yml` | The only workflow. On pushes to any branch (and pull requests from forks): `scripts/verify.sh` plus the benchmark and debug APKs in one Gradle run; uploads both APKs, or the reports if it fails. Gradle cache (MIT `basic` provider) saved from pushes to any branch. Optional secret `TEST_SIGNING_KEYSTORE`. Details: `docs/ci.md`. |
 
 Lint runs with **warnings treated as errors**. Library modules are linted through `:app` (`checkDependencies = true`).
 

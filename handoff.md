@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-15, after the performance review and CI/CD rework (commit `376070f`).
+Everything a new session needs to start working. Last updated 2026-11-16, after the performance review, the CI/CD rework and their re-check.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -76,7 +76,7 @@ Each line exists because of something that happened, or is the project's working
 | 6. One step = one commit | Lets the owner review and revert single changes; each commit passes the gate on its own. |
 | Tests fail first; mutation check | A frame-by-frame test passed at once and turned out to be blind (screen-clipped bounds). Breaking the code on purpose exposed it; the fixed test now catches the break. |
 | Load the project skill | Skills hold procedures that `CLAUDE.md` only names (diagnosis table, performance checklist, module recipe, doc checklist). |
-| Follow the CI run | Workflow mistakes only show on GitHub. Each push to a branch with an open pull request used to start four builds; this was found in the run list, not locally. |
+| Follow the CI run | Workflow mistakes only show on GitHub, or in a review of every path a trigger can take: the first version of the new workflow left same-repository pull requests from branches other than `main` / `claude/**` without any build (fixed 2026-11-16). Each push to a branch with an open pull request used to start four builds; this was found in the run list, not locally. |
 | No device in the cloud | No KVM: no emulator. UI is verified by Robolectric and Roborazzi only; anything about feel, speed or real storage must be listed as unverified. |
 
 ## 3. Where things stand
@@ -85,12 +85,12 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** settings (placeholder screen), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (commit `376070f`):
+**Numbers to compare against** (2026-11-16, all tasks rerun with `--rerun-tasks`):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 124, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 125, 0 failing | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
 | Release `classes.dex` | 2,935,688 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |

@@ -62,7 +62,7 @@ Checked every screen against Google's Compose performance checklist (the officia
 **Changes:**
 
 - `benchmark` build type in `app/build.gradle.kts`: the release build (R8, not debuggable, start-up profile), signed with the debug key, app id `org.rafee_m.photo.benchmark`. Checked with `apksigner` / `aapt2`: debug-key signature, no `debuggable` flag, `assets/dexopt/baseline.prof` present, same dex as release.
-- One workflow (`ci.yml`; `build_debug.yml` removed): pushes build this repository's branches, pull requests only from forks; `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` in **one** Gradle run; artifacts `photo-organizer-benchmark-apk` (use this one) and `photo-organizer-debug-apk`; reports on failure.
+- One workflow (`ci.yml`; `build_debug.yml` removed): pushes to any branch are built, pull requests only from forks (first version built pushes only to `main` / `claude/**`, which would have left a same-repository pull request from another branch without any build; fixed in the review of step 9); `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` in **one** Gradle run; artifacts `photo-organizer-benchmark-apk` (use this one) and `photo-organizer-debug-apk`; reports on failure.
 - Gradle cache saved after pushes to any branch (pull requests read only), with the MIT-licensed `basic` provider: `setup-gradle` v6's default cache provider is a proprietary component.
 - Actions updated to `checkout@v7`, `setup-java@v6`, `setup-gradle@v6`, `upload-artifact@v7` (release notes checked: no breaking change that affects this workflow). `actionlint` clean.
 - Optional secret `TEST_SIGNING_KEYSTORE`: one signature for all test APKs, so a new build installs over the last one and keeps the sessions. How to create it: `docs/ci.md`.
@@ -77,12 +77,25 @@ Checked every screen against Google's Compose performance checklist (the officia
 - **Skill `performance`** (`.claude/skills/performance/`): what to do when the app is reported slow (first: which APK), the checklist for any UI, list, image, start-up or storage change, and how to prove a performance fix without a device. Checked that every command and symbol it names exists and works. Not pressure-tested with separate agents.
 - **Docs reviewed**: `project.md` (status; §5.2 images; new §5.6 rule 9 and a status note; §6 CI/CD as built vs planned; §8 start prompt now only in `handoff.md`, Android skills, references), `handoff.md` (state, device checklist, to-do, known issues), `SUMMARY.md`, `CLAUDE.md` (benchmark command, performance rule, thumbnail test-loader pitfall).
 
+### Step 8 — `handoff.md` and its start prompt revised (owner's request)
+
+The prompt was checked line by line against what happened in this session. Added: sync with the remote before reading anything (the container predated thirteen pushed commits); run the SDK setup after syncing; take the baseline on a clean tree without editing during it; record `classes.dex` and lint issues per category instead of the padded APK size; ask which APK before investigating slowness; mutation-check tests that pass at once; load the matching project skill; follow the CI run after build or workflow changes. New section "Why the prompt says what it says" gives the evidence for each line; "Where things stand" now has the numbers to compare against; to-do items carry the reason for their order; known issues became a table with risk and action.
+
+### Step 9 — Re-check after the session was interrupted (2026-11-16)
+
+Every production change since the baseline was read again for bugs, the workflow's triggers were traced for every event, and everything was rebuilt from scratch.
+
+- **Bug found and fixed (CI)**: the new workflow built pushes only to `main` and `claude/**` while skipping same-repository pull requests (on the assumption that a push build covers them). A pull request from any other branch here would have had **no build**. Pushes to every branch (no tags) are now built, which makes the assumption true. `actionlint` clean.
+- **Test gap closed**: the thumbnail path where MediaStore knows a file but cannot make a thumbnail (an `IOException`, so the file is decoded) had no test. Added `aPhotoTheSystemCannotMakeAThumbnailForIsDecodedFromTheFile`; checked that it fails when that fallback is removed.
+- **Re-read and found correct**: organizer objects created only inside organizer screens; the picker keeps rows when the same folder is refreshed and clears them for another; the thumbnail fetcher runs on Coil's background threads, cancels the system request when the image is no longer needed and falls back to the file; the date-formatter cache is used only from the main thread.
+- **Verified**: fresh container setup; `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug --rerun-tasks` (nothing from cache) green in 3 min 40 s: 125 tests, 0 failing; Android Lint no issues; release `classes.dex` 2,935,688 bytes (unchanged: test-only change); benchmark, debug and release APKs built.
+
 ### Session summary
 
 | | |
 |---|---|
-| Commits | 7 on `claude/android-photo-organizer-plan-986zd9`, each through `scripts/verify.sh` |
-| Tests | 117 → 124, each new one checked to fail without its fix (or, for the frame guard, with the behaviour broken on purpose); detekt clean; Android Lint no issues in any category at every step |
+| Commits | 7 steps plus docs-only records of the CI runs and the handoff update, on `claude/android-photo-organizer-plan-986zd9`, each through `scripts/verify.sh` |
+| Tests | 117 → 125, each new one checked to fail without its fix (or, for the frame guard, with the behaviour broken on purpose); detekt clean; Android Lint no issues in any category at every step |
 | Release build | APK file 1,746,434 bytes throughout (padded); `classes.dex` 2,932,316 → 2,935,688 bytes (+3.4 KB) |
 | CI | 4 builds per push → 1; cache saved from branch pushes (cold ~12 min, warm docs-only run 1 min 23 s); installable optimized APK uploaded |
 
