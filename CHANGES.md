@@ -88,6 +88,7 @@ What the owner asked for, and where it is:
 | Tests | 125 → 151, each new behaviour test seen failing first (or by mutation); detekt clean; Android Lint no issues at every step |
 | Release `classes.dex` | 2,935,688 → 2,940,860 bytes (+5.2 KB) |
 | Screenshots | 3 new goldens (bottom tray, carried preview with the tray on top and at the bottom), looked at; all 13 existing ones unchanged |
+| CI | Run 43901463074 (commit `59ed37a`): success, `BUILD SUCCESSFUL in 10m 6s` (215 tasks executed, 106 from cache: `:feature:organizer` changed, so everything after it re-ran, including R8 three times); `photo-organizer-benchmark-apk` (1.58 MB) and debug APK uploaded |
 
 ### Not verified (whole session)
 
