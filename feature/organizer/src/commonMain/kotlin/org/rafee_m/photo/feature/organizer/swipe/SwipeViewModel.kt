@@ -1,0 +1,156 @@
+package org.rafee_m.photo.feature.organizer.swipe
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import org.rafee_m.photo.core.data.FolderStore
+import org.rafee_m.photo.core.data.LiveSession
+import org.rafee_m.photo.core.data.LiveSessions
+import org.rafee_m.photo.core.data.MediaLibrary
+import org.rafee_m.photo.core.session.Decision
+import org.rafee_m.photo.core.session.SessionEngine
+import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.feature.organizer.SortChoice
+import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
+import kotlin.random.Random
+
+/** One thumbnail in the preview strip: an item, where it is in the session, and whether it is the current one. */
+data class StripItem(val index: Int, val item: SessionItem, val isCurrent: Boolean)
+
+/** What the swipe screen shows. */
+data class SwipeState(
+    val name: String,
+    /** The card on top; null when every item is decided. */
+    val current: SessionItem?,
+    /** Next cards, in the order they will appear (first = the one under the top card). */
+    val upcoming: List<SessionItem>,
+    val total: Int,
+    val undecided: Int,
+    val kept: Int,
+    val deleted: Int,
+    val moved: Int,
+    val canUndo: Boolean,
+    /** False when no other item is undecided: a skip would change nothing (the card must stay). */
+    val canSkip: Boolean = true,
+    /** Thumbnails around the current item, in session order. */
+    val strip: List<StripItem> = emptyList(),
+    val sort: SortChoice = SortChoice.NEWEST,
+)
+
+/** Loading: the session is being opened. Missing: it no longer exists. */
+sealed interface SwipeScreenState {
+    data object Loading : SwipeScreenState
+
+    data object Missing : SwipeScreenState
+
+    data class Ready(val state: SwipeState) : SwipeScreenState
+}
+
+/**
+ * Drives one session's swipe screen through the shared [LiveSession]: every action is an in-memory change
+ * (instant), saved in batches by the live session.
+ */
+@Suppress("TooManyFunctions") // One function per user action on the screen.
+class SwipeViewModel(
+    private val sessions: LiveSessions,
+    private val folderStore: FolderStore,
+    library: MediaLibrary,
+    private val sessionId: Long,
+    private val preloadCount: Int,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow<SwipeScreenState>(SwipeScreenState.Loading)
+    val state: StateFlow<SwipeScreenState> = mutableState.asStateFlow()
+    private var live: LiveSession? = null
+
+    /** The target folders, in tray order. */
+    val folders: StateFlow<List<TargetFolder>> =
+        folderStore.folders.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    /** Browsing for the "add folder" dialog. */
+    val folderBrowser = FolderBrowser(library, viewModelScope)
+
+    init {
+        viewModelScope.launch {
+            val session = sessions.acquire(sessionId)
+            if (session == null) {
+                mutableState.value = SwipeScreenState.Missing
+                return@launch
+            }
+            live = session
+            // Redraw on every change, including changes made from the review screen.
+            session.revision.collect { mutableState.value = SwipeScreenState.Ready(snapshot(session)) }
+        }
+    }
+
+    fun keep() = act { decide(Decision.KEEP) }
+
+    fun delete() = act { decide(Decision.DELETE) }
+
+    fun skip() = act { skip() }
+
+    fun undo() = act { undo() }
+
+    /** Makes the undecided item at [index] current (tap in the preview strip). */
+    fun jumpTo(index: Int) = act { jumpTo(index) }
+
+    /** Re-orders the undecided items. A new random order gets a new seed; other orders ignore it. */
+    fun changeSort(choice: SortChoice) {
+        val session = live ?: return
+        session.changeSort(choice.order, seed = Random.nextLong())
+    }
+
+    /** Keep the current photo and move it into [folderId] when the session is applied. */
+    fun move(folderId: Long) = act { decide(Decision.MOVE, folderId) }
+
+    fun addFolder(path: String) {
+        viewModelScope.launch { folderStore.add(path) }
+    }
+
+    private fun act(change: SessionEngine.() -> Boolean) {
+        live?.edit(change)
+    }
+
+    override fun onCleared() {
+        live?.let(sessions::release)
+    }
+
+    private fun snapshot(session: LiveSession): SwipeState {
+        val engine = session.engine
+        val totals = engine.totals
+        val upcoming = engine.upcoming(preloadCount + 1)
+        return SwipeState(
+            name = session.info.setup.name,
+            current = engine.current,
+            upcoming = upcoming,
+            total = engine.size,
+            undecided = totals.count(Decision.UNDECIDED),
+            kept = totals.count(Decision.KEEP),
+            deleted = totals.count(Decision.DELETE),
+            moved = totals.count(Decision.MOVE),
+            canUndo = engine.canUndo,
+            canSkip = upcoming.isNotEmpty(), // the same condition as SessionEngine.skip()
+            strip = strip(engine),
+            sort = SortChoice.of(session.info.setup.sort),
+        )
+    }
+
+    /** A window of items around the current one; cost is the window size, not the session size. */
+    private fun strip(engine: SessionEngine): List<StripItem> {
+        if (engine.isFinished) return emptyList()
+        val from = (engine.cursor - STRIP_BEFORE).coerceAtLeast(0)
+        val to = (engine.cursor + STRIP_AFTER).coerceAtMost(engine.size - 1)
+        return (from..to).map { StripItem(it, engine.itemAt(it), it == engine.cursor) }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val STRIP_BEFORE = 4
+        const val STRIP_AFTER = 12
+    }
+}

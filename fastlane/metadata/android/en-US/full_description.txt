@@ -1,0 +1,18 @@
+Photo Organizer helps you clear out and sort a large photo library quickly.
+
+This is an early development version.
+
+Swipe & Organize:
+* Pick folders or single photos; several sessions can be open at once
+* Swipe right to keep, left to delete, up to skip, down to undo
+* Tap or drag a photo onto a folder to move it there
+* Review every decision before anything is changed on disk, then apply
+
+Planned:
+* Settings
+* Find exact and similar duplicates
+
+Permissions:
+* All files access (Android 11+; storage permission on Android 8-10): needed to list your photos and folders, and to move and delete the photos you choose. Nothing is changed until you confirm on the review screen.
+
+No ads, no tracking, no internet permission.

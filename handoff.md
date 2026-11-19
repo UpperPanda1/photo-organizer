@@ -1,0 +1,248 @@
+# Handoff
+
+Everything a new session needs to start working. Last updated 2026-11-16, after the swipe-screen session (flash after a swipe, carrying a photo to a folder, tray position).
+This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
+
+## Contents
+
+- [1. Start-of-session prompt](#1-start-of-session-prompt)
+- [2. Why the prompt says what it says](#2-why-the-prompt-says-what-it-says)
+- [3. Where things stand](#3-where-things-stand)
+- [4. Documents and what each is for](#4-documents-and-what-each-is-for)
+- [5. Where the code is](#5-where-the-code-is)
+- [6. Build, test, lint, measure](#6-build-test-lint-measure)
+- [7. Cloud container setup](#7-cloud-container-setup)
+- [8. CI](#8-ci)
+- [9. F-Droid constraints](#9-f-droid-constraints)
+- [10. Working rules (short form)](#10-working-rules-short-form)
+- [11. To check on a device](#11-to-check-on-a-device)
+- [12. Upcoming to-do](#12-upcoming-to-do)
+- [13. Known issues and risks](#13-known-issues-and-risks)
+
+## 1. Start-of-session prompt
+
+Copy this into a new session, then replace the last line with the task.
+
+```text
+You are continuing work on the photo-organizer Android app (Kotlin Multiplatform, Compose, F-Droid).
+
+Before doing anything:
+1. Sync first: git fetch origin, then fast-forward the session branch (git merge --ff-only origin/<branch>).
+   Confirm HEAD equals the remote branch before reading any file: the container may predate the last push.
+2. Read CLAUDE.md, then handoff.md (state, to-do, known issues), then the top entry of CHANGES.md.
+   Use SUMMARY.md to find files and the "how to change" recipes; read only the project.md sections the task
+   touches. If the docs and the code disagree, the code is the truth: say so and fix the docs.
+3. Set up the container (after syncing, so the current script runs): scripts/setup-android-sdk.sh.
+   If Maven Central returns 404/429, apply the container-local mirror from the setup-android-sdk skill
+   (approved by me; never commit it).
+4. Baseline on the clean tree, before editing anything: scripts/verify.sh. Record the result, the test count,
+   the Android Lint issues per category and the release classes.dex size (the APK file size is padded and
+   barely moves). Do not edit files or start another Gradle build while it runs.
+5. Restate the task and what "done" means. Ask me only what the docs and code cannot answer.
+   If I report something slow, first ask which APK I installed (skill: performance).
+6. Plan in short numbered steps, one step = one commit.
+
+While working:
+- Think, act, prove. Smallest correct change. Tests first for logic and bug fixes, and see each new test fail
+  without the change; a test that passes at once must be shown to fail on a deliberately broken version.
+  Never weaken a test.
+- Load the project skill that fits the work: verify-build, performance, swipe-deck, add-module, update-docs.
+- Before each commit: scripts/verify.sh green; lint issues and classes.dex size compared with the baseline;
+  recorded screenshots looked at; SUMMARY.md and CHANGES.md updated, and handoff.md / project.md / CLAUDE.md
+  when the state, to-do, design or rules change.
+- Commit as Rafee-M <69535896+Rafee-M@users.noreply.github.com>, unsigned, no AI attribution; push to the
+  session branch.
+- After pushing a change to build files or the workflow, follow its GitHub Actions run to the end.
+  A newer push to the branch cancels the running build.
+- Report what was verified, what could not be (no device in the cloud), and the next step.
+
+Task: <describe the task here>
+```
+
+## 2. Why the prompt says what it says
+
+Each line exists because of something that happened, or is the project's working method. Change a line only with a reason of the same kind.
+
+| Prompt line | Reason (evidence) |
+|---|---|
+| 1. Sync first | 2026-11-15: the container had been cloned before thirteen commits were pushed; the session read milestone-0 code and asked the owner about features that already existed. |
+| 2. Code is the truth | Docs are written by hand after each step; stale docs were found twice (`project.md` §8 start prompt, a `PhotoApp` comment contradicted by navigation code). |
+| 3. Setup after syncing | The old `setup-android-sdk.sh` could not accept SDK licences on current command-line tools; the first baseline failed until the synced script ran. |
+| 3. Mirror | Maven Central rate-limits the container (404/429); approved by the owner, container-local only. |
+| 4. Clean-tree baseline | Editing files while the baseline compiled mixed new tests into it; it had to be stopped, the edits stashed and the baseline rerun. |
+| 4. `classes.dex`, not APK size | The release APK file stayed 1,746,434 bytes through several code changes while `classes.dex` grew by 3.4 KB: AGP pads the file. |
+| 4. Lint per category | `warningsAsErrors` makes any new issue fail CI; comparing categories shows whether a step introduced one. Count with `grep -c '<issue ' app/build/reports/lint-results-debug.xml` (note the space: `<issues` is the root element). |
+| 5. Ask which APK | The owner's slowness report came from the debug APK: 20 MB, 64.8 MB of unshrunk dex, no start-up profile, debuggable. Release-like build: 1.75 MB. See `docs/performance.md`. |
+| 6. One step = one commit | Lets the owner review and revert single changes; each commit passes the gate on its own. |
+| Tests fail first; mutation check | A frame-by-frame test passed at once and turned out to be blind (screen-clipped bounds). Breaking the code on purpose exposed it; the fixed test now catches the break. |
+| Load the project skill | Skills hold procedures that `CLAUDE.md` only names (diagnosis table, performance checklist, deck invariants, module recipe, doc checklist). |
+| Tests fail first (frame timing) | 2026-11-16: the flash after every swipe had been "ruled out" with the Compose test rule, which runs effects before layout and so cannot show the wrong frame a phone draws. The looper-stepping test (`SwipeHandOverTest`) reproduced it at once. |
+| Follow the CI run | Workflow mistakes only show on GitHub, or in a review of every path a trigger can take: the first version of the new workflow left same-repository pull requests from branches other than `main` / `claude/**` without any build (fixed 2026-11-16). Each push to a branch with an open pull request used to start four builds; this was found in the run list, not locally. |
+| No device in the cloud | No KVM: no emulator. UI is verified by Robolectric and Roborazzi only; anything about feel, speed or real storage must be listed as unverified. |
+
+## 3. Where things stand
+
+**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). Performance review done (2026-11-15) and extended (2026-11-16): `docs/performance.md`.
+
+**Not built:** settings (placeholder screen), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
+
+**Numbers to compare against** (2026-11-16, end of the swipe-screen session):
+
+| Measure | Value | How to get it |
+|---|---|---|
+| `scripts/verify.sh` | green | — |
+| Tests | 151, 0 failing | test-result XML count (`verify-build` skill) |
+| Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
+| Release `classes.dex` | 2,940,860 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
+| Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
+| CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
+
+**Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
+
+**Branch:** `claude/android-photo-organizer-plan-986zd9`, open pull request `UpperPanda1/photo-organizer#1`. Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+
+## 4. Documents and what each is for
+
+| File | Read it for | Update it when |
+|---|---|---|
+| `CLAUDE.md` | Rules, commands, conventions, pitfalls already hit | Commands, rules or pitfalls change |
+| `handoff.md` (this file) | Start prompt and its reasons, state, numbers to compare against, to-do, risks | State, to-do, known issues or a lesson change |
+| `CHANGES.md` | What each session did, why, how it was verified; newest first | Every session (append to that session's entry) |
+| `SUMMARY.md` | What every file does (§2–§8); how to change things (§9); swiper settings (§9.16); organizer "where to change what" (§9.17) | Any file is added, removed or changes role |
+| `project.md` | The spec: goals, decisions (§2), feature design (§4), technical design and performance rules (§5.6, now nine), quality and CI/CD (§6), milestones (§9) | Scope or a design decision changes |
+| `docs/performance.md` | Performance findings with evidence, what was ruled out, what needs a device, next steps, rules for future work | After a performance change or measurement |
+| `docs/ci.md` | What CI runs and when, which APK to install, the optional shared test signing key, what CD is missing | When the workflow changes |
+| `docs/plans/` | Per-milestone implementation plans | A new milestone is planned |
+| `docs/resign-commits.md` | Re-signing cloud commits with the owner's GPG key | — |
+| `fastlane/metadata/android/en-US/` | F-Droid listing text and changelogs | Features, permissions or `versionCode` change |
+| `.claude/skills/` | Procedures: `setup-android-sdk`, `verify-build`, `add-module`, `update-docs`, `performance`, `swipe-deck` | A procedure changes |
+
+## 5. Where the code is
+
+Full file-by-file table: `SUMMARY.md` §2–§5. In short:
+
+| Path | Contents |
+|---|---|
+| `app/` | `MainActivity`, `PhotoApp` (shared objects created on first use, image loader with system thumbnails), `StorageAccess.kt` (permission), `navigation/` (destinations, back stack, screen transition), manifest, all Robolectric and screenshot tests (`src/test`), golden images (`src/test/screenshots`) |
+| `core/session/` | Pure-Kotlin rules: `SessionEngine` (decide, skip, undo, re-sort, remove), `SortOrder`, models |
+| `core/data/` | Room database (`schemas/` = exported schema per version), `SessionStore`, `FolderStore`, `LiveSession(s)` (shared in-memory session, batched saving), `MediaLibrary` (MediaStore + folders), `FileOperations` (delete/move) |
+| `core/designsystem/` | `PhotoTheme`, fallback palette, folder colours |
+| `feature/home/` | Home screen |
+| `feature/organizer/` | Organizer screens and ViewModels: `sessions/`, `picker/`, `swipe/`, `folders/`, `review/`; `SwiperConfig` (all future settings); `OrganizerRoutes.kt` (entry points used by navigation); `MediaThumbnail.kt` (androidMain: previews from the system's thumbnail cache) |
+| `build-logic/` | Convention plugins `photo.kmp.library`, `photo.kmp.compose`, `photo.room`, `photo.detekt` |
+| `gradle/libs.versions.toml` | Every version and the app identity (application id, version code/name, SDK levels) |
+| `config/` | detekt and Android Lint rules |
+| `scripts/` | `verify.sh` (the gate; extra Gradle tasks can be appended), `setup-android-sdk.sh` |
+| `.github/workflows/` | `ci.yml`, the only workflow (`docs/ci.md`) |
+
+## 6. Build, test, lint, measure
+
+| Purpose | Command |
+|---|---|
+| Everything (before any commit or claim) | `scripts/verify.sh` |
+| What CI runs | `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` |
+| Unit and UI tests | `./gradlew :app:testDebugUnitTest` (one class: `--tests '*ApplyTest'`) |
+| Pure-logic module tests | `./gradlew :core:session:allTests :core:data:allTests :feature:organizer:allTests` |
+| detekt (style, static analysis) | `./gradlew detekt` |
+| Android Lint (covers all modules through `:app`) | `./gradlew :app:lintDebug` → `app/build/reports/lint-results-debug.html` |
+| Benchmark APK (release code, debug key: **install this to judge speed**) | `./gradlew :app:assembleBenchmark` → `app/build/outputs/apk/benchmark/` |
+| Debug APK (slow; for debugging only) | `./gradlew :app:assembleDebug` → `app/build/outputs/apk/debug/` |
+| Release APK (R8, unsigned) | `./gradlew :app:assembleRelease` → `app/build/outputs/apk/release/` |
+| Release code size | `unzip -lv app/build/outputs/apk/release/*.apk \| grep -E 'classes.dex\|baseline.prof'` |
+| Re-record screenshots after an intended visual change | `./gradlew :app:recordRoborazziDebug`, then look at the images |
+
+Lint treats warnings as errors. Failure diagnosis table: `.claude/skills/verify-build/SKILL.md`. With a warm local cache `scripts/verify.sh` takes 1–2 min; after code changes, a few minutes.
+
+## 7. Cloud container setup
+
+In this order:
+
+1. **Sync** the branch with the remote (prompt step 1).
+2. `scripts/setup-android-sdk.sh` (installs command-line tools, SDK platform, build-tools; writes `local.properties`).
+3. Maven Central check and the container-local mirror: `.claude/skills/setup-android-sdk/SKILL.md`. The mirror must never be committed.
+4. Never run two Gradle builds of this project at once (they contend for the same outputs). For a second build, such as comparing with an older commit, use a `git worktree` in the scratchpad.
+5. No emulator or device: UI is verified with Robolectric tests and Roborazzi screenshots only.
+
+## 8. CI
+
+Details: `docs/ci.md`. In short:
+
+- One workflow (`ci.yml`), one Gradle run per push: the full gate plus the benchmark and debug APKs as artifacts (kept 14 days). Pull requests are built only from forks, since same-repository pull requests already have the push build's checks.
+- The Gradle cache is saved after pushes to any branch (MIT `basic` provider), so a run with unchanged build files takes about 1.5–2 min instead of about 12.
+- A newer push cancels the running build of the same branch.
+- Optional secret `TEST_SIGNING_KEYSTORE`: one signature for all test APKs, so updates install over each other and keep the app's data. Not set yet.
+- Not set up: device tests and benchmarks on an emulator, and release APKs on GitHub Releases (needs the release signing key as secrets).
+
+## 9. F-Droid constraints
+
+- Free-software dependencies only. No Play Services, Firebase, analytics, ads, crash reporters.
+- No `INTERNET` permission. Coil has no network module on purpose.
+- No binaries in the repository; everything builds from source with Gradle. The bundled SQLite driver is avoided (Android's own SQLite is used). Keystores stay out of the repository (`.gitignore`).
+- Dependency-info block disabled in the APK (`app/build.gradle.kts`).
+- "All files access" must be justified in the listing (already in `full_description.txt`). Re-check the current F-Droid inclusion policy before submission.
+- **The application id `org.rafee_m.photo` is provisional** and cannot change after the first F-Droid release. Decide it before submitting (`gradle/libs.versions.toml` → `app-applicationId`).
+- Each release: raise `app-versionCode`, set `app-versionName`, add `fastlane/.../changelogs/<versionCode>.txt`.
+
+## 10. Working rules (short form)
+
+Full rules in `CLAUDE.md`. Summary:
+
+- Plan first, one step per commit; full gate before each commit.
+- Smallest correct change; create a module, dependency or abstraction only when its first user exists.
+- Tests first: a bug fix starts with a failing test, and every new test is seen to fail without its change (mutation check when it passes at once).
+- Look at every screenshot you record.
+- Battery and performance rules (`project.md` §5.6) are requirements. Judge speed only on the benchmark APK. Previews use `thumbnailModel`; full-size views use `imageModel`.
+- Declare a permission only with the feature that uses it.
+- Report real output; say what was not verified. A performance claim needs a failing test, a benchmark or a named device measurement.
+
+## 11. To check on a device
+
+Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci.md`), not the debug one, and a folder of **copies**: deletes are permanent. The first start after installing is the slowest (the start-up profile is compiled in the background afterwards).
+
+1. **Back transition:** back gesture and back arrow both give a short cross-fade, no "zoomed out" screen.
+2. **Permission:** "Allow access" opens the system all-files-access page; returning grants it (Android 8–10: normal dialog).
+3. **Picker:** storage roots, folders, SD card listed; opening a folder clears the old list at once and starts at the top; ticking folders and single photos; Start creates a session.
+4. **Swiping:** right keep, left delete, up skip, down undo; buttons do the same; next card appears instantly with **no flash of another photo** (fixed 2026-11-16; watch closely, also after Skip and after a folder drop); haptics feel right; with one photo left, Skip is greyed out and a swipe up springs back.
+5. **Folders:** add a folder, tap a tile, drag a photo onto a tile, edge scrolling in the chip row, page flip in the grid.
+   - **Carrying** (2026-11-16): drag a photo up slowly; at about 45 % it becomes a small, see-through preview below-left of the thumb. Is the folder under the thumb always visible? Is the gap big enough for a thumb, and the 45 % line comfortable? Releasing in the photo area after that skips, on the tray off a folder does nothing, on a folder moves (the preview fades out).
+   - **Tray at the bottom**: set `trayPosition = TrayPosition.BOTTOM` in `SwipeRoute`'s default config for a test build (no settings screen yet) and repeat downwards.
+6. **Persistence:** kill the app mid-session; reopening resumes at the same photo with decisions kept.
+7. **Review and apply:** decisions grouped correctly; thumbnails sharp enough at grid size (including videos and SD-card files); Apply moves and deletes the right files; gallery app shows the result; a move to an SD card works.
+8. **Performance:** cold start (right after install and again a day later); a folder with thousands of photos: picker listing time, scan time, swipe smoothness, review-grid scrolling, memory. Compare with `docs/performance.md` §3.
+
+Record findings in `CHANGES.md` with the device, Android version and APK; turn each problem into a failing test before fixing it.
+
+## 12. Upcoming to-do
+
+In order. The reason for each position is in brackets.
+
+1. **Device check** ([section 11](#11-to-check-on-a-device)) with the benchmark APK, and fixes from it. [Nothing has run on a phone; every later step builds on unmeasured behaviour.]
+2. **Performance follow-ups** (`docs/performance.md` §4): app-specific baseline profile and startup/jank benchmarks on an emulator in CI first; the smaller items there only when a measurement points at them. [Gives the numbers that every other performance change must be judged by.]
+3. **CI/CD**: owner adds the `TEST_SIGNING_KEYSTORE` secret if wanted (`docs/ci.md`); decide the release signing key before release APKs on GitHub Releases. [Owner decisions; small work once decided.]
+4. **Milestone 5, settings:** [Next feature milestone; its options are already collected.]
+   - Store `SwiperConfig` (DataStore, added then) and pass it to `SwipeRoute`; every option is already listed in `SUMMARY.md` §9.16, including `trayPosition` (folders above/below the photo) and `carryThreshold`. Both are read on every composition, so a change applies at once; `trayStyle` is copied into screen state once (`rememberSaveable`) and needs keying on the config if it should follow a live change.
+   - General settings: theme, dynamic colour.
+   - Target folders: remove, rename, reorder, colour (removing must clear pending moves in sessions).
+   - Quick-settings sheet on the swipe screen (`project.md` §4.6).
+5. **Recycle bin**, if the owner wants it back (decision in `project.md` §2).
+6. **Organizer polish:** full-screen zoom and video playback (`project.md` §4.3), folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders.
+7. **Milestones 6–7, deduplicator:** exact duplicates with a hash cache, then similar photos and burst mode (`project.md` §3.4, §4.8). Hashing from system thumbnails can reuse the `MediaThumbnail` lookup.
+8. **Milestone 8, release:** accessibility pass, final application id, F-Droid submission.
+
+## 13. Known issues and risks
+
+| Item | Risk | What to do |
+|---|---|---|
+| System thumbnails (`MediaThumbnail`) tested only against a fake MediaStore | Blurry or missing previews on some devices, videos or SD cards | Check on a device (section 11, item 7); the file-decode fallback stays in place |
+| CI APKs signed with a new key each run (no `TEST_SIGNING_KEYSTORE` yet) | Updating needs an uninstall, which deletes the app's sessions | Add the secret (`docs/ci.md`) |
+| Review regrouping is O(items) on the main thread per change | Lag on very large sessions | Measure with 10 000+ items before optimising |
+| Folder tiles report bounds with `onGloballyPositioned` | Work on every scroll frame of the tray | Change only if profiling shows dropped frames (`docs/performance.md` §4) |
+| `BackHandler` in the picker is deprecated (`NavigationEventHandler`) | Compiler warning; future removal | Switch when touching the picker |
+| Tests use the deprecated `createComposeRule` | Compiler warnings; future removal | Migrate to the `v2` API in one sweep (its dispatcher queues work, so some tests need explicit waits) |
+| One Robolectric native-graphics abort (SIGABRT) seen once | Rare CI flake | Re-run before investigating |
+| Carry gesture tuned without a device (45 % line, 24 dp gap, 0.3 size, 150 ms blend) | Feels off with a real thumb | Section 11, item 5; each is one constant in `SwipeDeck.kt` or a `SwiperConfig` value |
+| With the tray at the bottom, a carried photo released in the photo area past the threshold counts as **undo** (down = undo) | Surprise for users of the bottom tray | Ask the owner after a device try; the rule is in `SwipeDeck.kt` `onDragEnd` |
+| Tray style and collapsed state remembered only per screen | Minor annoyance | Settings (milestone 5) |
+| Release APK file size is padded | Size changes go unnoticed | Track `classes.dex` (section 6) |
+| Application id provisional | Cannot change after the first F-Droid release | Decide before submission |

@@ -1,0 +1,183 @@
+package org.rafee_m.photo
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.feature.home.HomeTestTags
+import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+
+/** Drives the real [MainActivity], so theme, navigation and manifest are exercised together. */
+@RunWith(AndroidJUnit4::class)
+class AppNavigationTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    private val placeholderMessage = "This part of the app is not built yet."
+
+    private fun pressSystemBack() {
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+    }
+
+    private fun waitForText(text: String) {
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    private fun assertOnHome() {
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).assertIsDisplayed()
+    }
+
+    private fun assertOnPlaceholder(title: String) {
+        composeRule.onNodeWithText(title).assertIsDisplayed()
+        composeRule.onNodeWithText(placeholderMessage).assertIsDisplayed()
+    }
+
+    @Test
+    fun startsOnHome() {
+        assertOnHome()
+    }
+
+    @Test
+    fun startingTheAppDoesNotCreateTheOrganizersObjects() {
+        assertOnHome()
+        // Database, media library and sessions are built when the organizer is first opened, not at start-up.
+        assertFalse((composeRule.activity.application as PhotoApp).organizerCreated)
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        composeRule.waitForIdle()
+        assertTrue((composeRule.activity.application as PhotoApp).organizerCreated)
+    }
+
+    @Test
+    fun eachEntryPointOpensItsOwnScreen() {
+        val entryPoints = listOf(
+            HomeTestTags.DEDUPLICATOR_CARD to "Find Duplicates",
+            HomeTestTags.SETTINGS_BUTTON to "Settings",
+        )
+        entryPoints.forEach { (tag, title) ->
+            composeRule.onNodeWithTag(tag).performClick()
+            assertOnPlaceholder(title)
+            pressSystemBack()
+            assertOnHome()
+        }
+    }
+
+    @Test
+    fun organizerOpensItsSessionListAndANewSessionAsksForStorageAccess() {
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("No sessions yet") // the list comes from the database, on its own thread
+
+        composeRule.onNodeWithTag(OrganizerTestTags.NEW_SESSION_BUTTON).performClick()
+        composeRule.onNodeWithText("Allow access to your photos").assertIsDisplayed()
+
+        pressSystemBack()
+        waitForText("No sessions yet")
+        pressSystemBack()
+        assertOnHome()
+    }
+
+    @Test
+    fun swipingInASessionIsSavedAndShowsInTheSessionList() {
+        val store = (composeRule.activity.application as PhotoApp).organizer.store
+        runBlocking {
+            store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasTestTag(OrganizerTestTags.SWIPE_CARD)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("2 left").assertIsDisplayed()
+
+        pressSystemBack() // leaving the screen saves the session
+        waitForText("2 left of 3")
+    }
+
+    @Test
+    fun toolbarBackArrowReturnsHome() {
+        composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertOnHome()
+    }
+
+    @Test
+    fun currentScreenSurvivesActivityRecreation() {
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        composeRule.activityRule.scenario.recreate()
+        assertOnPlaceholder("Settings")
+        pressSystemBack()
+        assertOnHome()
+    }
+
+    /**
+     * Forward, back-arrow and system-back share one short transition; the library defaults (700 ms fades and a
+     * shrink on system back) made leaving a screen look slow and inconsistent.
+     */
+    @Test
+    fun leavingAScreenFinishesWithinTheSharedTransitionTime() {
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        // With the clock paused, each frame needs an explicit idle so the transition's coroutines run.
+        repeat(TRANSITION_BUDGET_FRAMES) {
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+        }
+
+        composeRule.onNodeWithText(placeholderMessage).assertDoesNotExist()
+        assertOnHome()
+    }
+
+    /**
+     * On the home screen the app must not intercept Back, so the system handles it and leaves the app.
+     * (Asserted through the dispatcher because what "leaving" does to the activity differs per Android version.)
+     */
+    @Test
+    fun appInterceptsBackOnlyAwayFromHome() {
+        assertEquals(false, appInterceptsBack())
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        composeRule.waitForIdle()
+        assertEquals(true, appInterceptsBack())
+    }
+
+    private companion object {
+        /** 25 frames = 400 ms: above the shared transition's duration, well below the library default of 700 ms. */
+        const val TRANSITION_BUDGET_FRAMES = 25
+        const val DATABASE_TIMEOUT_MILLIS = 5_000L
+    }
+
+    private fun appInterceptsBack(): Boolean {
+        var intercepts = false
+        composeRule.activityRule.scenario.onActivity {
+            intercepts = it.onBackPressedDispatcher.hasEnabledCallbacks()
+        }
+        return intercepts
+    }
+}

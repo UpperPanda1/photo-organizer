@@ -1,0 +1,56 @@
+package org.rafee_m.photo.feature.organizer
+
+/**
+ * Every option of the swipe screen that the (not yet built) settings screen will offer. Screens read it; nothing
+ * else hard-codes these values. Until settings exist, `SwiperConfig()` (the defaults) is used everywhere.
+ * See SUMMARY.md "Swiper settings" for the list and where each one applies.
+ */
+/** How the target-folder tray is laid out. */
+enum class TrayStyle {
+    /** One scrolling line of folder chips: the most room for the photo. */
+    CHIPS,
+
+    /** Pages of a 4-column grid with [SwiperConfig.gridRows] rows: more folders visible at once. */
+    GRID,
+}
+
+/** Where the target-folder tray sits on the swipe screen. */
+enum class TrayPosition {
+    /** Above the photo, under the preview strip: photos are carried up to it. */
+    TOP,
+
+    /** Below the photo, above the buttons: photos are carried down to it. */
+    BOTTOM,
+}
+
+data class SwiperConfig(
+    /** Left = keep, right = delete instead of the reverse (left-handed use). */
+    val swapDirections: Boolean = false,
+    /** Name, size and date at the bottom of the card. */
+    val showDetails: Boolean = true,
+    /** One short vibration when a swipe or a folder drop is accepted. */
+    val haptics: Boolean = true,
+    /** How far (fraction of the card's width or height) a card must be dragged to count as a swipe. */
+    val swipeThreshold: Float = 0.3f,
+    /** A quicker flick than this (dp per second) counts as a swipe even when short. */
+    val flingVelocityDp: Float = 1200f,
+    /** Cards decoded ahead of time beyond the one under the top card. More = smoother, more memory. */
+    val preloadCount: Int = 3,
+    /** Show the target-folder tray at all. */
+    val trayVisible: Boolean = true,
+    /** Above or below the photo. Carrying a photo to a folder works towards whichever side the tray is on. */
+    val trayPosition: TrayPosition = TrayPosition.TOP,
+    /**
+     * How far (fraction of the card's height) a card dragged towards the tray turns into the small preview carried
+     * beside the finger. Leaving the card area towards the tray, or reaching the tray, does it at once.
+     */
+    val carryThreshold: Float = 0.45f,
+    /** Tray layout when a session opens; the tray handle switches it for the current screen. */
+    val trayStyle: TrayStyle = TrayStyle.CHIPS,
+    /** Rows of the grid tray (1 to 3). */
+    val gridRows: Int = 2,
+    /** Holding a photo this long at a grid edge flips the page. */
+    val pageFlipDelayMillis: Long = 600,
+    /** Show the strip of small thumbnails around the current photo. */
+    val stripVisible: Boolean = true,
+)

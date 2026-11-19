@@ -1,0 +1,25 @@
+pluginManagement {
+    includeBuild("build-logic")
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "photo-organizer"
+
+include(":app")
+include(":core:data")
+include(":core:designsystem")
+include(":core:session")
+include(":feature:home")
+include(":feature:organizer")

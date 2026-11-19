@@ -1,0 +1,38 @@
+package org.rafee_m.photo.feature.organizer
+
+/** Identifiers tests use to find the organizer's interactive elements. */
+object OrganizerTestTags {
+    const val NEW_SESSION_BUTTON = "organizer_new_session"
+    const val SESSION_CARD = "organizer_session_card"
+    const val SESSION_MENU = "organizer_session_menu"
+    const val GRANT_ACCESS_BUTTON = "organizer_grant_access"
+    const val PICKER_ROW = "organizer_picker_row"
+    const val PICKER_CHECKBOX = "organizer_picker_checkbox"
+    const val PICKER_LIST = "organizer_picker_list"
+    const val SORT_BUTTON = "organizer_sort_button"
+    const val START_BUTTON = "organizer_start"
+    const val SWIPE_CARD = "organizer_swipe_card"
+    const val KEEP_BUTTON = "organizer_keep"
+    const val DELETE_BUTTON = "organizer_delete"
+    const val SKIP_BUTTON = "organizer_skip"
+    const val UNDO_BUTTON = "organizer_undo"
+    const val REVIEW_BUTTON = "organizer_review"
+    const val TRAY_HANDLE = "organizer_tray_handle"
+    const val TRAY_STYLE = "organizer_tray_style"
+    const val ADD_FOLDER = "organizer_add_folder"
+    const val USE_FOLDER = "organizer_use_folder"
+    const val STRIP_HANDLE = "organizer_strip_handle"
+    const val SWIPE_SORT = "organizer_swipe_sort"
+
+    const val APPLY_BUTTON = "organizer_apply"
+    const val CONFIRM_APPLY = "organizer_confirm_apply"
+    const val CLOSE_RESULT = "organizer_close_result"
+
+    fun stripItem(index: Int) = "organizer_strip_$index"
+
+    fun reviewItem(index: Int) = "organizer_review_item_$index"
+
+    fun reviewSection(key: String) = "organizer_review_section_$key"
+
+    fun folderTile(id: Long) = "organizer_folder_$id"
+}

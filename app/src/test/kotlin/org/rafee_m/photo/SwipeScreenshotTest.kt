@@ -1,0 +1,254 @@
+package org.rafee_m.photo
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.request.allowHardware
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.Dispatchers
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.session.Decision
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.TrayPosition
+import org.rafee_m.photo.feature.organizer.TrayStyle
+import org.rafee_m.photo.feature.organizer.addMediaThumbnails
+import org.rafee_m.photo.feature.organizer.folders.DropTargets
+import org.rafee_m.photo.feature.organizer.review.ReviewItem
+import org.rafee_m.photo.feature.organizer.review.ReviewScreen
+import org.rafee_m.photo.feature.organizer.review.ReviewScreenState
+import org.rafee_m.photo.feature.organizer.review.ReviewSection
+import org.rafee_m.photo.feature.organizer.review.ReviewState
+import org.rafee_m.photo.feature.organizer.swipe.StripItem
+import org.rafee_m.photo.feature.organizer.swipe.StripUi
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
+import org.rafee_m.photo.feature.organizer.swipe.SwipeState
+import org.rafee_m.photo.feature.organizer.swipe.TrayUi
+import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Golden images of the swipe screen, with a real image file decoded by the app's image loader. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class SwipeScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    /**
+     * A deterministic image loader for golden images. The app's loader decodes on a background thread, which the
+     * test does not wait for: an image could be captured not loaded yet, half-decoded at another size, or stretched
+     * from an earlier frame. Here everything runs on the calling thread (`Dispatchers.Unconfined`), so the image
+     * is complete before the capture. No memory cache and no hardware bitmaps keep each test independent.
+     */
+    @OptIn(DelicateCoilApi::class) // replacing the process-wide loader is exactly what a test needs here
+    @Before
+    fun freshImageLoader() {
+        SingletonImageLoader.reset()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(context)
+                .coroutineContext(Dispatchers.Unconfined)
+                .allowHardware(false)
+                .memoryCache(null)
+                .components { addMediaThumbnails() }
+                .build(),
+        )
+    }
+
+    /** A landscape test picture: a diagonal two-colour gradient. */
+    private fun picture(): File {
+        val bitmap = Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888)
+        val paint = Paint().apply {
+            shader = LinearGradient(0f, 0f, 1200f, 800f, 0xFF2E7D6B.toInt(), 0xFFF2C14E.toInt(), Shader.TileMode.CLAMP)
+        }
+        Canvas(bitmap).drawRect(0f, 0f, 1200f, 800f, paint)
+        return temp.newFile("IMG_20250220_101500.jpg").apply {
+            outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        }
+    }
+
+    private fun capture(
+        name: String,
+        darkTheme: Boolean,
+        screen: SwipeScreenState,
+        trayStyle: TrayStyle? = null,
+        config: SwiperConfig = SwiperConfig(),
+        holdOnFolder: Long? = null,
+    ) {
+        val withChrome = trayStyle != null
+        composeRule.setContent {
+            PhotoTheme(darkTheme = darkTheme, dynamicColor = false) {
+                SwipeScreen(
+                    screen = screen,
+                    config = config,
+                    deck = rememberDeckState(),
+                    onOutcome = {},
+                    onClose = {},
+                    onOpenReview = {},
+                    tray = trayStyle?.let {
+                        TrayUi(SampleFolders, it, expanded = true, DropTargets(), {}, {}, {}, {})
+                    },
+                    strip = if (withChrome) StripUi(expanded = true, onToggleExpanded = {}, onJump = {}) else null,
+                    onSort = if (withChrome) ({}) else null,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        if (holdOnFolder != null) carryTo(holdOnFolder)
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    /** Drags the photo onto the folder tile [id] and keeps holding it: the carried preview over the tray. */
+    private fun carryTo(id: Long) {
+        val card = composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD)
+        val target = composeRule.onNodeWithTag(OrganizerTestTags.folderTile(id)).fetchSemanticsNode().boundsInRoot
+            .center - card.fetchSemanticsNode().boundsInRoot.topLeft
+        card.performTouchInput {
+            val start = Offset(width * 0.6f, height * 0.5f)
+            down(start)
+            for (step in 1..DRAG_STEPS) moveTo(start + (target - start) * (step / DRAG_STEPS.toFloat()))
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun state(current: SessionItem?, undecided: Int = 1568) = SwipeScreenState.Ready(
+        SwipeState(
+            name = "Camera",
+            current = current,
+            upcoming = emptyList(),
+            total = 1596,
+            undecided = undecided,
+            kept = 25,
+            deleted = 3,
+            moved = 0,
+            canUndo = true,
+        ),
+    )
+
+    @Test
+    fun swipeLight() {
+        val file = picture()
+        val item = SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.PHOTO)
+        capture("organizer_swipe_light", darkTheme = false, state(item))
+    }
+
+    @Test
+    fun trayChipsLight() =
+        capture("organizer_tray_chips_light", darkTheme = false, stateWithStrip(), TrayStyle.CHIPS)
+
+    @Test
+    fun trayChipsBottomLight() = capture(
+        "organizer_tray_chips_bottom_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        SwiperConfig(trayPosition = TrayPosition.BOTTOM),
+    )
+
+    @Test
+    fun carriedToTheTrayLight() = capture(
+        "organizer_carry_top_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        holdOnFolder = 1,
+    )
+
+    @Test
+    fun carriedToTheTrayBelowLight() = capture(
+        "organizer_carry_bottom_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        SwiperConfig(trayPosition = TrayPosition.BOTTOM),
+        holdOnFolder = 1,
+    )
+
+    @Test
+    fun trayGridDark() = capture("organizer_tray_grid_dark", darkTheme = true, state(sampleItem()), TrayStyle.GRID)
+
+    private fun sampleItem(): SessionItem {
+        val file = picture()
+        return SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.PHOTO)
+    }
+
+    /** The tray screenshots also show the preview strip: two decided items, the current one, three to come. */
+    private fun stateWithStrip(): SwipeScreenState {
+        val current = sampleItem()
+        val decisions = listOf(Decision.KEEP, Decision.DELETE, Decision.UNDECIDED, Decision.UNDECIDED, Decision.MOVE)
+        val strip = decisions.mapIndexed { i, decision ->
+            val folder = if (decision == Decision.MOVE) 1L else null
+            val item = current.copy(id = i + 10L, decision = decision, targetFolderId = folder)
+            StripItem(i, item, isCurrent = false)
+        }.toMutableList().apply { add(2, StripItem(99, current, isCurrent = true)) }
+        val ready = state(current)
+        return SwipeScreenState.Ready(ready.state.copy(strip = strip))
+    }
+
+    private companion object {
+        const val DRAG_STEPS = 20
+        val SampleFolders = listOf("Cats", "Family", "Trips 2025", "Documents", "Screenshots", "Recipes", "Work")
+            .mapIndexed { i, name -> TargetFolder(i.toLong(), "/sd/Pictures/$name", name, i) }
+    }
+
+    @Test
+    fun reviewLight() {
+        val file = picture()
+        fun entry(i: Int, decision: Decision, folder: Long? = null) = ReviewItem(
+            i,
+            SessionItem(i.toLong(), file.path, "IMG_$i.jpg", 2_000_000, 0, 0, MediaType.PHOTO, decision, folder),
+        )
+        val cats = SampleFolders[0]
+        val sections = listOf(
+            ReviewSection(Decision.DELETE, (0..2).map { entry(it, Decision.DELETE) }, 6_000_000),
+            ReviewSection(Decision.MOVE, (3..7).map { entry(it, Decision.MOVE, cats.id) }, 10_000_000, cats),
+            ReviewSection(Decision.KEEP, (8..30).map { entry(it, Decision.KEEP) }, 46_000_000),
+        )
+        val state = ReviewState(
+            name = "Camera",
+            sections = sections,
+            folders = SampleFolders,
+            deleteCount = 3,
+            moveCount = 5,
+            freedBytes = 6_000_000,
+        )
+        composeRule.setContent {
+            PhotoTheme(darkTheme = false, dynamicColor = false) {
+                ReviewScreen(ReviewScreenState.Ready(state), onBack = {}, onChange = { _, _, _ -> })
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/organizer_review_light.png")
+    }
+
+    @Test
+    fun finishedDark() =
+        capture("organizer_swipe_finished_dark", darkTheme = true, state(current = null, undecided = 0))
+}

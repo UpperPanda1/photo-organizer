@@ -1,0 +1,485 @@
+# Code Summary
+
+What every file is for, and how to change the things you are most likely to change.
+Keep this file current: any change that adds, removes or re-purposes a file updates it (see the `update-docs` skill).
+
+## Contents
+
+- [1. What exists today](#1-what-exists-today)
+- [2. Project map](#2-project-map)
+- [3. Build system](#3-build-system)
+  - [3.1 Root files](#31-root-files)
+  - [3.2 Version catalog](#32-version-catalog)
+  - [3.3 Convention plugins (`build-logic`)](#33-convention-plugins-build-logic)
+- [4. Modules](#4-modules)
+  - [4.1 `:app` — the Android application](#41-app--the-android-application)
+  - [4.2 `:core:designsystem` — theme](#42-coredesignsystem--theme)
+  - [4.3 `:feature:home` — home screen](#43-featurehome--home-screen)
+  - [4.4 `:core:session` — swipe-session rules](#44-coresession--swipe-session-rules)
+  - [4.5 `:core:data` — saved sessions (Room)](#45-coredata--saved-sessions-room)
+  - [4.6 `:feature:organizer` — organizer screens](#46-featureorganizer--organizer-screens)
+- [5. Tests](#5-tests)
+- [6. Quality tooling and CI](#6-quality-tooling-and-ci)
+- [7. Scripts](#7-scripts)
+- [8. Documentation and skills](#8-documentation-and-skills)
+- [9. How to change things](#9-how-to-change-things)
+  - [9.1 App id, version, app name](#91-app-id-version-app-name)
+  - [9.2 Android versions supported](#92-android-versions-supported)
+  - [9.3 Colours and theme](#93-colours-and-theme)
+  - [9.4 Home screen cards](#94-home-screen-cards)
+  - [9.5 Text and translations](#95-text-and-translations)
+  - [9.6 Add a screen](#96-add-a-screen)
+  - [9.7 Replace a placeholder with a real feature](#97-replace-a-placeholder-with-a-real-feature)
+  - [9.8 Add a module](#98-add-a-module)
+  - [9.9 Add or upgrade a dependency](#99-add-or-upgrade-a-dependency)
+  - [9.10 Update screenshots](#910-update-screenshots)
+  - [9.11 Lint and style rules](#911-lint-and-style-rules)
+  - [9.12 App icon](#912-app-icon)
+  - [9.13 Permissions](#913-permissions)
+  - [9.14 Screen transition](#914-screen-transition)
+  - [9.15 Database schema](#915-database-schema)
+  - [9.16 Swiper settings](#916-swiper-settings)
+  - [9.17 Organizer: where to change what](#917-organizer-where-to-change-what)
+
+---
+
+## 1. What exists today
+
+Milestones 0–4 of [`project.md`](project.md): the app shell and the complete organizer.
+
+| Works | Not built yet |
+|---|---|
+| Home screen with two tool cards and a settings button; Material You colours (fixed green palette on 8–11) | Deduplicator (placeholder screen) |
+| Organizer session list: several sessions, progress, rename, delete | Settings screen (placeholder; every swiper option is already in `SwiperConfig`, see [9.16](#916-swiper-settings)) |
+| Custom picker: storage roots, folders, tick folders or single photos; photos/videos filter; nine orders | Quick-settings sheet on the swipe screen |
+| All-files-access request (storage permission on Android 8–10) | Recycle bin (postponed by the owner) |
+| Swipe screen: card deck, four gestures + icon buttons, undo, preview strip, order change mid-session | Full-screen zoom and video playback |
+| Target folders: chip row or paged grid, tap or drag a photo onto a folder, add folders | Removing / renaming / reordering folders |
+| Review: sections per decision and per folder, change any decision | Folder drop overlay and searchable "More…" list for many folders |
+| Apply: permanent delete, verified move, progress, stop, failures and retry | |
+| Decisions saved in batches; sessions survive app kill and reboot (undo log is not kept) | |
+| One short cross-fade for every screen change; back navigation; state survives rotation | |
+| Lint, detekt, 117 tests, screenshot tests, release build, CI | |
+
+## 2. Project map
+
+```
+photo-organizer/
+├── app/                      Android application: activity, navigation, manifest, icon, all tests
+├── core/
+│   ├── data/                 Saved sessions: Room database (schemas/ = exported schema per version)
+│   ├── designsystem/         Theme (colours) shared by every screen
+│   └── session/              Swipe-session rules: decisions, undo, sorting (no UI, no Android)
+├── feature/
+│   ├── home/                 Home screen
+│   └── organizer/            Organizer screens: session list, picker (later: swipe, review)
+├── build-logic/              Shared Gradle configuration ("convention plugins")
+├── config/                   detekt and Android Lint rules
+├── gradle/                   Version catalog + Gradle wrapper
+├── scripts/                  verify.sh, setup-android-sdk.sh
+├── fastlane/                 F-Droid store listing text
+├── docs/                     Plans and how-to guides
+├── .github/workflows/        CI
+├── .claude/skills/           Reusable procedures for Claude sessions
+└── *.md                      project.md, SUMMARY.md, CHANGES.md, CLAUDE.md
+```
+
+Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`. Feature modules never depend on each other or on `:app`.
+
+`core/` and `feature/` modules are **Kotlin Multiplatform** modules with Android as their only target for now. Their code lives in `src/commonMain` (platform-neutral) and `src/androidMain` (Android-only). `:app` is a plain Android module.
+
+## 3. Build system
+
+### 3.1 Root files
+
+| File | Role |
+|---|---|
+| `settings.gradle.kts` | Lists the modules (`include(...)`) and the repositories libraries are downloaded from. A new module must be added here. |
+| `build.gradle.kts` | Declares plugin versions once for all modules. Nothing else. |
+| `gradle.properties` | Gradle performance switches (parallel, caching, configuration cache) and AndroidX flags. |
+| `gradlew`, `gradlew.bat`, `gradle/wrapper/` | Gradle wrapper — pins the Gradle version (9.7.0) so everyone builds with the same one. |
+| `.gitignore` | Build outputs, IDE files, `local.properties`, keystores. |
+| `.editorconfig` | Formatting rules (4 spaces, 120 columns, trailing commas) read by the IDE and by detekt's formatter. |
+| `local.properties` | **Not committed.** Path to the Android SDK on this machine. |
+
+### 3.2 Version catalog
+
+`gradle/libs.versions.toml` is the **single place** for every version number and for the app's identity.
+
+| Section | Contains |
+|---|---|
+| `[versions]` top block | `app-applicationId`, `app-versionCode`, `app-versionName`, `android-compileSdk`, `android-targetSdk`, `android-minSdk`, `jvmTarget` |
+| `[versions]` build tools | Android Gradle Plugin, Kotlin, Compose Multiplatform, detekt, Roborazzi |
+| `[versions]` libraries | One line per library version |
+| `[libraries]` | Library coordinates, referenced in build files as `libs.some.name` |
+| `[plugins]` | Gradle plugins applied directly by `:app` |
+
+The `gradle-*` entries under `[libraries]` exist only so `build-logic` can put Gradle plugins on its classpath.
+
+### 3.3 Convention plugins (`build-logic`)
+
+Shared build configuration, so a module's own `build.gradle.kts` stays a few lines long.
+
+| File | Plugin id | What applying it gives a module |
+|---|---|---|
+| `build-logic/src/main/kotlin/photo.kmp.library.gradle.kts` | `photo.kmp.library` | Kotlin Multiplatform with the Android target, compile/min SDK and JVM target from the catalog, detekt. Use for modules **without** UI. |
+| `build-logic/src/main/kotlin/photo.kmp.compose.gradle.kts` | `photo.kmp.compose` | Everything above **plus** Compose, Material 3, icons and Compose resources (strings/images). Use for modules **with** UI. |
+| `build-logic/src/main/kotlin/photo.room.gradle.kts` | `photo.room` | Everything `photo.kmp.library` gives **plus** KSP, the Room compiler (Android target), the Room runtime and the schema export folder `schemas/`. Use for a module that holds a Room database. |
+| `build-logic/src/main/kotlin/photo.detekt.gradle.kts` | `photo.detekt` | detekt + formatting rules, wired into `check`. |
+| `build-logic/src/main/kotlin/Catalog.kt` | — | Helpers that let the plugins above read `libs.versions.toml`. |
+| `build-logic/build.gradle.kts`, `build-logic/settings.gradle.kts` | — | Build of the plugins themselves; also puts the Android, Kotlin, Compose, detekt, KSP and Room Gradle plugins on the classpath. |
+
+To add another platform later (desktop, iOS), add its target in `photo.kmp.library.gradle.kts`; every shared module picks it up.
+
+## 4. Modules
+
+### 4.1 `:app` — the Android application
+
+Package `org.rafee_m.photo`. Owns everything Android-specific and wires the features together.
+
+| File | Role |
+|---|---|
+| `app/build.gradle.kts` | App id, version, SDK levels (all read from the catalog), release shrinking (R8), the `benchmark` build type (release code signed with the debug key, id suffix `.benchmark`: the APK to judge speed with), lint settings, dependencies. |
+| `app/proguard-rules.pro` | Extra R8 keep rules. Empty: libraries supply their own. |
+| `app/src/main/AndroidManifest.xml` | Declares `PhotoApp`, the activity, app name, icon, theme, and the storage permissions (all-files access on 11+, read/write storage up to Android 10, legacy storage on 10). Backup disabled. Predictive back enabled. |
+| `app/src/main/kotlin/.../PhotoApp.kt` | The `Application`: creates the organizer's store, media library and `LiveSessions` on first use (not at start-up; only the organizer's screens read `organizer`, and `organizerCreated` lets tests check it); `saveOpenSessions()`; the one Coil image loader (memory cache ≤ 20 % of app memory, **no disk cache**, video first frames, system thumbnails for previews). |
+| `app/src/main/kotlin/.../StorageAccess.kt` | `hasStorageAccess` and `rememberStorageAccess()`: opens the system "All files access" page (11+) or asks for the storage permission (8–10); re-checks on resume. |
+| `app/src/main/kotlin/.../MainActivity.kt` | The only activity. Draws edge-to-edge, applies `PhotoTheme`, shows `AppNavigation`; saves open sessions in `onStop`. |
+| `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer` = session list, `NewSession`, `Swipe(sessionId)`, `Review(sessionId)`, `Deduplicator`, `Settings`). |
+| `app/src/main/kotlin/.../navigation/AppNavigation.kt` | Maps each destination to its screen; owns the back stack; `open` ignores double taps, `pop` never removes the root. Defines `ScreenTransition`, the one animation used for forward, back and the back gesture. Gives each screen its own saved state and ViewModel store (cleared when the screen leaves the stack). `replaceTop` swaps the picker for the new session. |
+| `app/src/main/kotlin/.../navigation/PlaceholderScreen.kt` | Temporary "not built yet" screen with a back arrow. Delete when unused. |
+| `app/src/main/res/values/strings.xml` | App name, back label, placeholder titles and message. |
+| `app/src/main/res/values/themes.xml`, `values-night/themes.xml` | Window theme shown for the instant before Compose draws (light / dark). |
+| `app/src/main/res/values/colors.xml` | The two launcher-icon colours. |
+| `app/src/main/res/mipmap-anydpi/ic_launcher.xml` | Adaptive launcher icon (background + foreground + themed/monochrome layer). |
+| `app/src/main/res/drawable/ic_launcher_foreground.xml` | The icon drawing: two overlapping photo cards. |
+| `app/src/main/res/xml/data_extraction_rules.xml` | Excludes all app data from cloud backup and device transfer. |
+
+### 4.2 `:core:designsystem` — theme
+
+Package `org.rafee_m.photo.core.designsystem`.
+
+| File | Role |
+|---|---|
+| `core/designsystem/build.gradle.kts` | Applies `photo.kmp.compose`, sets the namespace. |
+| `src/commonMain/.../theme/PhotoTheme.kt` | `PhotoTheme(darkTheme, dynamicColor) { ... }` — wrap any UI in this. Picks wallpaper colours when available, otherwise the fallback palette. |
+| `src/commonMain/.../theme/FolderColors.kt` | `folderColors(index)` / `folderAccent(index)`: eight distinct hues pulled 15 % towards the current primary colour (so they follow the wallpaper), as tile background + text for light and dark. Change the hues or blend amounts here. |
+| `src/commonMain/.../theme/FallbackColors.kt` | The fixed light and dark palettes (seed `#386A20`, green). |
+| `src/androidMain/.../theme/DynamicColor.android.kt` | Android implementation of wallpaper colours (Android 12+, otherwise "none"). |
+
+Shared UI components used by more than one feature will go in this module (none yet).
+
+### 4.3 `:feature:home` — home screen
+
+Package `org.rafee_m.photo.feature.home`.
+
+| File | Role |
+|---|---|
+| `feature/home/build.gradle.kts` | Applies `photo.kmp.compose`, sets namespace and the package of generated string accessors. |
+| `src/commonMain/.../HomeScreen.kt` | The screen: top bar (title + settings button) and two tool cards. Stateless; reports taps through three callbacks. Also defines the two card shapes. |
+| `src/commonMain/.../ToolCard.kt` | The card component: icon badge, arrow, title, description. |
+| `src/commonMain/.../HomeTestTags.kt` | Identifiers tests use to find the cards and the settings button. |
+| `src/commonMain/composeResources/values/strings.xml` | All home-screen text. |
+
+### 4.4 `:core:session` — swipe-session rules
+
+Package `org.rafee_m.photo.core.session`. Pure Kotlin (`photo.kmp.library`): no UI, no Android, no storage. Used by `:core:data`; the organizer screens arrive in later steps.
+
+| File | Role |
+|---|---|
+| `core/session/build.gradle.kts` | Applies `photo.kmp.library`, sets the namespace, enables host tests (`commonTest`). |
+| `src/commonMain/.../SessionItem.kt` | `SessionItem` (one photo/video and its choice), `Decision` (`UNDECIDED`, `KEEP`, `DELETE`, `MOVE`), `MediaType`. |
+| `src/commonMain/.../TargetFolder.kt` | `TargetFolder` (id, path, name, colour index). Shared by all sessions; created on disk only when a move into it is applied. |
+| `src/commonMain/.../SessionInfo.kt` | `SessionSetup` (name, sources, media types, sort, random seed — what is chosen when starting) and `SessionInfo` (a saved session as listed: setup, cursor, timestamps, total and undecided counts). |
+| `src/commonMain/.../SortOrder.kt` | `SortField` (name, date taken, date modified, size, random) + `SortOrder` (field, direction); `sortedFor(order, seed)` — stable, ties broken by id, random repeatable per seed. |
+| `src/commonMain/.../SessionEngine.kt` | `SessionEngine`: current item (`cursor`), `decide`, `skip`, `undo`, `setDecision` (review edits), `remove` (applied items leave the session), `resort` (re-orders undecided items only), `jumpTo` (strip tap; not undoable), `upcoming` (cards to preload), `totals` (count and bytes per decision), `drainChanges` (what to write since last save). `SessionTotals`, `SessionChanges`. |
+
+Behaviour worth knowing before changing it:
+
+- **Skip** leaves an item undecided; after the last item the deck wraps round to the skipped ones. `upcoming` follows the same wrap order.
+- **Undo** covers decide and skip, up to `DEFAULT_UNDO_LIMIT` (50) actions, in memory only — never saved. `setDecision` and `resort` clear it.
+- **Saving**: the engine never writes. It records which items changed (latest state only, so decide→undo→decide writes once), whether the order changed, and the cursor; the caller saves `drainChanges()` in one batch.
+- Single-threaded: call it from the UI thread.
+
+### 4.5 `:core:data` — saved sessions (Room)
+
+Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:session` to its users (`api`). Not yet used by `:app` except in tests.
+
+| File | Role |
+|---|---|
+| `core/data/build.gradle.kts` | Applies `photo.room`, sets the namespace, depends on `:core:session`. |
+| `src/commonMain/.../SessionStore.kt` | **The public API.** `sessions` (Flow of all sessions with counts, latest used first), `create`, `load` (→ `StoredSession`: info + items in order), `save` (writes a `SessionChanges` batch), `updateSort`, `rename`, `removeItems` (applied items, ≤ 500 ids per statement), `delete`. Every write is one transaction. |
+| `src/androidMain/.../Stores.android.kt` | `openStores(context, inMemory = false)` → `Stores(sessions, folders)` sharing one `photo.db` on Android's built-in SQLite (`AndroidSQLiteDriver`); one per process. |
+| `src/commonMain/.../FolderStore.kt` | Target folders: `folders` (Flow, tray order = order added), `add(path)` (returns the existing folder for a known path). Remove/rename come with settings. |
+| `src/commonMain/.../FolderDao.kt` | Folder SQL. Internal. |
+| `src/commonMain/.../PhotoDatabase.kt` | Room `@Database` (version 2; 1→2 adds the `folder` table by automatic migration) and its generated constructor. |
+| `src/commonMain/.../SessionDao.kt` | The SQL. Internal. |
+| `src/commonMain/.../FileOperations.kt` | `FileOperations` (delete, move, announce to gallery apps), `FileResult`, `FailureReason`, `numberedName` ("a (1).jpg"). Every operation is safe to repeat. |
+| `src/androidMain/.../AndroidFileOperations.kt` | Plain file access: delete; move = rename on the same volume, otherwise copy to `.name.part` → compare size + SHA-256 → publish → delete original; name clash = keep both (`name (1).jpg`), identical file already there = only remove the original; already-moved source = done. Media scanner told about every changed path. `testFileOperations(allowRename)` for tests. |
+| `src/commonMain/.../LiveSession.kt` | `LiveSession`: one open session shared by every screen showing it — `edit { }` changes the engine, bumps `revision`, schedules one save after `DEFAULT_SAVE_DELAY_MILLIS` (1.5 s) of quiet; `flush()` saves now; a failed save keeps its changes queued. `LiveSessions`: one per process, hands out and reference-counts them, saves on last release, and makes a reopen wait for that save. `SessionWriter` / `SessionRepository`: the storage it needs (implemented by `SessionStore`). |
+| `src/commonMain/.../MediaLibrary.kt` | `MediaLibrary` interface: `roots()` (internal storage, SD cards), `list(folder)` (one directory for the picker), `scan(setup)` (all photos/videos of a session, sorted). `StorageRoot`, `FolderEntry`. |
+| `src/commonMain/.../MediaFiles.kt` | Which extensions count as photo/video (`mediaTypeOf`), picker row order, the MediaStore path filter (`pathSelection`, LIKE-escaping). |
+| `src/androidMain/.../AndroidMediaLibrary.kt` | Android implementation: folders via the file system, one directory at a time; sessions via one MediaStore query per 400 sources (sizes and dates come from the index, no file is opened). Missing "date taken" falls back to date modified. |
+| `src/commonMain/.../Entities.kt` | Tables `session`, `item` (deleting a session deletes its items) and `folder` (unique path), plus partial rows for cheap updates. Internal. |
+| `core/data/schemas/.../1.json`, `2.json` | Exported schema per version, generated by the build. Commit them; never edit by hand. The migration test builds a version-1 database from `1.json`. |
+
+Media behaviour: a folder source includes its sub-folders; overlapping sources yield each file once; files MediaStore does not index (e.g. under a `.nomedia` folder) are not part of a session — the same set a gallery app shows. Hidden files and folders (name starts with `.`) are not listed in the picker. To support another file type, add its extension in `MediaFiles.kt`.
+
+Storage behaviour: decisions are written as partial updates (id + decision + folder), positions only when the user re-sorts, and the cursor with every save. Nothing is written per swipe unless the caller chooses to; the undo log is never stored. Enums are stored by name, so reordering an enum is safe; renaming a value needs a migration.
+
+### 4.6 `:feature:organizer` — organizer screens
+
+Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depends on `:core:data` (and through it `:core:session`) and `:core:designsystem`.
+
+| File | Role |
+|---|---|
+| `OrganizerDependencies.kt` | The store, media library and `LiveSessions` the screens need; created once by `PhotoApp`. |
+| `OrganizerRoutes.kt` | Entry points used by `:app`'s navigation: create the screen's ViewModel, collect its state, connect the stateless screen. `NewSessionRoute` also makes Back go up a folder. `ReviewRoute` connects the review screen and applying. `SwipeRoute` adds haptics and preloads the next `preloadCount` cards into the memory cache at card size. |
+| `SwiperConfig.kt` | **Every swipe-screen option the future settings screen will offer**, with defaults (see [9.16](#916-swiper-settings)). |
+| `Platform.kt` (+ `src/androidMain/.../Platform.android.kt`) | `imageModel(path)` for full images (a `File` on Android, so paths are never URI-parsed), `thumbnailModel(path)` for previews and `formatDate` (one formatter kept per locale, main thread only). |
+| `src/androidMain/.../MediaThumbnail.kt` | `MediaThumbnail` (image model for previews) and `addMediaThumbnails()` (registers its keyer and fetcher in an image loader). Android 10+: MediaStore lookup by path, then the system's cached thumbnail at the requested size (cancelled when no longer needed); otherwise the file itself is decoded. Used by the review grid, change dialog and preview strip. |
+| `swipe/SwipeOutcome.kt` | `swipeOutcome(...)`: the pure rule turning a finished drag (distance, speed, card size) into keep / delete / skip / undo / nothing. Change gesture feel here or via `SwiperConfig`. |
+| `swipe/SwipeDeck.kt` | The card stack (gesture read before the graphics layer, in untransformed coordinates; drop onto a folder tile = move, the preview fading into it; release over the tray elsewhere = nothing; carried towards the tray, the card becomes a small 75 % opaque preview beside the finger, see `Carry.kt`): top card follows the finger (graphics layer only, no recomposition per frame), next card waits underneath under a stable key so its image is already loaded; fly-off animation; drag hint icons; `MediaCard` (image fitted at card size, video badge, name · size · date). `DeckState` lets buttons play the same motion; its offset belongs to one card (the one being dragged or flying), so the next card never inherits the old card's fly-off position for a frame. |
+| `swipe/Carry.kt` | Pure rules for carrying a photo to a folder: `isCarried` (45 % towards the tray, finger past the card on the tray's side, or over the tray) and `carriedTopLeft` (preview beside the finger on the side away from the tray, kept on screen). Unit-tested in `commonTest/.../CarryTest.kt`. |
+| `swipe/SwipeScreen.kt` | Top bar (close, name, "N left", kept/delete/move counts, order menu, review), preview strip, folder tray above or below the deck (`trayPosition`), one-line progress, deck (drawn over its neighbours), icon-only action row (delete, undo, skip, keep; 56 dp), finished / loading / missing states. |
+| `folders/FolderTray.kt` | The tray: handle (collapse; switch chips ↔ grid), chip row (`LazyRow`) or grid (4 columns × `gridRows`, pages with dots, fixed height), "Add" tile. Carrying a photo near an edge scrolls the chips / flips the grid page; these loops run only while a card is carried. |
+| `folders/DropTargets.kt` | Where tiles are on screen, where the carrying finger is, `hovered` tile and `overTray` (derived; change only on enter/leave). |
+| `folders/FolderBrowser.kt`, `folders/AddFolderDialog.kt` | Add a target folder: browse folders, use the shown one, or name a new one inside it (created at apply time). |
+| `swipe/PreviewStrip.kt` | Collapsible strip of 44 dp thumbnails around the current item (4 before, 12 after): decided ones dimmed with a keep/delete/move badge, current one outlined, tap an undecided one to jump there. `StripUi` (in `SwipeScreen.kt`) passes its state and callbacks. |
+| `review/ReviewViewModel.kt` | Opens the same `LiveSession` as the swipe screen; regroups in one pass (O(items)) on every change into sections: delete, move per folder (tray order), keep, undecided; totals for the Apply bar. `change(index, decision, folderId)`. **Apply** (`startApply`, `cancelApply`, `dismissApplyResult`, `ApplyState`): one file at a time; applied items removed from store and session every 50 and at the end (also when stopped); failures keep their decision; touched paths announced once. |
+| `review/ReviewScreen.kt` | Section headers (icon in the decision's or folder's colour, count · size, collapse; keep and undecided start closed), lazy thumbnail grid (≥ 84 dp, decoded at thumbnail size), change-decision dialog (scrolls), Apply bar with the effect ("Delete 3 · Move 25 · frees 14 MB"); Apply opens the dialogs below. |
+| `review/ApplyDialogs.kt` | Confirmation ("deleted permanently, cannot be recovered"), progress that can only be stopped, result with failures and reasons. |
+| `swipe/TrayUi.kt` | The tray's content and callbacks as passed to `SwipeScreen` (null = no tray). |
+| `swipe/SwipeViewModel.kt` | Opens the session through `LiveSessions`, turns each change into a `SwipeState`, releases it (→ save) when the screen goes. Folders, `move(folderId)`, `addFolder(path)`, `jumpTo(index)`, `changeSort(choice)` (new random seed for a random order). |
+| `SortChoice.kt` | The nine sort options shown to the user (label + `SortOrder`). To add or reorder options, edit this enum and `strings.xml`. |
+| `Formatting.kt` | `formatSize` ("2.0 MB", decimal units). |
+| `OrganizerTestTags.kt` | Test tags. |
+| `sessions/SessionsScreen.kt` | Session list: cards with name, source path, "N left of M" + progress bar, menu (rename, delete with confirmation), "New session" button, empty state. |
+| `sessions/SessionsViewModel.kt` | Session list from the store (listens only while the screen is visible), rename, delete. |
+| `picker/NewSessionScreen.kt` | Custom picker: storage roots → folders with breadcrumb (each folder opens at its top; spinner only after 150 ms); tick folders or single files; "Select this folder"; bottom panel with the selection, Photos/Videos filter, order, Start. Shows the access request first when needed. |
+| `picker/NewSessionViewModel.kt` | Browsing (cancels a slow folder when another is opened; the previous folder's rows are dropped at once), selection (ticking a folder absorbs items ticked inside it; things inside a ticked folder show as included), options, `start` (scan → create → report id; says so if nothing was found). |
+| `src/commonMain/composeResources/values/strings.xml` | All organizer text. |
+
+## 5. Tests
+
+UI and integration tests live in `app/src/test` and run on the JVM (no device needed) using Robolectric. Pure-logic tests live in their module's `src/commonTest` (run by `check` through the module's `allTests` task).
+
+| File | What it proves |
+|---|---|
+| `HomeScreenTest.kt` | Both cards and the settings button are shown and clickable; each reports exactly its own tap. |
+| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; start-up does not create the organizer's objects (database, media library); the app does not intercept Back on home (so Back leaves the app). |
+| `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
+| `app/src/test/screenshots/*.png` | The reference ("golden") images. |
+| `core/session/src/commonTest/.../SessionEngineTest.kt` | Decide/skip/undo, counters and sizes, undo limit, saved cursor correction, preload order incl. wrap-round, review edits, re-sorting only undecided items, change hand-over for batched saving. |
+| `core/session/src/commonTest/.../SortOrderTest.kt` | Every sort field in both directions, tie-breaking, repeatable random order. |
+| `core/data/src/commonTest/.../MediaFilesTest.kt` | Extension recognition, MediaStore path filter (escaping, no match on sibling folders with the same prefix), picker order. |
+| `AndroidMediaLibraryTest.kt` (in `app/src/test`) | Folder listing on a real temporary directory; session scan against a fake media provider (query arguments, row mapping, date fallback, duplicates and broken rows). |
+| `SessionStoreTest.kt` (in `app/src/test`) | The real Room store on Android SQLite (in memory): setup and item order round-trip, decisions + re-sort + cursor survive a reload and resume correctly, session list counts and ordering, rename/sort, delete only removes that session, empty session. |
+| `core/data/src/commonTest/.../LiveSessionTest.kt` | Saves are batched after a pause; decide→undo saves the latest state once; a failed save is retried; screens share one session and the last to leave saves it; reopening waits for the closing save; sort change stored. |
+| `FileOperationsTest.kt` | Real files in a temporary folder: delete (and repeat), move with folder creation, name clash numbering, identical file already there, repeat after interruption, copy-and-verify path (no rename), move into its own folder, numbered names. |
+| `ApplyTest.kt` | Apply on the real store with a fake file layer: deletes and moves exactly the decided items and forgets only those; a failure keeps its decision and is retried; stopping keeps finished work and leaves the rest unchanged. |
+| `ReviewTest.kt` | Grouping on the real store (order of sections, per-folder moves, totals) and that a review change shows on the swipe screen's session; screen: section totals, closed sections open on tap, change via dialog, Apply text and disabled state. |
+| `SwipeViewModelTest.kt` | Swipe state holder on the real store: actions/undo/counts/preload, strip window and jumping, changing the order mid-session (only undecided items move; order and a folder move are saved). |
+| `NewSessionViewModelTest.kt` | Browsing and up/back, no rows of the previous folder while the next one loads, folder ticking rules, start with chosen options creates the session, empty result creates nothing, start disabled without selection or media type. |
+| `OrganizerScreensTest.kt` | Session list: empty state, card text, open, delete only after confirming, finished state. Picker: access request, open vs tick, start enabled only with a selection, another folder opens at its top. |
+| `feature/organizer/src/androidHostTest/.../FormatDateTest.kt` | The reused date formatter follows a change of locale. |
+| `feature/organizer/src/commonTest/.../SwipeOutcomeTest.kt` | Swipe rule: long drags, short drags snap back, flicks only in the direction moved, swapped directions. |
+| `SwipeTest.kt` | Real touch gestures on the card (right/left/up/down, swapped), buttons, undo disabled, skip disabled and swipe-up settling back when only one photo is left, top-bar counts and card details, finished state. |
+| `SwipeScreenshotTest.kt` | Golden images of the swipe screen with a real decoded image (light), the tray as chips on top (light), chips at the bottom (light) and grid (dark), a photo carried onto a folder with the tray on top and at the bottom (light), the review screen (light), and the finished state (dark). Installs a deterministic image loader before each test: decoding on the calling thread so images are complete before capture (the app's loader decodes in the background, which tests do not wait for), no memory cache, no hardware bitmaps, the thumbnail fetcher registered (no MediaStore in tests, so files are decoded). |
+| `SwipeFrameTest.kt` | Frame by frame (test clock) after a Keep: the photo underneath stays fully on screen during the fly-off and hand-over. Blind to effect timing (the test rule runs effects before layout). |
+| `SwipeHandOverTest.kt` | The same check with the main thread run like a phone's: the real activity on Robolectric's paused looper, stepped one message at a time, so the frame drawn between the hand-over and the deck's reset effect is seen. Caught the one-frame flash after every swipe (2026-11-16). |
+| `MediaThumbnailsTest.kt` | Previews use the system's thumbnail when a (fake) MediaStore knows the file; decode the file at the requested size when MediaStore does not know it or cannot make a thumbnail. |
+| `FolderTrayTest.kt` | Real taps and drags: tap a tile = move; drag the card onto a chip or grid tile = move; release on the tray elsewhere = nothing; carried preview: size, corner beside the finger (tray on top and at the bottom), not below the carry line, not with the tray collapsed, released elsewhere = skip; holding a photo still requests no frames; holding it at the row's end scrolls to the last folder; tray on top by default or between photo and buttons (`trayPosition`), drops and release rules the same at the bottom, a tapped folder pulls the photo towards the tray; style switch and collapse; add-folder dialog. |
+| `DatabaseMigrationTest.kt` | A version-1 database file (built from `1.json`) keeps its sessions after upgrading; folders keep insertion order and are not duplicated. |
+| `OrganizerScreenshotTest.kt` | Golden images: session list (light), empty list (dark), picker (light), access request (dark), apply result with a failure (light). |
+| `app/src/test/resources/robolectric.properties` | Which Android version the JVM tests emulate (36). |
+
+## 6. Quality tooling and CI
+
+| File | Role |
+|---|---|
+| `config/detekt/detekt.yml` | detekt overrides: Composable naming, the `rafee_m` underscore, magic numbers in property declarations, Room DAOs exempt from the function-count rule, formatting on, 120 columns. |
+| `config/lint/lint.xml` | Android Lint overrides: silences "newer version available" checks (versions are pinned deliberately). |
+| `.github/workflows/ci.yml` | The only workflow. On pushes to any branch (and pull requests from forks): `scripts/verify.sh` plus the benchmark and debug APKs in one Gradle run; uploads both APKs, or the reports if it fails. Gradle cache (MIT `basic` provider) saved from pushes to any branch. Optional secret `TEST_SIGNING_KEYSTORE`. Details: `docs/ci.md`. |
+
+Lint runs with **warnings treated as errors**. Library modules are linted through `:app` (`checkDependencies = true`).
+
+## 7. Scripts
+
+| File | Role |
+|---|---|
+| `scripts/verify.sh` | **The** verification command: detekt, lint, tests, screenshot comparison, release build. CI runs the same script. |
+| `scripts/setup-android-sdk.sh` | One-time setup on a machine without Android Studio: installs SDK command-line tools, the SDK platform and build-tools (accepting their licences), writes `local.properties`. |
+
+## 8. Documentation and skills
+
+| File | Role |
+|---|---|
+| `project.md` | The plan: scope, decisions, feature design, milestones. |
+| `SUMMARY.md` | This file. |
+| `CHANGES.md` | What changed in each working session, newest first. |
+| `CLAUDE.md` | Standing instructions for Claude sessions: commands, rules, pitfalls. |
+| `handoff.md` | Start here in a new session: current state, start-of-session prompt, where things are, build and F-Droid notes, device checklist, upcoming to-do. |
+| `docs/plans/` | One implementation plan per milestone. |
+| `docs/resign-commits.md` | How to re-sign cloud-made commits with your GPG key. |
+| `docs/performance.md` | Performance review: findings with evidence, what was checked and found fine, what needs a device, next steps, rules for future work. |
+| `docs/ci.md` | What CI runs and when, which APK to install (benchmark, not debug), the optional shared test signing key, what is not set up yet. |
+| `fastlane/metadata/android/en-US/` | F-Droid listing: title, descriptions, per-version changelog (`changelogs/<versionCode>.txt`). |
+| `.claude/skills/setup-android-sdk/` | Skill: get a fresh cloud container building. |
+| `.claude/skills/verify-build/` | Skill: run and interpret verification. |
+| `.claude/skills/add-module/` | Skill: add a new `core` or `feature` module. |
+| `.claude/skills/update-docs/` | Skill: keep `SUMMARY.md`, `CHANGES.md`, `CLAUDE.md` current. |
+| `.claude/skills/performance/` | Skill: what to do when the app is reported slow, the performance checklist for any UI, list, image, start-up or storage change, and how to prove frame-exact behaviour without a device. |
+| `.claude/skills/swipe-deck/` | Skill: the swipe deck's invariants (per-card visual state, finger position, no idle frame loops, both tray positions), the carry gesture's rules, and how to test a deck change. |
+
+## 9. How to change things
+
+After any change run `scripts/verify.sh`.
+
+### 9.1 App id, version, app name
+
+| Change | Where |
+|---|---|
+| Application id (provisional `org.rafee_m.photo`) | `gradle/libs.versions.toml` → `app-applicationId`. One line; nothing else needs to change. Decide the final value **before the first F-Droid release** — it cannot change afterwards. |
+| Version | `gradle/libs.versions.toml` → `app-versionCode` (+1 every release) and `app-versionName`. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. |
+| Name under the launcher icon | `app/src/main/res/values/strings.xml` → `app_name`. |
+| Title on the home screen | `feature/home/src/commonMain/composeResources/values/strings.xml` → `home_title`. |
+| Store listing name | `fastlane/metadata/android/en-US/title.txt`. |
+
+The Kotlin package (`org.rafee_m.photo`) and module namespaces are independent of the application id and do not need to follow it. Debug builds install as `<applicationId>.debug`.
+
+### 9.2 Android versions supported
+
+`gradle/libs.versions.toml`: `android-minSdk` (oldest Android that can install, now 26 = Android 8), `android-targetSdk`, `android-compileSdk`. Libraries can force a higher `compileSdk`; the build error states the required number. JVM tests emulate the version in `app/src/test/resources/robolectric.properties`.
+
+### 9.3 Colours and theme
+
+- **Fallback palette** (Android 8–11, or dynamic colour off): `core/designsystem/.../theme/FallbackColors.kt`. Generate a full set from a seed colour with the Material Theme Builder and replace the values; keep the role names. Then update screenshots ([9.10](#910-update-screenshots)).
+- **Turn wallpaper colours off everywhere**: pass `dynamicColor = false` to `PhotoTheme` in `MainActivity.kt` (this will become a setting in milestone 5).
+- **Force light or dark**: pass `darkTheme = true/false` to `PhotoTheme` in `MainActivity.kt`.
+- **Launcher icon colours**: `app/src/main/res/values/colors.xml`.
+- Typography and shapes currently use Material defaults; to customise, pass `typography =` / `shapes =` to `MaterialTheme` inside `PhotoTheme.kt`.
+
+### 9.4 Home screen cards
+
+All in `feature/home/src/commonMain/kotlin/.../`:
+
+| Change | Where |
+|---|---|
+| Card title / description | `composeResources/values/strings.xml` (`home_organizer_*`, `home_deduplicator_*`) |
+| Card icon | `HomeScreen.kt` → the `icon =` argument (any `Icons.Rounded.*`) |
+| Card colours | `HomeScreen.kt` → `containerColor` / `contentColor` (use `MaterialTheme.colorScheme` roles so dynamic colour keeps working) |
+| Corner shapes | `HomeScreen.kt` → `BigCorner`, `SmallCorner`, `OrganizerCardShape`, `DeduplicatorCardShape` |
+| Card height, padding, icon-badge size, text styles | `ToolCard.kt` |
+| Add a third card | Add strings, add a `ToolCard(...)` call and a callback parameter in `HomeScreen.kt`, add a tag in `HomeTestTags.kt`, pass the callback in `AppNavigation.kt`, add assertions in `HomeScreenTest.kt`, update screenshots |
+
+### 9.5 Text and translations
+
+- Shared modules: `src/commonMain/composeResources/values/strings.xml`, used as `stringResource(Res.string.name)`.
+- `:app`: `app/src/main/res/values/strings.xml`, used as `stringResource(R.string.name)`.
+- To add a language later: add `values-<code>/strings.xml` next to each `values/strings.xml`. The app is English-only for now.
+- Tests assert on the English text; changing wording means updating the expected strings in `HomeScreenTest.kt` / `AppNavigationTest.kt`.
+
+### 9.6 Add a screen
+
+1. `app/.../navigation/Destination.kt`: add `@Serializable data object MyScreen : Destination` (use a `data class` if it needs arguments).
+2. `app/.../navigation/AppNavigation.kt`: add `entry<Destination.MyScreen> { ... }` and call `backStack.open(Destination.MyScreen)` from wherever it is opened.
+3. Add a case to `AppNavigationTest.kt`.
+
+### 9.7 Replace a placeholder with a real feature
+
+1. Create the feature module ([9.8](#98-add-a-module)) with its screen composable.
+2. Add `implementation(project(":feature:<name>"))` to `app/build.gradle.kts`.
+3. In `AppNavigation.kt`, replace that destination's `PlaceholderScreen(...)` with the real screen.
+4. Remove the now-unused `placeholder_*_title` string; when no placeholder is left, delete `PlaceholderScreen.kt` and `placeholder_message`.
+5. Update `AppNavigationTest.kt` (it currently expects the placeholder message).
+
+### 9.8 Add a module
+
+See `.claude/skills/add-module/SKILL.md`. In short: create `<group>/<name>/build.gradle.kts` applying `photo.kmp.compose` (UI) or `photo.kmp.library` (no UI) with a unique `namespace`, add `include(":<group>:<name>")` to `settings.gradle.kts`, depend on it from `:app`.
+
+### 9.9 Add or upgrade a dependency
+
+1. Add the version and the library to `gradle/libs.versions.toml`.
+2. Reference it as `libs.<name>` in the module's `build.gradle.kts` (shared modules: inside `kotlin { sourceSets { commonMain.dependencies { ... } } }`).
+3. Only free-software dependencies (F-Droid): no Google Play Services, Firebase, analytics.
+4. Upgrading Kotlin, the Android Gradle Plugin or Gradle: they must be compatible with each other — check the table linked in `CLAUDE.md` before changing any of the three.
+
+### 9.10 Update screenshots
+
+After an **intended** visual change:
+
+```bash
+./gradlew :app:recordRoborazziDebug
+```
+
+Look at the new images in `app/src/test/screenshots/` before committing them. If a screenshot test fails unexpectedly, the difference image is in `app/build/outputs/roborazzi/*_compare.png`.
+
+### 9.11 Lint and style rules
+
+- detekt / formatting: `config/detekt/detekt.yml`. Prefer fixing the code; add an exception only with a comment saying why.
+- Android Lint: `config/lint/lint.xml`.
+- One-off suppression: `@Suppress("RuleName")` on the declaration, with a reason.
+
+### 9.12 App icon
+
+Drawing: `app/src/main/res/drawable/ic_launcher_foreground.xml` (vector, 108×108 canvas, keep content inside the central 66×66). Colours: `values/colors.xml`. The same drawing is used for Android 13+ themed icons.
+
+### 9.13 Permissions
+
+Declared: all-files access and (Android ≤ 10) storage read/write, for the organizer. Requested from the new-session screen through `StorageAccess.kt`. Add a permission to `app/src/main/AndroidManifest.xml` only in the same change as the feature that uses it, and explain it in `fastlane/.../full_description.txt`.
+
+### 9.14 Screen transition
+
+`app/.../navigation/AppNavigation.kt` → `ScreenTransition` (a 220 ms cross-fade, `SCREEN_TRANSITION_MILLIS`). It is passed to `NavDisplay` three times: `transitionSpec` (forward), `popTransitionSpec` (toolbar arrow / back button) and `predictivePopTransitionSpec` (back gesture). Keep the three identical unless a different feel per path is wanted; leaving one out brings back the library default for that path (700 ms fade, or shrink-to-70 % for the gesture). If the duration grows past ~350 ms, raise `TRANSITION_BUDGET_FRAMES` in `AppNavigationTest.kt`.
+
+### 9.15 Database schema
+
+1. Change the entity in `core/data/src/commonMain/.../Entities.kt` (and the DAO / `SessionStore` mapping).
+2. Raise `version` in `PhotoDatabase.kt` and add the migration: for added columns/tables usually `autoMigrations = [AutoMigration(from = N, to = N + 1)]` in `@Database`; otherwise a `Migration` object.
+3. Build: Room writes `core/data/schemas/.../<N+1>.json`. Commit it next to the old ones.
+4. Add a test that opens a version-N database and checks the data after migrating.
+
+Until the first public release a version-1 schema change could also just edit version 1, but anyone with a debug build installed must then clear the app's data.
+
+### 9.16 Swiper settings
+
+All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults; screens read them from there, so the settings screen only has to store a `SwiperConfig` and pass it to `SwipeRoute`. Two values belong to the session layer instead and are passed where it is created (`PhotoApp`):
+
+| Setting | Default | Where it applies |
+|---|---|---|
+| `swapDirections` | off | Right = keep, left = delete; swapped for left-handed use (`swipeOutcome`, hint icons) |
+| `showDetails` | on | Name · size · date strip on the card |
+| `haptics` | on | One tick per accepted swipe (later also folder drops) |
+| `swipeThreshold` | 0.3 | Fraction of the card's width/height a drag must pass |
+| `flingVelocityDp` | 1200 dp/s | A quicker flick counts even when short |
+| `preloadCount` | 3 | Cards decoded ahead beyond the one underneath (memory vs smoothness) |
+| `trayVisible` | on | Show the folder tray |
+| `trayPosition` | top | Tray above the photo (under the strip) or below it (above the buttons); photos are carried and fly towards it |
+| `carryThreshold` | 0.45 | Fraction of the card's height dragged towards the tray that turns the card into the small preview carried beside the finger (leaving the card area towards the tray, or reaching the tray, does it at once) |
+| `trayStyle` | chips | Chip row or grid when a session opens (the handle switches it for that screen) |
+| `gridRows` | 2 | Grid rows (1–3) |
+| `pageFlipDelayMillis` | 600 ms | Hold at a grid edge before the page flips |
+| `stripVisible` | on | Show the preview strip (its handle collapses it for the screen) |
+| Undo depth | 50 | `SessionEngine.DEFAULT_UNDO_LIMIT` (pass `undoLimit`) |
+| Save delay | 1.5 s | `LiveSessions(saveDelayMillis = …)` in `PhotoApp` |
+| Default sort for new sessions | Newest first | `NewSessionState.sort` |
+
+### 9.17 Organizer: where to change what
+
+| Change | Where |
+|---|---|
+| What a swipe direction does, how far/fast a swipe must be | `SwiperConfig` (`swipeThreshold`, `flingVelocityDp`, `swapDirections`); the rule itself in `swipe/SwipeOutcome.kt` |
+| Card look, fly-off speed, rotation | `swipe/SwipeDeck.kt` (constants at the top) |
+| Carried preview: size, opacity, gap to the finger, blend time | `swipe/SwipeDeck.kt` (`CARRIED_SCALE`, `CARRIED_ALPHA`, `CarryGap`, `CARRY_MILLIS`); when it starts: `SwiperConfig.carryThreshold` and `swipe/Carry.kt` |
+| Tray above or below the photo | `SwiperConfig.trayPosition` |
+| Top bar, action buttons, finished screen | `swipe/SwipeScreen.kt` |
+| Sort options offered | `SortChoice.kt` + `strings.xml`; the sorting itself in `:core:session` `SortOrder.kt` |
+| Which files count as photos/videos | `:core:data` `MediaFiles.kt` |
+| Folder tray layout, edge scrolling, tile look | `folders/FolderTray.kt`; colours `:core:designsystem` `FolderColors.kt` |
+| Review grouping and order of sections | `review/ReviewViewModel.kt` (`group`) |
+| What Apply does to files (rename, copy-verify, name clashes) | `:core:data` `AndroidFileOperations.kt` |
+| How often decisions are saved | `LiveSessions.DEFAULT_SAVE_DELAY_MILLIS` (1.5 s) |
+| Undo depth | `SessionEngine.DEFAULT_UNDO_LIMIT` (50) |
+| Image memory budget | `PhotoApp.IMAGE_MEMORY_SHARE` (20 % of app memory) |
+| Any text | `feature/organizer/src/commonMain/composeResources/values/strings.xml` |

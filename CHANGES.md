@@ -1,0 +1,448 @@
+# Changes
+
+A report per working session, newest first. Each entry says what changed, why, how it was verified, and what is still open.
+
+## Contents
+
+- [2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position](#2026-11-16--swipe-screen-flash-after-a-swipe-carrying-a-photo-to-a-folder-tray-position)
+- [2026-11-15 — Performance review and CI/CD](#2026-11-15--performance-review-and-cicd)
+- [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
+- [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
+- [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position
+
+Owner's report: performance feels good, but (1) after a swipe another image flashes for a split second; (2) dragging a photo towards the folders shrinks it only once the finger leaves the photo area. Wanted: also shrink once the card is dragged 45 % of its height towards the folders; a tray that can sit at the bottom (above the buttons), with the same rules mirrored; while carrying, the photo beside the finger (its top-right corner below-left of the finger with folders on top, above-left with folders at the bottom), with a gap, smaller and at 75 % opacity; folder position configurable for the coming settings screen; no battery cost.
+
+Baseline (commit `34358e1`, clean tree, `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug`): green in 10 min 43 s (cold container), 125 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 2,935,688 bytes. Maven Central answered 429 under load; the container-local mirror was applied (owner's approval in the session prompt; nothing in the repository).
+
+### Step 1 — The flash after every swipe
+
+- **Cause** (proven, see test): when the top card has flown off, the card underneath becomes the top card in a recomposition, and the deck is re-centred for it by `LaunchedEffect(current.id) { deck.reset() }`. On a phone an effect runs in a main-thread message *after* the frame in which it was started is drawn. That frame drew the new top card with the old card's fly-off offset, i.e. off screen, and the card under it (the photo after next, already grown to full size) in plain view. One frame per swipe: the "flash of another image".
+- **Why the earlier check missed it**: `SwipeFrameTest` (2026-11-15, step 2) uses the Compose test rule, which runs effects before the next layout (v1: unconfined; v2's `advanceTimeByFrame` also runs them first; tried both). The frame in question never exists there.
+- **New test** `SwipeHandOverTest`: the real activity on Robolectric's paused main looper, stepped one message at a time, checking the photos' on-screen bounds after each message. Before the fix: after message 34 the next photo was 0 px on screen and the one after it 296 px (full card); message 35 (the effect) put them back. Fails before the fix, passes after.
+- **Fix**: the deck's offset now belongs to one card (`DeckState.owner`, set by the reset). Every other card, including a card that has just become the top card, draws at rest, whenever the effect runs. The drag-hint icons and the scale of the card underneath read the same per-card offset.
+- **Verified**: `scripts/verify.sh` green; 126 tests; Android Lint 0 issues; release `classes.dex` 2,936,132 bytes (+444).
+- **Not verified**: on a device (no emulator here). The looper test reproduces Android's message order, not a GPU frame.
+
+### Step 2 — Skipping the only photo left froze the deck
+
+- **Found while tracing the hand-over** (not reported): `SessionEngine.skip()` changes nothing when no other photo is undecided. The card still flew off; with no new card, the reset effect (keyed on the current card) never ran, so the photo stayed off screen and every button and gesture was ignored (the deck stayed "busy") until Undo.
+- **Fix**: `SwipeState.canSkip` (false exactly when `skip()` would change nothing: no upcoming undecided item). The skip button is disabled then, like Undo with nothing to undo, and a swipe up settles back instead of flying off.
+- **Tests**: `SwipeTest.skippingTheOnlyPhotoLeftLeavesItOnScreenAndTheDeckUsable` (before the fix: the photo stuck at the top edge, 9 px visible, and Keep ignored); `SwipeViewModelTest.skipIsOfferedUntilOnlyOnePhotoIsLeft` (checked to fail with `canSkip` always true).
+- **Verified**: `scripts/verify.sh` green; 128 tests; Android Lint 0 issues; release `classes.dex` 2,936,676 bytes (+544). Screenshot goldens unchanged (`canSkip` defaults to true).
+- Found on the way: a card's test tag sits before its graphics layer, so its bounds do not move with the card; position checks use the photo inside the card (noted in the test).
+
+### Step 3 — Folder tray above or below the photo (setting)
+
+- **`SwiperConfig.trayPosition`** (`TOP` default, `BOTTOM`): with `BOTTOM` the tray sits between the photo and the buttons. Read on every composition, so a value from the coming settings screen applies at once, mid-session.
+- The deck is drawn over its neighbours (`zIndex`), so a card dragged onto the tray stays on top on either side. With the tray on top this also means a card swiped down passes over the buttons instead of under them.
+- Tapping a folder flies the card towards the tray (down when the tray is below); the tray's handle arrow points the way it folds.
+- **Tests**: `FolderTrayTest` (tray above by default; between photo and buttons; drop onto a tile below = move, not undo; release on the tray below but not on a tile = nothing; tapped folder pulls the photo down). Mutation check: with the tray always on top and the fly direction fixed upward, the placement and direction tests fail. The two drop tests are position-agnostic by design.
+- **Verified**: `scripts/verify.sh` green; 134 tests; Android Lint 0 issues; release `classes.dex` 2,939,404 bytes (+2,728). `SwipeScreen` reached detekt's complexity limit; the tray-and-deck layout moved into `TrayAndDeck`.
+- **Screenshot** `organizer_tray_chips_bottom_light` added and looked at; all existing goldens re-recorded pixel-identical.
+
+### Step 4a — Holding a photo no longer keeps the screen redrawing
+
+- **Found while testing step 4** (a held card made `waitForIdle` run until the heap ran out): the chip row's edge-scroll effect looped `withFrameMillis {}` for as long as **any** photo was held, wherever the finger was. On a phone that asks for a new frame 60–120 times a second for the whole drag, even with the finger still in the middle of the screen: work for the CPU, GPU and display pipeline that does nothing.
+- **Fix**: the edge direction is a `snapshotFlow`; frames are requested only while the finger is in an edge zone of the tray and the row can still move that way (it stops at the end of the row). The grid's page flip reuses the same edge rule (it already used no frame loop).
+- **Tests**: `FolderTrayTest.holdingAPhotoStillLetsTheScreenRest` (before: `OutOfMemoryError` after 65 s of test-clock frames; after: passes) and `holdingAPhotoAtTheRowsRightEndScrollsItToTheLastFolder` (edge scrolling had no test; checked to fail with the scroll step removed).
+- **Verified**: `scripts/verify.sh` green; 136 tests; Android Lint 0 issues; release `classes.dex` 2,939,320 bytes (−84).
+
+### Step 4 — Carrying a photo to a folder
+
+What the owner asked for, and where it is:
+
+| Ask | Built |
+|---|---|
+| Small preview also once the card is dragged 45 % towards the folders, while held | `isCarried`: drag ≥ `SwiperConfig.carryThreshold` (0.45) of the card's height towards the tray, **or** finger past the card area on the tray's side, **or** finger over the tray. Measured on how far the *card* moved (it trails the finger by the touch slop). Only with a folder tile on screen (not with the tray collapsed or no folders). |
+| Mirrored with the folders at the bottom | Same rules with "towards the tray" = down (`trayPosition = BOTTOM`). |
+| Preview's top-right corner at the finger's bottom-left (folders on top); top-left of the finger (folders at the bottom), with a gap | `carriedTopLeft`: top-right corner one 24 dp gap left of and below the finger; with the tray at the bottom the bottom-right corner one gap left of and above it, so the preview always sits on the side away from the folders. Near the left screen edge it is kept on screen (still below/above the finger, so the folder under it stays visible). "Top left of finger (folder down mode)" was read as "the preview sits to the top-left of the finger": a preview hanging *down* from the finger would cover the folders below it. |
+| Even smaller, 75 % opacity | 0.3 of the card (was 0.5), alpha 0.75, no rotation. |
+| Easy to drag, folders easy to see | Preview never under the finger; hint icons hidden while carried; 150 ms blend in and out instead of a jump; a drop fades the preview into the folder instead of the old full-size card flying off. |
+| Configurable for the settings screen | `trayPosition` and `carryThreshold` in `SwiperConfig` (`SUMMARY.md` §9.16); read on every composition, so a changed setting applies at once. |
+
+- **Release rules unchanged** (`project.md` §4.3): on a tile = move; on the tray elsewhere = nothing; anywhere else the normal swipe rule, so released past the threshold it skips (tray on top) or undoes (tray at the bottom; down = undo).
+- **Bug fixed on the way**: the finger position used for "which folder is under it" was the drag start plus the card's movement, which leaves out the touch slop (8 dp on a phone): near a tile's edge the wrong folder, or none, could be chosen. It is now the pointer's own position (`origin + change.position`). Found because the new corner test was off by exactly the slop (4 px in the test).
+- **Battery**: graphics-layer work only, during a drag the user is doing; the preview's state is two `Animatable`s that animate only when carrying starts, stops or drops. No recomposition per frame. The 75 % alpha costs an off-screen layer only while carrying. All carry values follow the card's owner like the offset (step 1), so they cannot leak into the next card's first frame.
+- **Tests**: `CarryTest` (8 pure-rule tests: line at 45 % each way, only towards the tray, finger past the card, over the tray, corner placement both ways, left-edge clamp; seen failing to compile first); `FolderTrayTest` (preview size and corner measured to 1.5 px with the tray on top and at the bottom; a shorter drag keeps the whole photo; collapsed tray = no carrying; released elsewhere = skip). Mutation checks: carrying without a tile on screen, and a carry line at 0.3, each fail their test.
+- **Screenshots** `organizer_carry_top_light`, `organizer_carry_bottom_light` (held over "Family"): looked at; preview size, opacity, side and gap as intended; the chip under the finger uncovered and highlighted.
+- **Verified**: `scripts/verify.sh` green; 151 tests; Android Lint 0 issues; release `classes.dex` 2,940,860 bytes (+1,540).
+- **Not verified**: how it feels on a phone (thumb size, the gap, the blend time, whether 45 % is the right line). Each is one constant or setting.
+
+### Step 5 — Findings recorded, skills, CI review
+
+- **`docs/performance.md`** §1.1: findings G–J with evidence (one wrong frame per swipe, frames requested during every drag, finger off by the touch slop, deck frozen after skipping the last photo), a testing lesson, a correction of the 2026-11-15 "ruled out" note, and rules 11–12 (first frame right without effects; no frame loop without something to move).
+- **Skill `performance`**: checklist rows for both rules; how to prove frame-vs-effect order (looper stepping), idle frames (hold a pointer and `waitForIdle`), and positions of moving content.
+- **New skill `swipe-deck`**: the deck's invariants (each one a bug found this session), the carry rules, and how to test a deck change. Every symbol it names was checked to exist.
+- **`CLAUDE.md`**: three pitfalls (effects after the frame on a phone, tags before `graphicsLayer`, a held pointer that never lets `waitForIdle` return). **`project.md`** §4.3: carrying and tray position marked as built, with the rules. **`handoff.md`**: state, numbers, device checklist (flash, carrying, bottom tray), settings to-do, two new risks.
+- **CI review** (workflow file and the log of run 43843388208): one build per push, newer push cancels, current actions, wrapper validated by `setup-gradle`, artifacts and failure reports: sound, no workflow change. Robolectric's runtime jars do not slow the run (tests took 15 s). One finding, documented in `docs/ci.md` with the remedy for when it matters: the `basic` cache entry is keyed on the build files and never re-saved, so cache hits drift down between build-file changes (195 executed / 126 from cache, 3 min).
+
+### Session summary
+
+| | |
+|---|---|
+| Commits | 6 (steps 1, 2, 3, 4a, 4, 5) on `claude/android-photo-organizer-plan-986zd9`, each through `scripts/verify.sh` |
+| Tests | 125 → 151, each new behaviour test seen failing first (or by mutation); detekt clean; Android Lint no issues at every step |
+| Release `classes.dex` | 2,935,688 → 2,940,860 bytes (+5.2 KB) |
+| Screenshots | 3 new goldens (bottom tray, carried preview with the tray on top and at the bottom), looked at; all 13 existing ones unchanged |
+| CI | Run 43901463074 (commit `59ed37a`): success, `BUILD SUCCESSFUL in 10m 6s` (215 tasks executed, 106 from cache: `:feature:organizer` changed, so everything after it re-ran, including R8 three times); `photo-organizer-benchmark-apk` (1.58 MB) and debug APK uploaded |
+
+### Not verified (whole session)
+
+No device or emulator here. The flash fix is proven against Android's message order (Robolectric's real looper), not on a GPU; the carry gesture's feel (45 % line, 24 dp gap, 0.3 size, 150 ms blend) and the bottom tray are verified only by tests and screenshots. Battery effects are argued from the code (no frame loop while holding, graphics-layer only), not measured.
+
+### Next
+
+1. Install the benchmark APK from this branch's CI run and go through `handoff.md` §11 items 4–5 (flash, carrying, bottom tray via a test build).
+2. Settings (milestone 5): store `SwiperConfig`, including `trayPosition` and `carryThreshold`.
+3. Baseline profile and frame-timing benchmarks on an emulator in CI (`docs/performance.md` §4).
+
+---
+
+## 2026-11-15 — Performance review and CI/CD
+
+Owner's report: the app feels slow and stuttery (start-up, navigation, the picker, swiping, buttons on the review screen); tested with the **debug APK** from CI. Task: review structure and code for what makes it slow, fix it without costing battery, make CI/CD sound, record the findings for future work. Findings with evidence are collected in `docs/performance.md` (last step).
+
+Baseline before any change (commit `c2dea71`): `scripts/verify.sh` green, 117 tests, Android Lint no issues in any category, release APK 1,746,434 bytes (already contains the libraries' baseline profile, `assets/dexopt/baseline.prof`, 8 KB; no app-specific one).
+
+### Step 1 — Organizer objects created on first use, not at start-up
+
+- **Finding**: `PhotoApp` says the database, media library and sessions are "created on first use, so starting the app does not open the database", but `AppNavigation` read `app.organizer` while composing the home screen, so all of it was built on the main thread before the first frame.
+- **Change**: navigation reads `app.organizer` only inside the organizer's screens.
+- **Test**: `AppNavigationTest.startingTheAppDoesNotCreateTheOrganizersObjects` (failed before the change, passes after).
+
+### Step 2 — Swipe hand-over checked frame by frame
+
+- **Suspected and ruled out**: a one-frame blink after each swipe (the card underneath becoming the top card while the deck still holds the old card's fly-off offset). Stepping the test clock one frame at a time shows the next photo stays in place in every frame, so there is no such blink. No code change.
+- **Kept as a guard**: `SwipeFrameTest`. Checked that it fails when the deck no longer re-centres the new top card.
+
+### Step 3 — Picker: no stale rows while a folder loads
+
+- **Finding**: opening a folder changed the breadcrumb at once but kept the previous folder's rows on screen until the new listing arrived. On a slow folder (thousands of files through Android 11+'s storage layer) a tap seemed to do nothing, and a second tap acted on a row of the folder just left. The list also kept its scroll position from one folder to the next.
+- **Change**: the old rows are dropped as soon as another folder is opened; each folder gets its own list starting at the top; the spinner appears only after 150 ms, so quick folders do not flash it.
+- **Tests**: `NewSessionViewModelTest.whileAFolderLoadsTheFolderLeftIsNoLongerListed`, `OrganizerScreensTest.anotherFolderOpensAtItsTopNotAtTheScrollPositionOfTheLastOne`; both failed before the change.
+
+### Step 4 — Lazy-list content types, reused date formatter
+
+Checked every screen against Google's Compose performance checklist (the official `jetpack-compose-performance` Android skill). Most rules were already met (state read in the graphics layer during drags, keys on every lazy list, lifecycle-aware collection, no work in composition bodies). Two gaps fixed:
+
+- **Content types** on the lazy lists that mix item kinds: the review grid (headers, thumbnails), the folder chip row (folders, "Add"), the picker (folder rows, file rows). Items of one type can then reuse each other's composition while scrolling.
+- **Date formatter**: the card details built a new `DateFormat` on every recomposition; it is now kept and rebuilt only when the locale changes. Test `FormatDateTest` (module host test), checked to fail if the locale is ignored.
+
+### Step 5 — Thumbnails from the system's thumbnail cache
+
+- **Finding**: the review grid (≥ 84 dp), the change dialog and the preview strip (44 dp) decoded the **whole photo file** for every thumbnail. Each JPEG is read and decoded (at a reduced size, but still from the full file through the storage layer); HEIC photos and videos are much more expensive. This was the main work behind stutter while scrolling the review grid. It also broke `project.md` §5.6 rule 2 ("read from the system's index and thumbnails before touching files").
+- **Change**: a `MediaThumbnail` image model with its own Coil fetcher (`MediaThumbnail.kt`). On Android 10+ it asks MediaStore for the file (one indexed lookup by path) and loads the system's cached thumbnail at the requested size (`ContentResolver.loadThumbnail`, the documented way); a thumbnail scrolled away before it arrives is cancelled. Files MediaStore does not know, and Android 8–9, are decoded from the file as before. Cards on the swipe deck still show the full image.
+- **Tests**: `MediaThumbnailsTest` (a fake MediaStore with a thumbnail that looks different from the photo: the system one is used; without a MediaStore entry the file is decoded at the requested size). Checked that the first fails when the system path is switched off. Screenshot goldens unchanged.
+- **Not verified**: speed and look of system thumbnails on a device (sharpness at 84 dp, videos, SD card files).
+
+### Step 6 — CI/CD: one build per push, a fast APK to install, current actions
+
+**Findings** (from the workflow files and the run logs on GitHub):
+
+| Finding | Evidence | Effect |
+|---|---|---|
+| The APK the owner installs is the **debug** build | `build_debug.yml` uploaded only `assembleDebug`; the release APK is unsigned, so it cannot be installed | Built locally from the same commit: debug APK 20.0 MB with **17 dex files, 64.8 MB of code** (no R8), **no start-up profile**, debuggable; release 1.75 MB, 1 dex file of 2.9 MB, with the profile. Google: "Never profile or benchmark debuggable builds; ART runtime verification severely degrades performance." This is the largest single cause of the slowness the owner saw. |
+| **Four full builds per push** | Both workflows ran on `push` to `claude/**` **and** on `pull_request`; the branch has an open pull request, and the concurrency groups (keyed on `github.ref`) differ between the two events | 4× the CI minutes, and the same work twice in each workflow |
+| **Gradle cache never saved** | Log: "Cache is read-only: will not save state"; "244 executed, 10 from cache". `setup-gradle` saves only on the default branch, and all work is on `claude/**` | Every run cold: about 11 min (verify) and 6 min (debug APK) |
+| Actions two to three majors old | `checkout`, `setup-java`, `setup-gradle`, `upload-artifact` all `@v4`; log warns Node.js 20 is deprecated and forced to 24 | Future breakage |
+
+**Changes:**
+
+- `benchmark` build type in `app/build.gradle.kts`: the release build (R8, not debuggable, start-up profile), signed with the debug key, app id `org.rafee_m.photo.benchmark`. Checked with `apksigner` / `aapt2`: debug-key signature, no `debuggable` flag, `assets/dexopt/baseline.prof` present, same dex as release.
+- One workflow (`ci.yml`; `build_debug.yml` removed): pushes to any branch are built, pull requests only from forks (first version built pushes only to `main` / `claude/**`, which would have left a same-repository pull request from another branch without any build; fixed in the review of step 9); `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` in **one** Gradle run; artifacts `photo-organizer-benchmark-apk` (use this one) and `photo-organizer-debug-apk`; reports on failure.
+- Gradle cache saved after pushes to any branch (pull requests read only), with the MIT-licensed `basic` provider: `setup-gradle` v6's default cache provider is a proprietary component.
+- Actions updated to `checkout@v7`, `setup-java@v6`, `setup-gradle@v6`, `upload-artifact@v7` (release notes checked: no breaking change that affects this workflow). `actionlint` clean.
+- Optional secret `TEST_SIGNING_KEYSTORE`: one signature for all test APKs, so a new build installs over the last one and keeps the sessions. How to create it: `docs/ci.md`.
+
+**Verified locally**: the exact CI command `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug` succeeds.
+
+**Verified on GitHub** (run 43747498794, commit `ddb5ba1`): success in 12 min 48 s (cold: no cache existed yet). The pull-request run for the same commit was skipped, so one build per push. Both artifacts uploaded (`photo-organizer-benchmark-apk` 1.6 MB, `photo-organizer-debug-apk` 19.5 MB). The Gradle cache was saved ("Entry saved"). No Node.js 20 deprecation warning. The next run (43748756908, commit `93c60e0`, docs-only change) restored that cache and finished in **1 min 23 s** (verify and both APKs: 53 s), against 11–13 min per cold run before. A change to code or build files will take longer than that, since only unchanged tasks come from the cache.
+
+### Step 7 — Findings recorded, performance skill, docs reviewed
+
+- **`docs/performance.md`**: every finding with its evidence, what was checked and found fine, what needs a device, next steps in order of expected effect, ten rules for future work.
+- **Skill `performance`** (`.claude/skills/performance/`): what to do when the app is reported slow (first: which APK), the checklist for any UI, list, image, start-up or storage change, and how to prove a performance fix without a device. Checked that every command and symbol it names exists and works. Not pressure-tested with separate agents.
+- **Docs reviewed**: `project.md` (status; §5.2 images; new §5.6 rule 9 and a status note; §6 CI/CD as built vs planned; §8 start prompt now only in `handoff.md`, Android skills, references), `handoff.md` (state, device checklist, to-do, known issues), `SUMMARY.md`, `CLAUDE.md` (benchmark command, performance rule, thumbnail test-loader pitfall).
+
+### Step 8 — `handoff.md` and its start prompt revised (owner's request)
+
+The prompt was checked line by line against what happened in this session. Added: sync with the remote before reading anything (the container predated thirteen pushed commits); run the SDK setup after syncing; take the baseline on a clean tree without editing during it; record `classes.dex` and lint issues per category instead of the padded APK size; ask which APK before investigating slowness; mutation-check tests that pass at once; load the matching project skill; follow the CI run after build or workflow changes. New section "Why the prompt says what it says" gives the evidence for each line; "Where things stand" now has the numbers to compare against; to-do items carry the reason for their order; known issues became a table with risk and action.
+
+### Step 9 — Re-check after the session was interrupted (2026-11-16)
+
+Every production change since the baseline was read again for bugs, the workflow's triggers were traced for every event, and everything was rebuilt from scratch.
+
+- **Bug found and fixed (CI)**: the new workflow built pushes only to `main` and `claude/**` while skipping same-repository pull requests (on the assumption that a push build covers them). A pull request from any other branch here would have had **no build**. Pushes to every branch (no tags) are now built, which makes the assumption true. `actionlint` clean.
+- **Test gap closed**: the thumbnail path where MediaStore knows a file but cannot make a thumbnail (an `IOException`, so the file is decoded) had no test. Added `aPhotoTheSystemCannotMakeAThumbnailForIsDecodedFromTheFile`; checked that it fails when that fallback is removed.
+- **Re-read and found correct**: organizer objects created only inside organizer screens; the picker keeps rows when the same folder is refreshed and clears them for another; the thumbnail fetcher runs on Coil's background threads, cancels the system request when the image is no longer needed and falls back to the file; the date-formatter cache is used only from the main thread.
+- **Verified**: fresh container setup; `scripts/verify.sh :app:assembleBenchmark :app:assembleDebug --rerun-tasks` (nothing from cache) green in 3 min 40 s: 125 tests, 0 failing; Android Lint no issues; release `classes.dex` 2,935,688 bytes (unchanged: test-only change); benchmark, debug and release APKs built.
+
+### Session summary
+
+| | |
+|---|---|
+| Commits | 7 steps plus docs-only records of the CI runs and the handoff update, on `claude/android-photo-organizer-plan-986zd9`, each through `scripts/verify.sh` |
+| Tests | 117 → 125, each new one checked to fail without its fix (or, for the frame guard, with the behaviour broken on purpose); detekt clean; Android Lint no issues in any category at every step |
+| Release build | APK file 1,746,434 bytes throughout (padded); `classes.dex` 2,932,316 → 2,935,688 bytes (+3.4 KB) |
+| CI | 4 builds per push → 1; cache saved from branch pushes (cold ~12 min, warm docs-only run 1 min 23 s); installable optimized APK uploaded |
+
+### Not verified (whole session)
+
+No device or emulator here. Unmeasured: start-up time, frame times while swiping and scrolling, the gain from each fix, system thumbnails on real storage, picker listing on large folders. The largest expected gain, using the benchmark APK instead of the debug one, is a build-configuration fact (sizes, flags and profile checked in the APKs), not a measured speed-up.
+
+### Next
+
+1. Install `photo-organizer-benchmark-apk` from the latest CI run and repeat the checks in `handoff.md` §9; report what still feels slow.
+2. Baseline profile and benchmarks on an emulator in CI (`docs/performance.md` §4).
+3. Settings (milestone 5).
+
+---
+
+## 2026-11-14 — Organizer: sessions, swiping, folders, review, apply
+
+Eleven steps, one commit each, every one through the full gate. Summary, open points and next steps at the end of this entry.
+
+### Decisions recorded (owner's answers)
+
+| Question | Answer |
+|---|---|
+| Storage access | "All files access" (`MANAGE_EXTERNAL_STORAGE`), legacy storage permission on Android 8–10 |
+| Deletes at Apply | Permanent for now; recycle bin postponed ("might consider later") |
+| Database | Room (see step 3 for the compatibility findings) |
+| Build mirror | Container-local Maven Central mirror approved again for this session |
+
+### Step 1 — Screen transition
+
+- **Finding** (read from the navigation3-ui 1.2.1 source): `NavDisplay` was used with its defaults, which differ per path — forward and toolbar-arrow back are 700 ms cross-fades, while the system back gesture shrinks the leaving screen to 70 %. That shrink is the "zoomed out" screen seen on a device.
+- **Change**: one 220 ms cross-fade (`ScreenTransition` in `AppNavigation.kt`) for forward, back and the back gesture.
+- **Test**: `leavingAScreenFinishesWithinTheSharedTransitionTime` — fails with the library defaults, passes with the change.
+- **Also fixed**: `scripts/setup-android-sdk.sh` no longer worked on a fresh machine — current Android command-line tools ignore `sdkmanager --licenses`, so Gradle could not download the SDK. The script now installs the platform and build-tools itself.
+- **Not verified**: the back *gesture* animation cannot be driven in JVM tests; needs a look on a device.
+
+### Step 2 — Session rules (`:core:session`)
+
+- **Added** a pure-Kotlin module with the swipe-session rules: items and decisions, five sort fields (ascending/descending, seeded random), and `SessionEngine` (decide, skip, undo, review edits, re-sort, preload list, running totals, change hand-over for batched saving). See `SUMMARY.md` §4.4.
+- **Efficiency**: counters and sizes are kept incrementally (O(1) per action); finding the next undecided item is one step on a forward pass; re-sorting touches only undecided items. Undo is capped at 50 and never saved.
+- **Disk writes**: the engine never writes; it collects the latest state of changed items so a later step can save them in one batch.
+- **Review of my own first version** found and fixed one bug before commit: the preload list stopped at the end of the list, so the first skipped photo shown after wrap-round would not have been preloaded (test `upcomingWrapsRoundToSkippedItemsInTheOrderTheyWillBeShown`).
+- **Tests**: 15 new, in `core/session/src/commonTest`; first use of module-level host tests, confirmed to run under `scripts/verify.sh`.
+
+### Step 3 — Saved sessions (`:core:data`, Room)
+
+**Room decision — what was checked (2026-11-15):**
+
+| Question | Finding | Consequence |
+|---|---|---|
+| Which Room? | Room 3.0.3 (`androidx.room3`) is stable (3.0.0 on 2026-07-01, 3.0.3 on 2026-09-09); it is the KMP-first line. Room 2.8.5 also exists. | Room 3: new code, no reason to start on the older API. |
+| Kotlin 2.4.21 / AGP 9.3.3 / Gradle 9.7.0 | Room 3.0.x compiler is built against Kotlin 2.3.20 and needs KSP. KSP 2.3.14 (KSP2, not tied to one Kotlin version; 2.3.10 fixed Kotlin 2.4 module names and AGP 9 built-in Kotlin). | Proven by building: code generation, compile, tests and R8 release build all pass with these versions. |
+| KMP Android library plugin (`com.android.kotlin.multiplatform.library`) | Works; the KSP configuration is `kspAndroid`. KSP and Room plugins cannot be applied by id from a module because `build-logic` is an included build. | New convention plugin `photo.room` applies both; versions in the catalog. |
+| SQLite driver | Room 3 requires a driver. `BundledSQLiteDriver` ships native SQLite (≈1 MB per CPU architecture). `AndroidSQLiteDriver` uses the system SQLite and is already a dependency of `room3-runtime-android`. 3.0.2 fixed a deadlock specific to this driver. | `AndroidSQLiteDriver`: no APK growth, no native binaries (F-Droid). |
+| R8 | `room3-runtime-android` ships the keep rule for the generated database. | No rule in `app/proguard-rules.pro`. |
+| F-Droid | Apache-2.0 AndroidX libraries from Google's Maven, no native code with this driver. | OK. |
+| Threading | All DAO calls are `suspend`; Room runs them on its own dispatcher (IO by default). | Nothing blocks the UI thread. |
+
+**Added:**
+- `:core:data` with `SessionStore` (create, load, save a batch of changes, sort, rename, delete, observe the list with counts), tables `session` and `item`, exported schema v1.
+- `SessionSetup` / `SessionInfo` in `:core:session`.
+- `photo.room` convention plugin; KSP and Room Gradle plugins on `build-logic`'s classpath.
+
+**Technical choices:**
+
+| Choice | Reason |
+|---|---|
+| Separate `:core:data` instead of putting Room into `:core:session` (plan said two new modules; this is a third) | Keeps code generation and the Android dependency out of the rules module, whose tests run as plain JVM tests in seconds. Room's docs recommend concentrating Room in one module. |
+| Partial updates (`@Update(entity = …)` with id + decision + folder) | Saving a decision writes three columns, not the whole row. |
+| Positions rewritten only when the order changes | A normal save is a handful of small updates. |
+| Store tests in `app/src/test` (Robolectric) | Android's SQLite driver needs an Android runtime; Robolectric is already set up there. Module-level host tests have none. |
+| Target folders table not added yet | Arrives with the folder step as schema version 2, which also proves migrations work before release. |
+
+**Tests:** 6 new (`SessionStoreTest`). Checked they catch real defects: skipping the position update and corrupting the media-type filter each made a test fail.
+
+**Not verified:** a database on a real device or after an app upgrade (no migrations exist yet). Lint does not analyse `:core:data` until `:app` depends on it for real (it is only a test dependency now).
+
+### Step 4 — Media listing (`MediaLibrary`)
+
+- **Added** `MediaLibrary` (`:core:data`) with an Android implementation: storage roots, one-directory listing for the picker, and a session scan through MediaStore.
+- **Efficiency**: the picker reads one directory per tap (no recursive walk); a session scan is one indexed MediaStore query per 400 sources and opens no files; results are de-duplicated by path in one pass and sorted once.
+- **Choice**: sessions contain what MediaStore indexes (same as gallery apps); un-indexed files (e.g. under `.nomedia`) are not included. Recorded in `SUMMARY.md` §4.5.
+- **No permission declared yet**: it arrives with the screen that requests it (next step), per `CLAUDE.md`.
+- **Tests**: 6 new (4 pure, 2 Robolectric with a temporary folder and a fake media provider).
+- **Not verified**: real MediaStore contents and SD-card roots on a device; the pre-Android-11 SD-card detection path.
+
+### Step 5 — Session list, picker, storage access
+
+- **Added** `:feature:organizer` with the session list (multiple sessions; rename, delete) and the custom picker (storage roots, folders with breadcrumb, tick folders or single photos/videos, Photos/Videos filter, nine sort orders, Start). Back goes up a folder while browsing.
+- **Added** `LiveSession` / `LiveSessions` (`:core:data`): every screen of a session shares one in-memory engine; saves are batched (1.5 s after the last change, when the last screen leaves, and when the app goes to the background).
+- **Added** `PhotoApp` (creates the database and library on first use only), `StorageAccess.kt`, permissions in the manifest and their explanation in the F-Droid description; ViewModels scoped per screen via `lifecycle-viewmodel-navigation3`.
+- **Swipe screen** is still a placeholder (next step); a new session opens it in place of the picker.
+- **Bugs found and fixed before commit**: (1) reopening a session right after leaving it could read stale data while the closing save was still running — reopening now waits (test fails without the fix); (2) a failed save would have dropped those decisions — they are now re-queued (`SessionEngine.markUnsaved`); (3) the storage check crashed when the system cannot answer (seen under Robolectric) — it now reports "no access".
+- **Looked at the screenshots** and fixed: subtitle repeating the session name, sort chip squeezed to "Ne…", uncentred text on the access screen.
+- **New dependencies**: `kotlinx-coroutines` 1.10.2 (Coil needs it; was 1.9.0 transitively), JetBrains lifecycle 2.11.0 (same version Compose 1.12.2 already uses), `lifecycle-viewmodel-navigation3` 2.11.0, `ui-backhandler` (Compose's own).
+- **Release APK**: 1,078,018 → 1,531,237 bytes (+453 KB: Room + SQLite driver, lifecycle/ViewModel, the new screens; after R8). Lint: no issues in any category.
+- **Follow-up**: `BackHandler` (picker) is deprecated in favour of `NavigationEventHandler`; it works, switch when touching the picker next.
+- **Not verified**: the system "All files access" page and the Android 8–10 permission dialog on a device; picker performance on folders with thousands of entries (one directory is read per tap; no recursive walk).
+
+### Step 6 — Swipe screen
+
+- **Added** the swipe screen: compact top bar with counts, one-line progress, card deck filling the rest, icon-only row (delete, undo, skip, keep). Swipe right/left/up/down = keep/delete/skip/undo; buttons play the same animation. Finished state leads to review (review itself is the next steps; its destination is a placeholder).
+- **Reused from SD Maid (idea, not code)**: next card rendered under a stable key so its image is loaded before it becomes the top card; a gesture-local drag position (reading the animated value back lags behind the finger).
+- **Performance / memory**: drag, rotation, the card underneath growing and the hint icons all change only the graphics layer (no recomposition per frame); images are decoded at card size; 3 cards preloaded into a memory cache capped at 20 % of app memory; **no image disk cache** (local files would only be duplicated); one haptic tick per decision.
+- **Swiper settings**: every option is in `SwiperConfig` with its default and listed in `SUMMARY.md` §9.16, so the settings screen only stores and passes it.
+- **Tests**: 4 pure (swipe rule) + 9 UI with real touch gestures + 1 end-to-end (keep a photo, leave, the list shows the saved count) + 2 screenshots, one with a real JPEG decoded through the app's image loader.
+- **Release APK**: 1,531,237 → 1,647,694 bytes (+116 KB: Coil and its video decoder, the swipe screen). Lint: no issues.
+- **Not verified**: gesture feel, fly-off smoothness and haptics on a device; memory use with large photos; video first frames (the decoder is configured, no video was decoded in tests).
+
+### Step 7 — Target folders
+
+- **Added** the folder tray above the card: chip row (default) or grid (4 × 2, pages with dots), collapsible, style switch on its handle. Tap a folder or drag the photo onto it = keep and move there at apply time; the hovered tile grows, gets an outline and one haptic tick on entry. Releasing over the tray but not on a folder does nothing (never keep/delete); the card shrinks while over the tray so the tiles stay visible. Carrying a photo to an edge scrolls the chips or (after 600 ms) flips the grid page.
+- **Added** target folders in the database: schema version 2 with a `folder` table, automatic migration 1→2 (tested on a real version-1 file), `FolderStore`; "Add" opens a folder browser (pick a folder or name a new one, created only when applied). Folder colours from an eight-hue palette pulled towards the theme's primary colour.
+- **Bug found by the new drag tests and fixed**: the card's gesture was read inside its own moving, scaled graphics layer, so drag distances shrank as the card moved; it is now read in untransformed coordinates. (The swipe tests had passed only because the card lags a frame behind in tests.)
+- **Looked at the screenshots** and fixed: card details invisible in dark theme (theme colour turned dark; now fixed white over the photo's scrim), grid tile names cut to "Docu…" (tiles now show two lines without the dot).
+- **Flaky screenshots — real cause found in step 10** (earlier explanations were wrong): in the full suite a photo sometimes appeared stretched, cropped differently, or not at all. My first two fixes (resetting Coil's singleton in step 7, then no hardware bitmaps / no memory cache in steps 8–9) only changed the timing. The cause: Coil decodes on a background thread and the test's wait-for-idle does not wait for it, so the capture could catch an image mid-load. The test image loader now runs on the calling thread (`Dispatchers.Unconfined`), so images are complete before capture; three consecutive full-suite runs matched, and the re-recorded images were byte-identical to the committed ones. Test-only; the app loader is unchanged.
+- **Choices**: tray order = order added (most-recently-used would move tiles under the finger; a later setting). Removing/renaming folders waits for the settings screen, because a removed folder must first be cleared from pending moves. Tray style and collapse are remembered for the screen only until settings exist.
+- **Release APK**: 1,647,694 → 1,697,030 bytes (+49 KB). Lint: no issues.
+- **Not verified**: drag-and-drop feel and haptic ticks on a device; edge auto-scroll and page flip (no automated test drives them).
+
+### Step 8 — Preview strip and changing the order
+
+- **Added** the preview strip above the tray: thumbnails around the current photo (decoded at 44 dp), decided ones dimmed with a badge, tap an undecided one to jump there (`SessionEngine.jumpTo`, test-first). Collapsible. Window of 17 items, so cost does not grow with the session.
+- **Added** an order menu in the swipe screen's top bar: re-orders only the undecided photos (as `project.md` §4.5 asks), saves the choice; a random order gets a new seed.
+- **Bug found and fixed**: changing the order redrew the screen before the new choice was stored, so the menu still ticked the old order. Caught by `SwipeViewModelTest` (fails without the fix). A pure test of the same thing could not reproduce the main-thread timing and was removed rather than kept as false coverage.
+- **Flaky test found and fixed**: view-model tests read the state once while, in tests only, the database's thread was still updating it; they now wait for the expected state (6 consecutive passing runs). The app runs these updates on the main thread.
+- **Release APK**: 1,697,074 bytes (+44 bytes). Lint: no issues.
+- **Not verified**: strip scrolling feel on a device.
+
+### Step 9 — Review screen
+
+- **Added** the review screen (top-bar button on the swipe screen, or "Review and apply" when finished): sections To delete, Move to <folder> (one per folder, in its colour), Keep, Not decided, each with count and size; keep/undecided start closed. Lazy thumbnail grid; tap a photo to change its decision (keep, delete, any folder, decide later). One Apply button with its effect ("Delete 3 · Move 25 · frees 14 MB"), off when there is nothing to do; it applies in the next step.
+- **Shares the swipe screen's live session**: a change here is the same in-memory change (saved in the same batches) and shows at once when going back to swiping.
+- **Efficiency**: one pass over the items per change; thumbnails decoded at their size, only for visible rows.
+- **Found while testing and fixed**: the change dialog did not scroll, so with several folders its lower options fell off a small screen.
+- **Release APK**: 1,729,650 bytes (+33 KB). Lint: no issues.
+- **Seen once**: the Robolectric test process aborted (SIGABRT, native graphics) on a single-test run; two retries passed. Not reproduced since; could show up as a rare CI flake.
+- **Not verified**: grouping time on a very large session (O(items) on the main thread per change; fine for thousands, not measured for 50 000).
+
+### Step 10 — Apply
+
+- **Added** applying from the review screen: confirmation stating that deletions are permanent, then one file at a time with progress (can be stopped, not dismissed), then a result listing failures with their reason. Failed items keep their decision; pressing Apply again retries them.
+- **Data safety**: moves on one volume are renames; across volumes the copy is written to a temporary name, compared by size and SHA-256 with the original, and only then published and the original deleted. A different file with the same name is never overwritten (`name (1).jpg`); an identical file already in the target means only the original is removed. Every operation is safe to repeat, so an interrupted apply (app killed, stopped) can simply be run again. Applied items leave the session (store and memory) every 50 and at the end, including when stopped.
+- **Gallery apps** are told about every changed path once, at the end (media scanner).
+- **Deletes are permanent** as decided; the recycle bin stays postponed.
+- **Tests**: `SessionEngine.remove` (test-first, checked to fail when disabled), 8 on real files, 3 apply runs on the real store (success, failure + retry, stop), 2 dialog tests, 1 screenshot.
+- **Release APK**: 1,746,438 bytes (+17 KB). Lint: no issues.
+- **Not verified**: real moves to an SD card (the copy-and-verify path is tested by forcing it on one volume), the media scanner call, and apply speed on thousands of files; all need a device.
+
+### Step 11 — Structure review and docs
+
+**Structure review (owner's request: no bloat, efficient):**
+
+| Area | Finding | Action |
+|---|---|---|
+| Modules | 5 modules: `:app`, `:core:session` (rules, pure Kotlin), `:core:data` (Room, media, files), `:core:designsystem`, `:feature:home`, `:feature:organizer`. The plan's `:core:model`, `:core:domain`, `:core:platform` were not created: nothing needed the split. | None |
+| Dependencies | Added only what a feature used: Room 3 + KSP, Coil 3 (+ video frames), lifecycle ViewModel/navigation3, coroutines. Not added: DI framework, DataStore, logger, bundled SQLite (≈1 MB/ABI), network module. | None |
+| Dead code | One unused string (`folders_moved`) and a test-only store constructor. | Removed |
+| Release APK | 1,078,018 → 1,746,438 bytes over the whole round (R8-minified). | — |
+| Runtime cost per swipe | O(1) engine update; no recomposition per drag frame; one batched DB write after 1.5 s of quiet; images decoded at display size, 3 preloaded, memory cache ≤ 20 %, no disk cache. | — |
+| Known costs | Review regrouping is O(items) per change on the main thread; picker reads one directory per tap; apply is sequential. | Fine for thousands; measure on a device before optimising |
+| Code style | Exceptions to detekt are annotated with their reason (DAOs, one-function-per-action ViewModels, callback holders). | — |
+
+**CI check**: GitHub Actions failures on steps 7–9 were all the `trayGridDark` screenshot, i.e. the image-loading race fixed at the root in step 10. Three compiler warnings found in the CI log fixed (deprecated help icon → auto-mirrored, Coil reset opt-in, redundant cast); remaining: `BackHandler` (recorded follow-up) and the test-rule API every test uses.
+
+**Docs**: `SUMMARY.md` §1 rewritten (what works / what does not), §9.17 "where to change what" for the organizer; `project.md` decisions (storage, permanent deletes, tray order, DI/images) and milestones 1–4 marked done; `CLAUDE.md` state, architecture and a screenshot pitfall; F-Droid description.
+
+### Session summary
+
+| | |
+|---|---|
+| Commits | 11 on `claude/android-photo-organizer-plan-986zd9` (one per step), all through `scripts/verify.sh` |
+| Tests | 13 → 117; detekt clean; Android Lint: no issues in any category at every step |
+| Bugs found by this round's own tests and fixed before commit | preload order at wrap-round; stale reopen of a session; dropped decisions on a failed save; drag distances distorted by the card's own transform; sort menu showing the old order; change dialog not scrolling; flaky screenshots (root cause: images still loading at capture) |
+
+### Not verified (whole round)
+
+Nothing has run on a device or emulator. Unverified there: the back-gesture animation, gesture and drag feel, haptics, the all-files-access page, real MediaStore contents and SD cards, moves across volumes, the media scanner, memory and speed with large libraries. Test it first on a copy of a few photos: deletes are permanent.
+
+**Handoff**: added `handoff.md` (start-of-session prompt, document map, build/lint/F-Droid notes, device checklist, to-do).
+
+### Next
+
+1. On a device: create a session from a small test folder, swipe, add a folder, review, apply; check the back transition.
+2. Settings (milestone 5): store a `SwiperConfig` (DataStore) and pass it to `SwipeRoute`; folder remove/rename/order.
+3. Recycle bin, if wanted after trying permanent deletes.
+
+---
+
+## 2026-11-14 — Milestone 0: app shell
+
+Plan: [`docs/plans/2026-11-14-milestone-0-scaffold.md`](docs/plans/2026-11-14-milestone-0-scaffold.md)
+
+### Decisions recorded (owner's answers)
+
+| Question | Answer |
+|---|---|
+| App id | Undecided; `org.rafee_m.photo` for now. Must be final before F-Droid submission. |
+| Minimum Android | 8 (API 26) |
+| Recycle bin | Keep, with a setting to disable it |
+| Folder tray default | Single chip row; multi-row grid as an option |
+| Folder drops count as "kept" | Yes |
+| Languages | English only |
+
+### Added
+
+- **Build system**: Gradle 9.7.0 wrapper, version catalog, `build-logic` convention plugins (`photo.kmp.library`, `photo.kmp.compose`, `photo.detekt`).
+- **`:core:designsystem`**: `PhotoTheme` with wallpaper-based colour on Android 12+ and a fixed green fallback palette.
+- **`:feature:home`**: home screen with two tool cards and a settings button.
+- **`:app`**: `MainActivity`, Navigation 3 back stack with four destinations, placeholder screen, adaptive + themed launcher icon, manifest without permissions.
+- **Tests** (12): home screen behaviour, navigation through the real activity, three screenshot comparisons.
+- **Quality**: detekt with formatting, Android Lint with warnings as errors, `scripts/verify.sh`, GitHub Actions workflow.
+- **F-Droid**: fastlane metadata skeleton; dependency-info block disabled.
+- **Docs**: `SUMMARY.md`, `CHANGES.md`, `CLAUDE.md`; `project.md` updated with the answers.
+- **Skills**: `setup-android-sdk`, `verify-build`, `add-module`, `update-docs`.
+
+### Technical choices made during the work
+
+| Choice | Reason |
+|---|---|
+| Kotlin 2.4.21 + AGP 9.3.3 + Gradle 9.7.0 (not the newest AGP 9.5 / Gradle 9.9) | Highest combination Kotlin 2.4.21 officially supports per the Kotlin compatibility table. |
+| `:app` is a plain Android module; shared code in KMP library modules | AGP 9 no longer allows the Android *application* plugin and Kotlin Multiplatform in one module. |
+| `compileSdk` 37 | Compose 1.12 requires it. |
+| Navigation lives in `:app` | Uses the stable Android Navigation 3 artifact; avoids depending on its multiplatform variant before it is needed. |
+| No DI framework, database or settings store yet | Nothing uses them yet; they arrive with the first feature that does. |
+| "Newer version available" lint checks disabled | Versions are pinned for compatibility; a new upstream release must not break CI. |
+| Lint for library modules runs through `:app` | The KMP Android library plugin has no lint task of its own. |
+
+### Verified
+
+| Check | Result |
+|---|---|
+| `scripts/verify.sh` (detekt, lint, tests, screenshots, release build) | Passes locally, including a run with caches disabled |
+| 12 tests | Pass |
+| Tests detect real defects | Confirmed: wiring a card to the wrong screen and changing a corner radius each produced failures |
+| Screenshots (light, dark, small screen + 1.5× font) | Inspected by eye |
+| Release APK (R8-minified, unsigned) | Builds, ~1.1 MB |
+| GitHub Actions run (clean machine, Maven Central, no mirror) | Passed — run 43585835508, about 8 minutes |
+
+### Not verified
+
+- **Nothing has run on a real device or emulator** — this environment has neither. Robolectric tests cover behaviour on the JVM only.
+- The **release** build was built but not launched; R8 behaviour at runtime (e.g. restoring the saved back stack) is untested.
+- Wallpaper-based colour on a real Android 12+ device, and the launcher icon's appearance.
+- That Android Lint really analyses the library modules through `:app` (configured as documented, not proven with a planted issue).
+
+### Environment notes
+
+- Maven Central rate-limits this cloud container's network. With the owner's approval, a **container-local** Gradle init script redirects Maven Central to Google's mirror. Nothing in the repository refers to the mirror; see `CLAUDE.md`.
+
+### Next
+
+Milestone 1 (storage permission flow, media listing, thumbnails), preceded by the three spikes in `project.md` §9.
+
+## 2026-11-14 — Planning
+
+- Analysed SD Maid SE's swiper and deduplicator from source.
+- Wrote `project.md` (scope, decisions, feature and technical design, milestones, open questions).
+- Added `docs/resign-commits.md`.

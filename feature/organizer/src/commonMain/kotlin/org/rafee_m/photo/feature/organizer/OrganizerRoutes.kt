@@ -1,0 +1,225 @@
+package org.rafee_m.photo.feature.organizer
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import kotlinx.coroutines.flow.drop
+import org.rafee_m.photo.feature.organizer.folders.AddFolderDialog
+import org.rafee_m.photo.feature.organizer.folders.DropTargets
+import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
+import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
+import org.rafee_m.photo.feature.organizer.picker.NewSessionViewModel
+import org.rafee_m.photo.feature.organizer.review.ReviewScreen
+import org.rafee_m.photo.feature.organizer.review.ReviewViewModel
+import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
+import org.rafee_m.photo.feature.organizer.sessions.SessionsViewModel
+import org.rafee_m.photo.feature.organizer.swipe.DeckState
+import org.rafee_m.photo.feature.organizer.swipe.StripUi
+import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
+import org.rafee_m.photo.feature.organizer.swipe.SwipeViewModel
+import org.rafee_m.photo.feature.organizer.swipe.TrayUi
+import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+
+// Entry points for :app's navigation: each creates its screen's state holder and connects it to the
+// stateless screen. A state holder lives as long as its screen is on the back stack.
+
+@Composable
+fun SessionsRoute(
+    deps: OrganizerDependencies,
+    onBack: () -> Unit,
+    onNewSession: () -> Unit,
+    onOpenSession: (Long) -> Unit,
+) {
+    val viewModel = viewModel { SessionsViewModel(deps.store) }
+    val sessions by viewModel.sessions.collectAsStateWithLifecycle()
+    SessionsScreen(
+        sessions = sessions,
+        onBack = onBack,
+        onNewSession = onNewSession,
+        onOpenSession = onOpenSession,
+        onRename = viewModel::rename,
+        onDelete = viewModel::delete,
+    )
+}
+
+/** [hasAccess] and [onRequestAccess] come from the platform (all-files access on Android). */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun NewSessionRoute(
+    deps: OrganizerDependencies,
+    hasAccess: Boolean,
+    onRequestAccess: () -> Unit,
+    onClose: () -> Unit,
+    onCreated: (Long) -> Unit,
+) {
+    val viewModel = viewModel { NewSessionViewModel(deps.library, deps.store) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(hasAccess) { if (hasAccess) viewModel.refresh() }
+    // Back goes up one folder while browsing; at the top it leaves the screen as usual.
+    BackHandler(enabled = state.folder != null) { viewModel.up() }
+    NewSessionScreen(
+        state = state,
+        hasAccess = hasAccess,
+        actions = NewSessionActions(
+            onClose = onClose,
+            onUp = { viewModel.up() },
+            onRequestAccess = onRequestAccess,
+            onOpenRoot = viewModel::openRoot,
+            onOpen = viewModel::open,
+            onOpenTrail = viewModel::openTrail,
+            onToggle = viewModel::toggle,
+            onToggleCurrentFolder = viewModel::toggleCurrentFolder,
+            onMediaType = viewModel::setMediaType,
+            onSort = viewModel::setSort,
+            onStart = { viewModel.start(onCreated) },
+        ),
+    )
+}
+
+@Composable
+fun SwipeRoute(
+    deps: OrganizerDependencies,
+    sessionId: Long,
+    onClose: () -> Unit,
+    onOpenReview: () -> Unit,
+    config: SwiperConfig = SwiperConfig(),
+) {
+    val viewModel = viewModel {
+        SwipeViewModel(deps.liveSessions, deps.folders, deps.library, sessionId, config.preloadCount)
+    }
+    val screen by viewModel.state.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val deck = rememberDeckState()
+    val haptics = LocalHapticFeedback.current
+    val tick = { if (config.haptics) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
+    val targets = remember { DropTargets() }
+    var trayStyle by rememberSaveable { mutableStateOf(config.trayStyle) }
+    var trayExpanded by rememberSaveable { mutableStateOf(true) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var stripExpanded by rememberSaveable { mutableStateOf(true) }
+    // One short tick when a carried photo enters a folder tile; nothing while it stays there.
+    LaunchedEffect(targets) {
+        snapshotFlow { targets.hovered }.drop(1).collect { hovered ->
+            if (hovered != null && config.haptics) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        }
+    }
+    PreloadUpcoming(screen, deck)
+    SwipeScreen(
+        screen = screen,
+        config = config,
+        deck = deck,
+        onOutcome = { outcome ->
+            if (outcome != SwipeOutcome.NONE) tick()
+            when (outcome) {
+                SwipeOutcome.KEEP -> viewModel.keep()
+                SwipeOutcome.DELETE -> viewModel.delete()
+                SwipeOutcome.SKIP -> viewModel.skip()
+                SwipeOutcome.UNDO -> viewModel.undo()
+                SwipeOutcome.NONE -> Unit
+            }
+        },
+        onClose = onClose,
+        onOpenReview = onOpenReview,
+        tray = if (!config.trayVisible) {
+            null
+        } else {
+            TrayUi(
+                folders = folders,
+                style = trayStyle,
+                expanded = trayExpanded,
+                targets = targets,
+                onFolder = { folder ->
+                    deck.playMove {
+                        tick()
+                        viewModel.move(folder.id)
+                    }
+                },
+                onAdd = {
+                    viewModel.folderBrowser.start()
+                    adding = true
+                },
+                onToggleExpanded = { trayExpanded = !trayExpanded },
+                onToggleStyle = { trayStyle = if (trayStyle == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS },
+            )
+        },
+        onMove = { folderId ->
+            tick()
+            viewModel.move(folderId)
+        },
+        strip = if (config.stripVisible) {
+            StripUi(stripExpanded, onToggleExpanded = { stripExpanded = !stripExpanded }, onJump = viewModel::jumpTo)
+        } else {
+            null
+        },
+        onSort = viewModel::changeSort,
+    )
+    if (adding) {
+        val browser by viewModel.folderBrowser.state.collectAsStateWithLifecycle()
+        AddFolderDialog(
+            state = browser,
+            onOpen = viewModel.folderBrowser::open,
+            onUp = viewModel.folderBrowser::up,
+            onAdd = { path ->
+                viewModel.addFolder(path)
+                adding = false
+            },
+            onDismiss = { adding = false },
+        )
+    }
+}
+
+/**
+ * Decodes the cards after the one under the top card into the memory cache, at card size, so they appear at once.
+ * The card directly under the top one loads itself (it is already on screen).
+ */
+@Composable
+private fun PreloadUpcoming(screen: SwipeScreenState, deck: DeckState) {
+    val context = LocalPlatformContext.current
+    val ahead = (screen as? SwipeScreenState.Ready)?.state?.upcoming?.drop(1).orEmpty()
+    LaunchedEffect(ahead.map { it.id }) {
+        if (deck.width < 2f) return@LaunchedEffect // not measured yet; the next card change preloads
+        val loader = SingletonImageLoader.get(context)
+        ahead.forEach { item ->
+            loader.enqueue(
+                ImageRequest.Builder(context)
+                    .data(imageModel(item.path))
+                    .size(deck.width.toInt(), deck.height.toInt())
+                    .build(),
+            )
+        }
+    }
+}
+
+@Composable
+fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit) {
+    val viewModel = viewModel {
+        ReviewViewModel(deps.liveSessions, deps.folders, deps.store, deps.files, sessionId)
+    }
+    val screen by viewModel.state.collectAsStateWithLifecycle()
+    val apply by viewModel.apply.collectAsStateWithLifecycle()
+    ReviewScreen(
+        screen = screen,
+        onBack = onBack,
+        onChange = viewModel::change,
+        apply = apply,
+        onConfirmApply = viewModel::startApply,
+        onStopApply = viewModel::cancelApply,
+        onCloseResult = viewModel::dismissApplyResult,
+    )
+}

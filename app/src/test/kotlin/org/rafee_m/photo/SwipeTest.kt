@@ -1,0 +1,184 @@
+package org.rafee_m.photo
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.session.Decision
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.SortChoice
+import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.swipe.StripItem
+import org.rafee_m.photo.feature.organizer.swipe.StripUi
+import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
+import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
+import org.rafee_m.photo.feature.organizer.swipe.SwipeState
+import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+
+/** The swipe screen with real gestures: which decision each swipe and button produces. */
+@RunWith(AndroidJUnit4::class)
+class SwipeTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val outcomes = mutableListOf<SwipeOutcome>()
+
+    private fun item(id: Long) = SessionItem(id, "/sd/$id.jpg", "$id.jpg", 2_030_000, 0, 0, MediaType.PHOTO)
+
+    private fun state(current: SessionItem? = item(1), canUndo: Boolean = true) = SwipeState(
+        name = "Camera",
+        current = current,
+        upcoming = listOf(item(2)),
+        total = 10,
+        undecided = 8,
+        kept = 1,
+        deleted = 1,
+        moved = 0,
+        canUndo = canUndo,
+    )
+
+    private val jumps = mutableListOf<Int>()
+    private val sorts = mutableListOf<SortChoice>()
+
+    private fun show(state: SwipeState, config: SwiperConfig = SwiperConfig()) = composeRule.setContent {
+        PhotoTheme(dynamicColor = false) {
+            SwipeScreen(
+                screen = SwipeScreenState.Ready(state),
+                config = config,
+                deck = rememberDeckState(),
+                onOutcome = { outcomes += it },
+                onClose = {},
+                onOpenReview = {},
+                strip = StripUi(expanded = true, onToggleExpanded = {}, onJump = { jumps += it }),
+                onSort = { sorts += it },
+            )
+        }
+    }
+
+    private fun swipe(gesture: androidx.compose.ui.test.TouchInjectionScope.() -> Unit) {
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).performTouchInput(gesture)
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun eachSwipeDirectionMakesItsDecision() {
+        show(state())
+        swipe { swipeRight() }
+        assertEquals(listOf(SwipeOutcome.KEEP), outcomes)
+    }
+
+    @Test
+    fun swipeLeftDeletes() {
+        show(state())
+        swipe { swipeLeft() }
+        assertEquals(listOf(SwipeOutcome.DELETE), outcomes)
+    }
+
+    @Test
+    fun swipeUpSkipsAndDownUndoes() {
+        show(state())
+        swipe { swipeUp() }
+        assertEquals(listOf(SwipeOutcome.SKIP), outcomes)
+    }
+
+    @Test
+    fun swipeDownUndoes() {
+        show(state())
+        swipe { swipeDown() }
+        assertEquals(listOf(SwipeOutcome.UNDO), outcomes)
+    }
+
+    @Test
+    fun swappedDirectionsMakeRightDelete() {
+        show(state(), SwiperConfig(swapDirections = true))
+        swipe { swipeRight() }
+        assertEquals(listOf(SwipeOutcome.DELETE), outcomes)
+    }
+
+    @Test
+    fun buttonsMakeTheSameDecisions() {
+        show(state())
+        composeRule.onNodeWithTag(OrganizerTestTags.UNDO_BUTTON).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(SwipeOutcome.UNDO, SwipeOutcome.KEEP), outcomes)
+    }
+
+    @Test
+    fun skippingTheOnlyPhotoLeftLeavesItOnScreenAndTheDeckUsable() {
+        // Nothing else is undecided, so a skip changes nothing and no other card replaces this one.
+        show(state().copy(upcoming = emptyList(), undecided = 1, canSkip = false))
+        composeRule.onNodeWithTag(OrganizerTestTags.SKIP_BUTTON).assertIsNotEnabled()
+        // The photo inside the card's graphics layer: its bounds move with the card (the card's tag does not).
+        val photo = composeRule.onNodeWithContentDescription("1.jpg", useUnmergedTree = true)
+        val atRest = photo.fetchSemanticsNode().boundsInRoot
+        swipe { swipeUp() }
+        composeRule.onNodeWithTag(OrganizerTestTags.SKIP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertEquals(atRest, photo.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(SwipeOutcome.KEEP), outcomes.filter { it != SwipeOutcome.NONE })
+    }
+
+    @Test
+    fun undoIsOffWhenThereIsNothingToUndo() {
+        show(state(canUndo = false))
+        composeRule.onNodeWithTag(OrganizerTestTags.UNDO_BUTTON).assertIsNotEnabled()
+    }
+
+    @Test
+    fun topBarShowsTheCountsAndTheCardItsDetails() {
+        show(state())
+        composeRule.onNodeWithText("8 left").assertIsDisplayed()
+        composeRule.onNodeWithText("1.jpg").assertIsDisplayed()
+        composeRule.onNodeWithText("2.0 MB", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun stripJumpsOnlyToUndecidedItems() {
+        val decided = item(5).copy(decision = Decision.KEEP)
+        show(
+            state().copy(
+                strip = listOf(StripItem(0, decided, false), StripItem(1, item(1), true), StripItem(2, item(2), false)),
+            ),
+        )
+        composeRule.onNodeWithTag(OrganizerTestTags.stripItem(0)).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.stripItem(1)).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.stripItem(2)).performClick()
+        assertEquals(listOf(2), jumps)
+    }
+
+    @Test
+    fun sortMenuChangesTheOrder() {
+        show(state())
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_SORT).performClick()
+        composeRule.onNodeWithText("Largest first").performClick()
+        assertEquals(listOf(SortChoice.LARGEST), sorts)
+    }
+
+    @Test
+    fun finishedSessionOffersReview() {
+        show(state(current = null))
+        composeRule.onNodeWithText("All sorted").assertIsDisplayed()
+        composeRule.onNodeWithText("Review and apply").assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).assertDoesNotExist()
+    }
+}

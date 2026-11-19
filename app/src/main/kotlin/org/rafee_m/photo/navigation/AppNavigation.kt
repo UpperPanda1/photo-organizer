@@ -1,0 +1,121 @@
+package org.rafee_m.photo.navigation
+
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import org.rafee_m.photo.PhotoApp
+import org.rafee_m.photo.R
+import org.rafee_m.photo.feature.home.HomeScreen
+import org.rafee_m.photo.feature.organizer.NewSessionRoute
+import org.rafee_m.photo.feature.organizer.ReviewRoute
+import org.rafee_m.photo.feature.organizer.SessionsRoute
+import org.rafee_m.photo.feature.organizer.SwipeRoute
+import org.rafee_m.photo.rememberStorageAccess
+
+/** Maps each [Destination] to its screen and owns the back stack. */
+@Composable
+fun AppNavigation(modifier: Modifier = Modifier) {
+    val backStack = rememberNavBackStack(Destination.Home)
+    val goBack: () -> Unit = { backStack.pop() }
+    // Read `app.organizer` only inside the organizer's screens: it opens the database on first use, and the
+    // home screen must not pay for that at start-up.
+    val app = LocalContext.current.applicationContext as PhotoApp
+
+    NavDisplay(
+        backStack = backStack,
+        modifier = modifier,
+        onBack = goBack,
+        // Saved UI state and a ViewModel store per screen; both are cleared when the screen leaves the stack.
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        // One transition for every way of changing screen. The library defaults differ per path
+        // (700 ms fades, and a shrink-to-70 % on system back), which looked slow and inconsistent.
+        transitionSpec = { ScreenTransition },
+        popTransitionSpec = { ScreenTransition },
+        predictivePopTransitionSpec = { ScreenTransition },
+        entryProvider = entryProvider {
+            entry<Destination.Home> {
+                HomeScreen(
+                    onOpenOrganizer = { backStack.open(Destination.Organizer) },
+                    onOpenDeduplicator = { backStack.open(Destination.Deduplicator) },
+                    onOpenSettings = { backStack.open(Destination.Settings) },
+                )
+            }
+            entry<Destination.Organizer> {
+                SessionsRoute(
+                    deps = app.organizer,
+                    onBack = goBack,
+                    onNewSession = { backStack.open(Destination.NewSession) },
+                    onOpenSession = { id -> backStack.open(Destination.Swipe(id)) },
+                )
+            }
+            entry<Destination.NewSession> {
+                val access = rememberStorageAccess()
+                NewSessionRoute(
+                    deps = app.organizer,
+                    hasAccess = access.granted,
+                    onRequestAccess = access.request,
+                    onClose = goBack,
+                    // The picker is done once the session exists: swiping replaces it on the stack.
+                    onCreated = { id -> backStack.replaceTop(Destination.Swipe(id)) },
+                )
+            }
+            entry<Destination.Swipe> { swipe ->
+                SwipeRoute(
+                    deps = app.organizer,
+                    sessionId = swipe.sessionId,
+                    onClose = goBack,
+                    onOpenReview = { backStack.open(Destination.Review(swipe.sessionId)) },
+                )
+            }
+            entry<Destination.Review> { review ->
+                ReviewRoute(deps = app.organizer, sessionId = review.sessionId, onBack = goBack)
+            }
+            // Placeholders: replace each with the real screen as its milestone lands.
+            entry<Destination.Deduplicator> {
+                PlaceholderScreen(stringResource(R.string.placeholder_deduplicator_title), onBack = goBack)
+            }
+            entry<Destination.Settings> {
+                PlaceholderScreen(stringResource(R.string.placeholder_settings_title), onBack = goBack)
+            }
+        },
+    )
+}
+
+private const val SCREEN_TRANSITION_MILLIS = 220
+
+/** Short cross-fade between screens. Fades run on the graphics layer, so they cost no recomposition. */
+private val ScreenTransition = ContentTransform(
+    targetContentEnter = fadeIn(tween(SCREEN_TRANSITION_MILLIS)),
+    initialContentExit = fadeOut(tween(SCREEN_TRANSITION_MILLIS)),
+)
+
+/** Opens [destination] unless it is already on top (guards against double taps). */
+private fun NavBackStack<NavKey>.open(destination: Destination) {
+    if (lastOrNull() != destination) add(destination)
+}
+
+/** Replaces the top screen with [destination] (the top one is never the root here). */
+private fun NavBackStack<NavKey>.replaceTop(destination: Destination) {
+    if (size > 1) removeAt(lastIndex)
+    add(destination)
+}
+
+/** Leaves the current screen but never removes the root screen. */
+private fun NavBackStack<NavKey>.pop() {
+    if (size > 1) removeAt(lastIndex)
+}
