@@ -1,5 +1,8 @@
 package org.rafee_m.photo
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -177,7 +180,7 @@ class SwipeTest {
     }
 
     @Test
-    fun stripJumpsOnlyToUndecidedItems() {
+    fun stripOpensAnyPhotoButTheCurrentOne() {
         val decided = item(5).copy(decision = Decision.KEEP)
         show(
             state().copy(
@@ -187,7 +190,54 @@ class SwipeTest {
         composeRule.onNodeWithTag(OrganizerTestTags.stripItem(0)).performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.stripItem(1)).performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.stripItem(2)).performClick()
-        assertEquals(listOf(2), jumps)
+        assertEquals(listOf(0, 2), jumps)
+    }
+
+    /**
+     * Skipping a reopened photo makes it undecided; when it is the only undecided photo it is the next card too,
+     * so the same photo comes back on top. The deck must bring it back on screen and take input again.
+     */
+    @Test
+    fun aReopenedPhotoSkippedBackToUndecidedComesBackOnScreen() {
+        val reopened = item(1).copy(decision = Decision.KEEP)
+        var screen by mutableStateOf(state(current = reopened).copy(upcoming = emptyList(), undecided = 0))
+        composeRule.setContent {
+            PhotoTheme(dynamicColor = false) {
+                SwipeScreen(
+                    screen = SwipeScreenState.Ready(screen),
+                    config = SwiperConfig(),
+                    deck = rememberDeckState(),
+                    onOutcome = { outcome ->
+                        outcomes += outcome
+                        if (outcome == SwipeOutcome.SKIP) screen = screen.copy(current = item(1), undecided = 1)
+                    },
+                    onClose = {},
+                    onOpenReview = {},
+                )
+            }
+        }
+        val photo = composeRule.onNodeWithContentDescription("1.jpg", useUnmergedTree = true)
+        val atRest = photo.fetchSemanticsNode().boundsInRoot
+
+        composeRule.onNodeWithTag(OrganizerTestTags.SKIP_BUTTON).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(atRest, photo.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(SwipeOutcome.SKIP, SwipeOutcome.KEEP), outcomes)
+    }
+
+    @Test
+    fun aReopenedMovedPhotoShowsTheMoveHint() {
+        show(state(current = item(1).copy(decision = Decision.MOVE, targetFolderId = 3)))
+        composeRule.onNodeWithTag(OrganizerTestTags.HINT_MOVED, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun anUndecidedPhotoHasNoMoveHint() {
+        show(state())
+        composeRule.onNodeWithTag(OrganizerTestTags.HINT_MOVED, useUnmergedTree = true).assertDoesNotExist()
     }
 
     private fun stripState() = state().copy(

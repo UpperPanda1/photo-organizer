@@ -141,6 +141,41 @@ class SwipeViewModelTest {
     }
 
     @Test
+    fun aDecidedPhotoTappedInTheStripIsReopenedAndTheDeckReturnsAfterwards() {
+        val vm = viewModel()
+        vm.ready()
+        vm.keep()
+        vm.keep()
+        vm.ready { it.kept == 2 }
+
+        vm.jumpTo(0)
+
+        val reopened = vm.ready { it.current?.name == "1.jpg" }
+        assertEquals(Decision.KEEP, reopened.current?.decision)
+        assertEquals("3.jpg", reopened.upcoming.first().name) // the card underneath: where the deck returns
+        assertEquals(true, reopened.canSkip)
+        vm.delete()
+        val back = vm.ready { it.current?.name == "3.jpg" }
+        assertEquals(1 to 1, back.kept to back.deleted)
+    }
+
+    @Test
+    fun aPhotoReopenedInAFinishedSessionCanBeMadeUndecided() {
+        val vm = viewModel()
+        vm.ready()
+        repeat(6) { vm.keep() }
+        vm.ready { it.current == null }
+
+        vm.jumpTo(2)
+
+        assertEquals(true, vm.ready { it.current?.name == "3.jpg" }.canSkip) // nothing else is undecided
+        vm.skip()
+        val undecided = vm.ready { it.undecided == 1 }
+        assertEquals("3.jpg", undecided.current?.name)
+        assertEquals(Decision.UNDECIDED, undecided.current?.decision)
+    }
+
+    @Test
     fun changingTheOrderReordersOnlyUndecidedItemsAndIsSaved() {
         val vm = viewModel()
         vm.ready()

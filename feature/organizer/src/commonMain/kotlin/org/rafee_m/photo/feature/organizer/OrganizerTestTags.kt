@@ -29,6 +29,7 @@ object OrganizerTestTags {
     const val HINT_LEFT = "organizer_hint_left"
     const val HINT_UP = "organizer_hint_up"
     const val HINT_DOWN = "organizer_hint_down"
+    const val HINT_MOVED = "organizer_hint_moved"
 
     const val APPLY_BUTTON = "organizer_apply"
     const val CONFIRM_APPLY = "organizer_confirm_apply"

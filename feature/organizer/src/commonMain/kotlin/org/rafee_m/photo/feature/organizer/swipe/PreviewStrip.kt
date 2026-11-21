@@ -57,7 +57,8 @@ private val NumberShape = RoundedCornerShape(percent = 50)
 
 /**
  * Small thumbnails around the current photo, each with its place in the session (1, 2, ...) in a small corner label
- * ([SwiperConfig.stripNumbers]). Decided ones are dimmed with a badge; tapping an undecided one jumps to it.
+ * ([SwiperConfig.stripNumbers]). Decided ones are dimmed with a badge. Tapping any but the current one shows it on the
+ * card: an undecided one to decide now, a decided one to change its decision.
  * Thumbnails are decoded at their own small size ([SwiperConfig.stripThumbnailDp]). Collapses to a thin handle.
  */
 @Composable
@@ -116,7 +117,7 @@ private fun Thumbnail(entry: StripItem, size: Dp, showNumber: Boolean, onJump: (
         modifier = Modifier
             .size(size)
             .testTag(OrganizerTestTags.stripItem(entry.index))
-            .clickable(enabled = undecided && !entry.isCurrent) { onJump(entry.index) },
+            .clickable(enabled = !entry.isCurrent) { onJump(entry.index) },
     ) {
         Box {
             AsyncImage(

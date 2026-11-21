@@ -96,7 +96,7 @@ class SwipeViewModel(
 
     fun undo() = act { undo() }
 
-    /** Makes the undecided item at [index] current (tap in the preview strip). */
+    /** Makes the item at [index] current (tap in the preview strip); a decided one is reopened to change it. */
     fun jumpTo(index: Int) = act { jumpTo(index) }
 
     /** Re-orders the undecided items. A new random order gets a new seed; other orders ignore it. */
@@ -134,7 +134,8 @@ class SwipeViewModel(
             deleted = totals.count(Decision.DELETE),
             moved = totals.count(Decision.MOVE),
             canUndo = engine.canUndo,
-            canSkip = upcoming.isNotEmpty(), // the same condition as SessionEngine.skip()
+            // The same condition as SessionEngine.skip(): a reopened photo can always be made undecided.
+            canSkip = engine.isRevisiting || upcoming.isNotEmpty(),
             strip = strip(engine),
             sort = SortChoice.of(session.info.setup.sort),
         )

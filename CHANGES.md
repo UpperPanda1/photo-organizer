@@ -60,6 +60,17 @@ Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Tests** (`SessionEngineTest`, failed to compile first): re-decide and return; skip = undecided in its place, then return; undo of a re-decision and of such a skip; reopening a second photo keeps the return place; saved cursor while reopened; reopening in a finished session.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 59s`); 168 tests; Android Lint 0 issues; release `classes.dex` 2,944,360 bytes (+756). Not reachable from the screen until step 6.
 
+### Step 6 — Tap a decided photo in the strip; its faded hint continues
+
+- **Built**: every strip thumbnail except the current one can be tapped (`PreviewStrip`); a decided one is reopened (step 5). On the card, the reopened photo's decision shows as its hint at rest: the heart or trash on its side (step 2), at 35 % strength (faded and smaller, the start of the normal fade-and-grow). Dragging that way continues the same animation from there; dragging another way fades it out as the other hint grows. A pending move has no swipe direction: its move icon sits in the middle and only fades. The rule is a pure function, `hintAlpha` / `restingHint` in the new `swipe/Hints.kt` (the hint directions moved there from `SwipeDeck.kt`).
+- **Deck fix needed for this**: skipping a reopened photo that is the only undecided one brings the *same* photo back on top, now undecided. The deck's reset was keyed on the card id, so the card would have stayed off screen with the deck busy (the 2026-11-16 freeze, by a new route). The reset is now keyed on the whole item (`LaunchedEffect(current)`); skill `swipe-deck` updated.
+- **`canSkip`** is true while a photo is reopened (making it undecided is always possible).
+- **Changed test**: `SwipeTest.stripJumpsOnlyToUndecidedItems` asserted that decided thumbnails ignore taps: the behaviour the owner changed. Now `stripOpensAnyPhotoButTheCurrentOne` (taps on the decided and the undecided one count, the current one does not).
+- **Tests**: `HintTest` (4, failed to compile first); `SwipeTest.aReopenedPhotoSkippedBackToUndecidedComesBackOnScreen` (fails with the reset keyed on the id), `aReopenedMovedPhotoShowsTheMoveHint`, `anUndecidedPhotoHasNoMoveHint`; `SwipeViewModelTest.aDecidedPhotoTappedInTheStripIsReopenedAndTheDeckReturnsAfterwards`, `aPhotoReopenedInAFinishedSessionCanBeMadeUndecided` (fails with the old `canSkip`).
+- **Screenshot** `organizer_reopened_keep_light` (a kept photo reopened, at rest: faded heart at the left edge), looked at; other goldens unchanged.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 16s`); 178 tests; Android Lint 0 issues; release `classes.dex` 2,945,084 bytes (+724).
+- **Not verified**: how the resting strength (35 %) looks on a real photo; one constant, `RESTING_HINT`.
+
 ---
 
 ## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position

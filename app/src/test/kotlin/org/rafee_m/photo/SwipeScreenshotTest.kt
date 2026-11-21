@@ -182,6 +182,14 @@ class SwipeScreenshotTest {
     fun skipHintLight() =
         capture("organizer_hint_skip_light", darkTheme = false, state(sampleItem()), holdDragged = Offset(0f, -0.2f))
 
+    /** A kept photo reopened from the strip, at rest: its heart shows faded where a right drag would grow it. */
+    @Test
+    fun reopenedKeptLight() = capture(
+        "organizer_reopened_keep_light",
+        darkTheme = false,
+        state(sampleItem().copy(decision = Decision.KEEP)),
+    )
+
     @Test
     fun trayChipsLight() =
         capture("organizer_tray_chips_light", darkTheme = false, stateWithStrip(), TrayStyle.CHIPS)

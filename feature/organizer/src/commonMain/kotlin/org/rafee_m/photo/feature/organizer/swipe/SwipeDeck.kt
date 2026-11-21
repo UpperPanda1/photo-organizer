@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
@@ -59,6 +60,7 @@ import androidx.compose.ui.util.lerp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
@@ -74,7 +76,6 @@ private const val MAX_ROTATION_DEGREES = 12f
 private const val UNDER_CARD_SCALE = 0.94f
 private const val FLY_OFF_FACTOR = 1.5f
 private const val FLY_OFF_MILLIS = 180
-private const val HINT_GAIN = 3f
 private const val HINT_MIN_SCALE = 0.6f
 private const val DETAILS_SCRIM_ALPHA = 0.6f
 
@@ -240,7 +241,8 @@ fun SwipeDeck(
     onMove: (Long) -> Unit = {},
 ) {
     val flingVelocityPx = with(LocalDensity.current) { config.flingVelocityDp.dp.toPx() }
-    LaunchedEffect(current.id) { deck.reset(current.id) }
+    // Keyed on the whole item: skipping a reopened photo can leave the same photo on top, now undecided.
+    LaunchedEffect(current) { deck.reset(current.id) }
     SideEffect { deck.towardTray = if (config.trayPosition == TrayPosition.BOTTOM) 1f else -1f }
     Box(
         modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp).onGloballyPositioned {
@@ -269,7 +271,7 @@ fun SwipeDeck(
                         }
                     },
                 ) {
-                    if (isTop) DragHints(deck, item.id, config.swapDirections, aboveDetails = config.showDetails)
+                    if (isTop) DragHints(deck, item, config.swapDirections, aboveDetails = config.showDetails)
                 }
             }
         }
@@ -463,53 +465,56 @@ private fun Details(item: SessionItem, modifier: Modifier = Modifier) {
     }
 }
 
-private enum class Direction(val testTag: String) {
-    LEFT(OrganizerTestTags.HINT_LEFT),
-    RIGHT(OrganizerTestTags.HINT_RIGHT),
-    UP(OrganizerTestTags.HINT_UP),
-    DOWN(OrganizerTestTags.HINT_DOWN),
-    ;
-
-    /** Where the hint for a drag this way sits on the card: the side the drag uncovers. */
-    val hintAlignment: Alignment
-        get() = when (this) {
-            RIGHT -> Alignment.CenterStart
-            LEFT -> Alignment.CenterEnd
-            DOWN -> Alignment.TopCenter
-            UP -> Alignment.BottomCenter
-        }
-}
-
 /**
  * Icons that fade in as the card is dragged, showing what letting go will do. Each sits on the side of the card the
  * drag uncovers (opposite to the motion): dragged right, the card's left side stays on screen, so the right-swipe
- * icon is at the left edge. Graphics-layer only.
+ * icon is at the left edge. A reopened (already decided) photo shows its decision's icon faded at rest, and a drag
+ * that way continues from there ([hintAlpha]); a pending move has no swipe direction, so its icon sits in the middle
+ * and only fades. Graphics-layer only.
  */
 @Composable
-private fun DragHints(deck: DeckState, id: Long, swapDirections: Boolean, aboveDetails: Boolean) {
+private fun DragHints(deck: DeckState, item: SessionItem, swapDirections: Boolean, aboveDetails: Boolean) {
+    val id = item.id
+    val resting = restingHint(item.decision, swapDirections)
+    fun restingFor(direction: HintDirection) = if (direction == resting) RESTING_HINT else 0f
     Box(Modifier.fillMaxSize().padding(HintInset)) {
-        val keepSide = if (swapDirections) Direction.LEFT else Direction.RIGHT
-        val deleteSide = if (swapDirections) Direction.RIGHT else Direction.LEFT
-        HintIcon(deck, id, keepSide, Icons.Rounded.Favorite, MaterialTheme.colorScheme.primary)
-        HintIcon(deck, id, deleteSide, Icons.Rounded.Delete, MaterialTheme.colorScheme.error)
+        val keepSide = if (swapDirections) HintDirection.LEFT else HintDirection.RIGHT
+        val deleteSide = if (swapDirections) HintDirection.RIGHT else HintDirection.LEFT
+        HintIcon(deck, id, keepSide, restingFor(keepSide), Icons.Rounded.Favorite, MaterialTheme.colorScheme.primary)
+        HintIcon(deck, id, deleteSide, restingFor(deleteSide), Icons.Rounded.Delete, MaterialTheme.colorScheme.error)
         // The bottom hint stays clear of the name and size text when it is shown.
         HintIcon(
             deck,
             id,
-            Direction.UP,
+            HintDirection.UP,
+            0f,
             Icons.Rounded.SkipNext,
             MaterialTheme.colorScheme.secondary,
             Modifier.padding(bottom = if (aboveDetails) DetailsTextHeight else 0.dp),
         )
-        HintIcon(deck, id, Direction.DOWN, Icons.AutoMirrored.Rounded.Undo, MaterialTheme.colorScheme.secondary)
+        HintIcon(deck, id, HintDirection.DOWN, 0f, Icons.AutoMirrored.Rounded.Undo, MaterialTheme.colorScheme.secondary)
+        if (item.decision == Decision.MOVE) {
+            HintIcon(
+                deck,
+                id,
+                null,
+                RESTING_HINT,
+                Icons.AutoMirrored.Rounded.DriveFileMove,
+                MaterialTheme.colorScheme.tertiary,
+                Modifier.testTag(OrganizerTestTags.HINT_MOVED),
+            )
+        }
     }
 }
 
+/** One hint icon for [direction] (null: a pending move, in the middle), starting at [resting] strength. */
+@Suppress("LongParameterList")
 @Composable
 private fun BoxScope.HintIcon(
     deck: DeckState,
     id: Long,
-    direction: Direction,
+    direction: HintDirection?,
+    resting: Float,
     icon: ImageVector,
     color: Color,
     modifier: Modifier = Modifier,
@@ -517,21 +522,18 @@ private fun BoxScope.HintIcon(
     Surface(
         shape = CircleShape,
         color = color,
-        modifier = modifier.align(direction.hintAlignment).size(88.dp).testTag(direction.testTag).graphicsLayer {
-            val (x, y) = deck.offsetOf(id)
-            val horizontal = direction == Direction.LEFT || direction == Direction.RIGHT
-            val along = when (direction) {
-                Direction.RIGHT -> x / deck.width
-                Direction.LEFT -> -x / deck.width
-                Direction.UP -> -y / deck.height
-                Direction.DOWN -> y / deck.height
-            }
-            val dominant = if (horizontal) abs(x) >= abs(y) else abs(y) > abs(x)
-            // Hidden while carried: the drop target, not a swipe, is what letting go means then.
-            alpha = if (dominant) (along * HINT_GAIN).coerceIn(0f, 1f) * (1 - deck.carryOf(id)) else 0f
-            scaleX = HINT_MIN_SCALE + (1 - HINT_MIN_SCALE) * alpha
-            scaleY = scaleX
-        },
+        modifier = modifier
+            .align(direction?.alignment ?: Alignment.Center)
+            .size(88.dp)
+            .then(if (direction != null) Modifier.testTag(direction.testTag) else Modifier)
+            .graphicsLayer {
+                val (x, y) = deck.offsetOf(id)
+                val strength = hintAlpha(direction, x, y, deck.width, deck.height, resting)
+                // Hidden while carried: the drop target, not a swipe, is what letting go means then.
+                alpha = strength * (1 - deck.carryOf(id))
+                scaleX = HINT_MIN_SCALE + (1 - HINT_MIN_SCALE) * strength
+                scaleY = scaleX
+            },
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
