@@ -196,6 +196,30 @@ class SwipeViewModelTest {
     }
 
     @Test
+    fun removingAFolderTakesItOutOfTheTrayAndItsPhotosBackToUndecided() {
+        val (cats, dogs) = runBlocking {
+            stores.folders.addToSession(id, "/sd/Cats") to stores.folders.addToSession(id, "/sd/Dogs")
+        }
+        val vm = viewModel()
+        vm.ready()
+        vm.move(cats.id) // 1.jpg
+        vm.move(dogs.id) // 2.jpg
+        vm.move(cats.id) // 3.jpg
+        vm.ready { it.moved == 3 }
+        assertEquals(2, vm.pendingMovesTo(cats.id))
+
+        vm.removeFolder(cats.id)
+
+        val state = vm.ready { it.moved == 1 }
+        assertEquals(5, state.undecided)
+        assertEquals("4.jpg", state.current?.name)
+        runBlocking {
+            withTimeout(TIMEOUT_MILLIS) { stores.folders.sessionFolders(id).first { it.size == 1 } }
+        }
+        assertEquals(listOf("Dogs"), runBlocking { stores.folders.sessionFolders(id).first().map { it.name } })
+    }
+
+    @Test
     fun changingTheOrderReordersOnlyUndecidedItemsAndIsSaved() {
         val vm = viewModel()
         vm.ready()

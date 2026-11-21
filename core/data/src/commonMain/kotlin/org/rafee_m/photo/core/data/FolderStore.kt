@@ -27,9 +27,17 @@ class FolderStore internal constructor(private val db: PhotoDatabase) {
     /** Adds [path] (to the library if new) at the end of session [sessionId]'s tray, unless it is already there. */
     suspend fun addToSession(sessionId: Long, path: String): TargetFolder = write {
         val row = addRow(path)
-        dao.insertSessionFolders(listOf(SessionFolderEntity(sessionId, row.id, dao.sessionCount(sessionId))))
+        dao.insertSessionFolders(listOf(SessionFolderEntity(sessionId, row.id, dao.nextSessionPosition(sessionId))))
         row
     }.toFolder()
+
+    /**
+     * Takes [folderId] out of session [sessionId]'s tray; other sessions and the library keep it. Pending moves into
+     * it must be cleared in the session first (`SessionEngine.undecideMovesTo`).
+     */
+    suspend fun removeFromSession(sessionId: Long, folderId: Long) = write {
+        dao.removeFromSession(sessionId, folderId)
+    }
 
     /** Replaces session [sessionId]'s tray with [folderIds], in that order. */
     suspend fun setSessionFolders(sessionId: Long, folderIds: List<Long>) = write {

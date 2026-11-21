@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -46,6 +47,7 @@ class FolderTrayTest {
 
     private val outcomes = mutableListOf<SwipeOutcome>()
     private val moves = mutableListOf<Long>()
+    private val removed = mutableListOf<Long>()
     private var folders = listOf(TargetFolder(7, "/sd/Cats", "Cats", 0), TargetFolder(8, "/sd/Trips", "Trips", 1))
 
     private fun show(
@@ -87,6 +89,7 @@ class FolderTrayTest {
                     onToggleStyle = {
                         currentStyle = if (currentStyle == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS
                     },
+                    onRemove = { removed += it.id },
                 ),
                 onMove = { moves += it },
             )
@@ -121,6 +124,43 @@ class FolderTrayTest {
      * the fix the chip row asked for a frame every frame while any photo was held, so `waitForIdle` never returned
      * (the test clock ran until the heap was exhausted); on a phone that is 60-120 frames a second for nothing.
      */
+    @Test
+    fun longPressingAFolderShowsItsCloseButtonWhichRemovesIt() {
+        show()
+        val cats = composeRule.onNodeWithTag(OrganizerTestTags.folderTile(7))
+        composeRule.onNodeWithTag(OrganizerTestTags.folderRemove(7)).assertDoesNotExist()
+
+        cats.performTouchInput { longClick() }
+        composeRule.onNodeWithTag(OrganizerTestTags.folderRemove(7)).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.folderRemove(8)).assertDoesNotExist()
+        assertEquals("a long press is not a tap", emptyList<Long>(), moves)
+
+        composeRule.onNodeWithTag(OrganizerTestTags.folderRemove(7)).performClick()
+        assertEquals(listOf(7L), removed)
+    }
+
+    @Test
+    fun tappingAFolderWhileOneShowsItsCloseButtonOnlyHidesTheButton() {
+        show()
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(7)).performTouchInput { longClick() }
+
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(8)).performClick()
+
+        composeRule.onNodeWithTag(OrganizerTestTags.folderRemove(7)).assertDoesNotExist()
+        assertEquals(emptyList<Long>(), moves)
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(8)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(8L), moves)
+    }
+
+    @Test
+    fun theCloseButtonWorksInTheGridToo() {
+        show(TrayStyle.GRID)
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(8)).performTouchInput { longClick() }
+        composeRule.onNodeWithTag(OrganizerTestTags.folderRemove(8)).performClick()
+        assertEquals(listOf(8L), removed)
+    }
+
     private fun assertOnlyTheUniversalFolderIsStarred(style: TrayStyle) {
         folders = listOf(
             TargetFolder(7, "/sd/Cats", "Cats", 0),

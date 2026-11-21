@@ -354,6 +354,39 @@ class SessionEngineTest {
     }
 
     @Test
+    fun movesIntoARemovedFolderBecomeUndecidedInTheirPlace() {
+        val engine = SessionEngine((1L..5).map { item(it) }, order = SortOrder(SortField.DATE_TAKEN, ascending = true))
+        engine.decide(Decision.MOVE, FOLDER) // 1
+        engine.decide(Decision.MOVE, OTHER_FOLDER) // 2
+        engine.decide(Decision.MOVE, FOLDER) // 3; current is 4
+        engine.drainChanges()
+
+        assertEquals(2, engine.undecideMovesTo(FOLDER))
+
+        // 1 and 3 are undecided again and, by date, belong in front of 4; 2 keeps its move.
+        assertEquals(listOf(2L, 1L, 3L, 4L, 5L), engine.ids())
+        assertEquals(Decision.MOVE, engine.itemAt(0).decision)
+        assertEquals(listOf(Decision.UNDECIDED, Decision.UNDECIDED), (1..2).map { engine.itemAt(it).decision })
+        assertEquals(4L, engine.current?.id, "the current photo stays")
+        assertEquals(4, engine.totals.count(Decision.UNDECIDED))
+        assertFalse(engine.canUndo)
+        assertEquals(setOf(1L, 3L), engine.drainChanges().items.map { it.id }.toSet())
+        assertEquals(0, engine.undecideMovesTo(FOLDER))
+    }
+
+    @Test
+    fun removingTheFolderOfAFinishedSessionReopensIt() {
+        val engine = engine(2)
+        engine.decide(Decision.MOVE, FOLDER)
+        engine.decide(Decision.KEEP)
+        assertTrue(engine.isFinished)
+
+        engine.undecideMovesTo(FOLDER)
+
+        assertEquals(1L, engine.current?.id)
+    }
+
+    @Test
     fun changesAreHandedOverOnceWithTheLatestStateOnly() {
         val engine = engine(3)
         assertFalse(engine.hasChanges)
@@ -402,6 +435,7 @@ class SessionEngineTest {
 
     private companion object {
         const val FOLDER = 7L
+        const val OTHER_FOLDER = 8L
         val DECISIONS = listOf(Decision.KEEP, Decision.DELETE, Decision.MOVE, Decision.UNDECIDED)
     }
 }

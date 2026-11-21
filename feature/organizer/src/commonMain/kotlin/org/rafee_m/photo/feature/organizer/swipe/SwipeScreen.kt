@@ -183,6 +183,7 @@ private fun Tray(tray: TrayUi, config: SwiperConfig) {
         onAdd = tray.onAdd,
         onToggleExpanded = tray.onToggleExpanded,
         onToggleStyle = tray.onToggleStyle,
+        onRemove = tray.onRemove,
     )
 }
 

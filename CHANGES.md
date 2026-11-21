@@ -96,6 +96,17 @@ Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshots**: "Family" is universal in the swipe screenshots' sample folders; the five goldens with the tray re-recorded and looked at (star in the chip and in the grid tile's corner).
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 49s`); 200 tests; Android Lint 0 issues; release `classes.dex` 2,968,984 bytes (−92).
 
+### Step 10 — Long-press a folder to remove it from the session
+
+- **Ask**: a normal long press on a folder highlights it and shows a small close button. **Decision** (owner): photos set to move into a removed folder become undecided again, with a confirmation that says how many (none: no dialog).
+- **Built**: a long press outlines the tile in its colour and shows a 20 dp close button on its top-right corner; the next tap on any folder only hides it (it does not move the photo). Tap and long press share one gesture handler (`tileGestures` in the new `folders/FolderTile.kt`), so a long press is never also a tap on release and a sideways move before the long press still scrolls the row or flips the grid; both are offered as accessibility actions. Closing: `SwipeViewModel.pendingMovesTo` → `RemoveFolderDialog` when needed → `removeFolder` = `SessionEngine.undecideMovesTo` (each photo to its sorted place, step 4; the current photo stays) + `FolderStore.removeFromSession` (other sessions and the library keep the folder).
+- **Bug found while writing the test** (from step 7): `addToSession` placed a folder at "number of folders", which after a removal ties with an existing position. Now `MAX(position) + 1`.
+- **Tests**: `SessionEngineTest.movesIntoARemovedFolderBecomeUndecidedInTheirPlace`, `removingTheFolderOfAFinishedSessionReopensIt`; `FolderStoreTest.aFolderRemovedFromOneSessionStaysInOthersAndInTheLibrary`; `SwipeViewModelTest.removingAFolderTakesItOutOfTheTrayAndItsPhotosBackToUndecided`; `FolderTrayTest` (long press shows the button and is not a tap; a tap then only hides it; grid); `OrganizerScreensTest.removingAFolderWithPendingMovesSaysHowManyAndAsks`. Mutation checks: a long press that does nothing fails the three tray tests; the old count-based position fails the store test.
+- **Screenshot** `organizer_tray_remove_light` ("Family" long-pressed), looked at; every other golden unchanged (the tile's new wrapper changes no pixel).
+- **Structure**: the tile code moved out of `FolderTray.kt` (detekt's function limit) and `SwipeRoute`'s dialogs into `FolderDialogs` (complexity limit).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 11s`); 209 tests; Android Lint 0 issues; release `classes.dex` 2,979,760 bytes (+10,776).
+- **Not verified**: the long-press time and the button's size under a real thumb.
+
 ---
 
 ## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position

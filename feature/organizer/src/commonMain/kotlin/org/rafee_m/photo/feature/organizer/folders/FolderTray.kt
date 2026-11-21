@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -35,24 +34,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
-import org.rafee_m.photo.core.designsystem.theme.folderColors
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
@@ -69,7 +68,6 @@ import kotlin.math.ceil
 
 private const val GRID_COLUMNS = 4
 private const val MAX_GRID_ROWS = 3
-private const val HOVER_SCALE = 1.1f
 private val EdgeZone = 48.dp
 private val EdgeScrollStep = 14.dp
 
@@ -79,7 +77,9 @@ private const val CONTENT_ADD = "add"
 
 /**
  * The target-folder tray: a handle (collapse, switch chips/grid) and the folders. Tapping a folder moves the
- * current photo there; a photo can also be dragged onto a tile (see [DropTargets]). Stateless apart from scroll.
+ * current photo there; a photo can also be dragged onto a tile (see [DropTargets]). Long-pressing a folder highlights
+ * it with a small close button ([onRemove]); the next tap on any folder only hides the button. Stateless apart from
+ * scroll and that one highlighted folder.
  */
 @Composable
 fun FolderTray(
@@ -93,7 +93,18 @@ fun FolderTray(
     onToggleExpanded: () -> Unit,
     onToggleStyle: () -> Unit,
     modifier: Modifier = Modifier,
+    onRemove: (TargetFolder) -> Unit = {},
 ) {
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    val tiles = TileActions(
+        editing = editing,
+        onTap = { folder -> if (editing != null) editing = null else onFolder(folder) },
+        onLongPress = { folder -> editing = folder.id },
+        onRemove = { folder ->
+            editing = null
+            onRemove(folder)
+        },
+    )
     Column(modifier.fillMaxWidth().onGloballyPositioned { targets.trayBounds = it.boundsInRoot() }) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -130,8 +141,8 @@ fun FolderTray(
         }
         if (expanded) {
             when (style) {
-                TrayStyle.CHIPS -> ChipRow(folders, targets, onFolder, onAdd)
-                TrayStyle.GRID -> Grid(folders, config, targets, onFolder, onAdd)
+                TrayStyle.CHIPS -> ChipRow(folders, targets, tiles, onAdd)
+                TrayStyle.GRID -> Grid(folders, config, targets, tiles, onAdd)
             }
         }
     }
@@ -141,7 +152,7 @@ fun FolderTray(
 private fun ChipRow(
     folders: List<TargetFolder>,
     targets: DropTargets,
-    onFolder: (TargetFolder) -> Unit,
+    tiles: TileActions,
     onAdd: () -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -165,7 +176,7 @@ private fun ChipRow(
         modifier = Modifier.fillMaxWidth(),
     ) {
         items(folders, key = { it.id }, contentType = { CONTENT_FOLDER }) { folder ->
-            FolderTile(folder, targets, onFolder, Modifier.height(40.dp), compact = true)
+            FolderTile(folder, targets, tiles, Modifier.height(40.dp), compact = true)
         }
         item(contentType = CONTENT_ADD) { AddTile(onAdd, Modifier.height(40.dp)) }
     }
@@ -191,7 +202,7 @@ private fun Grid(
     folders: List<TargetFolder>,
     config: SwiperConfig,
     targets: DropTargets,
-    onFolder: (TargetFolder) -> Unit,
+    tiles: TileActions,
     onAdd: () -> Unit,
 ) {
     val rows = config.gridRows.coerceIn(1, MAX_GRID_ROWS)
@@ -209,7 +220,7 @@ private fun Grid(
                         val index = page * perPage + row * GRID_COLUMNS + column
                         val cell = Modifier.weight(1f).height(GridRowHeight - 6.dp)
                         when {
-                            index < folders.size -> FolderTile(folders[index], targets, onFolder, cell, compact = false)
+                            index < folders.size -> FolderTile(folders[index], targets, tiles, cell, compact = false)
                             index == folders.size -> AddTile(onAdd, cell)
                             else -> Box(cell)
                         }
@@ -254,61 +265,6 @@ private fun PageDots(pages: Int, current: Int) {
                 },
                 modifier = Modifier.size(6.dp),
             ) {}
-        }
-    }
-}
-
-@Composable
-private fun FolderTile(
-    folder: TargetFolder,
-    targets: DropTargets,
-    onFolder: (TargetFolder) -> Unit,
-    modifier: Modifier,
-    compact: Boolean,
-) {
-    val colors = folderColors(folder.colorIndex)
-    val hovered = targets.hovered == folder.id
-    DisposableEffect(folder.id) { onDispose { targets.unregister(folder.id) } }
-    Surface(
-        shape = RoundedCornerShape(if (compact) 20.dp else 16.dp),
-        color = colors.container,
-        contentColor = colors.content,
-        border = if (hovered) BorderStroke(2.dp, colors.content) else null,
-        modifier = modifier
-            .onGloballyPositioned { targets.register(folder.id, it.boundsInRoot()) }
-            .graphicsLayer {
-                val scale = if (hovered) HOVER_SCALE else 1f
-                scaleX = scale
-                scaleY = scale
-            }
-            .clickable { onFolder(folder) }
-            .testTag(OrganizerTestTags.folderTile(folder.id)),
-    ) {
-        if (compact) {
-            // Chip: colour dot (a star for a universal folder) + one-line name.
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp)) {
-                FolderMark(folder)
-                Box(Modifier.width(6.dp))
-                Text(
-                    folder.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        } else {
-            // Grid tile: narrow, so the tile colour alone marks the folder and the name gets two lines; a universal
-            // folder has a small star in the corner.
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
-                Text(
-                    folder.name,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-                if (folder.universal) FolderMark(folder, Modifier.align(Alignment.TopEnd).padding(top = 4.dp))
-            }
         }
     }
 }

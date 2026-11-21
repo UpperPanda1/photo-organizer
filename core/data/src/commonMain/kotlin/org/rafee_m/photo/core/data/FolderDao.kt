@@ -26,8 +26,12 @@ internal interface FolderDao {
     )
     fun observeSession(sessionId: Long): Flow<List<FolderEntity>>
 
-    @Query("SELECT COUNT(*) FROM session_folder WHERE sessionId = :sessionId")
-    suspend fun sessionCount(sessionId: Long): Int
+    /** The position after the last folder of the session's tray (0 for an empty tray). */
+    @Query("SELECT COALESCE(MAX(position) + 1, 0) FROM session_folder WHERE sessionId = :sessionId")
+    suspend fun nextSessionPosition(sessionId: Long): Int
+
+    @Query("DELETE FROM session_folder WHERE sessionId = :sessionId AND folderId = :folderId")
+    suspend fun removeFromSession(sessionId: Long, folderId: Long)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSessionFolders(rows: List<SessionFolderEntity>)

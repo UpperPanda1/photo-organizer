@@ -18,8 +18,10 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.flow.drop
+import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.folders.AddFolderDialog
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
+import org.rafee_m.photo.feature.organizer.folders.RemoveFolderDialog
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionViewModel
@@ -136,6 +138,7 @@ fun SwipeRoute(
     var trayStyle by rememberSaveable { mutableStateOf(config.trayStyle) }
     var trayExpanded by rememberSaveable { mutableStateOf(true) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<Pair<TargetFolder, Int>?>(null) }
     var stripExpanded by rememberSaveable { mutableStateOf(true) }
     // One short tick when a carried photo enters a folder tile; nothing while it stays there.
     LaunchedEffect(targets) {
@@ -180,6 +183,11 @@ fun SwipeRoute(
                 },
                 onToggleExpanded = { trayExpanded = !trayExpanded },
                 onToggleStyle = { trayStyle = if (trayStyle == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS },
+                onRemove = { folder ->
+                    // Ask only when photos would lose their move.
+                    val pending = viewModel.pendingMovesTo(folder.id)
+                    if (pending == 0) viewModel.removeFolder(folder.id) else removing = folder to pending
+                },
             )
         },
         onMove = { folderId ->
@@ -193,6 +201,21 @@ fun SwipeRoute(
         },
         onSort = viewModel::changeSort,
     )
+    FolderDialogs(viewModel, adding, onAddingDone = { adding = false }, removing, onRemovingDone = { removing = null })
+}
+
+/**
+ * The swipe screen's folder dialogs: adding a folder ([adding]), and confirming the removal of [removing] (a folder
+ * and how many photos are set to move into it).
+ */
+@Composable
+private fun FolderDialogs(
+    viewModel: SwipeViewModel,
+    adding: Boolean,
+    onAddingDone: () -> Unit,
+    removing: Pair<TargetFolder, Int>?,
+    onRemovingDone: () -> Unit,
+) {
     if (adding) {
         val browser by viewModel.folderBrowser.state.collectAsStateWithLifecycle()
         AddFolderDialog(
@@ -201,9 +224,20 @@ fun SwipeRoute(
             onUp = viewModel.folderBrowser::up,
             onAdd = { path ->
                 viewModel.addFolder(path)
-                adding = false
+                onAddingDone()
             },
-            onDismiss = { adding = false },
+            onDismiss = onAddingDone,
+        )
+    }
+    removing?.let { (folder, pending) ->
+        RemoveFolderDialog(
+            folder = folder,
+            pendingMoves = pending,
+            onConfirm = {
+                viewModel.removeFolder(folder.id)
+                onRemovingDone()
+            },
+            onDismiss = onRemovingDone,
         )
     }
 }

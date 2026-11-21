@@ -15,4 +15,6 @@ class TrayUi(
     val onAdd: () -> Unit,
     val onToggleExpanded: () -> Unit,
     val onToggleStyle: () -> Unit,
+    /** The close button of a long-pressed folder: take it out of this session. */
+    val onRemove: (TargetFolder) -> Unit = {},
 )

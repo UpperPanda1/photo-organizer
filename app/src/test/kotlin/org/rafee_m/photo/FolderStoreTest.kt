@@ -81,6 +81,23 @@ class FolderStoreTest {
     }
 
     @Test
+    fun aFolderRemovedFromOneSessionStaysInOthersAndInTheLibrary() = runBlocking {
+        val trip = session("trip")
+        val pets = session("pets")
+        val cats = folders.addToSession(trip, "/sd/Cats")
+        folders.addToSession(trip, "/sd/Dogs")
+        folders.addToSession(pets, "/sd/Cats")
+
+        folders.removeFromSession(trip, cats.id)
+
+        assertEquals(listOf("Dogs"), names(trip))
+        assertEquals(listOf("Cats"), names(pets))
+        assertEquals(listOf("Cats", "Dogs"), folders.folders.first().map { it.name })
+        folders.addToSession(trip, "/sd/Cats")
+        assertEquals(listOf("Dogs", "Cats"), names(trip)) // added again: at the end
+    }
+
+    @Test
     fun deletingASessionKeepsTheFoldersForOtherSessions() = runBlocking {
         val trip = session("trip")
         val pets = session("pets")

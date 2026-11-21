@@ -117,6 +117,15 @@ class SwipeViewModel(
         viewModelScope.launch { folderStore.addToSession(sessionId, path) }
     }
 
+    /** How many photos of this session are set to move into [folderId] (asked before removing it). */
+    fun pendingMovesTo(folderId: Long): Int = live?.engine?.movesTo(folderId) ?: 0
+
+    /** Takes [folderId] out of this session's tray; photos set to move into it become undecided again. */
+    fun removeFolder(folderId: Long) {
+        live?.edit { undecideMovesTo(folderId) }
+        viewModelScope.launch { folderStore.removeFromSession(sessionId, folderId) }
+    }
+
     private fun act(change: SessionEngine.() -> Boolean) {
         live?.edit(change)
     }

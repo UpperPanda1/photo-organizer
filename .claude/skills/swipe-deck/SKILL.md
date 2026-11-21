@@ -17,6 +17,7 @@ Code: `feature/organizer/.../swipe/` (`SwipeDeck.kt`, `Carry.kt`, `Hints.kt`, `S
 | The finger is the pointer's own position, never "drag start + card movement". | The card trails the finger by the touch slop (8 dp); the folder under the finger would be off by that. | same |
 | Nothing requests frames while a photo is merely held. Frame loops run only while there is something to move (edge scrolling). | 60–120 frames a second for nothing, for the whole drag. | `FolderTrayTest.holdingAPhotoStillLetsTheScreenRest` |
 | Drag, carry, fade: graphics layer only, no recomposition per frame. | `project.md` §5.6 rule 7. | Code review |
+| A folder tile's tap and long press live in one gesture handler (`tileGestures`, `pointerInput(Unit)`) that reads its callbacks through `rememberUpdatedState`. | A long press recomposes the tray (the tile gets its close button); a handler keyed on the callbacks would restart mid-touch, and a separate `clickable` would also fire a tap on release. | `FolderTrayTest.longPressing…`, `tappingAFolderWhileOneShows…` |
 | Everything that depends on the tray's side reads `config.trayPosition` (deck sets `towardTray`). | Tray on top and at the bottom must mirror each other. | Tests in both positions |
 
 ## Rules of the carry gesture

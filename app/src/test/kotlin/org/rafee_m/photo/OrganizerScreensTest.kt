@@ -26,6 +26,7 @@ import org.rafee_m.photo.core.session.SessionInfo
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.folders.RemoveFolderDialog
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionState
@@ -182,6 +183,19 @@ class OrganizerScreensTest {
         composeRule.onNodeWithTag(OrganizerTestTags.START_WITHOUT_UNIVERSAL).assertTextEquals("Start w/o universal")
         composeRule.onNodeWithTag(OrganizerTestTags.START_WITHOUT_UNIVERSAL).performClick()
         assertEquals(listOf("start universal=false"), events)
+    }
+
+    @Test
+    fun removingAFolderWithPendingMovesSaysHowManyAndAsks() {
+        composeRule.setContent {
+            PhotoTheme(dynamicColor = false) {
+                RemoveFolderDialog(cats, pendingMoves = 12, onConfirm = { events += "remove" }, onDismiss = {})
+            }
+        }
+        composeRule.onNodeWithText("Remove Cats?").assertIsDisplayed()
+        composeRule.onNodeWithText("Photos set to move into it: 12.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.CONFIRM_REMOVE_FOLDER).performClick()
+        assertEquals(listOf("remove"), events)
     }
 
     @Test

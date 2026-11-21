@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -102,6 +103,7 @@ class SwipeScreenshotTest {
         config: SwiperConfig = SwiperConfig(),
         holdOnFolder: Long? = null,
         holdDragged: Offset? = null,
+        longPressFolder: Long? = null,
     ) {
         val withChrome = trayStyle != null
         composeRule.setContent {
@@ -124,6 +126,10 @@ class SwipeScreenshotTest {
         composeRule.waitForIdle()
         if (holdOnFolder != null) carryTo(holdOnFolder)
         if (holdDragged != null) holdDragged(holdDragged)
+        if (longPressFolder != null) {
+            composeRule.onNodeWithTag(OrganizerTestTags.folderTile(longPressFolder)).performTouchInput { longClick() }
+            composeRule.waitForIdle()
+        }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -193,6 +199,16 @@ class SwipeScreenshotTest {
     @Test
     fun trayChipsLight() =
         capture("organizer_tray_chips_light", darkTheme = false, stateWithStrip(), TrayStyle.CHIPS)
+
+    /** "Family" long-pressed: highlighted, with its close button. */
+    @Test
+    fun trayFolderLongPressedLight() = capture(
+        "organizer_tray_remove_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        longPressFolder = 1,
+    )
 
     @Test
     fun trayChipsBottomLight() = capture(
