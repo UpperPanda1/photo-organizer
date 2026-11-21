@@ -33,9 +33,18 @@ class SessionEngine(
     private var orderChanged = false
     private var savedCursor: Int
 
-    /** Index of the current item, or [size] when no undecided item is left. */
+    /**
+     * Index of the current item, or [size] when no undecided item is left. Normally an undecided item; a decided one
+     * while it is reopened from the preview strip ([isRevisiting]).
+     */
     var cursor: Int = 0
         private set
+
+    /**
+     * While a decided item is reopened: the id of the item to go back to afterwards, or null for "the first
+     * undecided item" (the session was finished when it was reopened).
+     */
+    private var returnTo: Long? = null
 
     /** Item count and total size per decision, kept up to date on every change. */
     val totals = SessionTotals()
@@ -44,6 +53,9 @@ class SessionEngine(
     val current: SessionItem? get() = items.getOrNull(cursor)
     val isFinished: Boolean get() = cursor >= items.size
     val canUndo: Boolean get() = undoLog.isNotEmpty()
+
+    /** True while the current item is a decided one reopened from the preview strip (see [jumpTo]). */
+    val isRevisiting: Boolean get() = current.let { it != null && !it.isUndecided() }
 
     init {
         items.forEach { totals.add(it, +1) }
@@ -60,51 +72,112 @@ class SessionEngine(
      */
     fun upcoming(limit: Int): List<SessionItem> {
         val result = ArrayList<SessionItem>(limit)
+        // While an item is reopened, the next card is the one to return to.
+        val from = if (isRevisiting) {
+            resumeIndex().also { if (it < items.size && limit > 0) result += items[it] }
+        } else {
+            cursor
+        }
+        if (from >= items.size) return result
         for (step in 1 until items.size) {
             if (result.size == limit) break
-            val item = items[(cursor + step).mod(items.size)]
+            val item = items[(from + step).mod(items.size)]
             if (item.isUndecided()) result += item
         }
         return result
     }
 
-    /** Records [decision] for the current item and moves on. Returns false when there is no current item. */
+    /**
+     * Records [decision] for the current item and moves on: to the next undecided item, or, for a reopened item, back
+     * to where the user was. Returns false when there is no current item.
+     */
     fun decide(decision: Decision, targetFolderId: Long? = null): Boolean {
         require(decision != Decision.UNDECIDED) { "Use skip() to leave an item undecided" }
         require((decision == Decision.MOVE) == (targetFolderId != null)) { "A folder is needed exactly for MOVE" }
         val item = current ?: return false
-        undoLog.addLast(UndoEntry(cursor, item))
-        if (undoLog.size > undoLimit) undoLog.removeFirst()
+        val reopened = !item.isUndecided()
+        remember(item)
         replace(cursor, item.copy(decision = decision, targetFolderId = targetFolderId))
-        cursor = nextUndecided(after = cursor)
+        cursor = if (reopened) resumeIndex() else nextUndecided(after = cursor)
+        returnTo = null
         return true
     }
 
-    /** Leaves the current item undecided and moves to the next undecided one (wrapping round to earlier skips). */
+    /**
+     * Leaves the current item undecided and moves to the next undecided one (wrapping round to earlier skips).
+     * A reopened item is made undecided again, moves to its place in the order, and the deck goes back to where the
+     * user was.
+     */
     fun skip(): Boolean {
         val item = current
-        val next = nextUndecided(after = cursor)
-        if (item == null || next == cursor) return false
-        undoLog.addLast(UndoEntry(cursor, item))
-        if (undoLog.size > undoLimit) undoLog.removeFirst()
-        cursor = next
-        return true
+        return when {
+            item == null -> false
+            !item.isUndecided() -> {
+                remember(item)
+                replace(cursor, item.copy(decision = Decision.UNDECIDED, targetFolderId = null))
+                placeInOrder(cursor)
+                cursor = resumeIndex()
+                returnTo = null
+                true
+            }
+            else -> {
+                val next = nextUndecided(after = cursor)
+                val moves = next != cursor
+                if (moves) {
+                    remember(item)
+                    cursor = next
+                }
+                moves
+            }
+        }
     }
 
-    /** Makes the undecided item at [index] the current one (preview strip). Not an undoable action. */
+    /**
+     * Makes the item at [index] the current one (preview strip). An undecided item simply becomes current. A decided
+     * one is reopened: it can be decided again ([decide], or [skip] to make it undecided), and then the deck goes
+     * back to the item that was current before (kept when another decided item is reopened in between). Not an
+     * undoable action.
+     */
     fun jumpTo(index: Int): Boolean {
-        if (index == cursor || !items.getOrNull(index).isUndecided()) return false
+        val target = items.getOrNull(index)
+        if (target == null || index == cursor) return false
+        returnTo = when {
+            target.isUndecided() -> null
+            isRevisiting -> returnTo
+            else -> current?.id
+        }
         cursor = index
         return true
     }
 
-    /** Reverts the latest decide or skip and returns to that item. */
+    /** Reverts the latest decide or skip and returns to that item (reopened again if it was reopened then). */
     fun undo(): Boolean {
         val entry = undoLog.removeLastOrNull() ?: return false
-        replace(entry.index, entry.before)
-        cursor = entry.index
+        // Making a reopened item undecided can have moved it (placeInOrder), and with it the items in between.
+        val at = if (items.getOrNull(entry.index)?.id == entry.before.id) {
+            entry.index
+        } else {
+            items.indexOfFirst { it.id == entry.before.id }
+        }
+        replace(at, entry.before)
+        cursor = at
+        returnTo = entry.returnTo
         return true
     }
+
+    private fun remember(item: SessionItem) {
+        undoLog.addLast(UndoEntry(cursor, item, returnTo))
+        if (undoLog.size > undoLimit) undoLog.removeFirst()
+    }
+
+    /** Where the deck goes after a reopened item: the item to return to, or the first undecided one. O(items). */
+    private fun resumeIndex(): Int {
+        val at = returnTo?.let { id -> items.indexOfFirst { it.id == id } } ?: -1
+        return if (at >= 0 && items[at].isUndecided()) at else nextUndecided(after = -1)
+    }
+
+    /** The position worth saving: while an item is reopened, the one a restart should resume at. */
+    private val savePosition: Int get() = if (isRevisiting) resumeIndex() else cursor
 
     /**
      * Changes the decision of any item (review screen). Forgets the undo log, because its entries describe a
@@ -116,6 +189,7 @@ class SessionEngine(
         val currentId = current?.id
         replace(index, items[index].copy(decision = decision, targetFolderId = targetFolderId))
         undoLog.clear()
+        returnTo = null
         if (decision == Decision.UNDECIDED) placeInOrder(index)
         val currentAt = items.indexOfFirst { it.id == currentId }
         cursor = when {
@@ -160,6 +234,7 @@ class SessionEngine(
         slots.forEachIndexed { i, slot -> items[slot] = sorted[i] }
         orderChanged = true
         undoLog.clear()
+        returnTo = null
         cursor = slots.firstOrNull() ?: items.size
     }
 
@@ -174,6 +249,7 @@ class SessionEngine(
         items.removeAll { it.id in ids }
         ids.forEach { changed.remove(it) }
         undoLog.clear()
+        returnTo = null
         val kept = items.indexOfFirst { it.id == currentId }
         cursor = if (kept >= 0) kept else nextUndecided(after = -1)
     }
@@ -183,11 +259,11 @@ class SessionEngine(
         val result = SessionChanges(
             items = changed.values.toList(),
             order = if (orderChanged) items.map { it.id } else null,
-            cursor = cursor,
+            cursor = savePosition,
         )
         changed.clear()
         orderChanged = false
-        savedCursor = cursor
+        savedCursor = result.cursor
         return result
     }
 
@@ -205,7 +281,7 @@ class SessionEngine(
     }
 
     /** True when [drainChanges] would return something worth writing. */
-    val hasChanges: Boolean get() = changed.isNotEmpty() || orderChanged || cursor != savedCursor
+    val hasChanges: Boolean get() = changed.isNotEmpty() || orderChanged || savePosition != savedCursor
 
     /** First undecided index after [after], wrapping round; [size] when none is left. */
     private fun nextUndecided(after: Int): Int {
@@ -225,7 +301,8 @@ class SessionEngine(
         changed[item.id] = item
     }
 
-    private class UndoEntry(val index: Int, val before: SessionItem)
+    /** [returnTo] as it was before the action, so undoing a re-decision reopens the item again. */
+    private class UndoEntry(val index: Int, val before: SessionItem, val returnTo: Long?)
 
     companion object {
         const val DEFAULT_UNDO_LIMIT = 50

@@ -115,11 +115,11 @@ class SessionEngineTest {
     }
 
     @Test
-    fun jumpingGoesOnlyToUndecidedItemsAndKeepsUndoWorking() {
+    fun jumpingToAnUndecidedItemKeepsUndoWorking() {
         val engine = engine(4)
         engine.decide(Decision.KEEP) // 1
-        assertFalse(engine.jumpTo(0), "decided items are not jumped to")
         assertFalse(engine.jumpTo(9))
+        assertFalse(engine.jumpTo(1), "already current")
         assertTrue(engine.jumpTo(3))
         assertEquals(4L, engine.current?.id)
         assertTrue(engine.hasChanges, "the new position is worth saving")
@@ -128,6 +128,110 @@ class SessionEngineTest {
         assertEquals(2L, engine.current?.id)
         engine.undo()
         assertEquals(4L, engine.current?.id)
+    }
+
+    /** Keeps 1, 2 and 3 of five photos (dates ascending, the session's order); the current photo is 4. */
+    private fun keptThree(): SessionEngine {
+        val engine = SessionEngine((1L..5).map { item(it) }, order = SortOrder(SortField.DATE_TAKEN, ascending = true))
+        repeat(3) { engine.decide(Decision.KEEP) }
+        return engine
+    }
+
+    @Test
+    fun aDecidedPhotoCanBeReopenedAndReDecidedThenTheDeckReturns() {
+        val engine = keptThree()
+        assertFalse(engine.isRevisiting)
+
+        assertTrue(engine.jumpTo(1))
+        assertEquals(2L, engine.current?.id)
+        assertEquals(Decision.KEEP, engine.current?.decision)
+        assertTrue(engine.isRevisiting)
+        assertEquals(listOf(4L, 5L), engine.upcoming(3).map { it.id }, "next comes the photo to return to")
+
+        assertTrue(engine.decide(Decision.DELETE))
+
+        assertEquals(Decision.DELETE, engine.itemAt(1).decision)
+        assertEquals(4L, engine.current?.id)
+        assertFalse(engine.isRevisiting)
+        assertEquals(listOf(2, 1), listOf(Decision.KEEP, Decision.DELETE).map { engine.totals.count(it) })
+    }
+
+    @Test
+    fun skippingAReopenedPhotoMakesItUndecidedInItsPlaceAndReturns() {
+        val engine = keptThree()
+        engine.jumpTo(0) // id 1
+
+        assertTrue(engine.skip())
+
+        assertEquals(listOf(2L, 3L, 1L, 4L, 5L), engine.ids()) // date 1 sorts before 4 and 5
+        assertEquals(4L, engine.current?.id)
+        assertEquals(3, engine.totals.count(Decision.UNDECIDED))
+        assertEquals(listOf(5L, 1L), engine.upcoming(3).map { it.id }) // after the last photo, round to 1
+    }
+
+    @Test
+    fun undoingARedecisionReopensThePhotoAndStillReturns() {
+        val engine = keptThree()
+        engine.jumpTo(1)
+        engine.decide(Decision.DELETE)
+
+        assertTrue(engine.undo())
+        assertEquals(2L, engine.current?.id)
+        assertEquals(Decision.KEEP, engine.current?.decision)
+        assertTrue(engine.isRevisiting)
+
+        engine.decide(Decision.MOVE, FOLDER)
+        assertEquals(4L, engine.current?.id)
+    }
+
+    @Test
+    fun undoingASkipOfAReopenedPhotoRestoresItsDecision() {
+        val engine = keptThree()
+        engine.jumpTo(0)
+        engine.skip()
+
+        assertTrue(engine.undo())
+
+        assertEquals(1L, engine.current?.id)
+        assertEquals(Decision.KEEP, engine.current?.decision)
+        assertEquals(2, engine.totals.count(Decision.UNDECIDED)) // 4 and 5; 1 is kept again
+    }
+
+    @Test
+    fun reopeningAnotherDecidedPhotoKeepsThePlaceToReturnTo() {
+        val engine = keptThree()
+        engine.jumpTo(0)
+        engine.jumpTo(2)
+        engine.decide(Decision.DELETE)
+        assertEquals(4L, engine.current?.id)
+    }
+
+    @Test
+    fun whileReopenedThePlaceToReturnToIsWhatIsSaved() {
+        val engine = keptThree()
+        engine.drainChanges()
+        engine.jumpTo(0)
+        assertFalse(engine.hasChanges, "nothing to save: a restart resumes at the same photo")
+        assertEquals(3, engine.drainChanges().cursor)
+    }
+
+    @Test
+    fun aFinishedSessionCanReopenAPhoto() {
+        val engine = engine(2)
+        engine.decide(Decision.KEEP)
+        engine.decide(Decision.KEEP)
+        assertTrue(engine.isFinished)
+
+        assertTrue(engine.jumpTo(0))
+        assertFalse(engine.isFinished)
+        assertTrue(engine.upcoming(2).isEmpty())
+        engine.decide(Decision.DELETE)
+        assertTrue(engine.isFinished)
+
+        engine.jumpTo(1)
+        engine.skip() // undecided again: the only photo left, so it is current
+        assertEquals(2L, engine.current?.id)
+        assertFalse(engine.isRevisiting)
     }
 
     @Test

@@ -52,6 +52,14 @@ Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Tests** (`SessionEngineTest`): `anItemSetBackToUndecidedGoesToItsPlaceInTheCurrentOrder`, `…LandsBetweenUndecidedItems` (both failed before), `inARandomOrderAnItemSetBackToUndecidedStaysWhereItIs`, `undoRestoresAnItemWhereItWas` (guards of existing behaviour; the random one fails when the random exception is removed).
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 10s`); 161 tests; Android Lint 0 issues; release `classes.dex` 2,943,604 bytes (+504).
 
+### Step 5 — Reopening a decided photo (session rules)
+
+- **Decision** (owner): a decided photo tapped in the strip is shown on the card; right/left/folder change its decision, up makes it undecided again, and afterwards the deck goes back to the photo the user was on. Down stays "undo the last action".
+- **Built** in `SessionEngine` (pure Kotlin): `jumpTo` accepts decided items and remembers the item to return to (`isRevisiting` while one is shown; reopening another decided photo keeps the original place to return to; in a finished session "return" means the first undecided photo, if any). `decide` re-decides it, `skip` makes it undecided and puts it in its place in the order (step 4's rule); both are undoable, and undo reopens it again. `upcoming` starts with the photo to return to, so the card underneath is the right one. While a photo is reopened the saved cursor is the photo to return to, so a restart resumes where the user was.
+- **Changed test**: `jumpingGoesOnlyToUndecidedItemsAndKeepsUndoWorking` asserted that decided items cannot be jumped to: exactly the behaviour the owner changed. That one assertion was removed (renamed `jumpingToAnUndecidedItemKeepsUndoWorking`; the rest kept) and replaced by the tests below.
+- **Tests** (`SessionEngineTest`, failed to compile first): re-decide and return; skip = undecided in its place, then return; undo of a re-decision and of such a skip; reopening a second photo keeps the return place; saved cursor while reopened; reopening in a finished session.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 59s`); 168 tests; Android Lint 0 issues; release `classes.dex` 2,944,360 bytes (+756). Not reachable from the screen until step 6.
+
 ---
 
 ## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position
