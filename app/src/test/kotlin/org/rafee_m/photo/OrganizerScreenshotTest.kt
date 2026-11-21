@@ -17,9 +17,11 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionInfo
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionState
+import org.rafee_m.photo.feature.organizer.picker.PickerStep
 import org.rafee_m.photo.feature.organizer.review.ApplyFailure
 import org.rafee_m.photo.feature.organizer.review.ApplyState
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
@@ -60,6 +62,10 @@ class OrganizerScreenshotTest {
     @Test
     fun pickerLight() = capture("organizer_picker_light", darkTheme = false, picker(SamplePicker))
 
+    /** The second step: folders to sort into, two ticked, universal ones starred; Start / Start w/o universal. */
+    @Test
+    fun pickerFoldersLight() = capture("organizer_picker_folders_light", darkTheme = false, picker(SampleFolderStep))
+
     @Test
     fun pickerAccessDark() = capture("organizer_picker_access_dark", darkTheme = true, picker(NewSessionState(), false))
 
@@ -80,7 +86,18 @@ class OrganizerScreenshotTest {
     }
 
     private companion object {
-        val NoActions = NewSessionActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
+        val NoActions = NewSessionActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+
+        val SampleFolderStep = NewSessionState(
+            step = PickerStep.FOLDERS,
+            knownFolders = listOf(
+                TargetFolder(1, "/sd/Pictures/Cats", "Cats", 0),
+                TargetFolder(2, "/sd/Pictures/Family", "Family", 1, universal = true),
+                TargetFolder(3, "/sd/Pictures/Trips 2025", "Trips 2025", 2),
+                TargetFolder(4, "/sd/Documents", "Documents", 3, universal = true),
+            ),
+            chosenFolders = listOf(1, 3),
+        )
 
         fun session(id: Long, name: String, sources: List<String>, total: Int, undecided: Int) =
             SessionInfo(id, SessionSetup(name, sources), 0, 0, 0, total, undecided)

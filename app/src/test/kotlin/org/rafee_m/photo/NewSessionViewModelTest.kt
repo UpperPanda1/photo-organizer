@@ -27,8 +27,11 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.core.session.SortField
+import org.rafee_m.photo.core.session.UniversalPlacement
 import org.rafee_m.photo.feature.organizer.SortChoice
+import org.rafee_m.photo.feature.organizer.picker.NewSessionState
 import org.rafee_m.photo.feature.organizer.picker.NewSessionViewModel
+import org.rafee_m.photo.feature.organizer.picker.PickerStep
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -54,14 +57,43 @@ class NewSessionViewModelTest {
     }
 
     private val library = FakeLibrary()
-    private val store = openStores(ApplicationProvider.getApplicationContext(), inMemory = true).sessions
+    private val stores = openStores(ApplicationProvider.getApplicationContext(), inMemory = true)
+    private val store = stores.sessions
+    private val folders = stores.folders
     private lateinit var viewModel: NewSessionViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = NewSessionViewModel(library, store)
+        viewModel = NewSessionViewModel(library, store, folders, UniversalPlacement.END)
         viewModel.refresh()
+    }
+
+    /** Waits for a state matching [condition]: the folder store answers on Room's own thread. */
+    private fun awaitState(condition: (NewSessionState) -> Boolean): NewSessionState = runBlocking {
+        withTimeout(TIMEOUT_MILLIS) { viewModel.state.first(condition) }
+    }
+
+    /** Picks /sd/DCIM, goes on to the folder step, starts (with or without universal folders): the new id. */
+    private fun startWith(includeUniversal: Boolean, vararg folderIds: Long): Long {
+        viewModel.toggle(folder("/sd/DCIM"))
+        viewModel.next()
+        awaitState { it.step == PickerStep.FOLDERS && it.knownFolders.size == KNOWN_FOLDERS }
+        folderIds.forEach { viewModel.toggleFolder(it) }
+        val created = CompletableDeferred<Long>()
+        viewModel.start(includeUniversal) { created.complete(it) }
+        return runBlocking { withTimeout(TIMEOUT_MILLIS) { created.await() } }
+    }
+
+    private fun trayOf(id: Long) = runBlocking { folders.sessionFolders(id).first().map { it.name } }
+
+    /** Cats, Dogs and Trips are known; Trips is universal. */
+    private fun knownFolders(): Triple<Long, Long, Long> = runBlocking {
+        val cats = folders.add("/sd/Cats").id
+        val dogs = folders.add("/sd/Dogs").id
+        val trips = folders.add("/sd/Trips").id
+        folders.setUniversal(listOf(trips))
+        Triple(cats, dogs, trips)
     }
 
     @After
@@ -119,14 +151,16 @@ class NewSessionViewModelTest {
     }
 
     @Test
-    fun startScansWithTheChosenOptionsAndSavesTheSession() {
+    fun nextScansWithTheChosenOptionsAndStartSavesTheSession() {
         viewModel.toggle(folder("/sd/DCIM"))
         viewModel.toggle(photo("/sd/top.jpg"))
         viewModel.setMediaType(MediaType.VIDEO, included = false)
         viewModel.setSort(SortChoice.LARGEST)
         val created = CompletableDeferred<Long>()
 
-        viewModel.start { created.complete(it) }
+        viewModel.next()
+        assertEquals(PickerStep.FOLDERS, viewModel.state.value.step)
+        viewModel.start(includeUniversal = true) { created.complete(it) }
 
         // The store writes on Room's own thread; wait for the result.
         val id = runBlocking { withTimeout(TIMEOUT_MILLIS) { created.await() } }
@@ -146,25 +180,82 @@ class NewSessionViewModelTest {
         viewModel.toggle(folder("/sd/DCIM"))
         var created: Long? = null
 
-        viewModel.start { created = it }
+        viewModel.next()
 
         assertNull(created)
         assertTrue(viewModel.state.value.foundNothing)
+        assertEquals(PickerStep.SOURCES, viewModel.state.value.step)
         assertTrue(runBlocking { store.sessions.first() }.isEmpty())
     }
 
     @Test
-    fun cannotStartWithoutASelectionOrWithoutAnyMediaType() {
-        assertFalse(viewModel.state.value.canStart)
+    fun cannotGoOnWithoutASelectionOrWithoutAnyMediaType() {
+        assertFalse(viewModel.state.value.canContinue)
         viewModel.toggle(folder("/sd/DCIM"))
-        assertTrue(viewModel.state.value.canStart)
+        assertTrue(viewModel.state.value.canContinue)
         viewModel.setMediaType(MediaType.PHOTO, included = false)
         viewModel.setMediaType(MediaType.VIDEO, included = false)
-        assertFalse(viewModel.state.value.canStart)
+        assertFalse(viewModel.state.value.canContinue)
+    }
+
+    @Test
+    fun theChosenFoldersAreTheSessionsTrayWithTheUniversalOnesAtTheEnd() {
+        val (cats, dogs, _) = knownFolders()
+        val id = startWith(includeUniversal = true, dogs, cats)
+        assertEquals(listOf("Dogs", "Cats", "Trips"), trayOf(id))
+    }
+
+    @Test
+    fun startingWithoutUniversalLeavesThemOut() {
+        val (cats, _, _) = knownFolders()
+        assertEquals(listOf("Cats"), trayOf(startWith(includeUniversal = false, cats)))
+    }
+
+    @Test
+    fun skippingGivesOnlyTheUniversalFoldersOrNone() {
+        knownFolders()
+        assertEquals(listOf("Trips"), trayOf(startWith(includeUniversal = true)))
+        viewModel = NewSessionViewModel(library, store, folders, UniversalPlacement.END) // a new start
+        assertEquals(emptyList<String>(), trayOf(startWith(includeUniversal = false)))
+    }
+
+    @Test
+    fun universalFoldersCanGoAtTheStart() {
+        val (cats, _, _) = knownFolders()
+        viewModel = NewSessionViewModel(library, store, folders, UniversalPlacement.START)
+        assertEquals(listOf("Trips", "Cats"), trayOf(startWith(includeUniversal = true, cats)))
+    }
+
+    @Test
+    fun aFolderAddedInTheFolderStepIsKnownAndChosen() {
+        viewModel.toggle(folder("/sd/DCIM"))
+        viewModel.next()
+
+        viewModel.addFolder("/sd/New")
+
+        val state = awaitState { it.knownFolders.isNotEmpty() && it.chosenFolders.isNotEmpty() }
+        assertEquals(listOf("New"), state.knownFolders.map { it.name })
+        assertEquals(state.knownFolders.map { it.id }, state.chosenFolders)
+    }
+
+    @Test
+    fun tickingAFolderTwiceUnticksItAndUpGoesBackToTheSources() {
+        val (cats, _, _) = knownFolders()
+        viewModel.toggle(folder("/sd/DCIM"))
+        viewModel.next()
+        viewModel.toggleFolder(cats)
+        viewModel.toggleFolder(cats)
+        assertEquals(emptyList<Long>(), viewModel.state.value.chosenFolders)
+
+        assertTrue(viewModel.up())
+
+        assertEquals(PickerStep.SOURCES, viewModel.state.value.step)
+        assertEquals(listOf("/sd/DCIM"), viewModel.state.value.selected.map { it.path })
     }
 
     private companion object {
         const val TIMEOUT_MILLIS = 5_000L
+        const val KNOWN_FOLDERS = 3
 
         fun folder(path: String) = FolderEntry(path, path.substringAfterLast('/'), type = null)
         fun photo(path: String) = FolderEntry(path, path.substringAfterLast('/'), MediaType.PHOTO, 10)

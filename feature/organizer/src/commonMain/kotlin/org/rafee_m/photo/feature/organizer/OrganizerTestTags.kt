@@ -11,6 +11,9 @@ object OrganizerTestTags {
     const val PICKER_LIST = "organizer_picker_list"
     const val SORT_BUTTON = "organizer_sort_button"
     const val START_BUTTON = "organizer_start"
+    const val NEXT_BUTTON = "organizer_next"
+    const val START_WITHOUT_UNIVERSAL = "organizer_start_without_universal"
+    const val PICKER_ADD_FOLDER = "organizer_picker_add_folder"
     const val SWIPE_CARD = "organizer_swipe_card"
     const val KEEP_BUTTON = "organizer_keep"
     const val DELETE_BUTTON = "organizer_delete"
@@ -44,4 +47,7 @@ object OrganizerTestTags {
     fun reviewSection(key: String) = "organizer_review_section_$key"
 
     fun folderTile(id: Long) = "organizer_folder_$id"
+
+    /** The star that marks a universal folder (picker row or tray tile). */
+    fun universalStar(id: Long) = "organizer_universal_$id"
 }

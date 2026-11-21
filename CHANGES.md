@@ -80,6 +80,15 @@ Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 50s`); 188 tests; Android Lint 0 issues; release `classes.dex` 2,951,104 bytes (+6,020, mostly generated Room code).
 - **Not verified**: the upgrade of a real installed database on a phone (tested on Robolectric's SQLite from the committed schema).
 
+### Step 8 — Starting a session: sources, then folders
+
+- **Ask**: the picker's button says "Next"; then the user ticks the folders to sort into. With none ticked the buttons are "Skip" and "Skip w/o universal"; with one or more, "Start" and "Start w/o universal". "W/o universal" leaves the universal folders out of this session.
+- **Built**: `NewSessionViewModel.next` scans (so "nothing found" still shows on the first step) and opens the folder step (`PickerStep.FOLDERS`, new `picker/FolderStep.kt`): every known folder with its colour dot, or a star and "Universal: added to every new session" for universal ones, and "Add folder" (the swipe screen's add-folder dialog). `start(includeUniversal)` creates the session and sets its folders with `sessionFolderIds` (step 7) at the new setting `SwiperConfig.universalPlacement` (end by default). Back (arrow or system) returns to the sources with the selection kept. The scanned items wait in the view model, not in the screen state (they can be thousands).
+- **Changed tests**: the picker tests that pressed "Start" on the first step now press "Next" (`NEXT_BUTTON`); `startScansWithTheChosenOptionsAndSavesTheSession` became `nextScansWithTheChosenOptionsAndStartSavesTheSession` with every assertion kept; `anEmptyResultCreatesNoSessionAndSaysSo` now also checks that it stays on the first step; `canStart` is `canContinue`.
+- **Tests** (failed to compile first): `NewSessionViewModelTest` (chosen folders then universal at the end; without universal; skip with and without; universal at the start; a folder added in the step is known and ticked; untick; back to the sources), `OrganizerScreensTest` (Skip / Skip w/o universal, Start / Start w/o universal, star only on universal folders, row and "Add folder" taps, back). Mutation check: ignoring "w/o universal" fails two tests.
+- **Screenshots**: new `organizer_picker_folders_light`; `organizer_picker_light` re-recorded (the button now reads "Next"); both looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 36s`); 198 tests; Android Lint 0 issues; release `classes.dex` 2,969,076 bytes (+17,972: a new screen and its strings).
+
 ---
 
 ## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position

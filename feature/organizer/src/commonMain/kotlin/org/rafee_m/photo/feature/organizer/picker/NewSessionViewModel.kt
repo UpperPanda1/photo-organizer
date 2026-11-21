@@ -9,16 +9,26 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.rafee_m.photo.core.data.FolderEntry
+import org.rafee_m.photo.core.data.FolderStore
 import org.rafee_m.photo.core.data.MediaLibrary
 import org.rafee_m.photo.core.data.SessionStore
 import org.rafee_m.photo.core.data.StorageRoot
 import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.core.session.UniversalPlacement
+import org.rafee_m.photo.core.session.sessionFolderIds
 import org.rafee_m.photo.feature.organizer.SortChoice
+import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
 import kotlin.random.Random
+
+/** The two steps of starting a session: what to sort, then the folders to sort it into. */
+enum class PickerStep { SOURCES, FOLDERS }
 
 /** Everything the new-session screen shows. */
 data class NewSessionState(
+    val step: PickerStep = PickerStep.SOURCES,
     val roots: List<StorageRoot> = emptyList(),
     /** The open root, or null while the list of roots is shown. */
     val root: StorageRoot? = null,
@@ -32,6 +42,10 @@ data class NewSessionState(
     val sort: SortChoice = SortChoice.NEWEST,
     val creating: Boolean = false,
     val foundNothing: Boolean = false,
+    /** Every folder used before (the library), for the folder step; universal ones are marked. */
+    val knownFolders: List<TargetFolder> = emptyList(),
+    /** Folders ticked for the new session's tray, in the order they were ticked. */
+    val chosenFolders: List<Long> = emptyList(),
 ) {
     /** Path segments from the root to the open folder, for the breadcrumb. */
     val trail: List<String>
@@ -42,15 +56,36 @@ data class NewSessionState(
     /** Ticked itself, or inside a ticked folder (then it is included already and cannot be ticked alone). */
     fun isIncluded(path: String) = selected.any { it.path == path || (it.isFolder && path.startsWith(it.path + "/")) }
 
-    val canStart: Boolean get() = selected.isNotEmpty() && mediaTypes.isNotEmpty() && !creating
+    /** Something to sort is chosen: the first step can go on to the folders. */
+    val canContinue: Boolean get() = selected.isNotEmpty() && mediaTypes.isNotEmpty() && !creating
 }
 
-/** Browses storage and builds a new session from what the user picks. */
+/**
+ * Browses storage and builds a new session from what the user picks: the sources ([next] scans them), then the
+ * session's target folders ([start]); universal folders go at [universalPlacement] unless left out.
+ */
 @Suppress("TooManyFunctions") // One function per user action on the screen.
-class NewSessionViewModel(private val library: MediaLibrary, private val store: SessionStore) : ViewModel() {
+class NewSessionViewModel(
+    private val library: MediaLibrary,
+    private val store: SessionStore,
+    private val folders: FolderStore,
+    private val universalPlacement: UniversalPlacement,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(NewSessionState())
     val state: StateFlow<NewSessionState> = mutableState.asStateFlow()
     private var listing: Job? = null
+
+    /** Browsing for the folder step's "add folder" dialog. */
+    val folderBrowser = FolderBrowser(library, viewModelScope)
+
+    /** The scan behind the folder step: what the session will hold. Kept out of the state (it can be large). */
+    private var scanned: Pair<SessionSetup, List<SessionItem>>? = null
+
+    init {
+        viewModelScope.launch {
+            folders.folders.collect { known -> mutableState.update { it.copy(knownFolders = known) } }
+        }
+    }
 
     /** Call when storage access becomes available (and again after it was granted). */
     fun refresh() {
@@ -75,15 +110,24 @@ class NewSessionViewModel(private val library: MediaLibrary, private val store: 
         load(path)
     }
 
-    /** Goes up one folder; returns false when already at the list of roots (the screen should close). */
+    /**
+     * From the folder step back to the sources; otherwise up one folder. Returns false when already at the list of
+     * roots (the screen should close).
+     */
     fun up(): Boolean {
         val current = state.value
-        val folder = current.folder ?: return false
-        if (folder == current.root?.path) {
-            listing?.cancel()
-            mutableState.update { it.copy(root = null, folder = null, entries = emptyList(), loading = false) }
-        } else {
-            load(folder.substringBeforeLast('/'))
+        val folder = current.folder
+        when {
+            current.step == PickerStep.FOLDERS -> {
+                scanned = null
+                mutableState.update { it.copy(step = PickerStep.SOURCES) }
+            }
+            folder == null -> return false
+            folder == current.root?.path -> {
+                listing?.cancel()
+                mutableState.update { it.copy(root = null, folder = null, entries = emptyList(), loading = false) }
+            }
+            else -> load(folder.substringBeforeLast('/'))
         }
         return true
     }
@@ -110,10 +154,10 @@ class NewSessionViewModel(private val library: MediaLibrary, private val store: 
 
     fun setSort(choice: SortChoice) = mutableState.update { it.copy(sort = choice) }
 
-    /** Scans the selection, saves the new session and reports its id; reports nothing if no media was found. */
-    fun start(onCreated: (Long) -> Unit) {
+    /** Scans the selection; then the folder step, or "found nothing" when there is no media in it. */
+    fun next() {
         val current = state.value
-        if (!current.canStart) return
+        if (!current.canContinue) return
         mutableState.update { it.copy(creating = true, foundNothing = false) }
         viewModelScope.launch {
             val setup = SessionSetup(
@@ -124,11 +168,45 @@ class NewSessionViewModel(private val library: MediaLibrary, private val store: 
                 seed = Random.nextLong(),
             )
             val items = library.scan(setup)
-            if (items.isEmpty()) {
-                mutableState.update { it.copy(creating = false, foundNothing = true) }
-                return@launch
+            scanned = if (items.isEmpty()) null else setup to items
+            mutableState.update {
+                it.copy(
+                    creating = false,
+                    foundNothing = items.isEmpty(),
+                    step = if (items.isEmpty()) PickerStep.SOURCES else PickerStep.FOLDERS,
+                )
             }
+        }
+    }
+
+    /** Ticks or unticks a folder for the new session's tray. */
+    fun toggleFolder(id: Long) = mutableState.update {
+        it.copy(chosenFolders = if (id in it.chosenFolders) it.chosenFolders - id else it.chosenFolders + id)
+    }
+
+    /** Adds a folder to the library (from the add-folder dialog) and ticks it. */
+    fun addFolder(path: String) {
+        viewModelScope.launch {
+            val folder = folders.add(path)
+            mutableState.update {
+                if (folder.id in it.chosenFolders) it else it.copy(chosenFolders = it.chosenFolders + folder.id)
+            }
+        }
+    }
+
+    /**
+     * Saves the scanned session with the chosen folders, plus the universal ones when [includeUniversal], and
+     * reports its id. With nothing chosen this is "skip".
+     */
+    fun start(includeUniversal: Boolean, onCreated: (Long) -> Unit) {
+        val (setup, items) = scanned ?: return
+        if (state.value.creating) return
+        val chosen = state.value.chosenFolders
+        mutableState.update { it.copy(creating = true) }
+        viewModelScope.launch {
+            val universal = if (includeUniversal) folders.universalFolders().map { it.id } else emptyList()
             val id = store.create(setup, items)
+            folders.setSessionFolders(id, sessionFolderIds(chosen, universal, universalPlacement))
             mutableState.update { it.copy(creating = false) }
             onCreated(id)
         }

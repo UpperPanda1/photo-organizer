@@ -31,6 +31,16 @@
     <string name="picker_videos">Videos</string>
     <string name="picker_sort">Order</string>
     <string name="picker_start">Start</string>
+    <string name="picker_next">Next</string>
+    <string name="picker_back">Back</string>
+    <string name="picker_folders_title">Folders to sort into</string>
+    <string name="picker_folders_hint">Photos can be moved into the folders you tick. You can add more while swiping.</string>
+    <string name="picker_folders_none">No folders yet. Add one, or skip and add them while swiping.</string>
+    <string name="picker_add_folder">Add folder</string>
+    <string name="picker_universal">Universal: added to every new session</string>
+    <string name="picker_skip">Skip</string>
+    <string name="picker_skip_without_universal">Skip w/o universal</string>
+    <string name="picker_start_without_universal">Start w/o universal</string>
     <string name="picker_scanning">Looking for photos…</string>
     <string name="picker_found_nothing">No photos or videos found in your selection.</string>
 

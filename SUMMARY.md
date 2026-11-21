@@ -259,8 +259,9 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `OrganizerTestTags.kt` | Test tags. |
 | `sessions/SessionsScreen.kt` | Session list: cards with name, source path, "N left of M" + progress bar, menu (rename, delete with confirmation), "New session" button, empty state. |
 | `sessions/SessionsViewModel.kt` | Session list from the store (listens only while the screen is visible), rename, delete. |
-| `picker/NewSessionScreen.kt` | Custom picker: storage roots → folders with breadcrumb (each folder opens at its top; spinner only after 150 ms); tick folders or single files; "Select this folder"; bottom panel with the selection, Photos/Videos filter, order, Start. Shows the access request first when needed. |
-| `picker/NewSessionViewModel.kt` | Browsing (cancels a slow folder when another is opened; the previous folder's rows are dropped at once), selection (ticking a folder absorbs items ticked inside it; things inside a ticked folder show as included), options, `start` (scan → create → report id; says so if nothing was found). |
+| `picker/NewSessionScreen.kt` | Custom picker, step 1: storage roots → folders with breadcrumb (each folder opens at its top; spinner only after 150 ms); tick folders or single files; "Select this folder"; bottom panel with the selection, Photos/Videos filter, order, Next. Shows the access request first when needed; shows `FolderStep` in step 2. |
+| `picker/FolderStep.kt` | Step 2: every known folder to tick for the new session (universal ones starred, `FolderMark`), "Add folder" (the add-folder dialog); Skip / Skip w/o universal with nothing ticked, Start / Start w/o universal otherwise. |
+| `picker/NewSessionViewModel.kt` | Browsing (cancels a slow folder when another is opened; the previous folder's rows are dropped at once), selection (ticking a folder absorbs items ticked inside it; things inside a ticked folder show as included), options, `next` (scan; says so if nothing was found, else the folder step), `toggleFolder`, `addFolder`, `start(includeUniversal)` (create the session with the chosen folders plus the universal ones at `SwiperConfig.universalPlacement`, `sessionFolderIds`), `up` (folder step → sources). |
 | `src/commonMain/composeResources/values/strings.xml` | All organizer text. |
 
 ## 5. Tests
@@ -465,6 +466,7 @@ All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults;
 | `pageFlipDelayMillis` | 600 ms | Hold at a grid edge before the page flips |
 | `stripVisible` | on | Show the preview strip (its handle collapses it for the screen) |
 | `stripThumbnailDp` | 52 | Size of each strip thumbnail |
+| `universalPlacement` | end | Universal folders after (end) or before (start) the folders chosen for a new session (`NewSessionRoute`) |
 | `stripNumbers` | on | Each strip thumbnail's place in the session (1, 2, ...) in a small corner label |
 | Undo depth | 50 | `SessionEngine.DEFAULT_UNDO_LIMIT` (pass `undoLimit`) |
 | Save delay | 1.5 s | `LiveSessions(saveDelayMillis = …)` in `PhotoApp` |
