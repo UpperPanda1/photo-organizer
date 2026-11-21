@@ -2,20 +2,16 @@ package org.rafee_m.photo.feature.organizer.picker
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,16 +25,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
-import org.rafee_m.photo.core.designsystem.theme.folderAccent
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.folders.FolderMark
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.picker_add_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_back
@@ -117,24 +112,6 @@ private fun FolderRow(folder: TargetFolder, chosen: Boolean, onToggle: (Long) ->
         trailingContent = { Checkbox(checked = chosen, onCheckedChange = { onToggle(folder.id) }) },
         modifier = Modifier.clickable { onToggle(folder.id) },
     )
-}
-
-/** A folder's colour as a dot, or as a star for a universal folder. */
-@Composable
-internal fun FolderMark(folder: TargetFolder, modifier: Modifier = Modifier) {
-    val accent = folderAccent(folder.colorIndex)
-    if (folder.universal) {
-        Icon(
-            Icons.Rounded.Star,
-            contentDescription = null,
-            tint = accent,
-            modifier = modifier.size(16.dp).testTag(OrganizerTestTags.universalStar(folder.id)),
-        )
-    } else {
-        Box(modifier.size(16.dp), contentAlignment = Alignment.Center) {
-            Surface(shape = CircleShape, color = accent, modifier = Modifier.size(10.dp)) {}
-        }
-    }
 }
 
 /** "Skip" / "Start" and their "w/o universal" variants, side by side. */

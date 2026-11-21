@@ -121,6 +121,22 @@ class FolderTrayTest {
      * the fix the chip row asked for a frame every frame while any photo was held, so `waitForIdle` never returned
      * (the test clock ran until the heap was exhausted); on a phone that is 60-120 frames a second for nothing.
      */
+    private fun assertOnlyTheUniversalFolderIsStarred(style: TrayStyle) {
+        folders = listOf(
+            TargetFolder(7, "/sd/Cats", "Cats", 0),
+            TargetFolder(8, "/sd/Trips", "Trips", 1, universal = true),
+        )
+        show(style)
+        composeRule.onNodeWithTag(OrganizerTestTags.universalStar(8), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(OrganizerTestTags.universalStar(7), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun universalFoldersShowAStarInTheChips() = assertOnlyTheUniversalFolderIsStarred(TrayStyle.CHIPS)
+
+    @Test
+    fun universalFoldersShowAStarInTheGrid() = assertOnlyTheUniversalFolderIsStarred(TrayStyle.GRID)
+
     @Test
     fun holdingAPhotoStillLetsTheScreenRest() {
         show()

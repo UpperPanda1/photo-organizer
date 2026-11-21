@@ -89,6 +89,13 @@ Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshots**: new `organizer_picker_folders_light`; `organizer_picker_light` re-recorded (the button now reads "Next"); both looked at.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 36s`); 198 tests; Android Lint 0 issues; release `classes.dex` 2,969,076 bytes (+17,972: a new screen and its strings).
 
+### Step 9 — Universal folders carry a star in the tray
+
+- **Built**: `folders/FolderMark.kt` (moved out of the folder step, now shared): a chip shows a star in the folder's colour instead of the dot; a grid tile (no dot) shows a small star in its top-right corner.
+- **Tests**: `FolderTrayTest.universalFoldersShowAStarInTheChips`, `…InTheGrid` (failed before: no star). A first version looped over both styles in one test, which would call `setContent` twice; split before it could pass by accident.
+- **Screenshots**: "Family" is universal in the swipe screenshots' sample folders; the five goldens with the tray re-recorded and looked at (star in the chip and in the grid tile's corner).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 49s`); 200 tests; Android Lint 0 issues; release `classes.dex` 2,968,984 bytes (−92).
+
 ---
 
 ## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position

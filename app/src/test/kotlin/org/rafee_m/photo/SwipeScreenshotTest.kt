@@ -246,7 +246,10 @@ class SwipeScreenshotTest {
     private companion object {
         const val DRAG_STEPS = 20
         val SampleFolders = listOf("Cats", "Family", "Trips 2025", "Documents", "Screenshots", "Recipes", "Work")
-            .mapIndexed { i, name -> TargetFolder(i.toLong(), "/sd/Pictures/$name", name, i) }
+            // "Family" is universal: a star instead of the colour dot.
+            .mapIndexed { i, name ->
+                TargetFolder(i.toLong(), "/sd/Pictures/$name", name, i, universal = name == "Family")
+            }
     }
 
     @Test

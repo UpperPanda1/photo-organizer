@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.stringResource
-import org.rafee_m.photo.core.designsystem.theme.folderAccent
 import org.rafee_m.photo.core.designsystem.theme.folderColors
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
@@ -286,11 +285,10 @@ private fun FolderTile(
             .testTag(OrganizerTestTags.folderTile(folder.id)),
     ) {
         if (compact) {
-            // Chip: colour dot + one-line name.
+            // Chip: colour dot (a star for a universal folder) + one-line name.
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp)) {
-                Surface(shape = CircleShape, color = folderAccent(folder.colorIndex), modifier = Modifier.size(10.dp)) {
-                }
-                Box(Modifier.width(8.dp))
+                FolderMark(folder)
+                Box(Modifier.width(6.dp))
                 Text(
                     folder.name,
                     style = MaterialTheme.typography.labelLarge,
@@ -299,7 +297,8 @@ private fun FolderTile(
                 )
             }
         } else {
-            // Grid tile: narrow, so the tile colour alone marks the folder and the name gets two lines.
+            // Grid tile: narrow, so the tile colour alone marks the folder and the name gets two lines; a universal
+            // folder has a small star in the corner.
             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
                 Text(
                     folder.name,
@@ -308,6 +307,7 @@ private fun FolderTile(
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                 )
+                if (folder.universal) FolderMark(folder, Modifier.align(Alignment.TopEnd).padding(top = 4.dp))
             }
         }
     }
