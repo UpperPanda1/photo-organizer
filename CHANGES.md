@@ -119,6 +119,26 @@ Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 50s`); 222 tests; Android Lint 0 issues; release `classes.dex` 2,985,680 bytes (+5,920).
 - **Not verified**: how the drag feels with a thumb (long-press time, lift, edge-scroll speed while reordering).
 
+### Session summary
+
+| | |
+|---|---|
+| Commits | 11 (steps 1–11) on `claude/magical-hawking-xol300`, each through `scripts/verify.sh`, plus this wrap-up |
+| Tests | 151 → 222, each new behaviour test seen failing first (or failing to compile, then checked by a mutation); detekt clean; Android Lint 0 issues at every step |
+| Release `classes.dex` | 2,940,860 → 2,985,680 bytes (+44.8 KB: a new picker step, per-session folders in the database, the tile gestures) |
+| Screenshots | 6 new goldens (keep and skip hints, reopened photo, picker folder step, long-pressed folder, folder mid-reorder), all looked at; the strip, chip and picker goldens re-recorded for intended changes and compared |
+| Changed tests | Three tests asserted behaviour the owner changed (decided strip photos not tappable, "Start" on the first picker step); each change is named in its step, no assertion was dropped without a replacement |
+
+### Not verified (whole session)
+
+No device or emulator here. Everything about feel is unverified: hint positions on real photos, the strip's size and numbers, the reopened photo's faded hint (35 %), long-press time and drag feel in the tray, the picker's two-button row on small screens. The database upgrade 2 → 3 is tested from the committed schema on Robolectric's SQLite, not on an installed app. Universal folders cannot be set from the app yet (settings).
+
+### Next
+
+1. Install the benchmark APK from this branch's CI run and go through `handoff.md` §11 items 4, 5 and 6a.
+2. Settings (milestone 5): store `SwiperConfig` (now also `stripThumbnailDp`, `stripNumbers`, `universalPlacement`) and offer universal folders (`FolderStore.setUniversal`).
+3. Decide with the owner whether the grid needs reordering across pages.
+
 ---
 
 ## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position
