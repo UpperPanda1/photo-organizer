@@ -101,6 +101,7 @@ class SwipeScreenshotTest {
         trayStyle: TrayStyle? = null,
         config: SwiperConfig = SwiperConfig(),
         holdOnFolder: Long? = null,
+        holdDragged: Offset? = null,
     ) {
         val withChrome = trayStyle != null
         composeRule.setContent {
@@ -122,6 +123,7 @@ class SwipeScreenshotTest {
         }
         composeRule.waitForIdle()
         if (holdOnFolder != null) carryTo(holdOnFolder)
+        if (holdDragged != null) holdDragged(holdDragged)
         composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -134,6 +136,17 @@ class SwipeScreenshotTest {
             val start = Offset(width * 0.6f, height * 0.5f)
             down(start)
             for (step in 1..DRAG_STEPS) moveTo(start + (target - start) * (step / DRAG_STEPS.toFloat()))
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** Drags the photo by [fraction] of the card's size and keeps holding it: the drag hint is showing. */
+    private fun holdDragged(fraction: Offset) {
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).performTouchInput {
+            val start = center
+            val end = start + Offset(width * fraction.x, height * fraction.y)
+            down(start)
+            for (step in 1..DRAG_STEPS) moveTo(start + (end - start) * (step / DRAG_STEPS.toFloat()))
         }
         composeRule.waitForIdle()
     }
@@ -158,6 +171,16 @@ class SwipeScreenshotTest {
         val item = SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.PHOTO)
         capture("organizer_swipe_light", darkTheme = false, state(item))
     }
+
+    /** Dragged right: the heart fades in at the card's left edge, the side the drag uncovers. */
+    @Test
+    fun keepHintLight() =
+        capture("organizer_hint_keep_light", darkTheme = false, state(sampleItem()), holdDragged = Offset(0.25f, 0f))
+
+    /** Dragged up: the skip icon at the bottom, above the name and size. */
+    @Test
+    fun skipHintLight() =
+        capture("organizer_hint_skip_light", darkTheme = false, state(sampleItem()), holdDragged = Offset(0f, -0.2f))
 
     @Test
     fun trayChipsLight() =

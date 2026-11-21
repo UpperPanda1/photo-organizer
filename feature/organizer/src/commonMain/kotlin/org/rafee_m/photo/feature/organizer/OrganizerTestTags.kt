@@ -24,6 +24,12 @@ object OrganizerTestTags {
     const val STRIP_HANDLE = "organizer_strip_handle"
     const val SWIPE_SORT = "organizer_swipe_sort"
 
+    /** Drag hint icons on the top card, by the swipe direction they belong to. */
+    const val HINT_RIGHT = "organizer_hint_right"
+    const val HINT_LEFT = "organizer_hint_left"
+    const val HINT_UP = "organizer_hint_up"
+    const val HINT_DOWN = "organizer_hint_down"
+
     const val APPLY_BUTTON = "organizer_apply"
     const val CONFIRM_APPLY = "organizer_confirm_apply"
     const val CLOSE_RESULT = "organizer_close_result"

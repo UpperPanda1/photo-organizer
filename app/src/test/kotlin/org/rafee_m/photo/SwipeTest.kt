@@ -14,6 +14,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +32,7 @@ import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeState
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+import org.robolectric.annotation.Config
 
 /** The swipe screen with real gestures: which decision each swipe and button produces. */
 @RunWith(AndroidJUnit4::class)
@@ -112,6 +114,27 @@ class SwipeTest {
         assertEquals(listOf(SwipeOutcome.DELETE), outcomes)
     }
 
+    /**
+     * Each hint sits on the side of the card that its drag uncovers: dragging right shows more of the card's left
+     * side, so the right-swipe hint is at the left edge; left at the right edge; down at the top; up at the bottom.
+     */
+    @Test
+    @Config(qualifiers = PHONE) // a phone-sized card: on Robolectric's small default screen it is only 254 dp tall
+    fun hintIconsSitOnTheSideTheDragUncovers() {
+        show(state())
+        val photo = composeRule.onNodeWithContentDescription("1.jpg").fetchSemanticsNode().boundsInRoot
+        fun hint(tag: String) = composeRule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val third = photo.width / 3
+
+        assertTrue(hint(OrganizerTestTags.HINT_RIGHT).center.x < photo.left + third)
+        assertTrue(hint(OrganizerTestTags.HINT_LEFT).center.x > photo.right - third)
+        assertTrue(hint(OrganizerTestTags.HINT_DOWN).center.y < photo.top + photo.height / 3)
+        assertTrue(hint(OrganizerTestTags.HINT_UP).center.y > photo.bottom - photo.height / 3)
+        // Centred on the other axis.
+        assertEquals(photo.center.y, hint(OrganizerTestTags.HINT_RIGHT).center.y, 2f)
+        assertEquals(photo.center.x, hint(OrganizerTestTags.HINT_DOWN).center.x, 2f)
+    }
+
     @Test
     fun buttonsMakeTheSameDecisions() {
         show(state())
@@ -180,5 +203,9 @@ class SwipeTest {
         composeRule.onNodeWithText("All sorted").assertIsDisplayed()
         composeRule.onNodeWithText("Review and apply").assertIsDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).assertDoesNotExist()
+    }
+
+    private companion object {
+        const val PHONE = "w411dp-h891dp"
     }
 }

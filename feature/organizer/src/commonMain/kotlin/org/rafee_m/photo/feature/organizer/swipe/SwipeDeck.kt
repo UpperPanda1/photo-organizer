@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -76,6 +77,12 @@ private const val FLY_OFF_MILLIS = 180
 private const val HINT_GAIN = 3f
 private const val HINT_MIN_SCALE = 0.6f
 private const val DETAILS_SCRIM_ALPHA = 0.6f
+
+/** Distance of the drag hints from the card's edges. */
+private val HintInset = 24.dp
+
+/** Height of the name and size lines at the bottom of the card (see [Details]). */
+private val DetailsTextHeight = 56.dp
 
 /** The carried preview: its size (fraction of the card), opacity, and gap to the finger on each axis. */
 private const val CARRIED_SCALE = 0.3f
@@ -262,7 +269,7 @@ fun SwipeDeck(
                         }
                     },
                 ) {
-                    if (isTop) DragHints(deck, item.id, config.swapDirections)
+                    if (isTop) DragHints(deck, item.id, config.swapDirections, aboveDetails = config.showDetails)
                 }
             }
         }
@@ -456,27 +463,61 @@ private fun Details(item: SessionItem, modifier: Modifier = Modifier) {
     }
 }
 
-private enum class Direction { LEFT, RIGHT, UP, DOWN }
+private enum class Direction(val testTag: String) {
+    LEFT(OrganizerTestTags.HINT_LEFT),
+    RIGHT(OrganizerTestTags.HINT_RIGHT),
+    UP(OrganizerTestTags.HINT_UP),
+    DOWN(OrganizerTestTags.HINT_DOWN),
+    ;
 
-/** Icons that fade in as the card is dragged, showing what letting go will do. Graphics-layer only. */
+    /** Where the hint for a drag this way sits on the card: the side the drag uncovers. */
+    val hintAlignment: Alignment
+        get() = when (this) {
+            RIGHT -> Alignment.CenterStart
+            LEFT -> Alignment.CenterEnd
+            DOWN -> Alignment.TopCenter
+            UP -> Alignment.BottomCenter
+        }
+}
+
+/**
+ * Icons that fade in as the card is dragged, showing what letting go will do. Each sits on the side of the card the
+ * drag uncovers (opposite to the motion): dragged right, the card's left side stays on screen, so the right-swipe
+ * icon is at the left edge. Graphics-layer only.
+ */
 @Composable
-private fun DragHints(deck: DeckState, id: Long, swapDirections: Boolean) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+private fun DragHints(deck: DeckState, id: Long, swapDirections: Boolean, aboveDetails: Boolean) {
+    Box(Modifier.fillMaxSize().padding(HintInset)) {
         val keepSide = if (swapDirections) Direction.LEFT else Direction.RIGHT
         val deleteSide = if (swapDirections) Direction.RIGHT else Direction.LEFT
         HintIcon(deck, id, keepSide, Icons.Rounded.Favorite, MaterialTheme.colorScheme.primary)
         HintIcon(deck, id, deleteSide, Icons.Rounded.Delete, MaterialTheme.colorScheme.error)
-        HintIcon(deck, id, Direction.UP, Icons.Rounded.SkipNext, MaterialTheme.colorScheme.secondary)
+        // The bottom hint stays clear of the name and size text when it is shown.
+        HintIcon(
+            deck,
+            id,
+            Direction.UP,
+            Icons.Rounded.SkipNext,
+            MaterialTheme.colorScheme.secondary,
+            Modifier.padding(bottom = if (aboveDetails) DetailsTextHeight else 0.dp),
+        )
         HintIcon(deck, id, Direction.DOWN, Icons.AutoMirrored.Rounded.Undo, MaterialTheme.colorScheme.secondary)
     }
 }
 
 @Composable
-private fun HintIcon(deck: DeckState, id: Long, direction: Direction, icon: ImageVector, color: Color) {
+private fun BoxScope.HintIcon(
+    deck: DeckState,
+    id: Long,
+    direction: Direction,
+    icon: ImageVector,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         shape = CircleShape,
         color = color,
-        modifier = Modifier.size(88.dp).graphicsLayer {
+        modifier = modifier.align(direction.hintAlignment).size(88.dp).testTag(direction.testTag).graphicsLayer {
             val (x, y) = deck.offsetOf(id)
             val horizontal = direction == Direction.LEFT || direction == Direction.RIGHT
             val along = when (direction) {

@@ -28,6 +28,14 @@ Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Test**: `SwipeViewModelTest.stripKeepsItsSizeOnTheLastPhoto` (40 photos; on the last one the window has the same size as on the first and ends at the last photo). Failed before the fix (5 vs 13 items).
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 51s`); 152 tests; Android Lint 0 issues; release `classes.dex` 2,940,876 bytes (+16).
 
+### Step 2 — Drag hints on the side the drag uncovers
+
+- **Ask**: dragged right, the card's left side stays on screen, so the heart should appear there; likewise left → right edge, down → top, and by the same pattern up → bottom.
+- **Built**: each hint is aligned by its *direction* (`Direction.hintAlignment` in `SwipeDeck.kt`), 24 dp in from the card's edge; the fade-and-grow animation is unchanged. With `swapDirections` the icons follow the direction, so the heart moves to the right edge for a left swipe. The bottom (skip) hint is lifted above the name and size text when it is shown.
+- **Test**: `SwipeTest.hintIconsSitOnTheSideTheDragUncovers` (phone-sized screen; failed with the centred hints). It also caught a first version that padded the whole hint box for the details text and so pushed the side hints off-centre.
+- **Screenshots** `organizer_hint_keep_light` (held 25 % to the right: heart at the left edge) and `organizer_hint_skip_light` (held 20 % up: skip icon at the bottom, above the text), looked at; all existing goldens unchanged.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 39s`); 155 tests; Android Lint 0 issues; release `classes.dex` 2,941,580 bytes (+704).
+
 ---
 
 ## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position
