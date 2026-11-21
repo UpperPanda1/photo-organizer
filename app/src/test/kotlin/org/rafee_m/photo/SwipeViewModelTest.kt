@@ -117,6 +117,29 @@ class SwipeViewModelTest {
         assertEquals("5.jpg", vm.ready { it.current?.name != "2.jpg" }.current?.name)
     }
 
+    /**
+     * The strip keeps the same number of thumbnails wherever the current photo is: near the end it reaches further
+     * back instead of shrinking (a short window fits on screen and cannot be scrolled).
+     */
+    @Test
+    fun stripKeepsItsSizeOnTheLastPhoto() {
+        id = runBlocking {
+            stores.sessions.create(
+                SessionSetup("long", listOf("/sd"), sort = SortOrder(SortField.DATE_TAKEN, ascending = true)),
+                (1..40).map {
+                    SessionItem(0, "/sd/$it.jpg", "$it.jpg", it * 10L, it.toLong(), it.toLong(), MediaType.PHOTO)
+                },
+            )
+        }
+        val vm = viewModel()
+        val first = vm.ready().strip
+        vm.jumpTo(39)
+
+        val last = vm.ready { it.current?.name == "40.jpg" }.strip
+        assertEquals(first.size, last.size)
+        assertEquals((40 - first.size until 40).toList(), last.map { it.index })
+    }
+
     @Test
     fun changingTheOrderReordersOnlyUndecidedItemsAndIsSaved() {
         val vm = viewModel()

@@ -4,11 +4,29 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders](#2026-11-21--swipe-screen-uiux-hint-positions-strip-revisiting-decisions-per-session-folders)
 - [2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position](#2026-11-16--swipe-screen-flash-after-a-swipe-carrying-a-photo-to-a-folder-tray-position)
 - [2026-11-15 — Performance review and CI/CD](#2026-11-15--performance-review-and-cicd)
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders
+
+Owner's asks: (2) drag hint icons on the side of the card the drag uncovers; (3) tap a decided photo in the strip to change it, with its faded heart/trash continuing the hint animation; re-decided photos and sorting; strip a little larger, more spaced, small position numbers, configurable; (4) start flow: choose sources (Next), then the session's target folders (Skip / Skip w/o universal, Start / Start w/o universal); folders belong to a session, universal folders (set in settings later) are copied in at start and carry a star; (5) long-press a folder to remove it (close button) or drag it to reorder; (6) the strip could not be scrolled on the last photo.
+
+Owner's decisions (asked this session): a revisited photo is re-decided by right/left/folder, up makes it undecided again, and the deck then returns to the photo the user was on; down stays "undo last action". A photo that becomes undecided again goes to its place in the current order. Removing a folder from a session returns its pending moves to undecided (with a confirmation). Universal folders are copied into a session when it starts, not linked; "w/o universal" adds none.
+
+Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL in 7m 27s`, 151 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 2,940,860 bytes. Maven Central answered 429; the container-local mirror was applied (nothing in the repository).
+
+### Step 1 — The strip could not be scrolled on the last photo
+
+- **Cause**: the strip showed a window of 4 items before and 12 after the current one, cut off at the session's ends. At the start that is 13 thumbnails, more than fit on screen, so the row scrolls; on the last photo it is 5, which all fit, so there is nothing to scroll ("sometimes": after the deck wrapped round to earlier skipped photos the window was full again).
+- **Fix**: a window of a fixed 25 items (up to 12 before); near either end it shifts inwards instead of shrinking (`SwipeViewModel.strip`). Cost is still the window size, not the session size.
+- **Test**: `SwipeViewModelTest.stripKeepsItsSizeOnTheLastPhoto` (40 photos; on the last one the window has the same size as on the first and ends at the last photo). Failed before the fix (5 vs 13 items).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 51s`); 152 tests; Android Lint 0 issues; release `classes.dex` 2,940,876 bytes (+16).
 
 ---
 

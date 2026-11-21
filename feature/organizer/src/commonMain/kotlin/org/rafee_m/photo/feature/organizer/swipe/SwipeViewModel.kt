@@ -140,17 +140,21 @@ class SwipeViewModel(
         )
     }
 
-    /** A window of items around the current one; cost is the window size, not the session size. */
+    /**
+     * A window of [STRIP_SIZE] items around the current one; cost is the window size, not the session size. Near
+     * either end of the session the window shifts inwards instead of shrinking, so the strip always holds more than
+     * fits on screen and can be scrolled both ways (a shrunken window at the last photo could not be scrolled).
+     */
     private fun strip(engine: SessionEngine): List<StripItem> {
         if (engine.isFinished) return emptyList()
-        val from = (engine.cursor - STRIP_BEFORE).coerceAtLeast(0)
-        val to = (engine.cursor + STRIP_AFTER).coerceAtMost(engine.size - 1)
+        val from = (engine.cursor - STRIP_BEFORE).coerceAtMost(engine.size - STRIP_SIZE).coerceAtLeast(0)
+        val to = (from + STRIP_SIZE - 1).coerceAtMost(engine.size - 1)
         return (from..to).map { StripItem(it, engine.itemAt(it), it == engine.cursor) }
     }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
-        const val STRIP_BEFORE = 4
-        const val STRIP_AFTER = 12
+        const val STRIP_BEFORE = 12
+        const val STRIP_SIZE = 25
     }
 }
