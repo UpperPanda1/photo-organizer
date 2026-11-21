@@ -117,6 +117,11 @@ class SwipeViewModel(
         viewModelScope.launch { folderStore.addToSession(sessionId, path) }
     }
 
+    /** Saves this session's folders in the new order [folderIds] (a folder dragged to a new place). */
+    fun reorderFolders(folderIds: List<Long>) {
+        viewModelScope.launch { folderStore.setSessionFolders(sessionId, folderIds) }
+    }
+
     /** How many photos of this session are set to move into [folderId] (asked before removing it). */
     fun pendingMovesTo(folderId: Long): Int = live?.engine?.movesTo(folderId) ?: 0
 

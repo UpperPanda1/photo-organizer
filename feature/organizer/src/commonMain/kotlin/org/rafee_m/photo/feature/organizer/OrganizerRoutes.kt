@@ -188,6 +188,7 @@ fun SwipeRoute(
                     val pending = viewModel.pendingMovesTo(folder.id)
                     if (pending == 0) viewModel.removeFolder(folder.id) else removing = folder to pending
                 },
+                onReorder = viewModel::reorderFolders,
             )
         },
         onMove = { folderId ->

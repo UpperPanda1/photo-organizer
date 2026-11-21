@@ -37,9 +37,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,17 +96,39 @@ fun FolderTray(
     onToggleStyle: () -> Unit,
     modifier: Modifier = Modifier,
     onRemove: (TargetFolder) -> Unit = {},
+    onReorder: (List<Long>) -> Unit = {},
 ) {
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    val reorder = remember { ReorderState() }
+    val ids = folders.map { it.id }
+    LaunchedEffect(ids) { reorder.settle(ids) }
+    // The dragged folder takes the place of the tile the finger enters; this effect covers the row scrolling under a
+    // finger that stays still (moves are handled at once in onDrag).
+    LaunchedEffect(targets) { snapshotFlow { targets.reorderOver }.collect { reorder.over(it) } }
     val tiles = TileActions(
         editing = editing,
+        dragging = reorder.dragging,
         onTap = { folder -> if (editing != null) editing = null else onFolder(folder) },
         onLongPress = { folder -> editing = folder.id },
         onRemove = { folder ->
             editing = null
             onRemove(folder)
         },
+        onDragStart = { folder, at ->
+            editing = null
+            reorder.start(folder.id, ids, at)
+        },
+        onDrag = { finger ->
+            targets.reordering = finger
+            // At once, not only in the effect above: the finger may lift before that runs.
+            reorder.over(targets.reorderOver)
+        },
+        onDragEnd = {
+            targets.reordering = null
+            reorder.end(ids)?.let(onReorder)
+        },
     )
+    val shown = reorder.arrange(folders)
     Column(modifier.fillMaxWidth().onGloballyPositioned { targets.trayBounds = it.boundsInRoot() }) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -141,8 +165,8 @@ fun FolderTray(
         }
         if (expanded) {
             when (style) {
-                TrayStyle.CHIPS -> ChipRow(folders, targets, tiles, onAdd)
-                TrayStyle.GRID -> Grid(folders, config, targets, tiles, onAdd)
+                TrayStyle.CHIPS -> ChipRow(shown, targets, tiles, reorder.grab, onAdd)
+                TrayStyle.GRID -> Grid(shown, config, targets, tiles, reorder.grab, onAdd)
             }
         }
     }
@@ -153,19 +177,29 @@ private fun ChipRow(
     folders: List<TargetFolder>,
     targets: DropTargets,
     tiles: TileActions,
+    grab: MutablePoint,
     onAdd: () -> Unit,
 ) {
     val list = rememberLazyListState()
     val edge = with(LocalDensity.current) { EdgeZone.toPx() }
     val step = with(LocalDensity.current) { EdgeScrollStep.toPx() }
-    // Carrying a photo near the row's left or right end scrolls it, one step per frame. Frames are requested only
-    // while the finger is in an edge zone and the row can still move that way: a photo held anywhere else costs
-    // no frames at all.
+    // Carrying a photo (or dragging a folder) near the row's left or right end scrolls it, one step per frame.
+    // Frames are requested only while the finger is in an edge zone and the row can still move that way: a photo
+    // or folder held anywhere else costs no frames at all.
     LaunchedEffect(targets) {
-        snapshotFlow { edgeDirection(targets, edge) }.collectLatest { direction ->
+        snapshotFlow { edgeDirection(targets, edge, includeReorder = true) }.collectLatest { direction ->
             while (direction != 0 && list.canScroll(direction)) {
                 withFrameMillis { }
                 list.scrollBy(direction * step)
+            }
+        }
+    }
+    if (tiles.dragging != null) {
+        // A lazy row keeps its first visible item in place by key: when the dragged folder is that item, the row would
+        // follow it to its new place and run away under the finger. Keep the scroll position as it is instead.
+        remember(folders.map { it.id }) {
+            Snapshot.withoutReadObservation {
+                list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
             }
         }
     }
@@ -176,15 +210,18 @@ private fun ChipRow(
         modifier = Modifier.fillMaxWidth(),
     ) {
         items(folders, key = { it.id }, contentType = { CONTENT_FOLDER }) { folder ->
-            FolderTile(folder, targets, tiles, Modifier.height(40.dp), compact = true)
+            FolderTile(folder, targets, tiles, grab, Modifier.height(40.dp), compact = true)
         }
         item(contentType = CONTENT_ADD) { AddTile(onAdd, Modifier.height(40.dp)) }
     }
 }
 
-/** -1 / +1 while a carried photo's finger is in the tray's left / right edge zone of width [edge], else 0. */
-private fun edgeDirection(targets: DropTargets, edge: Float): Int {
-    val finger = targets.finger ?: return 0
+/**
+ * -1 / +1 while a carried photo's finger (or, with [includeReorder], a dragged folder's) is in the tray's left / right
+ * edge zone of width [edge], else 0.
+ */
+private fun edgeDirection(targets: DropTargets, edge: Float, includeReorder: Boolean = false): Int {
+    val finger = targets.finger ?: targets.reordering?.takeIf { includeReorder } ?: return 0
     val band = targets.trayBounds
     return when {
         finger.y !in band.top..band.bottom -> 0
@@ -203,6 +240,7 @@ private fun Grid(
     config: SwiperConfig,
     targets: DropTargets,
     tiles: TileActions,
+    grab: MutablePoint,
     onAdd: () -> Unit,
 ) {
     val rows = config.gridRows.coerceIn(1, MAX_GRID_ROWS)
@@ -220,7 +258,8 @@ private fun Grid(
                         val index = page * perPage + row * GRID_COLUMNS + column
                         val cell = Modifier.weight(1f).height(GridRowHeight - 6.dp)
                         when {
-                            index < folders.size -> FolderTile(folders[index], targets, tiles, cell, compact = false)
+                            index < folders.size ->
+                                FolderTile(folders[index], targets, tiles, grab, cell, compact = false)
                             index == folders.size -> AddTile(onAdd, cell)
                             else -> Box(cell)
                         }

@@ -33,6 +33,18 @@ class DropTargets {
     /** True while the finger is over the tray band. */
     val overTray: Boolean by derivedStateOf { finger?.let { trayBounds.contains(it) } == true }
 
+    /** The finger while a long-pressed folder is dragged to a new place in the tray; null otherwise. */
+    var reordering by mutableStateOf<Offset?>(null)
+
+    /** The tile under [reordering] (possibly the dragged one itself). Changes only when the finger enters a tile. */
+    val reorderOver: Long? by derivedStateOf {
+        val position = reordering ?: return@derivedStateOf null
+        tiles.entries.firstOrNull { it.value.contains(position) }?.key
+    }
+
+    /** Where tile [folderId] is laid out (before any drag translation), if it is on screen. */
+    fun boundsOf(folderId: Long): Rect? = tiles[folderId]
+
     /** True while at least one folder tile is on screen to drop onto (none: tray collapsed, or no folders). */
     val hasTiles: Boolean get() = tiles.isNotEmpty()
 

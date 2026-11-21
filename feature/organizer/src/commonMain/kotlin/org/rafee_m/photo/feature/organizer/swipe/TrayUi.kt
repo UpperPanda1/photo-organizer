@@ -17,4 +17,6 @@ class TrayUi(
     val onToggleStyle: () -> Unit,
     /** The close button of a long-pressed folder: take it out of this session. */
     val onRemove: (TargetFolder) -> Unit = {},
+    /** A folder was long-pressed and dragged to a new place: the tray's new order. */
+    val onReorder: (List<Long>) -> Unit = {},
 )

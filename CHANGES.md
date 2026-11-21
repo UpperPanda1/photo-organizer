@@ -107,6 +107,18 @@ Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 11s`); 209 tests; Android Lint 0 issues; release `classes.dex` 2,979,760 bytes (+10,776).
 - **Not verified**: the long-press time and the button's size under a real thumb.
 
+### Step 11 — Long-press and drag a folder to reorder
+
+- **Ask**: long-press a folder and drag it to change the order.
+- **Built**: after the long press, moving past the touch slop starts a reorder (the close button goes): the folder follows the finger, slightly enlarged and above the others (graphics layer only), and takes the place of each tile the finger enters, the others closing up. Letting go saves the order for this session (`SwipeViewModel.reorderFolders` → `FolderStore.setSessionFolders`); it stays shown until the saved order arrives, so the old one never flashes back. In the chip row, holding a dragged folder at an edge scrolls the row (the existing edge rule). Rules in `folders/Reorder.kt` (`reordered`, `ReorderState`); gesture in `FolderTile.tileGestures`, read before the graphics layer.
+- **Three bugs found and fixed before commit**, each now a test: (1) the reorder ran only in an effect, so with the finger lifted in the same batch of events the last swap was lost (on a phone: a fast flick); (2) the stale bounds of a tile that had just moved would have swapped it back, so only *entering* another tile counts (a first version of that test was blind: a mutation survived it; strengthened and re-checked); (3) **seen only in the recorded screenshot**: dragging the first chip made the `LazyRow` scroll after it (it anchors on the first visible item's key) and run to the end of the row; fixed with `requestScrollToItem` while dragging.
+- **Checked, not changed**: whether a recomposition restarts the tile's gesture handler mid-touch (it would cancel the drag). Compose UI 1.12.1's bytecode shows `pointerInput` restarts only for new keys or a handler of another class; the running handler keeps its old captured values, so the callbacks read the latest ones through `rememberUpdatedState`. A suspected stale-folder bug in grid cells could not be reproduced (`FolderTrayTest.aGridCellTapGoesToTheFolderItShowsNow`, with a real touch, passes before and after); the test stays as a guard.
+- **Limitation**: in the grid, a folder is reordered within the page shown (flipping the page would remove the dragged tile from the screen and end the touch).
+- **Tests**: `ReorderTest` (6), `FolderTrayTest` (forward, backward, grid, while dragging: order shown at once, close button gone, nothing saved until let go, screen can rest with the finger down; the first chip swaps in place). The reorder tests failed before the change.
+- **Screenshot** `organizer_tray_reorder_light` ("Cats" dragged most of the way to "Trips 2025", held), looked at; other goldens unchanged.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 50s`); 222 tests; Android Lint 0 issues; release `classes.dex` 2,985,680 bytes (+5,920).
+- **Not verified**: how the drag feels with a thumb (long-press time, lift, edge-scroll speed while reordering).
+
 ---
 
 ## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position

@@ -104,6 +104,7 @@ class SwipeScreenshotTest {
         holdOnFolder: Long? = null,
         holdDragged: Offset? = null,
         longPressFolder: Long? = null,
+        reorderToward: Pair<Long, Long>? = null,
     ) {
         val withChrome = trayStyle != null
         composeRule.setContent {
@@ -126,6 +127,7 @@ class SwipeScreenshotTest {
         composeRule.waitForIdle()
         if (holdOnFolder != null) carryTo(holdOnFolder)
         if (holdDragged != null) holdDragged(holdDragged)
+        if (reorderToward != null) holdReordering(reorderToward.first, reorderToward.second)
         if (longPressFolder != null) {
             composeRule.onNodeWithTag(OrganizerTestTags.folderTile(longPressFolder)).performTouchInput { longClick() }
             composeRule.waitForIdle()
@@ -153,6 +155,21 @@ class SwipeScreenshotTest {
             val end = start + Offset(width * fraction.x, height * fraction.y)
             down(start)
             for (step in 1..DRAG_STEPS) moveTo(start + (end - start) * (step / DRAG_STEPS.toFloat()))
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** Long-presses folder [from] and drags it most of the way to folder [to], still held: a reorder in progress. */
+    private fun holdReordering(from: Long, to: Long) {
+        val target = composeRule.onNodeWithTag(OrganizerTestTags.folderTile(to))
+            .fetchSemanticsNode().boundsInRoot.center
+        val tile = composeRule.onNodeWithTag(OrganizerTestTags.folderTile(from))
+        val topLeft = tile.fetchSemanticsNode().boundsInRoot.topLeft
+        tile.performTouchInput {
+            down(center)
+            moveBy(Offset.Zero, delayMillis = viewConfiguration.longPressTimeoutMillis + LONG_PRESS_MARGIN_MILLIS)
+            val end = (target - topLeft) * REORDER_SHARE + center * (1 - REORDER_SHARE)
+            for (step in 1..DRAG_STEPS) moveTo(center + (end - center) * (step / DRAG_STEPS.toFloat()))
         }
         composeRule.waitForIdle()
     }
@@ -210,6 +227,16 @@ class SwipeScreenshotTest {
         longPressFolder = 1,
     )
 
+    /** "Cats" long-pressed and dragged towards "Trips 2025", still held: it follows the finger, the others close up. */
+    @Test
+    fun trayReorderLight() = capture(
+        "organizer_tray_reorder_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        reorderToward = 0L to 2L,
+    )
+
     @Test
     fun trayChipsBottomLight() = capture(
         "organizer_tray_chips_bottom_light",
@@ -260,6 +287,8 @@ class SwipeScreenshotTest {
     }
 
     private companion object {
+        const val LONG_PRESS_MARGIN_MILLIS = 100L
+        const val REORDER_SHARE = 0.8f
         const val DRAG_STEPS = 20
         val SampleFolders = listOf("Cats", "Family", "Trips 2025", "Documents", "Screenshots", "Recipes", "Work")
             // "Family" is universal: a star instead of the colour dot.

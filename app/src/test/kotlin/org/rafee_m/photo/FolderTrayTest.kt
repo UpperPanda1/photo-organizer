@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -48,7 +49,12 @@ class FolderTrayTest {
     private val outcomes = mutableListOf<SwipeOutcome>()
     private val moves = mutableListOf<Long>()
     private val removed = mutableListOf<Long>()
-    private var folders = listOf(TargetFolder(7, "/sd/Cats", "Cats", 0), TargetFolder(8, "/sd/Trips", "Trips", 1))
+
+    /** State, so a test can change the folders while the tray is shown. */
+    private var folders by mutableStateOf(
+        listOf(TargetFolder(7, "/sd/Cats", "Cats", 0), TargetFolder(8, "/sd/Trips", "Trips", 1)),
+    )
+    private val reorders = mutableListOf<List<Long>>()
 
     private fun show(
         style: TrayStyle = TrayStyle.CHIPS,
@@ -90,6 +96,7 @@ class FolderTrayTest {
                         currentStyle = if (currentStyle == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS
                     },
                     onRemove = { removed += it.id },
+                    onReorder = { reorders += it },
                 ),
                 onMove = { moves += it },
             )
@@ -159,6 +166,101 @@ class FolderTrayTest {
         composeRule.onNodeWithTag(OrganizerTestTags.folderTile(8)).performTouchInput { longClick() }
         composeRule.onNodeWithTag(OrganizerTestTags.folderRemove(8)).performClick()
         assertEquals(listOf(8L), removed)
+    }
+
+    /** A grid cell shows another folder after the list changed: a tap must go to the folder it shows now. */
+    @Test
+    fun aGridCellTapGoesToTheFolderItShowsNow() {
+        show(TrayStyle.GRID)
+        folders = listOf(TargetFolder(8, "/sd/Trips", "Trips", 1)) // Cats removed: Trips moves into the first cell
+        composeRule.waitForIdle()
+
+        // A real touch: performClick may use the click action of the semantics, which is always current.
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(8)).performTouchInput { click() }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(8L), moves)
+    }
+
+    private val threeFolders = listOf(
+        TargetFolder(7, "/sd/Cats", "Cats", 0),
+        TargetFolder(8, "/sd/Dogs", "Dogs", 1),
+        TargetFolder(9, "/sd/Owls", "Owls", 2),
+    )
+
+    /** Long-presses tile [from], drags it to where the centre of tile [to] was at the start, optionally lets go. */
+    private fun longPressAndDrag(from: Long, to: Long, release: Boolean = true) {
+        val target = centerOf(OrganizerTestTags.folderTile(to))
+        val tile = composeRule.onNodeWithTag(OrganizerTestTags.folderTile(from))
+        val topLeft = tile.fetchSemanticsNode().boundsInRoot.topLeft
+        tile.performTouchInput {
+            down(center)
+            moveBy(Offset.Zero, delayMillis = viewConfiguration.longPressTimeoutMillis + LONG_PRESS_MARGIN_MILLIS)
+            val end = target - topLeft
+            for (step in 1..STEPS) moveTo(center + (end - center) * (step / STEPS.toFloat()))
+            if (release) up()
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun longPressAndDragMovesAFolderForward() {
+        folders = threeFolders
+        show()
+        longPressAndDrag(from = 7, to = 9)
+        assertEquals(listOf(listOf(8L, 9L, 7L)), reorders)
+        assertEquals(emptyList<Long>(), moves)
+    }
+
+    @Test
+    fun longPressAndDragMovesAFolderBackward() {
+        folders = threeFolders
+        show()
+        longPressAndDrag(from = 9, to = 7)
+        assertEquals(listOf(listOf(9L, 7L, 8L)), reorders)
+    }
+
+    @Test
+    fun foldersCanBeReorderedInTheGrid() {
+        folders = threeFolders
+        show(TrayStyle.GRID)
+        longPressAndDrag(from = 7, to = 9)
+        assertEquals(listOf(listOf(8L, 9L, 7L)), reorders)
+    }
+
+    /**
+     * Dragging the first folder must not scroll the row: a lazy row keeps the first visible item in place by its key,
+     * so without care it follows the dragged folder, the finger lands on other tiles, and the row runs away.
+     */
+    @Test
+    fun draggingTheFirstFolderSwapsInPlaceWithoutScrollingTheRow() {
+        folders = (1L..12L).map { TargetFolder(it, "/sd/Folder $it", "Folder $it", it.toInt()) }
+        show()
+        val firstAtStart = centerOf(OrganizerTestTags.folderTile(1))
+
+        longPressAndDrag(from = 1, to = 2, release = false)
+
+        assertEquals(firstAtStart.x, centerOf(OrganizerTestTags.folderTile(2)).x, 2f)
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(1)).performTouchInput { up() }
+        composeRule.waitForIdle()
+        assertEquals(listOf((listOf(2L, 1L) + (3L..12L))), reorders)
+    }
+
+    /** While dragging, the close button is gone, the new order shows at once, and the screen can rest (no frames). */
+    @Test
+    fun whileDraggingTheOrderShowsAndTheCloseButtonIsGone() {
+        folders = threeFolders
+        show()
+        val dogsAtStart = centerOf(OrganizerTestTags.folderTile(8))
+
+        longPressAndDrag(from = 7, to = 9, release = false) // waitForIdle returns with the finger down
+
+        composeRule.onNodeWithTag(OrganizerTestTags.folderRemove(7)).assertDoesNotExist()
+        assertTrue("Dogs moved into the first place", centerOf(OrganizerTestTags.folderTile(8)).x < dogsAtStart.x)
+        assertEquals("saved only when let go", emptyList<List<Long>>(), reorders)
+        composeRule.onNodeWithTag(OrganizerTestTags.folderTile(7)).performTouchInput { up() }
+        composeRule.waitForIdle()
+        assertEquals(listOf(listOf(8L, 9L, 7L)), reorders)
     }
 
     private fun assertOnlyTheUniversalFolderIsStarred(style: TrayStyle) {
@@ -400,6 +502,7 @@ class FolderTrayTest {
     }
 
     private companion object {
+        const val LONG_PRESS_MARGIN_MILLIS = 100L
         const val STEPS = 20
         const val EDGE_SCROLL_MILLIS = 3_000L
         const val CARRIED_SCALE = 0.3f

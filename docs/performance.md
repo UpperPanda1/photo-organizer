@@ -35,6 +35,18 @@ The owner reported, on a device, "a split-second flash of another image" after e
 | I | Accuracy | The finger position used to find the folder under it left out the touch slop (about 8 dp on a phone), so near a tile's edge the wrong folder, or none, could be hit. | The new carried-preview corner test was off by exactly the slop. | Step 4: the pointer's own position. |
 | J | Robustness | Skipping the only photo left flew it off with no card to replace it; the deck stayed busy, so all input was ignored until Undo. | `SwipeTest.skippingTheOnlyPhotoLeftLeavesItOnScreenAndTheDeckUsable`. | Step 2: `canSkip`. |
 
+### 1.2 Swipe screen UI/UX, 2026-11-21
+
+Found while building the owner's UI changes (steps in `CHANGES.md`, 2026-11-21).
+
+| # | Area | Finding | Evidence | Fix |
+|---|---|---|---|---|
+| K | Robustness | Skipping a reopened photo that is the only undecided one brings the **same** photo back on top; with the deck's reset keyed on the card id the card stayed off screen and the deck busy (finding J by a new route). | `SwipeTest.aReopenedPhotoSkippedBackToUndecidedComesBackOnScreen` | Reset keyed on the whole item. |
+| L | Gesture timing | A folder reorder applied only in an effect lost the last swap when the finger lifted before the effect ran. | `FolderTrayTest.longPressAndDrag…` (events in one batch) | Applied at once in the drag callback; the effect only covers the row scrolling under a still finger. |
+| M | Runaway scroll | Dragging the first visible chip: a `LazyRow` keeps the first visible item in place **by key**, so it scrolled after the dragged folder, the finger landed on other tiles, and the row ran to its end. Seen only in a recorded screenshot. | `FolderTrayTest.draggingTheFirstFolderSwapsInPlaceWithoutScrollingTheRow` | `requestScrollToItem` with the current position (read without subscribing) whenever the order changes during a drag. |
+
+Costs added on purpose (rule 8: a whole-session pass per user action is acceptable, not per frame): a photo made undecided again is moved to its sorted place (O(items), review edit or "up" on a reopened photo); removing a folder undoes its moves (O(items × moved)); while a photo is reopened, the place to return to is looked up (O(items) per change). Nothing new runs per frame: the dragged folder follows the finger in its graphics layer only.
+
 **Lesson for testing**: the Compose test rule (v1 and v2) runs `LaunchedEffect`s before the next layout. Anything that must be right in the *first* frame after a change (hand-overs, resets, recycled items) needs the looper-stepping technique of `SwipeHandOverTest`, or a design that does not depend on effect timing at all (preferred, see rule 11).
 
 ## 2. Checked and found fine
