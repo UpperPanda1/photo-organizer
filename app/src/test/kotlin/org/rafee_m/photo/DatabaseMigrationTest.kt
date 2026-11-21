@@ -15,8 +15,8 @@ import org.rafee_m.photo.core.session.Decision
 import java.io.File
 
 /**
- * Upgrading keeps the user's sessions: a database written by version 1 of the schema (built here from the
- * committed `1.json`) opens with today's code.
+ * Upgrading keeps the user's sessions: a database written by an older version of the schema (built here from the
+ * committed `<version>.json`) opens with today's code.
  */
 @RunWith(AndroidJUnit4::class)
 class DatabaseMigrationTest {
@@ -27,8 +27,9 @@ class DatabaseMigrationTest {
         return JSONObject(file.readText()).getJSONObject("database")
     }
 
-    private fun createVersion1Database() {
-        val database = schema(1)
+    /** Builds the database exactly as schema [version] (from its committed JSON) with one session in it. */
+    private fun createDatabase(version: Int, extra: (SQLiteDatabase) -> Unit = {}) {
+        val database = schema(version)
         val path = context.getDatabasePath("photo.db").apply { parentFile?.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(path, null).use { db ->
             val entities = database.getJSONArray("entities")
@@ -52,13 +53,14 @@ class DatabaseMigrationTest {
             db.execSQL(
                 "INSERT INTO item VALUES (2, 1, 1, '/sd/DCIM/b.jpg', 'b.jpg', 5, 2, 2, 'PHOTO', 'UNDECIDED', NULL)",
             )
-            db.version = 1
+            extra(db)
+            db.version = version
         }
     }
 
     @Test
     fun version1SessionsSurviveTheUpgradeAndFoldersWorkAfterwards() = runBlocking {
-        createVersion1Database()
+        createDatabase(1)
 
         val stores = openStores(context)
         val session = stores.sessions.load(1)!!
@@ -69,6 +71,22 @@ class DatabaseMigrationTest {
         assertEquals(listOf(Decision.DELETE, Decision.UNDECIDED), session.items.map { it.decision })
         assertEquals("Cats", folder.name)
         assertEquals(listOf(folder), stores.folders.folders.first())
+    }
+
+    /** Folders used to be shared by all sessions: after the upgrade each session keeps all of them, in tray order. */
+    @Test
+    fun version2SessionsKeepEveryFolderTheyHadInTheTray() = runBlocking {
+        createDatabase(2) { db ->
+            db.execSQL("INSERT INTO folder VALUES (1, '/sd/Dogs', 'Dogs', 0, 1)")
+            db.execSQL("INSERT INTO folder VALUES (2, '/sd/Cats', 'Cats', 1, 0)")
+            db.execSQL("UPDATE item SET decision = 'MOVE', targetFolderId = 1 WHERE id = 2")
+        }
+
+        val stores = openStores(context)
+
+        assertEquals(listOf("Cats", "Dogs"), stores.folders.sessionFolders(1).first().map { it.name })
+        assertEquals(listOf(false, false), stores.folders.sessionFolders(1).first().map { it.universal })
+        assertEquals(1L, stores.sessions.load(1)!!.items[1].targetFolderId)
     }
 
     @Test

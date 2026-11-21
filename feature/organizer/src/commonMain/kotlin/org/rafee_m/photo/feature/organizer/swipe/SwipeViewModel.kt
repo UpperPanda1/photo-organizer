@@ -68,9 +68,13 @@ class SwipeViewModel(
     val state: StateFlow<SwipeScreenState> = mutableState.asStateFlow()
     private var live: LiveSession? = null
 
-    /** The target folders, in tray order. */
+    /** This session's target folders, in tray order. */
     val folders: StateFlow<List<TargetFolder>> =
-        folderStore.folders.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+        folderStore.sessionFolders(sessionId).stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            emptyList(),
+        )
 
     /** Browsing for the "add folder" dialog. */
     val folderBrowser = FolderBrowser(library, viewModelScope)
@@ -108,8 +112,9 @@ class SwipeViewModel(
     /** Keep the current photo and move it into [folderId] when the session is applied. */
     fun move(folderId: Long) = act { decide(Decision.MOVE, folderId) }
 
+    /** Adds a target folder to this session's tray (not to other sessions). */
     fun addFolder(path: String) {
-        viewModelScope.launch { folderStore.add(path) }
+        viewModelScope.launch { folderStore.addToSession(sessionId, path) }
     }
 
     private fun act(change: SessionEngine.() -> Boolean) {

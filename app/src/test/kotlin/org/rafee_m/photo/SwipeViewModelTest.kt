@@ -176,6 +176,26 @@ class SwipeViewModelTest {
     }
 
     @Test
+    fun aFolderAddedInOneSessionIsNotInAnothersTray() {
+        val first = viewModel()
+        first.ready()
+        val otherId = runBlocking {
+            stores.sessions.create(
+                SessionSetup("other", listOf("/sd")),
+                listOf(SessionItem(0, "/sd/x.jpg", "x.jpg", 1, 1, 1, MediaType.PHOTO)),
+            )
+        }
+
+        first.addFolder("/sd/Cats")
+
+        runBlocking {
+            withTimeout(TIMEOUT_MILLIS) { stores.folders.sessionFolders(id).first { it.isNotEmpty() } }
+            assertEquals(listOf("Cats"), stores.folders.sessionFolders(id).first().map { it.name })
+            assertEquals(emptyList<String>(), stores.folders.sessionFolders(otherId).first().map { it.name })
+        }
+    }
+
+    @Test
     fun changingTheOrderReordersOnlyUndecidedItemsAndIsSaved() {
         val vm = viewModel()
         vm.ready()

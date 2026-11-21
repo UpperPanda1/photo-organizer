@@ -52,7 +52,11 @@ internal data class ItemEntity(
     val targetFolderId: Long?,
 )
 
-/** A target folder (version 2). [position] is the order in the tray: the order folders were added. */
+/**
+ * A target folder (version 2): the library of every folder ever used, in the order added ([position]). Which folders
+ * a session's tray shows is in [SessionFolderEntity]. [universalPosition] (version 3) is set for the universal
+ * folders, copied into every new session (unless left out), in that order; null for the others.
+ */
 @Entity(tableName = "folder", indices = [Index("path", unique = true)])
 internal data class FolderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -60,7 +64,30 @@ internal data class FolderEntity(
     val name: String,
     val colorIndex: Int,
     val position: Int,
+    @ColumnInfo(defaultValue = "NULL") val universalPosition: Int? = null,
 )
+
+/** A folder in one session's tray, at [position] (version 3). Deleted with its session or its folder. */
+@Entity(
+    tableName = "session_folder",
+    primaryKeys = ["sessionId", "folderId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = SessionEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["sessionId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = FolderEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["folderId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("folderId")],
+)
+internal data class SessionFolderEntity(val sessionId: Long, val folderId: Long, val position: Int)
 
 /** Partial row for saving a decision without rewriting the whole item. */
 internal data class ItemDecisionRow(

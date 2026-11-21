@@ -147,6 +147,8 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 
 **[Decided]** Default = **A (chip row)**; **B (grid)** is a setting; C + D are always available as the overflow path. No hard cap on folder count; a user-set number are *pinned* in the tray, the rest reachable by overlay/search. Ordering: the order folders were added (built); most-recently-used as a later setting (it moves tiles under the finger mid-swipe).
 
+**Folders per session [Decided 2026-11-21, data built]**: each session has its own folder row; a folder (name, colour) is shared, so it can be reused. **Universal folders** are set in Settings (not built yet: which folders, their order, and whether they go at the start or end of a new session's row). They are *copied* into a session when it starts, unless the user starts "without universal"; later changes in Settings affect new sessions only. In the session they behave like any folder but show a star instead of the colour dot. Sessions from before this change keep every folder they had.
+
 **Scrolling the chip row.**
 - Not carrying a photo: swipe the row sideways with a finger, as usual.
 - Carrying a photo: holding it near the row's left or right edge scrolls the row in that direction (faster the closer to the edge); moving back to the middle stops it. Faded edges show there is more.

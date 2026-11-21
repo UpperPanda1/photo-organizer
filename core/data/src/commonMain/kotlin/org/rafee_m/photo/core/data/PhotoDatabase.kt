@@ -5,24 +5,44 @@ import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
+import androidx.room3.migration.AutoMigrationSpec
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 
 /**
  * The app's database. Raise [version] for every schema change and add a migration; the exported schema
  * of each version is committed under `core/data/schemas/`.
  *
- * History: 1 = sessions and items; 2 = target folders (new table, automatic migration).
+ * History: 1 = sessions and items; 2 = target folders (new table, automatic migration); 3 = folders per session
+ * and universal folders ([FoldersPerSession]).
  */
 @Database(
-    entities = [SessionEntity::class, ItemEntity::class, FolderEntity::class],
-    version = 2,
+    entities = [SessionEntity::class, ItemEntity::class, FolderEntity::class, SessionFolderEntity::class],
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3, spec = FoldersPerSession::class),
+    ],
 )
 @ConstructedBy(PhotoDatabaseConstructor::class)
 internal abstract class PhotoDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
 
     abstract fun folderDao(): FolderDao
+}
+
+/**
+ * 2 → 3: folders were shared by every session. Each existing session keeps all of them, in their tray order, so
+ * nothing changes for the user; new sessions start with the folders chosen for them.
+ */
+internal class FoldersPerSession : AutoMigrationSpec {
+    override suspend fun onPostMigrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "INSERT INTO session_folder (sessionId, folderId, position) " +
+                "SELECT session.id, folder.id, folder.position FROM session, folder",
+        )
+    }
 }
 
 // The Room compiler generates the `actual` object.
