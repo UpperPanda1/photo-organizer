@@ -53,4 +53,8 @@ data class SwiperConfig(
     val pageFlipDelayMillis: Long = 600,
     /** Show the strip of small thumbnails around the current photo. */
     val stripVisible: Boolean = true,
+    /** Size of each thumbnail in the strip, in dp. */
+    val stripThumbnailDp: Int = 52,
+    /** A small number on each strip thumbnail: its place in the session (1, 2, ...). */
+    val stripNumbers: Boolean = true,
 )

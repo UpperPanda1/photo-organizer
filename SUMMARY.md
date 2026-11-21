@@ -245,7 +245,7 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `folders/FolderTray.kt` | The tray: handle (collapse; switch chips ↔ grid), chip row (`LazyRow`) or grid (4 columns × `gridRows`, pages with dots, fixed height), "Add" tile. Carrying a photo near an edge scrolls the chips / flips the grid page; these loops run only while a card is carried. |
 | `folders/DropTargets.kt` | Where tiles are on screen, where the carrying finger is, `hovered` tile and `overTray` (derived; change only on enter/leave). |
 | `folders/FolderBrowser.kt`, `folders/AddFolderDialog.kt` | Add a target folder: browse folders, use the shown one, or name a new one inside it (created at apply time). |
-| `swipe/PreviewStrip.kt` | Collapsible strip of 44 dp thumbnails around the current item (a window of 25: up to 12 before; near either end of the session it shifts inwards instead of shrinking, so it can always be scrolled): decided ones dimmed with a keep/delete/move badge, current one outlined, tap an undecided one to jump there. `StripUi` (in `SwipeScreen.kt`) passes its state and callbacks. |
+| `swipe/PreviewStrip.kt` | Collapsible strip of thumbnails (52 dp, 10 dp apart, each with its 1-based place in the session in a small corner pill; size and numbers set in `SwiperConfig`) around the current item (a window of 25: up to 12 before; near either end of the session it shifts inwards instead of shrinking, so it can always be scrolled): decided ones dimmed with a keep/delete/move badge, current one outlined, tap an undecided one to jump there. `StripUi` (in `SwipeScreen.kt`) passes its state and callbacks. |
 | `review/ReviewViewModel.kt` | Opens the same `LiveSession` as the swipe screen; regroups in one pass (O(items)) on every change into sections: delete, move per folder (tray order), keep, undecided; totals for the Apply bar. `change(index, decision, folderId)`. **Apply** (`startApply`, `cancelApply`, `dismissApplyResult`, `ApplyState`): one file at a time; applied items removed from store and session every 50 and at the end (also when stopped); failures keep their decision; touched paths announced once. |
 | `review/ReviewScreen.kt` | Section headers (icon in the decision's or folder's colour, count · size, collapse; keep and undecided start closed), lazy thumbnail grid (≥ 84 dp, decoded at thumbnail size), change-decision dialog (scrolls), Apply bar with the effect ("Delete 3 · Move 25 · frees 14 MB"); Apply opens the dialogs below. |
 | `review/ApplyDialogs.kt` | Confirmation ("deleted permanently, cannot be recovered"), progress that can only be stopped, result with failures and reasons. |
@@ -461,6 +461,8 @@ All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults;
 | `gridRows` | 2 | Grid rows (1–3) |
 | `pageFlipDelayMillis` | 600 ms | Hold at a grid edge before the page flips |
 | `stripVisible` | on | Show the preview strip (its handle collapses it for the screen) |
+| `stripThumbnailDp` | 52 | Size of each strip thumbnail |
+| `stripNumbers` | on | Each strip thumbnail's place in the session (1, 2, ...) in a small corner label |
 | Undo depth | 50 | `SessionEngine.DEFAULT_UNDO_LIMIT` (pass `undoLimit`) |
 | Save delay | 1.5 s | `LiveSessions(saveDelayMillis = …)` in `PhotoApp` |
 | Default sort for new sessions | Newest first | `NewSessionState.sort` |

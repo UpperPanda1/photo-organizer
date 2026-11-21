@@ -2,6 +2,7 @@ package org.rafee_m.photo
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -187,6 +188,27 @@ class SwipeTest {
         composeRule.onNodeWithTag(OrganizerTestTags.stripItem(1)).performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.stripItem(2)).performClick()
         assertEquals(listOf(2), jumps)
+    }
+
+    private fun stripState() = state().copy(
+        strip = listOf(StripItem(11, item(11), false), StripItem(12, item(1), true), StripItem(13, item(13), false)),
+    )
+
+    @Test
+    fun stripNumbersEachThumbnailByItsPlaceInTheSession() {
+        show(stripState())
+        composeRule.onNodeWithTag(OrganizerTestTags.stripNumber(12), useUnmergedTree = true).assertTextEquals("13")
+        composeRule.onNodeWithTag(OrganizerTestTags.stripNumber(13), useUnmergedTree = true).assertTextEquals("14")
+    }
+
+    @Test
+    fun stripNumbersAndThumbnailSizeFollowTheSettings() {
+        show(stripState(), SwiperConfig(stripNumbers = false, stripThumbnailDp = 64))
+        composeRule.onNodeWithTag(OrganizerTestTags.stripNumber(12), useUnmergedTree = true).assertDoesNotExist()
+        val thumb = composeRule.onNodeWithTag(OrganizerTestTags.stripItem(12)).fetchSemanticsNode().size
+        val px = 64 * composeRule.density.density
+        assertEquals(px, thumb.width.toFloat(), 1f)
+        assertEquals(px, thumb.height.toFloat(), 1f)
     }
 
     @Test

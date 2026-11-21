@@ -36,6 +36,14 @@ Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshots** `organizer_hint_keep_light` (held 25 % to the right: heart at the left edge) and `organizer_hint_skip_light` (held 20 % up: skip icon at the bottom, above the text), looked at; all existing goldens unchanged.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 39s`); 155 tests; Android Lint 0 issues; release `classes.dex` 2,941,580 bytes (+704).
 
+### Step 3 — Preview strip: larger, more space, numbers, settings
+
+- **Ask** (with the answer to the re-decide question): thumbnails very slightly larger and more spaced, a small number in the top-right corner (1, 2, ...), configurable in settings.
+- **Built**: thumbnails 44 → 52 dp, gap 6 → 10 dp, corners 10 → 12 dp; each shows its place in the session (index + 1) in a 9 sp pill inset 3 dp in the top-right corner (a first version flush in the corner was clipped by the rounded corner; seen in the screenshot and changed). New `SwiperConfig.stripThumbnailDp` (52) and `stripNumbers` (on).
+- **Tests**: `SwipeTest.stripNumbersEachThumbnailByItsPlaceInTheSession`, `stripNumbersAndThumbnailSizeFollowTheSettings` (failed to compile first: no tag, no options).
+- **Screenshots**: the five goldens with the strip re-recorded and looked at (old and new compared side by side).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 12s`); 157 tests; Android Lint 0 issues; release `classes.dex` 2,943,100 bytes (+1,520).
+
 ---
 
 ## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position

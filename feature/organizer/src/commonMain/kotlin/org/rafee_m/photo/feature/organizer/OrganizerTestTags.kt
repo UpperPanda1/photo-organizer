@@ -36,6 +36,8 @@ object OrganizerTestTags {
 
     fun stripItem(index: Int) = "organizer_strip_$index"
 
+    fun stripNumber(index: Int) = "organizer_strip_number_$index"
+
     fun reviewItem(index: Int) = "organizer_review_item_$index"
 
     fun reviewSection(key: String) = "organizer_review_section_$key"

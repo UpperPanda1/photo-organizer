@@ -1,6 +1,7 @@
 package org.rafee_m.photo.feature.organizer.swipe
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,11 +35,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.strip_collapse
 import org.rafee_m.photo.feature.organizer.resources.strip_expand
@@ -47,23 +51,28 @@ import org.rafee_m.photo.feature.organizer.resources.strip_title
 import org.rafee_m.photo.feature.organizer.thumbnailModel
 
 private const val DECIDED_ALPHA = 0.45f
-private val Thumb = 44.dp
+private const val NUMBER_SCRIM_ALPHA = 0.55f
+private val ThumbShape = RoundedCornerShape(12.dp)
+private val NumberShape = RoundedCornerShape(percent = 50)
 
 /**
- * Small thumbnails around the current photo. Decided ones are dimmed with a badge; tapping an undecided one jumps
- * to it. Thumbnails are decoded at their own small size. Collapses to a thin handle.
+ * Small thumbnails around the current photo, each with its place in the session (1, 2, ...) in a small corner label
+ * ([SwiperConfig.stripNumbers]). Decided ones are dimmed with a badge; tapping an undecided one jumps to it.
+ * Thumbnails are decoded at their own small size ([SwiperConfig.stripThumbnailDp]). Collapses to a thin handle.
  */
 @Composable
 fun PreviewStrip(
     items: List<StripItem>,
     expanded: Boolean,
+    config: SwiperConfig,
     onToggleExpanded: () -> Unit,
     onJump: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val thumb = config.stripThumbnailDp.dp
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth().height(if (expanded) Thumb + 8.dp else 36.dp),
+        modifier = modifier.fillMaxWidth().height(if (expanded) thumb + 12.dp else 36.dp),
     ) {
         IconButton(onClick = onToggleExpanded, modifier = Modifier.testTag(OrganizerTestTags.STRIP_HANDLE)) {
             Icon(
@@ -88,24 +97,24 @@ fun PreviewStrip(
         LazyRow(
             state = list,
             contentPadding = PaddingValues(end = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            items(items, key = { it.item.id }) { entry -> Thumbnail(entry, onJump) }
+            items(items, key = { it.item.id }) { entry -> Thumbnail(entry, thumb, config.stripNumbers, onJump) }
         }
     }
 }
 
 @Composable
-private fun Thumbnail(entry: StripItem, onJump: (Int) -> Unit) {
+private fun Thumbnail(entry: StripItem, size: Dp, showNumber: Boolean, onJump: (Int) -> Unit) {
     val decision = entry.item.decision
     val undecided = decision == Decision.UNDECIDED
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = ThumbShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         border = if (entry.isCurrent) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
         modifier = Modifier
-            .size(Thumb)
+            .size(size)
             .testTag(OrganizerTestTags.stripItem(entry.index))
             .clickable(enabled = undecided && !entry.isCurrent) { onJump(entry.index) },
     ) {
@@ -118,8 +127,24 @@ private fun Thumbnail(entry: StripItem, onJump: (Int) -> Unit) {
                 modifier = Modifier.fillMaxSize(),
             )
             if (!undecided) Badge(decision, Modifier.align(Alignment.BottomEnd).padding(2.dp))
+            if (showNumber) Number(entry.index, Modifier.align(Alignment.TopEnd).padding(3.dp))
         }
     }
+}
+
+/** The item's place in the session, 1-based, in a small pill inside the thumbnail's top-right corner. */
+@Composable
+private fun Number(index: Int, modifier: Modifier) {
+    Text(
+        (index + 1).toString(),
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 11.sp),
+        color = Color.White,
+        maxLines = 1,
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = NUMBER_SCRIM_ALPHA), NumberShape)
+            .padding(horizontal = 4.dp)
+            .testTag(OrganizerTestTags.stripNumber(index)),
+    )
 }
 
 @Composable
