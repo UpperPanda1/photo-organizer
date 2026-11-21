@@ -18,9 +18,15 @@ data class SessionChanges(
  *
  * @param cursor index of the current item as last saved; corrected if it no longer points at an undecided item.
  * @param undoLimit how many actions can be undone; older ones are forgotten. The undo log is never saved.
+ * @param order the session's order (see [resort]): where an item that becomes undecided again belongs.
  */
 @Suppress("TooManyFunctions") // One function per user action plus saving; splitting would scatter one state.
-class SessionEngine(items: List<SessionItem>, cursor: Int = 0, private val undoLimit: Int = DEFAULT_UNDO_LIMIT) {
+class SessionEngine(
+    items: List<SessionItem>,
+    cursor: Int = 0,
+    private val undoLimit: Int = DEFAULT_UNDO_LIMIT,
+    private var order: SortOrder = SortOrder(),
+) {
     private val items = items.toMutableList()
     private val undoLog = ArrayDeque<UndoEntry>()
     private val changed = LinkedHashMap<Long, SessionItem>()
@@ -102,13 +108,45 @@ class SessionEngine(items: List<SessionItem>, cursor: Int = 0, private val undoL
 
     /**
      * Changes the decision of any item (review screen). Forgets the undo log, because its entries describe a
-     * sequence of swipes that this edit is not part of.
+     * sequence of swipes that this edit is not part of. An item made undecided again moves to its place in the
+     * current order (see [placeInOrder]); the current item stays current while it is undecided.
      */
     fun setDecision(index: Int, decision: Decision, targetFolderId: Long? = null) {
         require((decision == Decision.MOVE) == (targetFolderId != null)) { "A folder is needed exactly for MOVE" }
+        val currentId = current?.id
         replace(index, items[index].copy(decision = decision, targetFolderId = targetFolderId))
         undoLog.clear()
-        if (!current.isUndecided()) cursor = nextUndecided(after = cursor - 1)
+        if (decision == Decision.UNDECIDED) placeInOrder(index)
+        val currentAt = items.indexOfFirst { it.id == currentId }
+        cursor = when {
+            currentAt >= 0 && items[currentAt].isUndecided() -> currentAt
+            currentAt >= 0 -> nextUndecided(after = currentAt - 1)
+            else -> nextUndecided(after = -1)
+        }
+    }
+
+    /**
+     * Moves the undecided item at [index] in front of the first other undecided item that comes after it in the
+     * session's [order], or behind the last one. Decided items keep their order (they shift by one place at most).
+     * An item decided before a re-sort sat where the old order put it; without this it would come back out of
+     * order. Undo needs none of this: [resort] clears the undo log, so an undone item was decided in the current
+     * order. A random order has no place for an item, so it stays where it is. O(items).
+     */
+    private fun placeInOrder(index: Int) {
+        if (order.field == SortField.RANDOM) return
+        val item = items[index]
+        val comparator = order.comparator()
+        val others = items.indices.filter { it != index && items[it].isUndecided() }
+        if (others.isEmpty()) return
+        val before = others.firstOrNull { comparator.compare(item, items[it]) < 0 }
+        items.removeAt(index)
+        val target = when {
+            before == null -> others.last().let { if (it > index) it else it + 1 }
+            before > index -> before - 1
+            else -> before
+        }
+        items.add(target, item)
+        if (target != index) orderChanged = true
     }
 
     /**
@@ -116,6 +154,7 @@ class SessionEngine(items: List<SessionItem>, cursor: Int = 0, private val undoL
      * redistributed over the remaining positions in the new [order]. Forgets the undo log.
      */
     fun resort(order: SortOrder, seed: Long) {
+        this.order = order
         val slots = items.indices.filter { items[it].isUndecided() }
         val sorted = slots.map { items[it] }.sortedFor(order, seed)
         slots.forEachIndexed { i, slot -> items[slot] = sorted[i] }

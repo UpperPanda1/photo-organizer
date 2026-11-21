@@ -44,6 +44,14 @@ Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshots**: the five goldens with the strip re-recorded and looked at (old and new compared side by side).
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 12s`); 157 tests; Android Lint 0 issues; release `classes.dex` 2,943,100 bytes (+1,520).
 
+### Step 4 — A photo set back to undecided goes to its place in the current order
+
+- **Problem** (owner's question 3.2): a re-sort moves only undecided photos; decided ones keep their positions. A photo decided before a re-sort and later set back to undecided (review screen, and soon the strip) came back at its old position, out of the current order.
+- **Decision** (owner): move it into its sorted place. Undo is left as it is: a re-sort clears the undo log, so anything undone was decided in the current order and is already in the right place. A random order has no place for an item, so it stays put.
+- **Built**: `SessionEngine` knows the session's `order` (constructor, from `LiveSession`; updated by `resort`); `setDecision(…, UNDECIDED)` calls `placeInOrder`, which moves the item in front of the first other undecided item that sorts after it (decided items keep their order, shifting by one place at most) and marks the order for saving. The current photo stays current. `SortOrder.comparator()` is now shared with `sortedFor`.
+- **Tests** (`SessionEngineTest`): `anItemSetBackToUndecidedGoesToItsPlaceInTheCurrentOrder`, `…LandsBetweenUndecidedItems` (both failed before), `inARandomOrderAnItemSetBackToUndecidedStaysWhereItIs`, `undoRestoresAnItemWhereItWas` (guards of existing behaviour; the random one fails when the random exception is removed).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 10s`); 161 tests; Android Lint 0 issues; release `classes.dex` 2,943,604 bytes (+504).
+
 ---
 
 ## 2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position

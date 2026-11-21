@@ -190,6 +190,65 @@ class SessionEngineTest {
         assertFalse(engine.canUndo)
     }
 
+    /** Sizes 10..60; keeps 1 and 2, then re-sorts the rest by size, largest first: [1K, 2K, 6, 5, 4, 3]. */
+    private fun keptTwoThenSortedBySize(): SessionEngine {
+        val engine = SessionEngine((1L..6).map { item(it) }, order = SortOrder(SortField.DATE_TAKEN, ascending = true))
+        engine.decide(Decision.KEEP)
+        engine.decide(Decision.KEEP)
+        engine.resort(SortOrder(SortField.SIZE, ascending = false), seed = 0)
+        engine.drainChanges()
+        return engine
+    }
+
+    private fun SessionEngine.ids() = (0 until size).map { itemAt(it).id }
+
+    @Test
+    fun anItemSetBackToUndecidedGoesToItsPlaceInTheCurrentOrder() {
+        val engine = keptTwoThenSortedBySize()
+        assertEquals(listOf(1L, 2L, 6L, 5L, 4L, 3L), engine.ids())
+
+        engine.setDecision(1, Decision.UNDECIDED) // id 2, size 20: smaller than every undecided item
+
+        assertEquals(listOf(1L, 6L, 5L, 4L, 3L, 2L), engine.ids())
+        assertEquals(6L, engine.current?.id) // the current photo stays current
+        assertEquals(listOf(1L, 6L, 5L, 4L, 3L, 2L), engine.drainChanges().order) // the new order is saved
+    }
+
+    @Test
+    fun anItemSetBackToUndecidedLandsBetweenUndecidedItems() {
+        val engine = keptTwoThenSortedBySize()
+        engine.decide(Decision.DELETE) // id 6
+        engine.decide(Decision.DELETE) // id 5; current is 4 (size 40)
+        engine.setDecision(0, Decision.MOVE, FOLDER) // id 1 decided differently: stays put
+        assertEquals(listOf(1L, 2L, 6L, 5L, 4L, 3L), engine.ids())
+
+        engine.setDecision(engine.ids().indexOf(6L), Decision.UNDECIDED) // size 60: before 4
+
+        assertEquals(listOf(1L, 2L, 5L, 6L, 4L, 3L), engine.ids())
+        assertEquals(4L, engine.current?.id)
+    }
+
+    @Test
+    fun inARandomOrderAnItemSetBackToUndecidedStaysWhereItIs() {
+        val engine = SessionEngine((1L..4).map { item(it) }, order = SortOrder(SortField.RANDOM))
+        engine.decide(Decision.KEEP)
+        engine.drainChanges()
+
+        engine.setDecision(0, Decision.UNDECIDED)
+
+        assertEquals(listOf(1L, 2L, 3L, 4L), engine.ids())
+        assertEquals(null, engine.drainChanges().order)
+    }
+
+    @Test
+    fun undoRestoresAnItemWhereItWas() {
+        val engine = keptTwoThenSortedBySize()
+        engine.decide(Decision.KEEP) // id 6
+        engine.undo()
+        assertEquals(listOf(1L, 2L, 6L, 5L, 4L, 3L), engine.ids())
+        assertEquals(6L, engine.current?.id)
+    }
+
     @Test
     fun changesAreHandedOverOnceWithTheLatestStateOnly() {
         val engine = engine(3)
