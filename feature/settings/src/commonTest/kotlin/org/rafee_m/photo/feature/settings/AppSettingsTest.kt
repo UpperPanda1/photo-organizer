@@ -38,6 +38,20 @@ class AppSettingsTest {
     }
 
     @Test
+    fun onlySettingsThatDifferFromTheirDefaultAreStored() {
+        val preferences = mutablePreferencesOf().apply { putAppSettings(AppSettings(pureBlack = true)) }
+        assertEquals(listOf("theme_pure_black"), preferences.asMap().keys.map { it.name })
+        preferences.putAppSettings(AppSettings())
+        assertTrue(preferences.asMap().isEmpty(), "setting it back to the default removes it")
+    }
+
+    @Test
+    fun aStoredValueOfTheWrongTypeGivesTheDefaultsInsteadOfACrash() {
+        val preferences = mutablePreferencesOf(stringPreferencesKey("theme_pure_black") to "yes")
+        assertEquals(AppSettings(), preferences.toAppSettings())
+    }
+
+    @Test
     fun theThemeModeDecidesDarkOrFollowsTheSystem() {
         assertTrue(ThemeMode.SYSTEM.isDark(systemDark = true))
         assertFalse(ThemeMode.SYSTEM.isDark(systemDark = false))

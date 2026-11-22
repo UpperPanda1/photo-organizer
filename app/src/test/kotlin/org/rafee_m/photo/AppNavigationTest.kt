@@ -119,6 +119,26 @@ class AppNavigationTest {
     }
 
     @Test
+    fun storedSwiperOptionsReachTheSwipeScreen() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+            app.swiperSettings.update { it.copy(stripVisible = false, trayVisible = false) }
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasTestTag(OrganizerTestTags.SWIPE_CARD)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(OrganizerTestTags.STRIP_HANDLE).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrganizerTestTags.TRAY_HANDLE).assertDoesNotExist()
+    }
+
+    @Test
     fun toolbarBackArrowReturnsHome() {
         composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
         composeRule.onNodeWithContentDescription("Back").performClick()

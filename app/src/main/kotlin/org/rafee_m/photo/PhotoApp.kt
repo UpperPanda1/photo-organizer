@@ -18,6 +18,8 @@ import org.rafee_m.photo.core.data.SETTINGS_FILE_NAME
 import org.rafee_m.photo.core.data.openSettingsDataStore
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.feature.organizer.OrganizerDependencies
+import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.SwiperSettingsStore
 import org.rafee_m.photo.feature.organizer.addMediaThumbnails
 import org.rafee_m.photo.feature.settings.AppSettings
 import org.rafee_m.photo.feature.settings.AppSettingsStore
@@ -54,6 +56,14 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
      */
     val appSettingsState: StateFlow<AppSettings?> by lazy {
         appSettings.settings.stateIn(appScope, SharingStarted.Eagerly, null)
+    }
+
+    /** The swipe screen's and new sessions' options (Settings → Swipe & Organize), in the same file. */
+    val swiperSettings: SwiperSettingsStore by lazy { SwiperSettingsStore(settingsFile) }
+
+    /** The latest swiper options, null until read once; read from the first time the organizer is opened. */
+    val swiperConfigState: StateFlow<SwiperConfig?> by lazy {
+        swiperSettings.config.stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
     /** Whether [organizer] has been created yet (tests check that start-up does not create it). */

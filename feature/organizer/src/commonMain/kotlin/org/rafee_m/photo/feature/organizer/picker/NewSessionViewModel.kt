@@ -70,8 +70,9 @@ class NewSessionViewModel(
     private val store: SessionStore,
     private val folders: FolderStore,
     private val universalPlacement: UniversalPlacement,
+    defaultSort: SortChoice = SortChoice.NEWEST,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(NewSessionState())
+    private val mutableState = MutableStateFlow(NewSessionState(sort = defaultSort))
     val state: StateFlow<NewSessionState> = mutableState.asStateFlow()
     private var listing: Job? = null
 

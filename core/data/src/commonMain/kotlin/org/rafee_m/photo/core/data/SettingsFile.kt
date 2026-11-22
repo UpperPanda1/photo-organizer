@@ -2,6 +2,7 @@ package org.rafee_m.photo.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
@@ -46,6 +47,11 @@ fun Flow<Preferences>.recoverReadErrors(): Flow<Preferences> = retryWhen { cause
     if (attempt == 0L) emit(emptyPreferences())
     delay(retryDelayMillis(attempt))
     true
+}
+
+/** Stores [value] under [key], or removes the key when [value] is the default, so only real choices are kept. */
+fun <T> MutablePreferences.putOrRemove(key: Preferences.Key<T>, value: T, default: T) {
+    if (value == default) remove(key) else this[key] = value
 }
 
 private fun retryDelayMillis(attempt: Long): Long =

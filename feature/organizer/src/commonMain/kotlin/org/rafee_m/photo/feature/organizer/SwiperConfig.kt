@@ -2,11 +2,6 @@ package org.rafee_m.photo.feature.organizer
 
 import org.rafee_m.photo.core.session.UniversalPlacement
 
-/**
- * Every option of the swipe screen that the (not yet built) settings screen will offer. Screens read it; nothing
- * else hard-codes these values. Until settings exist, `SwiperConfig()` (the defaults) is used everywhere.
- * See SUMMARY.md "Swiper settings" for the list and where each one applies.
- */
 /** How the target-folder tray is laid out. */
 enum class TrayStyle {
     /** One scrolling line of folder chips: the most room for the photo. */
@@ -25,6 +20,11 @@ enum class TrayPosition {
     BOTTOM,
 }
 
+/**
+ * Every option of the swipe screen and of starting a session, as set in Settings → Swipe & Organize. Screens read it;
+ * nothing else hard-codes these values. Stored by `SwiperSettingsStore` (limits in [SwiperLimits]). See SUMMARY.md
+ * "Swiper settings" for where each one applies.
+ */
 data class SwiperConfig(
     /** Left = keep, right = delete instead of the reverse (left-handed use). */
     val swapDirections: Boolean = false,
@@ -61,4 +61,6 @@ data class SwiperConfig(
     val stripNumbers: Boolean = true,
     /** Where a new session's folder row gets the universal folders: after (default) or before the chosen ones. */
     val universalPlacement: UniversalPlacement = UniversalPlacement.END,
+    /** The order a new session starts with (the picker can still change it). */
+    val defaultSort: SortChoice = SortChoice.NEWEST,
 )

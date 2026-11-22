@@ -69,6 +69,13 @@ class NewSessionViewModelTest {
         viewModel.refresh()
     }
 
+    @Test
+    fun theOrderStartsAtTheDefaultFromTheSettings() {
+        val custom = NewSessionViewModel(library, store, folders, UniversalPlacement.END, SortChoice.OLDEST)
+        assertEquals(SortChoice.OLDEST, custom.state.value.sort)
+        assertEquals("newest first without a setting", SortChoice.NEWEST, viewModel.state.value.sort)
+    }
+
     /** Waits for a state matching [condition]: the folder store answers on Room's own thread. */
     private fun awaitState(condition: (NewSessionState) -> Boolean): NewSessionState = runBlocking {
         withTimeout(TIMEOUT_MILLIS) { viewModel.state.first(condition) }

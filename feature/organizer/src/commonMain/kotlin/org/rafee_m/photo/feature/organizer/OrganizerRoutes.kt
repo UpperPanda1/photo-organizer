@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -61,7 +62,10 @@ fun SessionsRoute(
     )
 }
 
-/** [hasAccess] and [onRequestAccess] come from the platform (all-files access on Android). */
+/**
+ * [hasAccess] and [onRequestAccess] come from the platform (all-files access on Android). [config] is read when the
+ * screen opens (universal folders' place, the starting order).
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun NewSessionRoute(
@@ -73,7 +77,7 @@ fun NewSessionRoute(
     config: SwiperConfig = SwiperConfig(),
 ) {
     val viewModel = viewModel {
-        NewSessionViewModel(deps.library, deps.store, deps.folders, config.universalPlacement)
+        NewSessionViewModel(deps.library, deps.store, deps.folders, config.universalPlacement, config.defaultSort)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -118,6 +122,10 @@ fun NewSessionRoute(
     }
 }
 
+/**
+ * [config] is the stored swiper options. Most apply at once when it changes; the number of cards preloaded and the
+ * tray's starting style are read when the screen opens.
+ */
 @Composable
 fun SwipeRoute(
     deps: OrganizerDependencies,
@@ -140,10 +148,12 @@ fun SwipeRoute(
     var adding by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Pair<TargetFolder, Int>?>(null) }
     var stripExpanded by rememberSaveable { mutableStateOf(true) }
-    // One short tick when a carried photo enters a folder tile; nothing while it stays there.
+    // One short tick when a carried photo enters a folder tile; nothing while it stays there. The effect runs once,
+    // so it reads the haptics option through rememberUpdatedState to follow a change.
+    val hapticsOn by rememberUpdatedState(config.haptics)
     LaunchedEffect(targets) {
         snapshotFlow { targets.hovered }.drop(1).collect { hovered ->
-            if (hovered != null && config.haptics) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            if (hovered != null && hapticsOn) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
     }
     PreloadUpcoming(screen, deck)
