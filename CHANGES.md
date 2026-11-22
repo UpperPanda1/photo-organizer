@@ -83,7 +83,7 @@ What is configurable, from the code (the plan for the pages): app theme (`PhotoT
 - **Data**: `FolderStore.universal` (a live, ordered list; a new read query, no schema change). Each change reads the current order from the store and writes it in one step, so a quick second tap never works on a stale copy.
 - **Tests**: `UniversalFoldersTest` (3: order rules on the real store, the screen's actions, empty state), `FolderStoreTest.theUniversalFoldersCanBeWatchedInTheirOrder`, `SwiperSettingsScreenTest.theUniversalFoldersAreNamedAndOpenTheirOwnPage`, `AppNavigationTest.aFolderStarredInSettingsBecomesUniversal` (through the real pages to the store, then named on the link); each failed to compile first. Mutation check: adding at the start instead of the end fails the order test.
 - **Screenshots**: new `universal_folders_light`; the two Swipe & Organize goldens re-recorded with the link; looked at.
-- **Checked**: affected tests green; detekt clean.
+- **Checked**: affected tests green; detekt clean. **Mistake**: the step-6 commit was made by a command that ran the tests and then committed without stopping on failure, while `aFolderStarredInSettingsBecomesUniversal` failed (it waited for a write started from the main thread without running Robolectric's main queue, the pitfall in `CLAUDE.md`). Fixed in the next commit (the wait runs the queue; 3 reruns green); no app code changed.
 
 ---
 

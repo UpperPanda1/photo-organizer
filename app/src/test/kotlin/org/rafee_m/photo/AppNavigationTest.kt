@@ -186,6 +186,7 @@ class AppNavigationTest {
         }
         composeRule.onNodeWithTag(UniversalFoldersTestTags.add(cats.id)).performClick()
         composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper() // the write starts from the main thread's queue
             runBlocking { app.organizer.folders.universalFolders() }.map { it.id } == listOf(cats.id)
         }
         pressSystemBack()
