@@ -51,7 +51,8 @@ Milestones 0–4 of [`project.md`](project.md): the app shell and the complete o
 | Works | Not built yet |
 |---|---|
 | Home screen with two tool cards and a settings button; Material You colours (fixed green palette on 8–11) | Deduplicator (placeholder screen) |
-| Organizer session list: several sessions, progress, rename, delete | Settings screen (placeholder; every swiper option is already in `SwiperConfig`, see [9.16](#916-swiper-settings)) |
+| Settings: theme (system/light/dark), wallpaper colours or one of five palettes, pure black (OLED); stored, applied from the first frame | |
+| Organizer session list: several sessions, progress, rename, delete | Settings → Swipe & Organize page (placeholder; every option is stored, see [9.16](#916-swiper-settings)) |
 | Custom picker: storage roots, folders, tick folders or single photos; photos/videos filter; nine orders | Quick-settings sheet on the swipe screen |
 | All-files-access request (storage permission on Android 8–10) | Recycle bin (postponed by the owner) |
 | Swipe screen: card deck, four gestures + icon buttons, undo, preview strip, order change mid-session | Full-screen zoom and video playback |
@@ -148,7 +149,7 @@ Package `org.rafee_m.photo`. Owns everything Android-specific and wires the feat
 | `app/src/main/kotlin/.../StorageAccess.kt` | `hasStorageAccess` and `rememberStorageAccess()`: opens the system "All files access" page (11+) or asks for the storage permission (8–10); re-checks on resume. |
 | `app/src/main/kotlin/.../MainActivity.kt` | The only activity. Draws edge-to-edge, applies `PhotoTheme` from the stored app settings (`PhotoApp.appSettingsState`; follows a change at once) and sets the status/navigation bar icons to match the app's theme (not the system's), holds the first frame until they are read (`FirstFrame.kt`), shows `AppNavigation`; saves open sessions in `onStop`. |
 | `app/src/main/kotlin/.../FirstFrame.kt` | `View.holdDrawingUntil(ready)`: skips drawing until the settings are read (a few ms, in parallel with the first composition), so the first frame is never in the wrong theme; at most `FIRST_FRAME_TIMEOUT_MILLIS` (500 ms), then draws with the defaults; removes itself. |
-| `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer` = session list, `NewSession`, `Swipe(sessionId)`, `Review(sessionId)`, `Deduplicator`, `Settings`). |
+| `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer` = session list, `NewSession`, `Swipe(sessionId)`, `Review(sessionId)`, `Deduplicator`, `Settings`, `SwiperSettings`). |
 | `app/src/main/kotlin/.../navigation/AppNavigation.kt` | Maps each destination to its screen; owns the back stack; `open` ignores double taps, `pop` never removes the root. Defines `ScreenTransition`, the one animation used for forward, back and the back gesture. Gives each screen its own saved state and ViewModel store (cleared when the screen leaves the stack). `replaceTop` swaps the picker for the new session. `WithSwiperConfig` shows the picker and the swipe screen with the stored swiper options once they are read (the organizer entry starts reading them). |
 | `app/src/main/kotlin/.../navigation/PlaceholderScreen.kt` | Temporary "not built yet" screen with a back arrow. Delete when unused. |
 | `app/src/main/res/values/strings.xml` | App name, back label, placeholder titles and message. |
@@ -170,9 +171,10 @@ Package `org.rafee_m.photo.core.designsystem`.
 | `src/commonMain/.../theme/PresetColors.kt` | **Generated** light and dark schemes of the blue, purple, rose and amber palettes (`scripts/generate-palettes.mjs`). Never edit by hand. |
 | `src/commonMain/.../theme/FolderColors.kt` | `folderColors(index)` / `folderAccent(index)`: eight distinct hues pulled 15 % towards the current primary colour (so they follow the wallpaper), as tile background + text for light and dark. Change the hues or blend amounts here. |
 | `src/commonMain/.../theme/FallbackColors.kt` | The fixed light and dark green palettes (seed `#386A20`): the app's own palette (`ThemePalette.GREEN`) and the default. |
-| `src/androidMain/.../theme/DynamicColor.android.kt` | Android implementation of wallpaper colours (Android 12+, otherwise "none"). |
+| `src/androidMain/.../theme/DynamicColor.android.kt` | Android implementation of wallpaper colours (Android 12+, otherwise "none") and `wallpaperColorsAvailable`. |
+| `src/commonMain/.../component/SettingsList.kt`, `SettingsControls.kt` | **Shared settings rows** (used by every settings page). List: `SettingsHeading` (primary colour, title style, a heading for TalkBack), `SettingsGroup` (rows on a raised surface, 24 dp outer and 4 dp inner corners, 2 dp apart), `SettingsRowSurface`, the internal row layout. Controls: `SettingsSwitch` (whole row toggles), `SettingsLink`, `SettingsInfo`, `SettingsCustom` (own control under the title), `SettingsSegmented` (2–4 choices; labels shrink to fit, never grow), `SettingsSlider` (value follows the finger locally until the stored one arrives; one write when it lifts; TalkBack reads title and value), `SettingsChoice` (longer list in a dialog). Controls under a title use the row's full width. |
 
-Shared UI components used by more than one feature will go in this module (none yet).
+Shared UI components used by more than one feature go in this module (`component/`).
 
 ### 4.3 `:feature:home` — home screen
 
@@ -277,12 +279,17 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 
 ### 4.7 `:feature:settings` — settings
 
-Package `org.rafee_m.photo.feature.settings`. Applies `photo.kmp.compose`; exposes `:core:designsystem` and `:core:data` (the settings file) (`api`). The main settings screen arrives in a later step; each tool's own settings page lives in that tool's module (features never depend on each other).
+Package `org.rafee_m.photo.feature.settings`. Applies `photo.kmp.compose`; exposes `:core:designsystem` and `:core:data` (the settings file) (`api`). The main settings screen; each tool's own settings page lives in that tool's module (features never depend on each other) and is opened through navigation.
 
 | File | Role |
 |---|---|
 | `feature/settings/build.gradle.kts` | Applies `photo.kmp.compose`, namespace, host tests. |
 | `src/commonMain/.../AppSettings.kt` | `AppSettings` (theme mode, wallpaper colours, palette, pure black) and `ThemeMode` (`isDark(systemDark)`); reading and writing them as preferences (keys `theme_*`; a missing or unknown value is the default, so a removed palette never breaks reading). |
+| `src/commonMain/.../SettingsScreen.kt` | The main settings screen (stateless; `SettingsActions`): **Appearance** (theme System/Light/Dark, colours, pure black: disabled with the light theme), **Tools** (one entry per tool's settings page; now Swipe & Organize), **About** (version, licence, privacy). |
+| `src/commonMain/.../ColorSwatches.kt` | The colour choice: a Wallpaper swatch first (Android 12+), then each palette in its own colours, shaped like the home cards (mirrored large and small corners); 52 dp each, the row scrolls sideways on narrow screens. Choosing a palette turns wallpaper colours off. |
+| `src/commonMain/.../SettingsRoute.kt`, `SettingsViewModel.kt`, `SettingsActions.kt` | `SettingsRoute` (entry point for navigation), `SettingsViewModel` (starts from the app's loaded settings, so the first frame is complete; one write per change, not cancelled by leaving), `SettingsActions` (the screen's callbacks). |
+| `src/commonMain/.../SettingsTestTags.kt` | Test tags. |
+| `src/commonMain/composeResources/values/strings.xml` | All settings text. |
 | `src/commonMain/.../AppSettingsStore.kt` | `AppSettingsStore` (`settings` flow, defaults while the file cannot be read; `update { }` in one write, leaving other stores' keys alone). |
 
 ## 5. Tests
@@ -292,13 +299,15 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | File | What it proves |
 |---|---|
 | `HomeScreenTest.kt` | Both cards and the settings button are shown and clickable; each reports exactly its own tap. |
-| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; stored swiper options reach the swipe screen (no strip, no tray); leaving a screen finishes within the shared transition time; the current screen survives activity recreation; start-up does not create the organizer's objects (database, media library); the app does not intercept Back on home (so Back leaves the app). |
+| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen (settings: the real screen; a theme chosen there is stored; its swiper entry opens); organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; stored swiper options reach the swipe screen (no strip, no tray); leaving a screen finishes within the shared transition time; the current screen survives activity recreation; start-up does not create the organizer's objects (database, media library); the app does not intercept Back on home (so Back leaves the app). |
 | `ThemeSettingsTest.kt` | The real `MainActivity` draws with the stored settings at start (dark + pure black → black background) and follows changes while running (blue light → black → green light); status-bar icons follow the app's theme, not the system's. |
 | `FirstFrameTest.kt` | The first-frame hold skips frames until ready, then releases for good; a file that never arrives holds the screen for 500 ms only; nothing is held when already ready. |
 | `core/data/src/commonTest/.../SettingsFileTest.kt` | A read error gives the defaults at once and later values still arrive; retries double up to a minute and never stop (virtual time). |
 | `feature/settings/src/commonTest/.../AppSettingsTest.kt` | Defaults when nothing is stored, every setting round-trips, unknown stored names fall back, theme mode → dark. |
 | `feature/settings/src/androidHostTest/.../AppSettingsStoreTest.kt` | On a real file: a change survives reopening; a damaged file gives the defaults and can be written again. |
 | `feature/organizer/src/commonTest/.../SwiperSettingsTest.kt` | Defaults when nothing is stored; every option round-trips (with a guard that fails when a new field is not changed in the test); out-of-range and NaN values clamped or defaulted; defaults inside the limits and preloading within the performance rule; unknown names fall back; reset removes only the swiper keys. |
+| `SettingsScreenTest.kt` | Main settings: distinct headings (announced as headings), theme segmented buttons, wallpaper swatch first and a palette replacing it, no wallpaper swatch on Android 8–11, pure black disabled with the light theme, swiper entry. |
+| `SettingsScreenshotTest.kt` | Golden images of the main settings: light (green), dark (rose), pure black (blue), small screen with 1.5× font. |
 | `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
 | `core/designsystem/src/commonTest/.../PhotoColorSchemeTest.kt` | Palette chosen without wallpaper colours, wallpaper wins, green = the original palette, every palette distinct with a light and a dark scheme, pure black (black background, raised surfaces still in steps and visible, accents unchanged; also on wallpaper colours; not in light). |

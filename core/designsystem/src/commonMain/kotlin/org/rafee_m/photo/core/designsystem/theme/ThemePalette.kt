@@ -42,11 +42,12 @@ internal fun photoColorScheme(
 }
 
 /** How far the raised dark surfaces (cards, tray, sheets) are pulled towards black in the pure-black theme. */
-private const val PURE_BLACK_CONTAINER_DARKEN = 0.5f
+private const val PURE_BLACK_CONTAINER_DARKEN = 0.3f
 
 /**
- * Black background and surface; raised surfaces darkened by half, so cards and sheets still stand out from the
- * background in the same steps as before and keep the palette's tint. Accent colours are unchanged.
+ * Black background and surface; raised surfaces darkened by 30 %, so cards and sheets still stand out clearly from the
+ * black in the same steps as before and keep the palette's tint (by half they were barely visible: seen in the
+ * settings screenshot). Accent colours are unchanged.
  */
 private fun ColorScheme.withPureBlack(): ColorScheme {
     fun darker(color: Color) = lerp(color, Color.Black, PURE_BLACK_CONTAINER_DARKEN)

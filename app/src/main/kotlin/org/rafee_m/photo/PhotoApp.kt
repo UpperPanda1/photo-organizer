@@ -58,6 +58,9 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
         appSettings.settings.stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
+    /** The installed version's name (Settings → About). */
+    val versionName: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
+
     /** The swipe screen's and new sessions' options (Settings → Swipe & Organize), in the same file. */
     val swiperSettings: SwiperSettingsStore by lazy { SwiperSettingsStore(settingsFile) }
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -21,6 +22,9 @@ import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.feature.home.HomeTestTags
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.settings.SettingsTestTags
+import org.rafee_m.photo.feature.settings.ThemeMode
+import org.robolectric.shadows.ShadowLooper
 
 /** Drives the real [MainActivity], so theme, navigation and manifest are exercised together. */
 @RunWith(AndroidJUnit4::class)
@@ -46,6 +50,14 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).assertIsDisplayed()
     }
 
+    /** On the settings screen (wherever it is scrolled to: it keeps its position when returned to). */
+    private fun assertOnSettings() {
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasTestTag(SettingsTestTags.SWIPER_SETTINGS)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Settings").assertIsDisplayed()
+    }
+
     private fun assertOnPlaceholder(title: String) {
         composeRule.onNodeWithText(title).assertIsDisplayed()
         composeRule.onNodeWithText(placeholderMessage).assertIsDisplayed()
@@ -68,16 +80,14 @@ class AppNavigationTest {
 
     @Test
     fun eachEntryPointOpensItsOwnScreen() {
-        val entryPoints = listOf(
-            HomeTestTags.DEDUPLICATOR_CARD to "Find Duplicates",
-            HomeTestTags.SETTINGS_BUTTON to "Settings",
-        )
-        entryPoints.forEach { (tag, title) ->
-            composeRule.onNodeWithTag(tag).performClick()
-            assertOnPlaceholder(title)
-            pressSystemBack()
-            assertOnHome()
-        }
+        composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
+        assertOnPlaceholder("Find Duplicates")
+        pressSystemBack()
+        assertOnHome()
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        assertOnSettings()
+        pressSystemBack()
+        assertOnHome()
     }
 
     @Test
@@ -139,6 +149,23 @@ class AppNavigationTest {
     }
 
     @Test
+    fun aThemeChosenInSettingsIsStoredAndTheSwiperSettingsOpenFromThere() {
+        val app = composeRule.activity.application as PhotoApp
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        assertOnSettings()
+        composeRule.onNodeWithTag(SettingsTestTags.themeMode(ThemeMode.DARK)).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper() // the stored value arrives through the main thread's queue
+            app.appSettingsState.value?.themeMode == ThemeMode.DARK
+        }
+
+        composeRule.onNodeWithTag(SettingsTestTags.SWIPER_SETTINGS).performScrollTo().performClick()
+        waitForText("Swipe & Organize")
+        pressSystemBack()
+        assertOnSettings()
+    }
+
+    @Test
     fun toolbarBackArrowReturnsHome() {
         composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
         composeRule.onNodeWithContentDescription("Back").performClick()
@@ -149,7 +176,7 @@ class AppNavigationTest {
     fun currentScreenSurvivesActivityRecreation() {
         composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
         composeRule.activityRule.scenario.recreate()
-        assertOnPlaceholder("Settings")
+        assertOnSettings()
         pressSystemBack()
         assertOnHome()
     }

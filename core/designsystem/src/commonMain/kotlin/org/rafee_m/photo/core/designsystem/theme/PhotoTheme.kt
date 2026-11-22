@@ -31,3 +31,10 @@ fun PhotoTheme(
 /** The platform's wallpaper-based colour scheme, or null when the platform does not provide one. */
 @Composable
 internal expect fun dynamicColorScheme(darkTheme: Boolean): ColorScheme?
+
+/** Whether this device can colour the app from its wallpaper (Android 12 and newer). */
+expect val wallpaperColorsAvailable: Boolean
+
+/** The wallpaper's colour scheme (to preview it in settings), or null where there is none. */
+@Composable
+fun wallpaperColorScheme(darkTheme: Boolean): ColorScheme? = dynamicColorScheme(darkTheme)

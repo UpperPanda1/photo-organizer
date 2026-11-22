@@ -1,0 +1,76 @@
+package org.rafee_m.photo
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.designsystem.theme.ThemePalette
+import org.rafee_m.photo.feature.settings.AppSettings
+import org.rafee_m.photo.feature.settings.SettingsActions
+import org.rafee_m.photo.feature.settings.SettingsScreen
+import org.rafee_m.photo.feature.settings.ThemeMode
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Golden images of the main settings screen, each drawn in the theme its settings choose. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class SettingsScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun capture(name: String, settings: AppSettings, wallpaperColors: Boolean = false, fontScale: Float = 1f) {
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                // The palette, not the machine's wallpaper colours, so the image is the same everywhere.
+                PhotoTheme(
+                    darkTheme = settings.themeMode == ThemeMode.DARK,
+                    dynamicColor = false,
+                    palette = settings.palette,
+                    pureBlack = settings.pureBlack,
+                ) {
+                    SettingsScreen(
+                        settings = settings,
+                        wallpaperColorsAvailable = wallpaperColors,
+                        versionName = "0.1.0",
+                        actions = SettingsActions({}, {}, {}, {}, {}, {}),
+                    )
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun settingsLight() = capture("settings_light", AppSettings(themeMode = ThemeMode.LIGHT, dynamicColor = false))
+
+    @Test
+    fun settingsDark() = capture(
+        "settings_dark",
+        AppSettings(themeMode = ThemeMode.DARK, dynamicColor = false, palette = ThemePalette.ROSE),
+    )
+
+    @Test
+    fun settingsPureBlack() = capture(
+        "settings_pure_black",
+        AppSettings(themeMode = ThemeMode.DARK, dynamicColor = false, palette = ThemePalette.BLUE, pureBlack = true),
+    )
+
+    @Test
+    @Config(qualifiers = "w320dp-h533dp-xhdpi")
+    fun settingsSmallScreenLargeFont() = capture(
+        "settings_small_large_font",
+        AppSettings(themeMode = ThemeMode.LIGHT),
+        wallpaperColors = true,
+        fontScale = 1.5f,
+    )
+}

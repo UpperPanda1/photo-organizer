@@ -26,6 +26,7 @@ import org.rafee_m.photo.feature.organizer.ReviewRoute
 import org.rafee_m.photo.feature.organizer.SessionsRoute
 import org.rafee_m.photo.feature.organizer.SwipeRoute
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.settings.SettingsRoute
 import org.rafee_m.photo.rememberStorageAccess
 
 /** Maps each [Destination] to its screen and owns the back stack. */
@@ -103,7 +104,16 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 PlaceholderScreen(stringResource(R.string.placeholder_deduplicator_title), onBack = goBack)
             }
             entry<Destination.Settings> {
-                PlaceholderScreen(stringResource(R.string.placeholder_settings_title), onBack = goBack)
+                SettingsRoute(
+                    store = app.appSettings,
+                    loaded = app.appSettingsState.value,
+                    versionName = app.versionName,
+                    onBack = goBack,
+                    onOpenSwiperSettings = { backStack.open(Destination.SwiperSettings) },
+                )
+            }
+            entry<Destination.SwiperSettings> {
+                PlaceholderScreen(stringResource(R.string.placeholder_swiper_settings_title), onBack = goBack)
             }
         },
     )
