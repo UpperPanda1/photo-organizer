@@ -4,12 +4,33 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-22 — Settings: appearance, swiper settings, universal folders](#2026-11-22--settings-appearance-swiper-settings-universal-folders)
 - [2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders](#2026-11-21--swipe-screen-uiux-hint-positions-strip-revisiting-decisions-per-session-folders)
 - [2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position](#2026-11-16--swipe-screen-flash-after-a-swipe-carrying-a-photo-to-a-folder-tray-position)
 - [2026-11-15 — Performance review and CI/CD](#2026-11-15--performance-review-and-cicd)
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-22 — Settings: appearance, swiper settings, universal folders
+
+Owner's ask: build the settings (milestone 5): a main settings page for the whole app with an entry to a swiper settings page that covers everything the swipe screen can configure; clear category headings; Material You themes including OLED black; an adversarial review by a subagent after each step; an analysis of whether the overall UI is modern and has its own identity.
+
+Owner's decisions (asked this session): preset colour palettes, **pre-generated** as plain Kotlin constants (no colour library at run time); identity findings outside settings are **reported, then asked**, not changed.
+
+Baseline (commit `93d6975`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL in 7m 28s`, 222 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 2,985,680 bytes. Maven Central answered one 429 out of 8; the container-local mirror was applied (nothing in the repository).
+
+What is configurable, from the code (the plan for the pages): app theme (`PhotoTheme` parameters, hard-coded in `MainActivity`); the 16 `SwiperConfig` options; the default order of a new session (`NewSessionState.sort`); universal folders (`FolderStore.setUniversal`, built 2026-11-21 but unreachable). Not exposed, with reason: undo depth (50, memory only, no user benefit) and the save delay (1.5 s; longer risks losing decisions). Not shown: features that do not exist yet (deduplicator, recycle bin, excluded folders, languages).
+
+### Step 1 — Preset palettes and pure black (OLED)
+
+- **Built**: `ThemePalette` (green = the existing palette, blue, purple, rose, amber) and `PhotoTheme(palette, pureBlack)`. The four new palettes are full Material 3 light and dark schemes generated from seed colours by `scripts/generate-palettes.mjs` with Google's Material colour utilities (Apache-2.0; Tonal Spot, the scheme Android 12+ builds from the wallpaper) and committed as constants (`PresetColors.kt`), so the app carries no colour library. Pure black: background, surface and the lowest container black; the raised containers darkened by half, so cards, the tray and sheets still stand out in the same steps and keep the palette's tint; accents unchanged; only in the dark theme, also over wallpaper colours. The rule is a pure function, `photoColorScheme`.
+- **Tests**: `PhotoColorSchemeTest` (7; first host tests of `:core:designsystem`), failed to compile first. Mutation check: no darkening of raised surfaces, and pure black applied to the light theme, each fail their test.
+- **Adversarial review** (subagent): nothing serious. Taken: a test line over 120 columns (detekt failed the first gate run); the green palette lacked `surfaceDim` / `surfaceBright` (Compose's baseline values would have leaked in; now from green's own neutral tones); the container-step assertion allowed equal steps (now strictly rising); a dead mapping in the generator. Left: one `ColorScheme.copy` per theme recomposition with pure black (not per frame). Open until the settings screenshots: whether half-darkened raised surfaces stand out enough on black.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 33s`); 229 tests; Android Lint 0 issues; release `classes.dex` 2,990,592 bytes (+4,912: the palette constants). Re-running the generator reproduces `PresetColors.kt` byte for byte.
+- **Not used by the app yet**: the settings that choose them come in the next steps.
 
 ---
 

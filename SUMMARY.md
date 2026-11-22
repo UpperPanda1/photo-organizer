@@ -161,10 +161,12 @@ Package `org.rafee_m.photo.core.designsystem`.
 
 | File | Role |
 |---|---|
-| `core/designsystem/build.gradle.kts` | Applies `photo.kmp.compose`, sets the namespace. |
-| `src/commonMain/.../theme/PhotoTheme.kt` | `PhotoTheme(darkTheme, dynamicColor) { ... }` — wrap any UI in this. Picks wallpaper colours when available, otherwise the fallback palette. |
+| `core/designsystem/build.gradle.kts` | Applies `photo.kmp.compose`, sets the namespace, enables host tests (`commonTest`). |
+| `src/commonMain/.../theme/PhotoTheme.kt` | `PhotoTheme(darkTheme, dynamicColor, palette, pureBlack) { ... }` — wrap any UI in this. Picks wallpaper colours when available and switched on, otherwise the chosen palette; pure black for OLED in the dark theme. |
+| `src/commonMain/.../theme/ThemePalette.kt` | `ThemePalette` (green, blue, purple, rose, amber; stored by name) and `colorScheme(dark)`; `photoColorScheme` (the pure rule: wallpaper or palette, then pure black: black background and surface, raised surfaces darkened by half so cards still stand out, accents unchanged). Unit-tested in `commonTest/.../PhotoColorSchemeTest.kt`. |
+| `src/commonMain/.../theme/PresetColors.kt` | **Generated** light and dark schemes of the blue, purple, rose and amber palettes (`scripts/generate-palettes.mjs`). Never edit by hand. |
 | `src/commonMain/.../theme/FolderColors.kt` | `folderColors(index)` / `folderAccent(index)`: eight distinct hues pulled 15 % towards the current primary colour (so they follow the wallpaper), as tile background + text for light and dark. Change the hues or blend amounts here. |
-| `src/commonMain/.../theme/FallbackColors.kt` | The fixed light and dark palettes (seed `#386A20`, green). |
+| `src/commonMain/.../theme/FallbackColors.kt` | The fixed light and dark green palettes (seed `#386A20`): the app's own palette (`ThemePalette.GREEN`) and the default. |
 | `src/androidMain/.../theme/DynamicColor.android.kt` | Android implementation of wallpaper colours (Android 12+, otherwise "none"). |
 
 Shared UI components used by more than one feature will go in this module (none yet).
@@ -278,6 +280,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; start-up does not create the organizer's objects (database, media library); the app does not intercept Back on home (so Back leaves the app). |
 | `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
+| `core/designsystem/src/commonTest/.../PhotoColorSchemeTest.kt` | Palette chosen without wallpaper colours, wallpaper wins, green = the original palette, every palette distinct with a light and a dark scheme, pure black (black background, raised surfaces still in steps and visible, accents unchanged; also on wallpaper colours; not in light). |
 | `core/session/src/commonTest/.../SessionEngineTest.kt` | Decide/skip/undo, counters and sizes, undo limit, saved cursor correction, preload order incl. wrap-round, review edits, re-sorting only undecided items, change hand-over for batched saving. |
 | `core/session/src/commonTest/.../SortOrderTest.kt` | Every sort field in both directions, tie-breaking, repeatable random order. |
 | `core/data/src/commonTest/.../MediaFilesTest.kt` | Extension recognition, MediaStore path filter (escaping, no match on sibling folders with the same prefix), picker order. |
@@ -317,6 +320,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | File | Role |
 |---|---|
 | `scripts/verify.sh` | **The** verification command: detekt, lint, tests, screenshot comparison, release build. CI runs the same script. |
+| `scripts/generate-palettes.mjs` | Writes the preset colour palettes (`PresetColors.kt`) from seed colours. Development tool only (Node and an npm package in a temporary folder); the build never runs it. |
 | `scripts/setup-android-sdk.sh` | One-time setup on a machine without Android Studio: installs SDK command-line tools, the SDK platform and build-tools (accepting their licences), writes `local.properties`. |
 
 ## 8. Documentation and skills
@@ -362,7 +366,8 @@ The Kotlin package (`org.rafee_m.photo`) and module namespaces are independent o
 
 ### 9.3 Colours and theme
 
-- **Fallback palette** (Android 8–11, or dynamic colour off): `core/designsystem/.../theme/FallbackColors.kt`. Generate a full set from a seed colour with the Material Theme Builder and replace the values; keep the role names. Then update screenshots ([9.10](#910-update-screenshots)).
+- **Palettes** (used on Android 8–11, or with wallpaper colours off): green is `core/designsystem/.../theme/FallbackColors.kt`; the others are generated into `PresetColors.kt` by `scripts/generate-palettes.mjs` (Google's Material colour utilities, Tonal Spot, the scheme Android builds from the wallpaper; run instructions at the top of the script). To change a palette, change its seed in the script and run it; to add one, add a seed there and an entry to `ThemePalette`. Then update screenshots ([9.10](#910-update-screenshots)).
+- **Pure black (OLED)**: `ThemePalette.kt` → `withPureBlack` (which roles turn black, `PURE_BLACK_CONTAINER_DARKEN` for raised surfaces).
 - **Turn wallpaper colours off everywhere**: pass `dynamicColor = false` to `PhotoTheme` in `MainActivity.kt` (this will become a setting in milestone 5).
 - **Force light or dark**: pass `darkTheme = true/false` to `PhotoTheme` in `MainActivity.kt`.
 - **Launcher icon colours**: `app/src/main/res/values/colors.xml`.

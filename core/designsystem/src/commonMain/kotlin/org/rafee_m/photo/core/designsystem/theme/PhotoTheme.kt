@@ -10,16 +10,21 @@ import androidx.compose.runtime.Composable
  *
  * @param darkTheme use the dark palette; follows the system setting by default.
  * @param dynamicColor use the wallpaper-based "Material You" palette where the platform has one
- *   (Android 12+). Everywhere else, and when false, the fixed palette in FallbackColors.kt is used.
+ *   (Android 12+). Everywhere else, and when false, [palette] is used.
+ * @param palette the fixed palette used without wallpaper colours.
+ * @param pureBlack black background in the dark theme (OLED screens); no effect in the light theme.
  */
 @Composable
 fun PhotoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    palette: ThemePalette = ThemePalette.GREEN,
+    pureBlack: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val dynamicScheme = if (dynamicColor) dynamicColorScheme(darkTheme) else null
-    val colorScheme = dynamicScheme ?: if (darkTheme) FallbackDarkColors else FallbackLightColors
+    // Cheap (at most one copy of the scheme), and the theme recomposes only when a theme setting changes.
+    val colorScheme = photoColorScheme(darkTheme, dynamicScheme, palette, pureBlack)
     MaterialTheme(colorScheme = colorScheme, content = content)
 }
 
