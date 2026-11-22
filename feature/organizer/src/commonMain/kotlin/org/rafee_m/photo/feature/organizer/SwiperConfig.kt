@@ -1,5 +1,7 @@
 package org.rafee_m.photo.feature.organizer
 
+import org.rafee_m.photo.core.session.UniversalPlacement
+
 /**
  * Every option of the swipe screen that the (not yet built) settings screen will offer. Screens read it; nothing
  * else hard-codes these values. Until settings exist, `SwiperConfig()` (the defaults) is used everywhere.
@@ -53,4 +55,10 @@ data class SwiperConfig(
     val pageFlipDelayMillis: Long = 600,
     /** Show the strip of small thumbnails around the current photo. */
     val stripVisible: Boolean = true,
+    /** Size of each thumbnail in the strip, in dp. */
+    val stripThumbnailDp: Int = 52,
+    /** A small number on each strip thumbnail: its place in the session (1, 2, ...). */
+    val stripNumbers: Boolean = true,
+    /** Where a new session's folder row gets the universal folders: after (default) or before the chosen ones. */
+    val universalPlacement: UniversalPlacement = UniversalPlacement.END,
 )

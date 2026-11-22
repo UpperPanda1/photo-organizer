@@ -11,6 +11,10 @@ object OrganizerTestTags {
     const val PICKER_LIST = "organizer_picker_list"
     const val SORT_BUTTON = "organizer_sort_button"
     const val START_BUTTON = "organizer_start"
+    const val NEXT_BUTTON = "organizer_next"
+    const val START_WITHOUT_UNIVERSAL = "organizer_start_without_universal"
+    const val PICKER_ADD_FOLDER = "organizer_picker_add_folder"
+    const val CONFIRM_REMOVE_FOLDER = "organizer_confirm_remove_folder"
     const val SWIPE_CARD = "organizer_swipe_card"
     const val KEEP_BUTTON = "organizer_keep"
     const val DELETE_BUTTON = "organizer_delete"
@@ -24,15 +28,30 @@ object OrganizerTestTags {
     const val STRIP_HANDLE = "organizer_strip_handle"
     const val SWIPE_SORT = "organizer_swipe_sort"
 
+    /** Drag hint icons on the top card, by the swipe direction they belong to. */
+    const val HINT_RIGHT = "organizer_hint_right"
+    const val HINT_LEFT = "organizer_hint_left"
+    const val HINT_UP = "organizer_hint_up"
+    const val HINT_DOWN = "organizer_hint_down"
+    const val HINT_MOVED = "organizer_hint_moved"
+
     const val APPLY_BUTTON = "organizer_apply"
     const val CONFIRM_APPLY = "organizer_confirm_apply"
     const val CLOSE_RESULT = "organizer_close_result"
 
     fun stripItem(index: Int) = "organizer_strip_$index"
 
+    fun stripNumber(index: Int) = "organizer_strip_number_$index"
+
     fun reviewItem(index: Int) = "organizer_review_item_$index"
 
     fun reviewSection(key: String) = "organizer_review_section_$key"
 
     fun folderTile(id: Long) = "organizer_folder_$id"
+
+    /** The close button a long-pressed folder tile shows. */
+    fun folderRemove(id: Long) = "organizer_folder_remove_$id"
+
+    /** The star that marks a universal folder (picker row or tray tile). */
+    fun universalStar(id: Long) = "organizer_universal_$id"
 }

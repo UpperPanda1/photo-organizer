@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-16, after the swipe-screen session (flash after a swipe, carrying a photo to a folder, tray position).
+Everything a new session needs to start working. Last updated 2026-11-21, after the swipe-screen UI/UX session (hint positions, strip, reopening decided photos, folders per session, removing and reordering folders).
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -82,25 +82,25 @@ Each line exists because of something that happened, or is the project's working
 
 ## 3. Where things stand
 
-**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). Performance review done (2026-11-15) and extended (2026-11-16): `docs/performance.md`.
+**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) exist in the data but are set only by the future settings screen; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`.
 
 **Not built:** settings (placeholder screen), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-11-16, end of the swipe-screen session):
+**Numbers to compare against** (2026-11-21, end of the swipe-screen UI/UX session):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 151, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 222, 0 failing | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 2,940,860 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 2,985,680 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
 **Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
 
-**Branch:** `claude/android-photo-organizer-plan-986zd9`, open pull request `UpperPanda1/photo-organizer#1`. Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+**Branch:** `claude/magical-hawking-xol300` (2026-11-21 session; the earlier branch was merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
 ## 4. Documents and what each is for
 
@@ -205,6 +205,9 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
 3. **Picker:** storage roots, folders, SD card listed; opening a folder clears the old list at once and starts at the top; ticking folders and single photos; Start creates a session.
 4. **Swiping:** right keep, left delete, up skip, down undo; buttons do the same; next card appears instantly with **no flash of another photo** (fixed 2026-11-16; watch closely, also after Skip and after a folder drop); haptics feel right; with one photo left, Skip is greyed out and a swipe up springs back.
 5. **Folders:** add a folder, tap a tile, drag a photo onto a tile, edge scrolling in the chip row, page flip in the grid.
+   - **Per session** (2026-11-21): a new session asks for its folders after "Next"; Skip / Start and the "w/o universal" buttons; a folder added in one session is not in another; an older session still shows all its folders after the update (database upgrade 2 → 3).
+   - **Long press**: highlight and close button; the next tap only hides it; removing a folder with pending moves asks first and returns them to the deck. **Drag after the long press**: the folder follows the thumb and the others make room; the order is kept after reopening the session; dragging to the row's edge scrolls it. Does the long-press time feel right?
+6a. **Strip and hints** (2026-11-21): hint icons appear on the side the drag uncovers; strip thumbnails are larger and numbered; on the last photo the strip scrolls back; tapping a decided thumbnail shows that photo with its faded heart/trash, a swipe changes it and the deck returns to where you were; up makes it undecided again.
    - **Carrying** (2026-11-16): drag a photo up slowly; at about 45 % it becomes a small, see-through preview below-left of the thumb. Is the folder under the thumb always visible? Is the gap big enough for a thumb, and the 45 % line comfortable? Releasing in the photo area after that skips, on the tray off a folder does nothing, on a folder moves (the preview fades out).
    - **Tray at the bottom**: set `trayPosition = TrayPosition.BOTTOM` in `SwipeRoute`'s default config for a test build (no settings screen yet) and repeat downwards.
 6. **Persistence:** kill the app mid-session; reopening resumes at the same photo with decisions kept.
@@ -223,7 +226,9 @@ In order. The reason for each position is in brackets.
 4. **Milestone 5, settings:** [Next feature milestone; its options are already collected.]
    - Store `SwiperConfig` (DataStore, added then) and pass it to `SwipeRoute`; every option is already listed in `SUMMARY.md` §9.16, including `trayPosition` (folders above/below the photo) and `carryThreshold`. Both are read on every composition, so a change applies at once; `trayStyle` is copied into screen state once (`rememberSaveable`) and needs keying on the config if it should follow a live change.
    - General settings: theme, dynamic colour.
-   - Target folders: remove, rename, reorder, colour (removing must clear pending moves in sessions).
+   - Target folders: rename and colour in the library (removing from a session and reordering are built on the swipe screen, 2026-11-21).
+   - **Universal folders** (2026-11-21, data built): choose them and their order (`FolderStore.setUniversal`), and whether they go at the start or end of a new session's row (`SwiperConfig.universalPlacement`). Until then no folder is universal and the "w/o universal" buttons change nothing.
+   - New strip options: `stripThumbnailDp`, `stripNumbers`.
    - Quick-settings sheet on the swipe screen (`project.md` §4.6).
 5. **Recycle bin**, if the owner wants it back (decision in `project.md` §2).
 6. **Organizer polish:** full-screen zoom and video playback (`project.md` §4.3), folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders.
@@ -245,4 +250,6 @@ In order. The reason for each position is in brackets.
 | With the tray at the bottom, a carried photo released in the photo area past the threshold counts as **undo** (down = undo) | Surprise for users of the bottom tray | Ask the owner after a device try; the rule is in `SwipeDeck.kt` `onDragEnd` |
 | Tray style and collapsed state remembered only per screen | Minor annoyance | Settings (milestone 5) |
 | Release APK file size is padded | Size changes go unnoticed | Track `classes.dex` (section 6) |
+| Grid tray: a folder can be reordered only within the page shown | Moving a folder to another page needs a remove and re-add | Ask the owner after a device try; flipping the page mid-drag ends the touch (the dragged tile leaves the screen) |
+| Long-press tile gesture (`tileGestures`) replaces `clickable` on folder tiles | No ripple on a tap; tuned without a device | Device check (section 11, item 5) |
 | Application id provisional | Cannot change after the first F-Droid release | Decide before submission |

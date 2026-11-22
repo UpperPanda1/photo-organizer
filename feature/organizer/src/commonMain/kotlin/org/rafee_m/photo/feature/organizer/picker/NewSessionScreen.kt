@@ -78,6 +78,7 @@ import org.rafee_m.photo.feature.organizer.resources.picker_close
 import org.rafee_m.photo.feature.organizer.resources.picker_empty_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_found_nothing
 import org.rafee_m.photo.feature.organizer.resources.picker_internal_storage
+import org.rafee_m.photo.feature.organizer.resources.picker_next
 import org.rafee_m.photo.feature.organizer.resources.picker_nothing_selected
 import org.rafee_m.photo.feature.organizer.resources.picker_photos
 import org.rafee_m.photo.feature.organizer.resources.picker_remove
@@ -86,14 +87,14 @@ import org.rafee_m.photo.feature.organizer.resources.picker_sd_card
 import org.rafee_m.photo.feature.organizer.resources.picker_select_this_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_selected_count
 import org.rafee_m.photo.feature.organizer.resources.picker_sort
-import org.rafee_m.photo.feature.organizer.resources.picker_start
 import org.rafee_m.photo.feature.organizer.resources.picker_title
 import org.rafee_m.photo.feature.organizer.resources.picker_up
 import org.rafee_m.photo.feature.organizer.resources.picker_videos
 
 /**
  * Custom picker for a new session: browse storage, tick folders and single photos, choose the media types and
- * the order, start. Asks for storage access first when [hasAccess] is false. Stateless.
+ * the order; then ([PickerStep.FOLDERS], see [FolderStep]) the folders to sort into, and start. Asks for storage
+ * access first when [hasAccess] is false. Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +104,10 @@ fun NewSessionScreen(
     actions: NewSessionActions,
     modifier: Modifier = Modifier,
 ) {
+    if (state.step == PickerStep.FOLDERS) {
+        FolderStep(state, actions, modifier)
+        return
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -356,16 +361,16 @@ private fun SelectionPanel(state: NewSessionState, actions: NewSessionActions) {
                 SortMenu(state.sort, actions.onSort)
             }
             Button(
-                onClick = actions.onStart,
-                enabled = state.canStart,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(OrganizerTestTags.START_BUTTON),
+                onClick = actions.onNext,
+                enabled = state.canContinue,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(OrganizerTestTags.NEXT_BUTTON),
             ) {
                 if (state.creating) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.picker_scanning))
                 } else {
-                    Text(stringResource(Res.string.picker_start))
+                    Text(stringResource(Res.string.picker_next))
                 }
             }
         }

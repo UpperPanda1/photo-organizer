@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -101,6 +102,9 @@ class SwipeScreenshotTest {
         trayStyle: TrayStyle? = null,
         config: SwiperConfig = SwiperConfig(),
         holdOnFolder: Long? = null,
+        holdDragged: Offset? = null,
+        longPressFolder: Long? = null,
+        reorderToward: Pair<Long, Long>? = null,
     ) {
         val withChrome = trayStyle != null
         composeRule.setContent {
@@ -122,6 +126,12 @@ class SwipeScreenshotTest {
         }
         composeRule.waitForIdle()
         if (holdOnFolder != null) carryTo(holdOnFolder)
+        if (holdDragged != null) holdDragged(holdDragged)
+        if (reorderToward != null) holdReordering(reorderToward.first, reorderToward.second)
+        if (longPressFolder != null) {
+            composeRule.onNodeWithTag(OrganizerTestTags.folderTile(longPressFolder)).performTouchInput { longClick() }
+            composeRule.waitForIdle()
+        }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -134,6 +144,32 @@ class SwipeScreenshotTest {
             val start = Offset(width * 0.6f, height * 0.5f)
             down(start)
             for (step in 1..DRAG_STEPS) moveTo(start + (target - start) * (step / DRAG_STEPS.toFloat()))
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** Drags the photo by [fraction] of the card's size and keeps holding it: the drag hint is showing. */
+    private fun holdDragged(fraction: Offset) {
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).performTouchInput {
+            val start = center
+            val end = start + Offset(width * fraction.x, height * fraction.y)
+            down(start)
+            for (step in 1..DRAG_STEPS) moveTo(start + (end - start) * (step / DRAG_STEPS.toFloat()))
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** Long-presses folder [from] and drags it most of the way to folder [to], still held: a reorder in progress. */
+    private fun holdReordering(from: Long, to: Long) {
+        val target = composeRule.onNodeWithTag(OrganizerTestTags.folderTile(to))
+            .fetchSemanticsNode().boundsInRoot.center
+        val tile = composeRule.onNodeWithTag(OrganizerTestTags.folderTile(from))
+        val topLeft = tile.fetchSemanticsNode().boundsInRoot.topLeft
+        tile.performTouchInput {
+            down(center)
+            moveBy(Offset.Zero, delayMillis = viewConfiguration.longPressTimeoutMillis + LONG_PRESS_MARGIN_MILLIS)
+            val end = (target - topLeft) * REORDER_SHARE + center * (1 - REORDER_SHARE)
+            for (step in 1..DRAG_STEPS) moveTo(center + (end - center) * (step / DRAG_STEPS.toFloat()))
         }
         composeRule.waitForIdle()
     }
@@ -159,9 +195,47 @@ class SwipeScreenshotTest {
         capture("organizer_swipe_light", darkTheme = false, state(item))
     }
 
+    /** Dragged right: the heart fades in at the card's left edge, the side the drag uncovers. */
+    @Test
+    fun keepHintLight() =
+        capture("organizer_hint_keep_light", darkTheme = false, state(sampleItem()), holdDragged = Offset(0.25f, 0f))
+
+    /** Dragged up: the skip icon at the bottom, above the name and size. */
+    @Test
+    fun skipHintLight() =
+        capture("organizer_hint_skip_light", darkTheme = false, state(sampleItem()), holdDragged = Offset(0f, -0.2f))
+
+    /** A kept photo reopened from the strip, at rest: its heart shows faded where a right drag would grow it. */
+    @Test
+    fun reopenedKeptLight() = capture(
+        "organizer_reopened_keep_light",
+        darkTheme = false,
+        state(sampleItem().copy(decision = Decision.KEEP)),
+    )
+
     @Test
     fun trayChipsLight() =
         capture("organizer_tray_chips_light", darkTheme = false, stateWithStrip(), TrayStyle.CHIPS)
+
+    /** "Family" long-pressed: highlighted, with its close button. */
+    @Test
+    fun trayFolderLongPressedLight() = capture(
+        "organizer_tray_remove_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        longPressFolder = 1,
+    )
+
+    /** "Cats" long-pressed and dragged towards "Trips 2025", still held: it follows the finger, the others close up. */
+    @Test
+    fun trayReorderLight() = capture(
+        "organizer_tray_reorder_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        reorderToward = 0L to 2L,
+    )
 
     @Test
     fun trayChipsBottomLight() = capture(
@@ -213,9 +287,14 @@ class SwipeScreenshotTest {
     }
 
     private companion object {
+        const val LONG_PRESS_MARGIN_MILLIS = 100L
+        const val REORDER_SHARE = 0.8f
         const val DRAG_STEPS = 20
         val SampleFolders = listOf("Cats", "Family", "Trips 2025", "Documents", "Screenshots", "Recipes", "Work")
-            .mapIndexed { i, name -> TargetFolder(i.toLong(), "/sd/Pictures/$name", name, i) }
+            // "Family" is universal: a star instead of the colour dot.
+            .mapIndexed { i, name ->
+                TargetFolder(i.toLong(), "/sd/Pictures/$name", name, i, universal = name == "Family")
+            }
     }
 
     @Test

@@ -12,14 +12,20 @@ data class SortOrder(val field: SortField = SortField.DATE_TAKEN, val ascending:
  * [seed] makes [SortField.RANDOM] repeatable: the same items and seed always give the same order.
  */
 fun List<SessionItem>.sortedFor(order: SortOrder, seed: Long): List<SessionItem> {
-    val byId = compareBy<SessionItem> { it.id }
     if (order.field == SortField.RANDOM) return sortedWith(byId).shuffled(Random(seed))
-    val byField: Comparator<SessionItem> = when (order.field) {
+    return sortedWith(order.comparator())
+}
+
+/** The order as a comparator, ties broken by id. [SortField.RANDOM] has none (it is a shuffle): this gives id order. */
+internal fun SortOrder.comparator(): Comparator<SessionItem> {
+    val byField: Comparator<SessionItem> = when (field) {
         SortField.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
         SortField.DATE_TAKEN -> compareBy { it.dateTaken }
         SortField.DATE_MODIFIED -> compareBy { it.dateModified }
         SortField.SIZE -> compareBy { it.sizeBytes }
         SortField.RANDOM -> byId
     }
-    return sortedWith((if (order.ascending) byField else byField.reversed()).then(byId))
+    return (if (ascending) byField else byField.reversed()).then(byId)
 }
+
+private val byId = compareBy<SessionItem> { it.id }

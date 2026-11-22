@@ -4,11 +4,140 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders](#2026-11-21--swipe-screen-uiux-hint-positions-strip-revisiting-decisions-per-session-folders)
 - [2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position](#2026-11-16--swipe-screen-flash-after-a-swipe-carrying-a-photo-to-a-folder-tray-position)
 - [2026-11-15 — Performance review and CI/CD](#2026-11-15--performance-review-and-cicd)
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders
+
+Owner's asks: (2) drag hint icons on the side of the card the drag uncovers; (3) tap a decided photo in the strip to change it, with its faded heart/trash continuing the hint animation; re-decided photos and sorting; strip a little larger, more spaced, small position numbers, configurable; (4) start flow: choose sources (Next), then the session's target folders (Skip / Skip w/o universal, Start / Start w/o universal); folders belong to a session, universal folders (set in settings later) are copied in at start and carry a star; (5) long-press a folder to remove it (close button) or drag it to reorder; (6) the strip could not be scrolled on the last photo.
+
+Owner's decisions (asked this session): a revisited photo is re-decided by right/left/folder, up makes it undecided again, and the deck then returns to the photo the user was on; down stays "undo last action". A photo that becomes undecided again goes to its place in the current order. Removing a folder from a session returns its pending moves to undecided (with a confirmation). Universal folders are copied into a session when it starts, not linked; "w/o universal" adds none.
+
+Baseline (commit `480482b`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL in 7m 27s`, 151 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 2,940,860 bytes. Maven Central answered 429; the container-local mirror was applied (nothing in the repository).
+
+### Step 1 — The strip could not be scrolled on the last photo
+
+- **Cause**: the strip showed a window of 4 items before and 12 after the current one, cut off at the session's ends. At the start that is 13 thumbnails, more than fit on screen, so the row scrolls; on the last photo it is 5, which all fit, so there is nothing to scroll ("sometimes": after the deck wrapped round to earlier skipped photos the window was full again).
+- **Fix**: a window of a fixed 25 items (up to 12 before); near either end it shifts inwards instead of shrinking (`SwipeViewModel.strip`). Cost is still the window size, not the session size.
+- **Test**: `SwipeViewModelTest.stripKeepsItsSizeOnTheLastPhoto` (40 photos; on the last one the window has the same size as on the first and ends at the last photo). Failed before the fix (5 vs 13 items).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 51s`); 152 tests; Android Lint 0 issues; release `classes.dex` 2,940,876 bytes (+16).
+
+### Step 2 — Drag hints on the side the drag uncovers
+
+- **Ask**: dragged right, the card's left side stays on screen, so the heart should appear there; likewise left → right edge, down → top, and by the same pattern up → bottom.
+- **Built**: each hint is aligned by its *direction* (`Direction.hintAlignment` in `SwipeDeck.kt`), 24 dp in from the card's edge; the fade-and-grow animation is unchanged. With `swapDirections` the icons follow the direction, so the heart moves to the right edge for a left swipe. The bottom (skip) hint is lifted above the name and size text when it is shown.
+- **Test**: `SwipeTest.hintIconsSitOnTheSideTheDragUncovers` (phone-sized screen; failed with the centred hints). It also caught a first version that padded the whole hint box for the details text and so pushed the side hints off-centre.
+- **Screenshots** `organizer_hint_keep_light` (held 25 % to the right: heart at the left edge) and `organizer_hint_skip_light` (held 20 % up: skip icon at the bottom, above the text), looked at; all existing goldens unchanged.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 39s`); 155 tests; Android Lint 0 issues; release `classes.dex` 2,941,580 bytes (+704).
+
+### Step 3 — Preview strip: larger, more space, numbers, settings
+
+- **Ask** (with the answer to the re-decide question): thumbnails very slightly larger and more spaced, a small number in the top-right corner (1, 2, ...), configurable in settings.
+- **Built**: thumbnails 44 → 52 dp, gap 6 → 10 dp, corners 10 → 12 dp; each shows its place in the session (index + 1) in a 9 sp pill inset 3 dp in the top-right corner (a first version flush in the corner was clipped by the rounded corner; seen in the screenshot and changed). New `SwiperConfig.stripThumbnailDp` (52) and `stripNumbers` (on).
+- **Tests**: `SwipeTest.stripNumbersEachThumbnailByItsPlaceInTheSession`, `stripNumbersAndThumbnailSizeFollowTheSettings` (failed to compile first: no tag, no options).
+- **Screenshots**: the five goldens with the strip re-recorded and looked at (old and new compared side by side).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 12s`); 157 tests; Android Lint 0 issues; release `classes.dex` 2,943,100 bytes (+1,520).
+
+### Step 4 — A photo set back to undecided goes to its place in the current order
+
+- **Problem** (owner's question 3.2): a re-sort moves only undecided photos; decided ones keep their positions. A photo decided before a re-sort and later set back to undecided (review screen, and soon the strip) came back at its old position, out of the current order.
+- **Decision** (owner): move it into its sorted place. Undo is left as it is: a re-sort clears the undo log, so anything undone was decided in the current order and is already in the right place. A random order has no place for an item, so it stays put.
+- **Built**: `SessionEngine` knows the session's `order` (constructor, from `LiveSession`; updated by `resort`); `setDecision(…, UNDECIDED)` calls `placeInOrder`, which moves the item in front of the first other undecided item that sorts after it (decided items keep their order, shifting by one place at most) and marks the order for saving. The current photo stays current. `SortOrder.comparator()` is now shared with `sortedFor`.
+- **Tests** (`SessionEngineTest`): `anItemSetBackToUndecidedGoesToItsPlaceInTheCurrentOrder`, `…LandsBetweenUndecidedItems` (both failed before), `inARandomOrderAnItemSetBackToUndecidedStaysWhereItIs`, `undoRestoresAnItemWhereItWas` (guards of existing behaviour; the random one fails when the random exception is removed).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 10s`); 161 tests; Android Lint 0 issues; release `classes.dex` 2,943,604 bytes (+504).
+
+### Step 5 — Reopening a decided photo (session rules)
+
+- **Decision** (owner): a decided photo tapped in the strip is shown on the card; right/left/folder change its decision, up makes it undecided again, and afterwards the deck goes back to the photo the user was on. Down stays "undo the last action".
+- **Built** in `SessionEngine` (pure Kotlin): `jumpTo` accepts decided items and remembers the item to return to (`isRevisiting` while one is shown; reopening another decided photo keeps the original place to return to; in a finished session "return" means the first undecided photo, if any). `decide` re-decides it, `skip` makes it undecided and puts it in its place in the order (step 4's rule); both are undoable, and undo reopens it again. `upcoming` starts with the photo to return to, so the card underneath is the right one. While a photo is reopened the saved cursor is the photo to return to, so a restart resumes where the user was.
+- **Changed test**: `jumpingGoesOnlyToUndecidedItemsAndKeepsUndoWorking` asserted that decided items cannot be jumped to: exactly the behaviour the owner changed. That one assertion was removed (renamed `jumpingToAnUndecidedItemKeepsUndoWorking`; the rest kept) and replaced by the tests below.
+- **Tests** (`SessionEngineTest`, failed to compile first): re-decide and return; skip = undecided in its place, then return; undo of a re-decision and of such a skip; reopening a second photo keeps the return place; saved cursor while reopened; reopening in a finished session.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 59s`); 168 tests; Android Lint 0 issues; release `classes.dex` 2,944,360 bytes (+756). Not reachable from the screen until step 6.
+
+### Step 6 — Tap a decided photo in the strip; its faded hint continues
+
+- **Built**: every strip thumbnail except the current one can be tapped (`PreviewStrip`); a decided one is reopened (step 5). On the card, the reopened photo's decision shows as its hint at rest: the heart or trash on its side (step 2), at 35 % strength (faded and smaller, the start of the normal fade-and-grow). Dragging that way continues the same animation from there; dragging another way fades it out as the other hint grows. A pending move has no swipe direction: its move icon sits in the middle and only fades. The rule is a pure function, `hintAlpha` / `restingHint` in the new `swipe/Hints.kt` (the hint directions moved there from `SwipeDeck.kt`).
+- **Deck fix needed for this**: skipping a reopened photo that is the only undecided one brings the *same* photo back on top, now undecided. The deck's reset was keyed on the card id, so the card would have stayed off screen with the deck busy (the 2026-11-16 freeze, by a new route). The reset is now keyed on the whole item (`LaunchedEffect(current)`); skill `swipe-deck` updated.
+- **`canSkip`** is true while a photo is reopened (making it undecided is always possible).
+- **Changed test**: `SwipeTest.stripJumpsOnlyToUndecidedItems` asserted that decided thumbnails ignore taps: the behaviour the owner changed. Now `stripOpensAnyPhotoButTheCurrentOne` (taps on the decided and the undecided one count, the current one does not).
+- **Tests**: `HintTest` (4, failed to compile first); `SwipeTest.aReopenedPhotoSkippedBackToUndecidedComesBackOnScreen` (fails with the reset keyed on the id), `aReopenedMovedPhotoShowsTheMoveHint`, `anUndecidedPhotoHasNoMoveHint`; `SwipeViewModelTest.aDecidedPhotoTappedInTheStripIsReopenedAndTheDeckReturnsAfterwards`, `aPhotoReopenedInAFinishedSessionCanBeMadeUndecided` (fails with the old `canSkip`).
+- **Screenshot** `organizer_reopened_keep_light` (a kept photo reopened, at rest: faded heart at the left edge), looked at; other goldens unchanged.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 16s`); 178 tests; Android Lint 0 issues; release `classes.dex` 2,945,084 bytes (+724).
+- **Not verified**: how the resting strength (35 %) looks on a real photo; one constant, `RESTING_HINT`.
+
+### Step 7 — Folders belong to a session (database version 3)
+
+- **Decision** (owner): folders depend on the session; universal folders (set in Settings later) are *copied* into a session when it starts; starting "without universal" adds none.
+- **Built**: database version 3 (automatic migration 2→3 with a post-step, `FoldersPerSession`): table `session_folder` (session, folder, position; deleted with its session) and `folder.universalPosition`. The `folder` table stays the library of every folder used (name, colour). Existing sessions get every folder they showed before, in the same order, so nothing changes for them. `FolderStore`: `sessionFolders`, `addToSession`, `setSessionFolders`, `universalFolders`, `setUniversal` (its first users are the tests and the next step; the settings screen will call it). `TargetFolder.universal`; pure rule `sessionFolderIds` (universal at the start or end, no duplicates) with `UniversalPlacement` in `:core:session`. The swipe screen now shows and adds to the session's own folders.
+- **Tests**: `SessionFoldersTest` (3), `FolderStoreTest` (5), `DatabaseMigrationTest.version2SessionsKeepEveryFolderTheyHadInTheTray` (a version-2 file built from the committed `2.json`; the helper now builds any version), `SwipeViewModelTest.aFolderAddedInOneSessionIsNotInAnothersTray`. These could not compile before the change, so they were checked by mutation instead: without the migration's copy step and with "Add" writing to the shared library, the migration and view-model tests fail.
+- **Schema** `core/data/schemas/.../3.json` generated by the build and committed.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 50s`); 188 tests; Android Lint 0 issues; release `classes.dex` 2,951,104 bytes (+6,020, mostly generated Room code).
+- **Not verified**: the upgrade of a real installed database on a phone (tested on Robolectric's SQLite from the committed schema).
+
+### Step 8 — Starting a session: sources, then folders
+
+- **Ask**: the picker's button says "Next"; then the user ticks the folders to sort into. With none ticked the buttons are "Skip" and "Skip w/o universal"; with one or more, "Start" and "Start w/o universal". "W/o universal" leaves the universal folders out of this session.
+- **Built**: `NewSessionViewModel.next` scans (so "nothing found" still shows on the first step) and opens the folder step (`PickerStep.FOLDERS`, new `picker/FolderStep.kt`): every known folder with its colour dot, or a star and "Universal: added to every new session" for universal ones, and "Add folder" (the swipe screen's add-folder dialog). `start(includeUniversal)` creates the session and sets its folders with `sessionFolderIds` (step 7) at the new setting `SwiperConfig.universalPlacement` (end by default). Back (arrow or system) returns to the sources with the selection kept. The scanned items wait in the view model, not in the screen state (they can be thousands).
+- **Changed tests**: the picker tests that pressed "Start" on the first step now press "Next" (`NEXT_BUTTON`); `startScansWithTheChosenOptionsAndSavesTheSession` became `nextScansWithTheChosenOptionsAndStartSavesTheSession` with every assertion kept; `anEmptyResultCreatesNoSessionAndSaysSo` now also checks that it stays on the first step; `canStart` is `canContinue`.
+- **Tests** (failed to compile first): `NewSessionViewModelTest` (chosen folders then universal at the end; without universal; skip with and without; universal at the start; a folder added in the step is known and ticked; untick; back to the sources), `OrganizerScreensTest` (Skip / Skip w/o universal, Start / Start w/o universal, star only on universal folders, row and "Add folder" taps, back). Mutation check: ignoring "w/o universal" fails two tests.
+- **Screenshots**: new `organizer_picker_folders_light`; `organizer_picker_light` re-recorded (the button now reads "Next"); both looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 36s`); 198 tests; Android Lint 0 issues; release `classes.dex` 2,969,076 bytes (+17,972: a new screen and its strings).
+
+### Step 9 — Universal folders carry a star in the tray
+
+- **Built**: `folders/FolderMark.kt` (moved out of the folder step, now shared): a chip shows a star in the folder's colour instead of the dot; a grid tile (no dot) shows a small star in its top-right corner.
+- **Tests**: `FolderTrayTest.universalFoldersShowAStarInTheChips`, `…InTheGrid` (failed before: no star). A first version looped over both styles in one test, which would call `setContent` twice; split before it could pass by accident.
+- **Screenshots**: "Family" is universal in the swipe screenshots' sample folders; the five goldens with the tray re-recorded and looked at (star in the chip and in the grid tile's corner).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 49s`); 200 tests; Android Lint 0 issues; release `classes.dex` 2,968,984 bytes (−92).
+
+### Step 10 — Long-press a folder to remove it from the session
+
+- **Ask**: a normal long press on a folder highlights it and shows a small close button. **Decision** (owner): photos set to move into a removed folder become undecided again, with a confirmation that says how many (none: no dialog).
+- **Built**: a long press outlines the tile in its colour and shows a 20 dp close button on its top-right corner; the next tap on any folder only hides it (it does not move the photo). Tap and long press share one gesture handler (`tileGestures` in the new `folders/FolderTile.kt`), so a long press is never also a tap on release and a sideways move before the long press still scrolls the row or flips the grid; both are offered as accessibility actions. Closing: `SwipeViewModel.pendingMovesTo` → `RemoveFolderDialog` when needed → `removeFolder` = `SessionEngine.undecideMovesTo` (each photo to its sorted place, step 4; the current photo stays) + `FolderStore.removeFromSession` (other sessions and the library keep the folder).
+- **Bug found while writing the test** (from step 7): `addToSession` placed a folder at "number of folders", which after a removal ties with an existing position. Now `MAX(position) + 1`.
+- **Tests**: `SessionEngineTest.movesIntoARemovedFolderBecomeUndecidedInTheirPlace`, `removingTheFolderOfAFinishedSessionReopensIt`; `FolderStoreTest.aFolderRemovedFromOneSessionStaysInOthersAndInTheLibrary`; `SwipeViewModelTest.removingAFolderTakesItOutOfTheTrayAndItsPhotosBackToUndecided`; `FolderTrayTest` (long press shows the button and is not a tap; a tap then only hides it; grid); `OrganizerScreensTest.removingAFolderWithPendingMovesSaysHowManyAndAsks`. Mutation checks: a long press that does nothing fails the three tray tests; the old count-based position fails the store test.
+- **Screenshot** `organizer_tray_remove_light` ("Family" long-pressed), looked at; every other golden unchanged (the tile's new wrapper changes no pixel).
+- **Structure**: the tile code moved out of `FolderTray.kt` (detekt's function limit) and `SwipeRoute`'s dialogs into `FolderDialogs` (complexity limit).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 11s`); 209 tests; Android Lint 0 issues; release `classes.dex` 2,979,760 bytes (+10,776).
+- **Not verified**: the long-press time and the button's size under a real thumb.
+
+### Step 11 — Long-press and drag a folder to reorder
+
+- **Ask**: long-press a folder and drag it to change the order.
+- **Built**: after the long press, moving past the touch slop starts a reorder (the close button goes): the folder follows the finger, slightly enlarged and above the others (graphics layer only), and takes the place of each tile the finger enters, the others closing up. Letting go saves the order for this session (`SwipeViewModel.reorderFolders` → `FolderStore.setSessionFolders`); it stays shown until the saved order arrives, so the old one never flashes back. In the chip row, holding a dragged folder at an edge scrolls the row (the existing edge rule). Rules in `folders/Reorder.kt` (`reordered`, `ReorderState`); gesture in `FolderTile.tileGestures`, read before the graphics layer.
+- **Three bugs found and fixed before commit**, each now a test: (1) the reorder ran only in an effect, so with the finger lifted in the same batch of events the last swap was lost (on a phone: a fast flick); (2) the stale bounds of a tile that had just moved would have swapped it back, so only *entering* another tile counts (a first version of that test was blind: a mutation survived it; strengthened and re-checked); (3) **seen only in the recorded screenshot**: dragging the first chip made the `LazyRow` scroll after it (it anchors on the first visible item's key) and run to the end of the row; fixed with `requestScrollToItem` while dragging.
+- **Checked, not changed**: whether a recomposition restarts the tile's gesture handler mid-touch (it would cancel the drag). Compose UI 1.12.1's bytecode shows `pointerInput` restarts only for new keys or a handler of another class; the running handler keeps its old captured values, so the callbacks read the latest ones through `rememberUpdatedState`. A suspected stale-folder bug in grid cells could not be reproduced (`FolderTrayTest.aGridCellTapGoesToTheFolderItShowsNow`, with a real touch, passes before and after); the test stays as a guard.
+- **Limitation**: in the grid, a folder is reordered within the page shown (flipping the page would remove the dragged tile from the screen and end the touch).
+- **Tests**: `ReorderTest` (6), `FolderTrayTest` (forward, backward, grid, while dragging: order shown at once, close button gone, nothing saved until let go, screen can rest with the finger down; the first chip swaps in place). The reorder tests failed before the change.
+- **Screenshot** `organizer_tray_reorder_light` ("Cats" dragged most of the way to "Trips 2025", held), looked at; other goldens unchanged.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 50s`); 222 tests; Android Lint 0 issues; release `classes.dex` 2,985,680 bytes (+5,920).
+- **Not verified**: how the drag feels with a thumb (long-press time, lift, edge-scroll speed while reordering).
+
+### Session summary
+
+| | |
+|---|---|
+| Commits | 11 (steps 1–11) on `claude/magical-hawking-xol300`, each through `scripts/verify.sh`, plus this wrap-up |
+| Tests | 151 → 222, each new behaviour test seen failing first (or failing to compile, then checked by a mutation); detekt clean; Android Lint 0 issues at every step |
+| Release `classes.dex` | 2,940,860 → 2,985,680 bytes (+44.8 KB: a new picker step, per-session folders in the database, the tile gestures) |
+| Screenshots | 6 new goldens (keep and skip hints, reopened photo, picker folder step, long-pressed folder, folder mid-reorder), all looked at; the strip, chip and picker goldens re-recorded for intended changes and compared |
+| Changed tests | Three tests asserted behaviour the owner changed (decided strip photos not tappable, "Start" on the first picker step); each change is named in its step, no assertion was dropped without a replacement |
+
+### Not verified (whole session)
+
+No device or emulator here. Everything about feel is unverified: hint positions on real photos, the strip's size and numbers, the reopened photo's faded hint (35 %), long-press time and drag feel in the tray, the picker's two-button row on small screens. The database upgrade 2 → 3 is tested from the committed schema on Robolectric's SQLite, not on an installed app. Universal folders cannot be set from the app yet (settings).
+
+### Next
+
+1. Install the benchmark APK from this branch's CI run and go through `handoff.md` §11 items 4, 5 and 6a.
+2. Settings (milestone 5): store `SwiperConfig` (now also `stripThumbnailDp`, `stripNumbers`, `universalPlacement`) and offer universal folders (`FolderStore.setUniversal`).
+3. Decide with the owner whether the grid needs reordering across pages.
 
 ---
 

@@ -7,32 +7,69 @@ import kotlinx.coroutines.flow.map
 import org.rafee_m.photo.core.session.TargetFolder
 
 /**
- * The target folders shown in the swipe screen's tray, in the order they were added. Removing and renaming come
- * with the settings screen (a removed folder must first be cleared from pending moves).
+ * Target folders. [folders] is the library of every folder ever used (name, colour); each session has its own ordered
+ * row of them for its tray ([sessionFolders]); universal folders ([universalFolders]) are copied into new sessions.
+ * Renaming and colours come with the settings screen.
  */
 class FolderStore internal constructor(private val db: PhotoDatabase) {
     private val dao = db.folderDao()
 
+    /** Every folder known, in the order added. */
     val folders: Flow<List<TargetFolder>> = dao.observe().map { rows -> rows.map { it.toFolder() } }
 
-    /** Adds [path] at the end of the tray and returns it; returns the existing folder if it is already there. */
-    suspend fun add(path: String): TargetFolder {
-        val clean = path.trimEnd('/')
-        return db.useWriterConnection { connection ->
-            connection.immediateTransaction {
-                dao.byPath(clean) ?: run {
-                    val count = dao.count()
-                    val row = FolderEntity(
-                        path = clean,
-                        name = clean.substringAfterLast('/'),
-                        colorIndex = count,
-                        position = count,
-                    )
-                    row.copy(id = dao.insert(row))
-                }
-            }
-        }.toFolder()
+    /** The folders of session [sessionId]'s tray, in its order. */
+    fun sessionFolders(sessionId: Long): Flow<List<TargetFolder>> =
+        dao.observeSession(sessionId).map { rows -> rows.map { it.toFolder() } }
+
+    /** Adds [path] to the library and returns it; returns the existing folder if it is already there. */
+    suspend fun add(path: String): TargetFolder = write { addRow(path) }.toFolder()
+
+    /** Adds [path] (to the library if new) at the end of session [sessionId]'s tray, unless it is already there. */
+    suspend fun addToSession(sessionId: Long, path: String): TargetFolder = write {
+        val row = addRow(path)
+        dao.insertSessionFolders(listOf(SessionFolderEntity(sessionId, row.id, dao.nextSessionPosition(sessionId))))
+        row
+    }.toFolder()
+
+    /**
+     * Takes [folderId] out of session [sessionId]'s tray; other sessions and the library keep it. Pending moves into
+     * it must be cleared in the session first (`SessionEngine.undecideMovesTo`).
+     */
+    suspend fun removeFromSession(sessionId: Long, folderId: Long) = write {
+        dao.removeFromSession(sessionId, folderId)
     }
+
+    /** Replaces session [sessionId]'s tray with [folderIds], in that order. */
+    suspend fun setSessionFolders(sessionId: Long, folderIds: List<Long>) = write {
+        dao.clearSession(sessionId)
+        dao.insertSessionFolders(folderIds.mapIndexed { i, id -> SessionFolderEntity(sessionId, id, i) })
+    }
+
+    /** The universal folders, in their order: copied into every new session unless the user leaves them out. */
+    suspend fun universalFolders(): List<TargetFolder> = dao.universal().map { it.toFolder() }
+
+    /** Makes exactly [folderIds] universal, in that order (the settings screen). */
+    suspend fun setUniversal(folderIds: List<Long>) = write {
+        dao.clearUniversal()
+        folderIds.forEachIndexed { i, id -> dao.setUniversal(id, i) }
+    }
+
+    private suspend fun addRow(path: String): FolderEntity {
+        val clean = path.trimEnd('/')
+        return dao.byPath(clean) ?: run {
+            val count = dao.count()
+            val row = FolderEntity(
+                path = clean,
+                name = clean.substringAfterLast('/'),
+                colorIndex = count,
+                position = count,
+            )
+            row.copy(id = dao.insert(row))
+        }
+    }
+
+    private suspend fun <T> write(block: suspend () -> T): T =
+        db.useWriterConnection { connection -> connection.immediateTransaction { block() } }
 }
 
-private fun FolderEntity.toFolder() = TargetFolder(id, path, name, colorIndex)
+private fun FolderEntity.toFolder() = TargetFolder(id, path, name, colorIndex, universal = universalPosition != null)

@@ -131,6 +131,10 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 
 **Drag-to-folder and swipe-up share a direction.** **[Built 2026-11-16]** Once the card is dragged 45 % of its height towards the tray (setting `carryThreshold`), the finger leaves the card area on the tray's side, or the finger is over the tray, the card becomes a small preview (0.3 of the card, 75 % opaque) beside the finger on the side away from the tray, with a gap, so the folder under the finger stays visible. Releasing **over a tile** assigns the folder (the preview fades into it); over the tray elsewhere does nothing; **anywhere else** the normal swipe rule applies (past the threshold upward = skip). A tile under the finger scales up, takes its accent colour, and gives one short haptic tick on entry (and a confirm tick on drop). No continuous vibration — it costs battery and feels noisy.
 
+**Drag hints [Built 2026-11-21]**: each hint icon sits on the side of the card its drag uncovers (right swipe: left edge; left: right edge; down: top; up: bottom, above the details) and fades in and grows with the drag.
+
+**Preview strip [Built 2026-11-21]**: thumbnails (52 dp, setting `stripThumbnailDp`) numbered with their place in the session (setting `stripNumbers`); a window of 25 around the current photo that keeps its size at the session's ends. Tapping any thumbnail but the current one shows it on the card. A decided one is *reopened*: its heart or trash shows faded at rest on its side (a pending move: the move icon in the middle) and a drag that way continues that hint's animation; right/left/folder change its decision, up makes it undecided again, down is still undo; afterwards the deck returns to the photo the user was on. A photo made undecided again goes to its place in the current order (random order: stays where it is).
+
 **Tray position [Built 2026-11-16]**: above the photo (default) or below it, above the buttons (setting `trayPosition`). Every carry rule mirrors: with the tray at the bottom the photo is carried down and its preview sits above-left of the finger.
 
 ### 4.4 Target folders — display options
@@ -142,6 +146,8 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 | **D. "More…" sheet** | last tile opens a searchable list | unlimited | two taps |
 
 **[Decided]** Default = **A (chip row)**; **B (grid)** is a setting; C + D are always available as the overflow path. No hard cap on folder count; a user-set number are *pinned* in the tray, the rest reachable by overlay/search. Ordering: the order folders were added (built); most-recently-used as a later setting (it moves tiles under the finger mid-swipe).
+
+**Folders per session [Decided 2026-11-21, data built]**: each session has its own folder row; a folder (name, colour) is shared, so it can be reused. **Universal folders** are set in Settings (not built yet: which folders, their order, and whether they go at the start or end of a new session's row). They are *copied* into a session when it starts, unless the user starts "without universal"; later changes in Settings affect new sessions only. In the session they behave like any folder but show a star instead of the colour dot. Sessions from before this change keep every folder they had.
 
 **Scrolling the chip row.**
 - Not carrying a photo: swipe the row sideways with a finger, as usual.

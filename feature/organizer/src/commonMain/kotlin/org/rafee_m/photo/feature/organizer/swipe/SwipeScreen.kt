@@ -132,7 +132,7 @@ fun SwipeScreen(
                         Finished(onOpenReview)
                     } else {
                         if (strip != null) {
-                            PreviewStrip(state.strip, strip.expanded, strip.onToggleExpanded, strip.onJump)
+                            PreviewStrip(state.strip, strip.expanded, config, strip.onToggleExpanded, strip.onJump)
                         }
                         TrayAndDeck(state, current, config, deck, tray, onOutcome, onMove)
                         ActionRow(deck, state.canUndo, state.canSkip, onOutcome)
@@ -183,6 +183,8 @@ private fun Tray(tray: TrayUi, config: SwiperConfig) {
         onAdd = tray.onAdd,
         onToggleExpanded = tray.onToggleExpanded,
         onToggleStyle = tray.onToggleStyle,
+        onRemove = tray.onRemove,
+        onReorder = tray.onReorder,
     )
 }
 

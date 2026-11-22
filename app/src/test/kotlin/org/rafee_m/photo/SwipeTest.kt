@@ -1,7 +1,11 @@
 package org.rafee_m.photo
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,6 +18,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +36,7 @@ import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeState
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+import org.robolectric.annotation.Config
 
 /** The swipe screen with real gestures: which decision each swipe and button produces. */
 @RunWith(AndroidJUnit4::class)
@@ -112,6 +118,27 @@ class SwipeTest {
         assertEquals(listOf(SwipeOutcome.DELETE), outcomes)
     }
 
+    /**
+     * Each hint sits on the side of the card that its drag uncovers: dragging right shows more of the card's left
+     * side, so the right-swipe hint is at the left edge; left at the right edge; down at the top; up at the bottom.
+     */
+    @Test
+    @Config(qualifiers = PHONE) // a phone-sized card: on Robolectric's small default screen it is only 254 dp tall
+    fun hintIconsSitOnTheSideTheDragUncovers() {
+        show(state())
+        val photo = composeRule.onNodeWithContentDescription("1.jpg").fetchSemanticsNode().boundsInRoot
+        fun hint(tag: String) = composeRule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val third = photo.width / 3
+
+        assertTrue(hint(OrganizerTestTags.HINT_RIGHT).center.x < photo.left + third)
+        assertTrue(hint(OrganizerTestTags.HINT_LEFT).center.x > photo.right - third)
+        assertTrue(hint(OrganizerTestTags.HINT_DOWN).center.y < photo.top + photo.height / 3)
+        assertTrue(hint(OrganizerTestTags.HINT_UP).center.y > photo.bottom - photo.height / 3)
+        // Centred on the other axis.
+        assertEquals(photo.center.y, hint(OrganizerTestTags.HINT_RIGHT).center.y, 2f)
+        assertEquals(photo.center.x, hint(OrganizerTestTags.HINT_DOWN).center.x, 2f)
+    }
+
     @Test
     fun buttonsMakeTheSameDecisions() {
         show(state())
@@ -153,7 +180,7 @@ class SwipeTest {
     }
 
     @Test
-    fun stripJumpsOnlyToUndecidedItems() {
+    fun stripOpensAnyPhotoButTheCurrentOne() {
         val decided = item(5).copy(decision = Decision.KEEP)
         show(
             state().copy(
@@ -163,7 +190,75 @@ class SwipeTest {
         composeRule.onNodeWithTag(OrganizerTestTags.stripItem(0)).performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.stripItem(1)).performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.stripItem(2)).performClick()
-        assertEquals(listOf(2), jumps)
+        assertEquals(listOf(0, 2), jumps)
+    }
+
+    /**
+     * Skipping a reopened photo makes it undecided; when it is the only undecided photo it is the next card too,
+     * so the same photo comes back on top. The deck must bring it back on screen and take input again.
+     */
+    @Test
+    fun aReopenedPhotoSkippedBackToUndecidedComesBackOnScreen() {
+        val reopened = item(1).copy(decision = Decision.KEEP)
+        var screen by mutableStateOf(state(current = reopened).copy(upcoming = emptyList(), undecided = 0))
+        composeRule.setContent {
+            PhotoTheme(dynamicColor = false) {
+                SwipeScreen(
+                    screen = SwipeScreenState.Ready(screen),
+                    config = SwiperConfig(),
+                    deck = rememberDeckState(),
+                    onOutcome = { outcome ->
+                        outcomes += outcome
+                        if (outcome == SwipeOutcome.SKIP) screen = screen.copy(current = item(1), undecided = 1)
+                    },
+                    onClose = {},
+                    onOpenReview = {},
+                )
+            }
+        }
+        val photo = composeRule.onNodeWithContentDescription("1.jpg", useUnmergedTree = true)
+        val atRest = photo.fetchSemanticsNode().boundsInRoot
+
+        composeRule.onNodeWithTag(OrganizerTestTags.SKIP_BUTTON).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(atRest, photo.fetchSemanticsNode().boundsInRoot)
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(SwipeOutcome.SKIP, SwipeOutcome.KEEP), outcomes)
+    }
+
+    @Test
+    fun aReopenedMovedPhotoShowsTheMoveHint() {
+        show(state(current = item(1).copy(decision = Decision.MOVE, targetFolderId = 3)))
+        composeRule.onNodeWithTag(OrganizerTestTags.HINT_MOVED, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun anUndecidedPhotoHasNoMoveHint() {
+        show(state())
+        composeRule.onNodeWithTag(OrganizerTestTags.HINT_MOVED, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun stripState() = state().copy(
+        strip = listOf(StripItem(11, item(11), false), StripItem(12, item(1), true), StripItem(13, item(13), false)),
+    )
+
+    @Test
+    fun stripNumbersEachThumbnailByItsPlaceInTheSession() {
+        show(stripState())
+        composeRule.onNodeWithTag(OrganizerTestTags.stripNumber(12), useUnmergedTree = true).assertTextEquals("13")
+        composeRule.onNodeWithTag(OrganizerTestTags.stripNumber(13), useUnmergedTree = true).assertTextEquals("14")
+    }
+
+    @Test
+    fun stripNumbersAndThumbnailSizeFollowTheSettings() {
+        show(stripState(), SwiperConfig(stripNumbers = false, stripThumbnailDp = 64))
+        composeRule.onNodeWithTag(OrganizerTestTags.stripNumber(12), useUnmergedTree = true).assertDoesNotExist()
+        val thumb = composeRule.onNodeWithTag(OrganizerTestTags.stripItem(12)).fetchSemanticsNode().size
+        val px = 64 * composeRule.density.density
+        assertEquals(px, thumb.width.toFloat(), 1f)
+        assertEquals(px, thumb.height.toFloat(), 1f)
     }
 
     @Test
@@ -180,5 +275,9 @@ class SwipeTest {
         composeRule.onNodeWithText("All sorted").assertIsDisplayed()
         composeRule.onNodeWithText("Review and apply").assertIsDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).assertDoesNotExist()
+    }
+
+    private companion object {
+        const val PHONE = "w411dp-h891dp"
     }
 }

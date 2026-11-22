@@ -43,7 +43,7 @@ class LiveSession internal constructor(
     private val saveDelayMillis: Long,
 ) {
     val id: Long = initial.info.id
-    val engine = SessionEngine(initial.items, initial.info.cursor)
+    val engine = SessionEngine(initial.items, initial.info.cursor, order = initial.info.setup.sort)
 
     var info: SessionInfo = initial.info
         private set

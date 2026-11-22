@@ -68,9 +68,13 @@ class SwipeViewModel(
     val state: StateFlow<SwipeScreenState> = mutableState.asStateFlow()
     private var live: LiveSession? = null
 
-    /** The target folders, in tray order. */
+    /** This session's target folders, in tray order. */
     val folders: StateFlow<List<TargetFolder>> =
-        folderStore.folders.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+        folderStore.sessionFolders(sessionId).stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            emptyList(),
+        )
 
     /** Browsing for the "add folder" dialog. */
     val folderBrowser = FolderBrowser(library, viewModelScope)
@@ -96,7 +100,7 @@ class SwipeViewModel(
 
     fun undo() = act { undo() }
 
-    /** Makes the undecided item at [index] current (tap in the preview strip). */
+    /** Makes the item at [index] current (tap in the preview strip); a decided one is reopened to change it. */
     fun jumpTo(index: Int) = act { jumpTo(index) }
 
     /** Re-orders the undecided items. A new random order gets a new seed; other orders ignore it. */
@@ -108,8 +112,23 @@ class SwipeViewModel(
     /** Keep the current photo and move it into [folderId] when the session is applied. */
     fun move(folderId: Long) = act { decide(Decision.MOVE, folderId) }
 
+    /** Adds a target folder to this session's tray (not to other sessions). */
     fun addFolder(path: String) {
-        viewModelScope.launch { folderStore.add(path) }
+        viewModelScope.launch { folderStore.addToSession(sessionId, path) }
+    }
+
+    /** Saves this session's folders in the new order [folderIds] (a folder dragged to a new place). */
+    fun reorderFolders(folderIds: List<Long>) {
+        viewModelScope.launch { folderStore.setSessionFolders(sessionId, folderIds) }
+    }
+
+    /** How many photos of this session are set to move into [folderId] (asked before removing it). */
+    fun pendingMovesTo(folderId: Long): Int = live?.engine?.movesTo(folderId) ?: 0
+
+    /** Takes [folderId] out of this session's tray; photos set to move into it become undecided again. */
+    fun removeFolder(folderId: Long) {
+        live?.edit { undecideMovesTo(folderId) }
+        viewModelScope.launch { folderStore.removeFromSession(sessionId, folderId) }
     }
 
     private fun act(change: SessionEngine.() -> Boolean) {
@@ -134,23 +153,28 @@ class SwipeViewModel(
             deleted = totals.count(Decision.DELETE),
             moved = totals.count(Decision.MOVE),
             canUndo = engine.canUndo,
-            canSkip = upcoming.isNotEmpty(), // the same condition as SessionEngine.skip()
+            // The same condition as SessionEngine.skip(): a reopened photo can always be made undecided.
+            canSkip = engine.isRevisiting || upcoming.isNotEmpty(),
             strip = strip(engine),
             sort = SortChoice.of(session.info.setup.sort),
         )
     }
 
-    /** A window of items around the current one; cost is the window size, not the session size. */
+    /**
+     * A window of [STRIP_SIZE] items around the current one; cost is the window size, not the session size. Near
+     * either end of the session the window shifts inwards instead of shrinking, so the strip always holds more than
+     * fits on screen and can be scrolled both ways (a shrunken window at the last photo could not be scrolled).
+     */
     private fun strip(engine: SessionEngine): List<StripItem> {
         if (engine.isFinished) return emptyList()
-        val from = (engine.cursor - STRIP_BEFORE).coerceAtLeast(0)
-        val to = (engine.cursor + STRIP_AFTER).coerceAtMost(engine.size - 1)
+        val from = (engine.cursor - STRIP_BEFORE).coerceAtMost(engine.size - STRIP_SIZE).coerceAtLeast(0)
+        val to = (from + STRIP_SIZE - 1).coerceAtMost(engine.size - 1)
         return (from..to).map { StripItem(it, engine.itemAt(it), it == engine.cursor) }
     }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
-        const val STRIP_BEFORE = 4
-        const val STRIP_AFTER = 12
+        const val STRIP_BEFORE = 12
+        const val STRIP_SIZE = 25
     }
 }

@@ -117,6 +117,108 @@ class SwipeViewModelTest {
         assertEquals("5.jpg", vm.ready { it.current?.name != "2.jpg" }.current?.name)
     }
 
+    /**
+     * The strip keeps the same number of thumbnails wherever the current photo is: near the end it reaches further
+     * back instead of shrinking (a short window fits on screen and cannot be scrolled).
+     */
+    @Test
+    fun stripKeepsItsSizeOnTheLastPhoto() {
+        id = runBlocking {
+            stores.sessions.create(
+                SessionSetup("long", listOf("/sd"), sort = SortOrder(SortField.DATE_TAKEN, ascending = true)),
+                (1..40).map {
+                    SessionItem(0, "/sd/$it.jpg", "$it.jpg", it * 10L, it.toLong(), it.toLong(), MediaType.PHOTO)
+                },
+            )
+        }
+        val vm = viewModel()
+        val first = vm.ready().strip
+        vm.jumpTo(39)
+
+        val last = vm.ready { it.current?.name == "40.jpg" }.strip
+        assertEquals(first.size, last.size)
+        assertEquals((40 - first.size until 40).toList(), last.map { it.index })
+    }
+
+    @Test
+    fun aDecidedPhotoTappedInTheStripIsReopenedAndTheDeckReturnsAfterwards() {
+        val vm = viewModel()
+        vm.ready()
+        vm.keep()
+        vm.keep()
+        vm.ready { it.kept == 2 }
+
+        vm.jumpTo(0)
+
+        val reopened = vm.ready { it.current?.name == "1.jpg" }
+        assertEquals(Decision.KEEP, reopened.current?.decision)
+        assertEquals("3.jpg", reopened.upcoming.first().name) // the card underneath: where the deck returns
+        assertEquals(true, reopened.canSkip)
+        vm.delete()
+        val back = vm.ready { it.current?.name == "3.jpg" }
+        assertEquals(1 to 1, back.kept to back.deleted)
+    }
+
+    @Test
+    fun aPhotoReopenedInAFinishedSessionCanBeMadeUndecided() {
+        val vm = viewModel()
+        vm.ready()
+        repeat(6) { vm.keep() }
+        vm.ready { it.current == null }
+
+        vm.jumpTo(2)
+
+        assertEquals(true, vm.ready { it.current?.name == "3.jpg" }.canSkip) // nothing else is undecided
+        vm.skip()
+        val undecided = vm.ready { it.undecided == 1 }
+        assertEquals("3.jpg", undecided.current?.name)
+        assertEquals(Decision.UNDECIDED, undecided.current?.decision)
+    }
+
+    @Test
+    fun aFolderAddedInOneSessionIsNotInAnothersTray() {
+        val first = viewModel()
+        first.ready()
+        val otherId = runBlocking {
+            stores.sessions.create(
+                SessionSetup("other", listOf("/sd")),
+                listOf(SessionItem(0, "/sd/x.jpg", "x.jpg", 1, 1, 1, MediaType.PHOTO)),
+            )
+        }
+
+        first.addFolder("/sd/Cats")
+
+        runBlocking {
+            withTimeout(TIMEOUT_MILLIS) { stores.folders.sessionFolders(id).first { it.isNotEmpty() } }
+            assertEquals(listOf("Cats"), stores.folders.sessionFolders(id).first().map { it.name })
+            assertEquals(emptyList<String>(), stores.folders.sessionFolders(otherId).first().map { it.name })
+        }
+    }
+
+    @Test
+    fun removingAFolderTakesItOutOfTheTrayAndItsPhotosBackToUndecided() {
+        val (cats, dogs) = runBlocking {
+            stores.folders.addToSession(id, "/sd/Cats") to stores.folders.addToSession(id, "/sd/Dogs")
+        }
+        val vm = viewModel()
+        vm.ready()
+        vm.move(cats.id) // 1.jpg
+        vm.move(dogs.id) // 2.jpg
+        vm.move(cats.id) // 3.jpg
+        vm.ready { it.moved == 3 }
+        assertEquals(2, vm.pendingMovesTo(cats.id))
+
+        vm.removeFolder(cats.id)
+
+        val state = vm.ready { it.moved == 1 }
+        assertEquals(5, state.undecided)
+        assertEquals("4.jpg", state.current?.name)
+        runBlocking {
+            withTimeout(TIMEOUT_MILLIS) { stores.folders.sessionFolders(id).first { it.size == 1 } }
+        }
+        assertEquals(listOf("Dogs"), runBlocking { stores.folders.sessionFolders(id).first().map { it.name } })
+    }
+
     @Test
     fun changingTheOrderReordersOnlyUndecidedItemsAndIsSaved() {
         val vm = viewModel()

@@ -6,8 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,10 +24,13 @@ import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionInfo
 import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.folders.RemoveFolderDialog
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionState
+import org.rafee_m.photo.feature.organizer.picker.PickerStep
 import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
 
 /** The organizer's stateless screens: what they show and which callbacks they fire. */
@@ -69,7 +74,10 @@ class OrganizerScreensTest {
                     onToggleCurrentFolder = { events += "toggle folder" },
                     onMediaType = { type, on -> events += "type $type $on" },
                     onSort = { events += "sort $it" },
-                    onStart = { events += "start" },
+                    onNext = { events += "next" },
+                    onToggleFolder = { events += "folder $it" },
+                    onAddFolder = { events += "add folder" },
+                    onStart = { events += "start universal=$it" },
                 ),
             )
         }
@@ -109,7 +117,7 @@ class OrganizerScreensTest {
     fun withoutAccessThePickerAsksForItFirst() {
         showPicker(NewSessionState(), hasAccess = false)
         composeRule.onNodeWithText("Allow access to your photos").assertIsDisplayed()
-        composeRule.onNodeWithTag(OrganizerTestTags.START_BUTTON).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).assertDoesNotExist()
         composeRule.onNodeWithTag(OrganizerTestTags.GRANT_ACCESS_BUTTON).performClick()
         assertEquals(listOf("access"), events)
     }
@@ -121,7 +129,7 @@ class OrganizerScreensTest {
         showPicker(NewSessionState(folder = "/sd", entries = listOf(folder, photo)))
 
         composeRule.onNodeWithText("2.0 MB").assertIsDisplayed()
-        composeRule.onNodeWithTag(OrganizerTestTags.START_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).assertIsNotEnabled()
         composeRule.onNodeWithText("DCIM").performClick()
         composeRule.onAllNodesWithTag(OrganizerTestTags.PICKER_CHECKBOX)[1].performClick()
         assertEquals(listOf("open /sd/DCIM", "toggle /sd/a.jpg"), events)
@@ -139,12 +147,62 @@ class OrganizerScreensTest {
     }
 
     @Test
-    fun selectedItemsAreListedAndStartIsOffered() {
+    fun selectedItemsAreListedAndNextIsOffered() {
         val folder = FolderEntry("/sd/DCIM", "DCIM", type = null)
         showPicker(NewSessionState(folder = "/sd", entries = listOf(folder), selected = listOf(folder)))
         composeRule.onNodeWithText("1 selected").assertIsDisplayed()
-        composeRule.onNodeWithTag(OrganizerTestTags.START_BUTTON).assertIsEnabled().performClick()
-        assertEquals(listOf("start"), events)
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).assertIsEnabled().assertTextEquals("Next")
+            .performClick()
+        assertEquals(listOf("next"), events)
+    }
+
+    private val cats = TargetFolder(1, "/sd/Cats", "Cats", 0)
+    private val trips = TargetFolder(2, "/sd/Trips", "Trips", 1, universal = true)
+
+    private fun folderStep(chosen: List<Long> = emptyList()) =
+        NewSessionState(step = PickerStep.FOLDERS, knownFolders = listOf(cats, trips), chosenFolders = chosen)
+
+    @Test
+    fun withNoFolderChosenTheFolderStepOffersSkip() {
+        showPicker(folderStep())
+        composeRule.onNodeWithText("Cats").assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.universalStar(trips.id), useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithTag(OrganizerTestTags.universalStar(cats.id), useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrganizerTestTags.START_BUTTON).assertTextEquals("Skip").performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.START_WITHOUT_UNIVERSAL).assertTextEquals("Skip w/o universal")
+            .performClick()
+        composeRule.onNodeWithText("Cats").performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.PICKER_ADD_FOLDER).performClick()
+        assertEquals(listOf("start universal=true", "start universal=false", "folder 1", "add folder"), events)
+    }
+
+    @Test
+    fun withAFolderChosenTheFolderStepOffersStart() {
+        showPicker(folderStep(chosen = listOf(cats.id)))
+        composeRule.onNodeWithTag(OrganizerTestTags.START_BUTTON).assertTextEquals("Start")
+        composeRule.onNodeWithTag(OrganizerTestTags.START_WITHOUT_UNIVERSAL).assertTextEquals("Start w/o universal")
+        composeRule.onNodeWithTag(OrganizerTestTags.START_WITHOUT_UNIVERSAL).performClick()
+        assertEquals(listOf("start universal=false"), events)
+    }
+
+    @Test
+    fun removingAFolderWithPendingMovesSaysHowManyAndAsks() {
+        composeRule.setContent {
+            PhotoTheme(dynamicColor = false) {
+                RemoveFolderDialog(cats, pendingMoves = 12, onConfirm = { events += "remove" }, onDismiss = {})
+            }
+        }
+        composeRule.onNodeWithText("Remove Cats?").assertIsDisplayed()
+        composeRule.onNodeWithText("Photos set to move into it: 12.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.CONFIRM_REMOVE_FOLDER).performClick()
+        assertEquals(listOf("remove"), events)
+    }
+
+    @Test
+    fun theFolderStepGoesBackToTheSources() {
+        showPicker(folderStep())
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        assertEquals(listOf("up"), events)
     }
 
     private fun session(id: Long, total: Int, undecided: Int) = SessionInfo(

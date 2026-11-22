@@ -115,11 +115,11 @@ class SessionEngineTest {
     }
 
     @Test
-    fun jumpingGoesOnlyToUndecidedItemsAndKeepsUndoWorking() {
+    fun jumpingToAnUndecidedItemKeepsUndoWorking() {
         val engine = engine(4)
         engine.decide(Decision.KEEP) // 1
-        assertFalse(engine.jumpTo(0), "decided items are not jumped to")
         assertFalse(engine.jumpTo(9))
+        assertFalse(engine.jumpTo(1), "already current")
         assertTrue(engine.jumpTo(3))
         assertEquals(4L, engine.current?.id)
         assertTrue(engine.hasChanges, "the new position is worth saving")
@@ -128,6 +128,110 @@ class SessionEngineTest {
         assertEquals(2L, engine.current?.id)
         engine.undo()
         assertEquals(4L, engine.current?.id)
+    }
+
+    /** Keeps 1, 2 and 3 of five photos (dates ascending, the session's order); the current photo is 4. */
+    private fun keptThree(): SessionEngine {
+        val engine = SessionEngine((1L..5).map { item(it) }, order = SortOrder(SortField.DATE_TAKEN, ascending = true))
+        repeat(3) { engine.decide(Decision.KEEP) }
+        return engine
+    }
+
+    @Test
+    fun aDecidedPhotoCanBeReopenedAndReDecidedThenTheDeckReturns() {
+        val engine = keptThree()
+        assertFalse(engine.isRevisiting)
+
+        assertTrue(engine.jumpTo(1))
+        assertEquals(2L, engine.current?.id)
+        assertEquals(Decision.KEEP, engine.current?.decision)
+        assertTrue(engine.isRevisiting)
+        assertEquals(listOf(4L, 5L), engine.upcoming(3).map { it.id }, "next comes the photo to return to")
+
+        assertTrue(engine.decide(Decision.DELETE))
+
+        assertEquals(Decision.DELETE, engine.itemAt(1).decision)
+        assertEquals(4L, engine.current?.id)
+        assertFalse(engine.isRevisiting)
+        assertEquals(listOf(2, 1), listOf(Decision.KEEP, Decision.DELETE).map { engine.totals.count(it) })
+    }
+
+    @Test
+    fun skippingAReopenedPhotoMakesItUndecidedInItsPlaceAndReturns() {
+        val engine = keptThree()
+        engine.jumpTo(0) // id 1
+
+        assertTrue(engine.skip())
+
+        assertEquals(listOf(2L, 3L, 1L, 4L, 5L), engine.ids()) // date 1 sorts before 4 and 5
+        assertEquals(4L, engine.current?.id)
+        assertEquals(3, engine.totals.count(Decision.UNDECIDED))
+        assertEquals(listOf(5L, 1L), engine.upcoming(3).map { it.id }) // after the last photo, round to 1
+    }
+
+    @Test
+    fun undoingARedecisionReopensThePhotoAndStillReturns() {
+        val engine = keptThree()
+        engine.jumpTo(1)
+        engine.decide(Decision.DELETE)
+
+        assertTrue(engine.undo())
+        assertEquals(2L, engine.current?.id)
+        assertEquals(Decision.KEEP, engine.current?.decision)
+        assertTrue(engine.isRevisiting)
+
+        engine.decide(Decision.MOVE, FOLDER)
+        assertEquals(4L, engine.current?.id)
+    }
+
+    @Test
+    fun undoingASkipOfAReopenedPhotoRestoresItsDecision() {
+        val engine = keptThree()
+        engine.jumpTo(0)
+        engine.skip()
+
+        assertTrue(engine.undo())
+
+        assertEquals(1L, engine.current?.id)
+        assertEquals(Decision.KEEP, engine.current?.decision)
+        assertEquals(2, engine.totals.count(Decision.UNDECIDED)) // 4 and 5; 1 is kept again
+    }
+
+    @Test
+    fun reopeningAnotherDecidedPhotoKeepsThePlaceToReturnTo() {
+        val engine = keptThree()
+        engine.jumpTo(0)
+        engine.jumpTo(2)
+        engine.decide(Decision.DELETE)
+        assertEquals(4L, engine.current?.id)
+    }
+
+    @Test
+    fun whileReopenedThePlaceToReturnToIsWhatIsSaved() {
+        val engine = keptThree()
+        engine.drainChanges()
+        engine.jumpTo(0)
+        assertFalse(engine.hasChanges, "nothing to save: a restart resumes at the same photo")
+        assertEquals(3, engine.drainChanges().cursor)
+    }
+
+    @Test
+    fun aFinishedSessionCanReopenAPhoto() {
+        val engine = engine(2)
+        engine.decide(Decision.KEEP)
+        engine.decide(Decision.KEEP)
+        assertTrue(engine.isFinished)
+
+        assertTrue(engine.jumpTo(0))
+        assertFalse(engine.isFinished)
+        assertTrue(engine.upcoming(2).isEmpty())
+        engine.decide(Decision.DELETE)
+        assertTrue(engine.isFinished)
+
+        engine.jumpTo(1)
+        engine.skip() // undecided again: the only photo left, so it is current
+        assertEquals(2L, engine.current?.id)
+        assertFalse(engine.isRevisiting)
     }
 
     @Test
@@ -190,6 +294,98 @@ class SessionEngineTest {
         assertFalse(engine.canUndo)
     }
 
+    /** Sizes 10..60; keeps 1 and 2, then re-sorts the rest by size, largest first: [1K, 2K, 6, 5, 4, 3]. */
+    private fun keptTwoThenSortedBySize(): SessionEngine {
+        val engine = SessionEngine((1L..6).map { item(it) }, order = SortOrder(SortField.DATE_TAKEN, ascending = true))
+        engine.decide(Decision.KEEP)
+        engine.decide(Decision.KEEP)
+        engine.resort(SortOrder(SortField.SIZE, ascending = false), seed = 0)
+        engine.drainChanges()
+        return engine
+    }
+
+    private fun SessionEngine.ids() = (0 until size).map { itemAt(it).id }
+
+    @Test
+    fun anItemSetBackToUndecidedGoesToItsPlaceInTheCurrentOrder() {
+        val engine = keptTwoThenSortedBySize()
+        assertEquals(listOf(1L, 2L, 6L, 5L, 4L, 3L), engine.ids())
+
+        engine.setDecision(1, Decision.UNDECIDED) // id 2, size 20: smaller than every undecided item
+
+        assertEquals(listOf(1L, 6L, 5L, 4L, 3L, 2L), engine.ids())
+        assertEquals(6L, engine.current?.id) // the current photo stays current
+        assertEquals(listOf(1L, 6L, 5L, 4L, 3L, 2L), engine.drainChanges().order) // the new order is saved
+    }
+
+    @Test
+    fun anItemSetBackToUndecidedLandsBetweenUndecidedItems() {
+        val engine = keptTwoThenSortedBySize()
+        engine.decide(Decision.DELETE) // id 6
+        engine.decide(Decision.DELETE) // id 5; current is 4 (size 40)
+        engine.setDecision(0, Decision.MOVE, FOLDER) // id 1 decided differently: stays put
+        assertEquals(listOf(1L, 2L, 6L, 5L, 4L, 3L), engine.ids())
+
+        engine.setDecision(engine.ids().indexOf(6L), Decision.UNDECIDED) // size 60: before 4
+
+        assertEquals(listOf(1L, 2L, 5L, 6L, 4L, 3L), engine.ids())
+        assertEquals(4L, engine.current?.id)
+    }
+
+    @Test
+    fun inARandomOrderAnItemSetBackToUndecidedStaysWhereItIs() {
+        val engine = SessionEngine((1L..4).map { item(it) }, order = SortOrder(SortField.RANDOM))
+        engine.decide(Decision.KEEP)
+        engine.drainChanges()
+
+        engine.setDecision(0, Decision.UNDECIDED)
+
+        assertEquals(listOf(1L, 2L, 3L, 4L), engine.ids())
+        assertEquals(null, engine.drainChanges().order)
+    }
+
+    @Test
+    fun undoRestoresAnItemWhereItWas() {
+        val engine = keptTwoThenSortedBySize()
+        engine.decide(Decision.KEEP) // id 6
+        engine.undo()
+        assertEquals(listOf(1L, 2L, 6L, 5L, 4L, 3L), engine.ids())
+        assertEquals(6L, engine.current?.id)
+    }
+
+    @Test
+    fun movesIntoARemovedFolderBecomeUndecidedInTheirPlace() {
+        val engine = SessionEngine((1L..5).map { item(it) }, order = SortOrder(SortField.DATE_TAKEN, ascending = true))
+        engine.decide(Decision.MOVE, FOLDER) // 1
+        engine.decide(Decision.MOVE, OTHER_FOLDER) // 2
+        engine.decide(Decision.MOVE, FOLDER) // 3; current is 4
+        engine.drainChanges()
+
+        assertEquals(2, engine.undecideMovesTo(FOLDER))
+
+        // 1 and 3 are undecided again and, by date, belong in front of 4; 2 keeps its move.
+        assertEquals(listOf(2L, 1L, 3L, 4L, 5L), engine.ids())
+        assertEquals(Decision.MOVE, engine.itemAt(0).decision)
+        assertEquals(listOf(Decision.UNDECIDED, Decision.UNDECIDED), (1..2).map { engine.itemAt(it).decision })
+        assertEquals(4L, engine.current?.id, "the current photo stays")
+        assertEquals(4, engine.totals.count(Decision.UNDECIDED))
+        assertFalse(engine.canUndo)
+        assertEquals(setOf(1L, 3L), engine.drainChanges().items.map { it.id }.toSet())
+        assertEquals(0, engine.undecideMovesTo(FOLDER))
+    }
+
+    @Test
+    fun removingTheFolderOfAFinishedSessionReopensIt() {
+        val engine = engine(2)
+        engine.decide(Decision.MOVE, FOLDER)
+        engine.decide(Decision.KEEP)
+        assertTrue(engine.isFinished)
+
+        engine.undecideMovesTo(FOLDER)
+
+        assertEquals(1L, engine.current?.id)
+    }
+
     @Test
     fun changesAreHandedOverOnceWithTheLatestStateOnly() {
         val engine = engine(3)
@@ -239,6 +435,7 @@ class SessionEngineTest {
 
     private companion object {
         const val FOLDER = 7L
+        const val OTHER_FOLDER = 8L
         val DECISIONS = listOf(Decision.KEEP, Decision.DELETE, Decision.MOVE, Decision.UNDECIDED)
     }
 }

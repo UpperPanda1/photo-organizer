@@ -12,7 +12,7 @@ Standing instructions for every session in this repository.
 
 ## What this is
 
-Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker, swiping, folders, review, apply). Next: settings (milestone 5).
+Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply). Next: settings (milestone 5), which also owns the universal folders.
 
 ## Commands
 
@@ -67,6 +67,8 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **Test tags and moving content**: a tag placed before `graphicsLayer` in a modifier chain reports the untransformed bounds; assert positions on a node inside the layer.
 - **Holding a pointer in a test**: `waitForIdle()` with a finger down never returns if something requests frames continuously (the test runs until out of memory). That is a real battery bug, not a test problem.
 - **detekt** treats a file with a single top-level declaration as needing a matching file name.
+- **Lazy lists anchor on the first visible item's key**: reordering items under a finger (folder drag) makes a `LazyRow` scroll after the moved item. Keep the position with `requestScrollToItem` while the order changes (see `FolderTray`).
+- **`pointerInput` and recomposition**: a running handler is restarted only for new keys (or a handler of another class), never by a recomposition, and keeps the values it captured. Read callbacks and data through `rememberUpdatedState` (see `FolderTile`).
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 
 ## Cloud container notes (not part of the repo)

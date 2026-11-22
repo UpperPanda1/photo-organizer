@@ -18,5 +18,10 @@ class NewSessionActions(
     val onToggleCurrentFolder: () -> Unit,
     val onMediaType: (MediaType, Boolean) -> Unit,
     val onSort: (SortChoice) -> Unit,
-    val onStart: () -> Unit,
+    /** Scan the selection and go on to the folder step. */
+    val onNext: () -> Unit,
+    val onToggleFolder: (Long) -> Unit,
+    val onAddFolder: () -> Unit,
+    /** Create the session; the argument says whether to include the universal folders. */
+    val onStart: (Boolean) -> Unit,
 )
