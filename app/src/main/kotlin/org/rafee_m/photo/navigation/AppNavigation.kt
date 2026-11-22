@@ -26,6 +26,7 @@ import org.rafee_m.photo.feature.organizer.ReviewRoute
 import org.rafee_m.photo.feature.organizer.SessionsRoute
 import org.rafee_m.photo.feature.organizer.SwipeRoute
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.SwiperSettingsRoute
 import org.rafee_m.photo.feature.settings.SettingsRoute
 import org.rafee_m.photo.rememberStorageAccess
 
@@ -113,7 +114,11 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 )
             }
             entry<Destination.SwiperSettings> {
-                PlaceholderScreen(stringResource(R.string.placeholder_swiper_settings_title), onBack = goBack)
+                SwiperSettingsRoute(
+                    store = app.swiperSettings,
+                    loaded = app.swiperConfigState.value,
+                    onBack = goBack,
+                )
             }
         },
     )

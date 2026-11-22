@@ -31,6 +31,8 @@ import org.rafee_m.photo.feature.organizer.review.ReviewScreen
 import org.rafee_m.photo.feature.organizer.review.ReviewViewModel
 import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
 import org.rafee_m.photo.feature.organizer.sessions.SessionsViewModel
+import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsScreen
+import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsViewModel
 import org.rafee_m.photo.feature.organizer.swipe.DeckState
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
@@ -291,4 +293,14 @@ fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit
         onStopApply = viewModel::cancelApply,
         onCloseResult = viewModel::dismissApplyResult,
     )
+}
+
+/** Settings → Swipe & Organize. [loaded] is the app's current copy of the options (null if not read yet). */
+@Composable
+fun SwiperSettingsRoute(store: SwiperSettingsStore, loaded: SwiperConfig?, onBack: () -> Unit) {
+    val viewModel = viewModel { SwiperSettingsViewModel(store, loaded) }
+    val config by viewModel.config.collectAsStateWithLifecycle()
+    config?.let {
+        SwiperSettingsScreen(config = it, onBack = onBack, onChange = viewModel::change, onReset = viewModel::reset)
+    }
 }

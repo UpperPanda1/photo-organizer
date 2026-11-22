@@ -36,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.sp
 // The kinds of settings rows. Each goes inside a SettingsGroup; a row's modifier goes on its interactive element.
 
 private val MinLabelSize = 9.sp
+private const val DISABLED_VALUE_ALPHA = 0.38f
 
 /** An on/off option. The whole row toggles it (one large touch target), announced as a switch. */
 @Composable
@@ -78,7 +80,7 @@ fun SettingsSwitch(
     }
 }
 
-/** A row that opens another page. */
+/** A row that opens another page ([opensPage], with an arrow) or starts an action (e.g. a reset that asks first). */
 @Composable
 fun SettingsLink(
     title: String,
@@ -86,6 +88,7 @@ fun SettingsLink(
     modifier: Modifier = Modifier,
     summary: String? = null,
     icon: ImageVector? = null,
+    opensPage: Boolean = true,
 ) {
     SettingsRowSurface {
         SettingsRow(
@@ -93,7 +96,11 @@ fun SettingsLink(
             summary = summary,
             icon = icon,
             modifier = modifier.clickable(role = Role.Button, onClick = onClick),
-            trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+            trailing = if (opensPage) {
+                { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) }
+            } else {
+                null
+            },
         )
     }
 }
@@ -166,7 +173,7 @@ fun SettingsSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     steps: Int,
-    valueText: (Float) -> String,
+    valueText: @Composable (Float) -> String,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     summary: String? = null,
@@ -177,6 +184,7 @@ fun SettingsSlider(
     var dragged by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(value) { dragged = null }
     val shown = dragged ?: value
+    val shownText = valueText(shown)
     SettingsRowSurface {
         SettingsRow(
             title = title,
@@ -185,9 +193,10 @@ fun SettingsSlider(
             enabled = enabled,
             trailing = {
                 Text(
-                    valueText(shown),
+                    shownText,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
+                    modifier = if (enabled) Modifier else Modifier.alpha(DISABLED_VALUE_ALPHA),
                 )
             },
         ) {
@@ -200,7 +209,7 @@ fun SettingsSlider(
                 enabled = enabled,
                 modifier = modifier.semantics {
                     contentDescription = title
-                    stateDescription = valueText(shown)
+                    stateDescription = shownText
                 },
             )
         }

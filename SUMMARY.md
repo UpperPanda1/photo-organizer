@@ -51,8 +51,9 @@ Milestones 0–4 of [`project.md`](project.md): the app shell and the complete o
 | Works | Not built yet |
 |---|---|
 | Home screen with two tool cards and a settings button; Material You colours (fixed green palette on 8–11) | Deduplicator (placeholder screen) |
+| Settings → Swipe & Organize: every swipe-screen and new-session option, grouped, with reset | |
 | Settings: theme (system/light/dark), wallpaper colours or one of five palettes, pure black (OLED); stored, applied from the first frame | |
-| Organizer session list: several sessions, progress, rename, delete | Settings → Swipe & Organize page (placeholder; every option is stored, see [9.16](#916-swiper-settings)) |
+| Organizer session list: several sessions, progress, rename, delete | Universal folders page (choose and order them; the data exists) |
 | Custom picker: storage roots, folders, tick folders or single photos; photos/videos filter; nine orders | Quick-settings sheet on the swipe screen |
 | All-files-access request (storage permission on Android 8–10) | Recycle bin (postponed by the owner) |
 | Swipe screen: card deck, four gestures + icon buttons, undo, preview strip, order change mid-session | Full-screen zoom and video playback |
@@ -267,6 +268,9 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `review/ApplyDialogs.kt` | Confirmation ("deleted permanently, cannot be recovered"), progress that can only be stopped, result with failures and reasons. |
 | `swipe/TrayUi.kt` | The tray's content and callbacks as passed to `SwipeScreen` (null = no tray). |
 | `swipe/SwipeViewModel.kt` | Opens the session through `LiveSessions`, turns each change into a `SwipeState`, releases it (→ save) when the screen goes. This session's folders (`FolderStore.sessionFolders`), `move(folderId)`, `addFolder(path)` (to this session only), `pendingMovesTo` / `removeFolder` (photos set to move into it become undecided), `reorderFolders`, `jumpTo(index)` (also reopens a decided photo; `canSkip` stays true while one is reopened), `changeSort(choice)` (new random seed for a random order). |
+| `settings/SwiperSettingsScreen.kt` | Settings → Swipe & Organize (stateless; each control passes one `SwiperConfig` transform): **Gestures** (left-handed, swipe distance, flick speed, vibration), **Photo card** (details), **Folder tray** (show, position, starting layout, grid rows, page-turn delay, carry distance; disabled while the tray is hidden), **Preview strip** (show, thumbnail size, numbers; disabled while hidden), **New sessions** (starting order, universal folders first/last), **Performance** (photos loaded ahead), Reset to defaults (asks first). |
+| `settings/SwiperSettingsValues.kt` | Slider steps (5 %, 300 dp/s, 100 ms, 4 dp; every default sits on a step) and value labels. |
+| `settings/SwiperSettingsViewModel.kt`, `settings/SwiperSettingsTestTags.kt` | The page's state holder (starts from the app's loaded options; writes not cancelled by leaving) and test tags. `SwiperSettingsRoute` is in `OrganizerRoutes.kt`. |
 | `SortChoice.kt` | The nine sort options shown to the user (label + `SortOrder`). To add or reorder options, edit this enum and `strings.xml`. |
 | `Formatting.kt` | `formatSize` ("2.0 MB", decimal units). |
 | `OrganizerTestTags.kt` | Test tags. |
@@ -299,7 +303,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | File | What it proves |
 |---|---|
 | `HomeScreenTest.kt` | Both cards and the settings button are shown and clickable; each reports exactly its own tap. |
-| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen (settings: the real screen; a theme chosen there is stored; its swiper entry opens); organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; stored swiper options reach the swipe screen (no strip, no tray); leaving a screen finishes within the shared transition time; the current screen survives activity recreation; start-up does not create the organizer's objects (database, media library); the app does not intercept Back on home (so Back leaves the app). |
+| `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen (settings: the real screen; a theme chosen there and a swiper option on its Swipe & Organize page are stored); organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; stored swiper options reach the swipe screen (no strip, no tray); leaving a screen finishes within the shared transition time; the current screen survives activity recreation; start-up does not create the organizer's objects (database, media library); the app does not intercept Back on home (so Back leaves the app). |
 | `ThemeSettingsTest.kt` | The real `MainActivity` draws with the stored settings at start (dark + pure black → black background) and follows changes while running (blue light → black → green light); status-bar icons follow the app's theme, not the system's. |
 | `FirstFrameTest.kt` | The first-frame hold skips frames until ready, then releases for good; a file that never arrives holds the screen for 500 ms only; nothing is held when already ready. |
 | `core/data/src/commonTest/.../SettingsFileTest.kt` | A read error gives the defaults at once and later values still arrive; retries double up to a minute and never stop (virtual time). |
@@ -307,7 +311,8 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `feature/settings/src/androidHostTest/.../AppSettingsStoreTest.kt` | On a real file: a change survives reopening; a damaged file gives the defaults and can be written again. |
 | `feature/organizer/src/commonTest/.../SwiperSettingsTest.kt` | Defaults when nothing is stored; every option round-trips (with a guard that fails when a new field is not changed in the test); out-of-range and NaN values clamped or defaulted; defaults inside the limits and preloading within the performance rule; unknown names fall back; reset removes only the swiper keys. |
 | `SettingsScreenTest.kt` | Main settings: distinct headings (announced as headings), theme segmented buttons, wallpaper swatch first and a palette replacing it, no wallpaper swatch on Android 8–11, pure black disabled with the light theme, swiper entry. |
-| `SettingsScreenshotTest.kt` | Golden images of the main settings: light (green), dark (rose), pure black (blue), small screen with 1.5× font. |
+| `SettingsScreenshotTest.kt` | Golden images of the main settings: light (green), dark (rose), pure black (blue), small screen with 1.5× font; the whole Swipe & Organize page (light, defaults) and with tray and strip hidden (dark, their options disabled). |
+| `SwiperSettingsScreenTest.kt` | Swipe & Organize page: six headed categories with every option; each switch and choice changes only its option; sliders store values on their steps; starting order from the dialog; options of a hidden tray or strip disabled; reset asks first. |
 | `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
 | `core/designsystem/src/commonTest/.../PhotoColorSchemeTest.kt` | Palette chosen without wallpaper colours, wallpaper wins, green = the original palette, every palette distinct with a light and a dark scheme, pure black (black background, raised surfaces still in steps and visible, accents unchanged; also on wallpaper colours; not in light). |

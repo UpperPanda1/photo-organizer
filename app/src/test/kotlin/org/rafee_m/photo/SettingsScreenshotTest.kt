@@ -12,6 +12,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
 import org.rafee_m.photo.core.designsystem.theme.ThemePalette
+import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsScreen
 import org.rafee_m.photo.feature.settings.AppSettings
 import org.rafee_m.photo.feature.settings.SettingsActions
 import org.rafee_m.photo.feature.settings.SettingsScreen
@@ -19,7 +21,7 @@ import org.rafee_m.photo.feature.settings.ThemeMode
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Golden images of the main settings screen, each drawn in the theme its settings choose. */
+/** Golden images of the settings pages; the main one drawn in the theme its settings choose. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -72,5 +74,28 @@ class SettingsScreenshotTest {
         AppSettings(themeMode = ThemeMode.LIGHT),
         wallpaperColors = true,
         fontScale = 1.5f,
+    )
+
+    private fun captureSwiper(name: String, config: SwiperConfig, darkTheme: Boolean) {
+        composeRule.setContent {
+            PhotoTheme(darkTheme = darkTheme, dynamicColor = false) {
+                SwiperSettingsScreen(config = config, onBack = {}, onChange = {}, onReset = {})
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    /** The whole page at once (a very tall screen). */
+    @Test
+    @Config(qualifiers = "w411dp-h2700dp-xxhdpi")
+    fun swiperSettingsLight() = captureSwiper("swiper_settings_light", SwiperConfig(), darkTheme = false)
+
+    /** Tray and strip hidden: their options are shown disabled. */
+    @Test
+    @Config(qualifiers = "w411dp-h2700dp-xxhdpi")
+    fun swiperSettingsDarkTrayHidden() = captureSwiper(
+        "swiper_settings_dark_hidden",
+        SwiperConfig(trayVisible = false, stripVisible = false, swapDirections = true),
+        darkTheme = true,
     )
 }

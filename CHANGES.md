@@ -65,6 +65,16 @@ What is configurable, from the code (the plan for the pages): app theme (`PhotoT
 - **Structure**: the rows are split into `SettingsList.kt` (heading, group, row) and `SettingsControls.kt` (row kinds) for detekt's function limit; `SettingsViewModel` and `SettingsActions` have their own files.
 - **Checked**: settings, navigation and theme tests green; detekt clean. Per the owner's instruction (2026-11-22) the full `scripts/verify.sh` gate runs once after the last feature instead of before each commit.
 
+
+### Step 5 — Settings → Swipe & Organize
+
+- **Built** (`feature/organizer/.../settings/`, the organizer owns its options; opened from the main settings' Tools entry): every stored option, in six headed groups — **Gestures** (left-handed swiping, swipe distance, flick speed, vibration), **Photo card** (details), **Folder tray** (show, position above/below, starting layout row/grid, grid rows 1–3, page-turn delay, carry distance), **Preview strip** (show, thumbnail size, position numbers), **New sessions** (starting order, universal folders first/last), **Performance** (photos loaded ahead, 1–3) — and **Reset to defaults** (asks first; sessions and folders untouched). Options of a hidden tray or strip stay visible but disabled. Sliders move in steps (5 %, 300 dp/s, 100 ms, 4 dp) on which every default sits, show their value, and write once when the finger lifts. Uses the shared rows from step 4.
+- **Tests**: `SwiperSettingsScreenTest` (6, failed to compile first); `AppNavigationTest.settingsChosenOnBothSettingsPagesAreStored` now also turns off vibration on this page and sees it stored. Mutation check: a slider that never commits its value fails the slider test.
+- **Found in the screenshots and fixed**: the page is longer than the first capture (Reset was cut off; captured taller); a disabled slider's value stayed in the bright primary colour — now dimmed with its row.
+- **Structure**: the page's tags are their own object (`SwiperSettingsTestTags`) and its value helpers their own file, for detekt's function limits.
+- **Screenshots**: new `swiper_settings_light` (whole page), `swiper_settings_dark_hidden` (tray and strip off); looked at.
+- **Checked**: organizer, settings and navigation tests green; detekt clean (full gate after the last feature, owner's instruction).
+
 ---
 
 ## 2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders

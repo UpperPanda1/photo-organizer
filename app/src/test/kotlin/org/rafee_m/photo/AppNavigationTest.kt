@@ -22,6 +22,7 @@ import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.feature.home.HomeTestTags
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsTestTags
 import org.rafee_m.photo.feature.settings.SettingsTestTags
 import org.rafee_m.photo.feature.settings.ThemeMode
 import org.robolectric.shadows.ShadowLooper
@@ -149,7 +150,7 @@ class AppNavigationTest {
     }
 
     @Test
-    fun aThemeChosenInSettingsIsStoredAndTheSwiperSettingsOpenFromThere() {
+    fun settingsChosenOnBothSettingsPagesAreStored() {
         val app = composeRule.activity.application as PhotoApp
         composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
         assertOnSettings()
@@ -161,6 +162,11 @@ class AppNavigationTest {
 
         composeRule.onNodeWithTag(SettingsTestTags.SWIPER_SETTINGS).performScrollTo().performClick()
         waitForText("Swipe & Organize")
+        composeRule.onNodeWithTag(SwiperSettingsTestTags.HAPTICS).performScrollTo().performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            app.swiperConfigState.value?.haptics == false
+        }
         pressSystemBack()
         assertOnSettings()
     }
