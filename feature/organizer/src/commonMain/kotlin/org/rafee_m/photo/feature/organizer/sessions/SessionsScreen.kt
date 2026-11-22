@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.designsystem.theme.mirroredShape
 import org.rafee_m.photo.core.session.SessionInfo
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.resources.Res
@@ -66,6 +67,9 @@ import org.rafee_m.photo.feature.organizer.resources.organizer_rename
 import org.rafee_m.photo.feature.organizer.resources.organizer_save
 import org.rafee_m.photo.feature.organizer.resources.organizer_session_menu
 import org.rafee_m.photo.feature.organizer.resources.organizer_title
+
+/** The app's signature shape (as on the home cards), at the size of a list card. */
+private val SessionCardShape = mirroredShape(large = 28.dp, small = 8.dp)
 
 /**
  * The organizer's start screen: saved sessions, most recently used first, and a button for a new one.
@@ -181,7 +185,7 @@ private fun SessionCard(session: SessionInfo, onOpen: () -> Unit, onRename: () -
     val done = session.total - session.undecided
     Card(
         onClick = onOpen,
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = SessionCardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier.fillMaxWidth().testTag(OrganizerTestTags.SESSION_CARD),
     ) {

@@ -27,12 +27,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import org.rafee_m.photo.core.designsystem.theme.mirroredShape
 
-// Settings lists: a heading per category, then a group of rows. A group has large outer corners and small inner ones
+// Settings lists: a heading per category, then a group of rows. A group has the app's signature outer corners
+// (large top-start and bottom-end, smaller on the other two) and small inner ones
 // with a thin gap between rows (the grouped-list look of current Android settings); the rows sit on a raised surface
 // so they stand out from the background in every theme, pure black included.
 
 private val GroupCorner = 24.dp
+private val GroupSmallCorner = 8.dp
 private val RowCorner = 4.dp
 private val RowGap = 2.dp
 private val SidePadding = 16.dp
@@ -61,7 +64,7 @@ fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScop
     Column(
         modifier = modifier
             .padding(horizontal = SidePadding)
-            .clip(RoundedCornerShape(GroupCorner)),
+            .clip(mirroredShape(large = GroupCorner, small = GroupSmallCorner)),
         verticalArrangement = Arrangement.spacedBy(RowGap),
         content = content,
     )
