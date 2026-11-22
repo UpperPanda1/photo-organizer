@@ -42,7 +42,7 @@ What is configurable, from the code (the plan for the pages): app theme (`PhotoT
 - **Flaky test found and fixed before commit**: `aChangeIsKeptAfterReopening` failed once in the gate ("multiple DataStores active for the same file"): `scope.cancel()` returns before DataStore frees the file. The test now waits for the scope to finish (`cancelAndJoin`); 6 reruns, 0 failures. The app opens the file once per process, so this affects only tests.
 - **Adversarial review** (subagent), taken: (1) status and navigation bar icons followed the *system's* dark mode, so a dark app theme on a light phone had dark icons on black: they now follow the app's theme (`SystemBarStyle.auto { darkTheme }`), with a test; (2) the first-frame hold had no limit, and a non-IO read error would have crashed the app scope: the hold ends after 500 ms, and any read error gives the defaults; (3) after one read error the settings stayed at the defaults for the rest of the process: now retried; (5) `ThemeSettingsTest` did not wait for the settings to arrive from the IO thread (and, before the activity exists, Robolectric's main queue only runs when pumped): it now waits for the state while running the queue; (8) an unused test dependency removed. Mutation checks: no system-bar effect, and no timeout, each fail their test. Left: (4) the cold-start splash and window background follow the system's dark mode, not the app's (see Not verified / known issue); (6) the hold's wiring in `MainActivity` is not tested frame by frame (device check); (7, 9, 10) minor.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 23s`); 243 tests; Android Lint 0 issues; release `classes.dex` 3,121,940 bytes (**+131,348**, +4.4 %: DataStore, okio and DataStore's protobuf reader).
-- **Not verified**: the absence of a theme flash on a real cold start (the hold is unit-tested, not watched on a device). **Known issue**: with "Dark" chosen on a phone in light mode (or the reverse), Android's splash screen and the window behind the first frame use the phone's mode. The platform fix (`UiModeManager.setApplicationNightMode`, Android 12+) also changes how a theme change restarts the screen; left for the owner to decide.
+- **Not verified**: the absence of a theme flash on a real cold start (the hold is unit-tested, not watched on a device). **Known issue** (fixed in the follow-up below for Android 12+): with "Dark" chosen on a phone in light mode (or the reverse), Android's splash screen and the window behind the first frame used the phone's mode.
 
 
 ### Step 3 — Swiper options are stored and reach the screens
@@ -132,6 +132,17 @@ No device or emulator here. Unverified: the theme at a real cold start (the firs
 1. Install the benchmark APK from this branch's CI run; check the settings items in `handoff.md` §12 item 4 and the earlier device checklist (§11).
 2. Owner decisions: identity proposals above; splash following the app's theme (`setApplicationNightMode`); keep-screen-on and confirm-before-Apply options.
 3. Quick-settings sheet on the swipe screen, or the deduplicator (milestone 6).
+
+
+### Follow-up (owner's decisions after the report)
+
+Decisions: apply identity proposal 2; the splash screen follows the app's theme; "keep the screen on while swiping" and "confirm before Apply" stay on the to-do list for later; next comes the quick-settings sheet, then the deduplicator.
+
+- **Signature shape everywhere** (proposal 2): `mirroredShape(large, small)` in `:core:designsystem` (`SignatureShape.kt`). Home cards keep exactly their 40/12 corners (golden images byte-identical), session cards 28/8 (were 28 all round), settings groups 24/8 (were 24 all round; the 4 dp inner corners are unchanged). `:feature:home` now uses `:core:designsystem`. Re-recorded and looked at: `organizer_sessions_light` and the seven settings goldens; every other golden unchanged.
+- **Splash screen follows the app's theme**: `PhotoApp` gives each light/dark choice to the system (`UiModeManager.setApplicationNightMode`, Android 12+: System → follow the phone, Light → no, Dark → yes; `SystemNightMode.kt`). Android keeps it for the app, so the splash screen and the window shown before the first frame use it from the next start on. Android 8–11 (minSdk 26 = Android 8.0) have no per-app night mode: nothing is called there, the splash follows the phone as before and the app's screens follow the setting — no new behaviour and no crash path on old versions. Side effect on Android 12+: changing Light/Dark/System in Settings is a configuration change, so the screen restarts once (the back stack and scroll are kept).
+- **Tests**: `ThemeSettingsTest.theThemeIsGivenToTheSystemSoTheSplashScreenMatches` (failed first), `…beforeAndroid12TheThemeStillAppliesInsideTheApp` (Android 11, guard).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 23s`); 287 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,295,952 bytes (+1,844).
+- **Not verified** (needs a device): the splash colour on a cold start; that the per-app night mode survives a restart; whether the first start after this update restarts the screen once (the stored choice is handed over then); the restart when changing the theme.
 
 ---
 

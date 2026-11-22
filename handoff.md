@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-22, after the settings session (theme, palettes, pure black, every swiper option, universal folders).
+Everything a new session needs to start working. Last updated 2026-11-22, after the settings session (theme, palettes, pure black, every swiper option, universal folders) and its follow-up (signature shape on session cards and settings, splash screen follows the app's theme).
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -83,7 +83,7 @@ Each line exists because of something that happened, or is the project's working
 
 ## 3. Where things stand
 
-**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) are copied into new sessions; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`. 2026-11-22: **settings** — main page (theme system/light/dark, wallpaper colours or five palettes, pure black for OLED; Tools; About), Swipe & Organize page (every swiper and new-session option in six groups, reset), Universal folders page; stored in one DataStore file (`core/data/.../SettingsFile.kt`); the theme applies from the first frame.
+**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) are copied into new sessions; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`. 2026-11-22: **settings** — main page (theme system/light/dark, wallpaper colours or five palettes, pure black for OLED; Tools; About), Swipe & Organize page (every swiper and new-session option in six groups, reset), Universal folders page; stored in one DataStore file (`core/data/.../SettingsFile.kt`); the theme applies from the first frame and, on Android 12+, also to the splash screen; the home cards' mirrored-corner shape is now on session cards and settings groups too.
 
 **Not built:** quick-settings sheet on the swipe screen, folder library (rename, colours), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
@@ -92,9 +92,9 @@ Each line exists because of something that happened, or is the project's working
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 285, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 287, 0 failing | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 3,294,108 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 3,295,952 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
@@ -226,10 +226,11 @@ In order. The reason for each position is in brackets.
 3. **CI/CD**: owner adds the `TEST_SIGNING_KEYSTORE` secret if wanted (`docs/ci.md`); decide the release signing key before release APKs on GitHub Releases. [Owner decisions; small work once decided.]
 4. **Milestone 5, the rest** (settings built 2026-11-22): [Owner decisions first.]
    - Device check of the settings: theme at a cold start (no flash; splash follows the phone's mode, known issue below), palettes and pure black on a real OLED screen, slider feel, universal folders reaching a new session.
-   - Identity proposals from 2026-11-22 (`CHANGES.md`, "own identity"): owner to choose.
-   - Quick-settings sheet on the swipe screen (`project.md` §4.6); it would change options while a screen is open, so `preloadCount` and the starting tray style would need to follow live changes (`SUMMARY.md` §9.16).
+   - **Next feature: the quick-settings sheet** on the swipe screen (`project.md` §4.6, owner's order 2026-11-22). It changes options while a screen is open, so `preloadCount` and the starting tray style must follow live changes (`SUMMARY.md` §9.16); reuse the shared rows in `:core:designsystem/component/`.
+   - **Then the deduplicator** (milestones 6–7, item 7 below).
+   - Identity: proposal 2 (signature shape) done 2026-11-22; proposals 1 (home cards show state), 3 (large collapsing top bars), 4 (type hierarchy), 5 (card-to-screen motion) open, see `CHANGES.md` 2026-11-22.
+   - Later (owner, 2026-11-22): settings "keep the screen on while swiping" and "confirm before Apply".
    - Folder library: rename and recolour (the session's tray already removes and reorders).
-   - Owner to decide: keep the screen on while swiping; confirm before Apply.
 5. **(was 4) Earlier notes on milestone 5**, kept for reference:
    - Store `SwiperConfig` (DataStore, added then) and pass it to `SwipeRoute`; every option is already listed in `SUMMARY.md` §9.16, including `trayPosition` (folders above/below the photo) and `carryThreshold`. Both are read on every composition, so a change applies at once; `trayStyle` is copied into screen state once (`rememberSaveable`) and needs keying on the config if it should follow a live change.
    - General settings: theme, dynamic colour.
@@ -251,7 +252,7 @@ In order. The reason for each position is in brackets.
 | Review regrouping is O(items) on the main thread per change | Lag on very large sessions | Measure with 10 000+ items before optimising |
 | Folder tiles report bounds with `onGloballyPositioned` | Work on every scroll frame of the tray | Change only if profiling shows dropped frames (`docs/performance.md` §4) |
 | `BackHandler` in the picker is deprecated (`NavigationEventHandler`) | Compiler warning; future removal | Switch when touching the picker |
-| Splash screen and window background follow the phone's dark mode, not the app's theme choice | One light frame before a dark app on a light phone (or the reverse) | `UiModeManager.setApplicationNightMode` (Android 12+) would fix it but restarts the screen on every theme change: owner to decide |
+| Splash screen follows the app's theme only on Android 12+ (`SystemNightMode.kt`); on 8–11 it follows the phone | One light splash before a dark app on an Android 8–11 phone in light mode (or the reverse) | No platform setting exists there; accepted. On 12+ a theme change in Settings restarts the screen once (back stack kept): check on a device |
 | `classes.dex` +131 KB from DataStore (with okio and its protobuf reader) | Larger download; no measured runtime cost | Chosen over `SharedPreferences` (main-thread first read, Android-only): `CHANGES.md` 2026-11-22 step 2 |
 | Tests use the deprecated `createComposeRule` | Compiler warnings; future removal | Migrate to the `v2` API in one sweep (its dispatcher queues work, so some tests need explicit waits) |
 | One Robolectric native-graphics abort (SIGABRT) seen once | Rare CI flake | Re-run before investigating |

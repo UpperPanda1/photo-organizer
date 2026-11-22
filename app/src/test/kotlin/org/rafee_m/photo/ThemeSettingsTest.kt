@@ -1,5 +1,7 @@
 package org.rafee_m.photo
 
+import android.app.UiModeManager
+import android.os.Build
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
@@ -18,6 +20,7 @@ import org.junit.runner.RunWith
 import org.rafee_m.photo.core.designsystem.theme.ThemePalette
 import org.rafee_m.photo.feature.settings.AppSettings
 import org.rafee_m.photo.feature.settings.ThemeMode
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
@@ -99,6 +102,33 @@ class ThemeSettingsTest {
             store { it.copy(themeMode = ThemeMode.LIGHT) }
             composeRule.waitForIdle()
             assertEquals("dark icons on the light theme", true, scenario.lightStatusBarIcons())
+        }
+    }
+
+    private fun systemNightMode(): Int =
+        shadowOf(app.getSystemService(UiModeManager::class.java)).applicationNightMode
+
+    @Test
+    fun theThemeIsGivenToTheSystemSoTheSplashScreenMatches() {
+        store { it.copy(themeMode = ThemeMode.DARK) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitLoaded()
+            waitFor { systemNightMode() == UiModeManager.MODE_NIGHT_YES }
+            store { it.copy(themeMode = ThemeMode.LIGHT) }
+            waitFor { systemNightMode() == UiModeManager.MODE_NIGHT_NO }
+            store { it.copy(themeMode = ThemeMode.SYSTEM) }
+            waitFor { systemNightMode() == UiModeManager.MODE_NIGHT_AUTO }
+        }
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.R])
+    fun beforeAndroid12TheThemeStillAppliesInsideTheApp() {
+        // Android 8-11 have no per-app night mode: the splash follows the phone, the app its own setting.
+        store { it.copy(themeMode = ThemeMode.DARK, dynamicColor = false, pureBlack = true) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            awaitLoaded()
+            assertEquals(Color.Black, background())
         }
     }
 

@@ -345,7 +345,7 @@ Status (2026-11-15, details in `docs/performance.md`): rules 1–7 met by the co
 | 2 ✅ | Swiper: sessions, card deck, four gestures, undo, persistence | core interaction |
 | 3 ✅ | Target folders: tray, drag-and-drop, haptics, colours | the differentiator |
 | 4 ✅ | Review + apply (delete, move; recycle bin postponed) | data safety |
-| 5 (settings ✅, quick settings open) | Settings and quick settings | configurability |
+| 5 (settings ✅, quick settings next) | Settings and quick settings | configurability |
 | 6 | Deduplicator: exact | hash cache and staging pipeline |
 | 7 | Deduplicator: similar + burst | perceptual hashing |
 | 8 | Polish, accessibility, benchmarks, F-Droid submission | release |

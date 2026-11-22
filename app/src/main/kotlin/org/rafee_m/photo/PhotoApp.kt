@@ -11,6 +11,10 @@ import coil3.video.VideoFrameDecoder
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import okio.Path.Companion.toOkioPath
 import org.rafee_m.photo.core.data.AndroidFileOperations
@@ -57,6 +61,10 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
      * created again (rotation, return from the background) has them at once and draws its first frame without waiting.
      */
     val appSettingsState: StateFlow<AppSettings?> by lazy {
+        // The light/dark choice also goes to the system (Android 12+), once per change, for the splash screen.
+        appSettings.settings.map { it.themeMode }.distinctUntilChanged()
+            .onEach { shareNightModeWithSystem(it) }
+            .launchIn(appScope)
         appSettings.settings.stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
