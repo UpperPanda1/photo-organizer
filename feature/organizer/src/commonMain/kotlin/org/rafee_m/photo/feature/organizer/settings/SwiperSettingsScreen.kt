@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TableRows
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.AlertDialog
@@ -105,7 +106,9 @@ import org.rafee_m.photo.feature.organizer.resources.swiper_settings_tray_style_
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_tray_top
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_tray_visible
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_tray_visible_summary
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_universal
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_universal_end
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_universal_none
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_universal_placement
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_universal_placement_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_universal_start
@@ -119,15 +122,18 @@ typealias SwiperConfigChange = ((SwiperConfig) -> SwiperConfig) -> Unit
 
 /**
  * Settings → Swipe & Organize: every option of the swipe screen and of starting a session, grouped by what it
- * affects. Options of a hidden tray or strip stay visible but disabled. Stateless.
+ * affects. Options of a hidden tray or strip stay visible but disabled. [universalFolders] are the universal folders'
+ * names, in order; their own page chooses them. Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwiperSettingsScreen(
     config: SwiperConfig,
+    universalFolders: List<String>,
     onBack: () -> Unit,
     onChange: SwiperConfigChange,
     onReset: () -> Unit,
+    onOpenUniversalFolders: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
@@ -159,7 +165,7 @@ fun SwiperSettingsScreen(
             }
             Tray(config, onChange)
             Strip(config, onChange)
-            NewSessions(config, onChange)
+            NewSessions(config, universalFolders, onChange, onOpenUniversalFolders)
             SettingsHeading(stringResource(Res.string.swiper_settings_performance))
             SettingsGroup {
                 SettingsSlider(
@@ -362,7 +368,12 @@ private fun Strip(config: SwiperConfig, onChange: SwiperConfigChange) {
 }
 
 @Composable
-private fun NewSessions(config: SwiperConfig, onChange: SwiperConfigChange) {
+private fun NewSessions(
+    config: SwiperConfig,
+    universalFolders: List<String>,
+    onChange: SwiperConfigChange,
+    onOpenUniversalFolders: () -> Unit,
+) {
     SettingsHeading(stringResource(Res.string.swiper_settings_new_sessions))
     SettingsGroup {
         SettingsChoice(
@@ -376,10 +387,18 @@ private fun NewSessions(config: SwiperConfig, onChange: SwiperConfigChange) {
             optionTag = SwiperSettingsTestTags::sort,
             modifier = Modifier.testTag(SwiperSettingsTestTags.DEFAULT_SORT),
         )
+        SettingsLink(
+            title = stringResource(Res.string.swiper_settings_universal),
+            summary = universalFolders.joinToString()
+                .ifEmpty { stringResource(Res.string.swiper_settings_universal_none) },
+            icon = Icons.Rounded.Star,
+            onClick = onOpenUniversalFolders,
+            modifier = Modifier.testTag(SwiperSettingsTestTags.UNIVERSAL_FOLDERS),
+        )
         SettingsSegmented(
             title = stringResource(Res.string.swiper_settings_universal_placement),
             summary = stringResource(Res.string.swiper_settings_universal_placement_summary),
-            icon = Icons.Rounded.Star,
+            icon = Icons.Rounded.VerticalAlignTop,
             options = UniversalPlacement.entries,
             selected = config.universalPlacement,
             label = {

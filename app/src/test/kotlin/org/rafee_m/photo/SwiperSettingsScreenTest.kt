@@ -38,6 +38,7 @@ class SwiperSettingsScreenTest {
 
     private var config by mutableStateOf(SwiperConfig())
     private var resets = 0
+    private var universalOpened = 0
 
     @Before
     fun show() {
@@ -45,9 +46,11 @@ class SwiperSettingsScreenTest {
             PhotoTheme(dynamicColor = false) {
                 SwiperSettingsScreen(
                     config = config,
+                    universalFolders = listOf("Family", "Cats"),
                     onBack = {},
                     onChange = { transform -> config = transform(config) },
                     onReset = { resets++ },
+                    onOpenUniversalFolders = { universalOpened++ },
                 )
             }
         }
@@ -138,6 +141,13 @@ class SwiperSettingsScreenTest {
         composeRule.onNodeWithTag(SwiperSettingsTestTags.gridRows(1)).performScrollTo().assertIsNotEnabled()
         composeRule.onNodeWithTag(SwiperSettingsTestTags.STRIP_NUMBERS).performScrollTo().assertIsNotEnabled()
         composeRule.onNodeWithTag(SwiperSettingsTestTags.DETAILS).performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun theUniversalFoldersAreNamedAndOpenTheirOwnPage() {
+        composeRule.onNodeWithText("Family, Cats").performScrollTo()
+        tap(SwiperSettingsTestTags.UNIVERSAL_FOLDERS)
+        assertEquals(1, universalOpened)
     }
 
     @Test

@@ -12,8 +12,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
 import org.rafee_m.photo.core.designsystem.theme.ThemePalette
+import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsScreen
+import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersScreen
+import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersState
 import org.rafee_m.photo.feature.settings.AppSettings
 import org.rafee_m.photo.feature.settings.SettingsActions
 import org.rafee_m.photo.feature.settings.SettingsScreen
@@ -79,7 +82,14 @@ class SettingsScreenshotTest {
     private fun captureSwiper(name: String, config: SwiperConfig, darkTheme: Boolean) {
         composeRule.setContent {
             PhotoTheme(darkTheme = darkTheme, dynamicColor = false) {
-                SwiperSettingsScreen(config = config, onBack = {}, onChange = {}, onReset = {})
+                SwiperSettingsScreen(
+                    config = config,
+                    universalFolders = listOf("Family"),
+                    onBack = {},
+                    onChange = {},
+                    onReset = {},
+                    onOpenUniversalFolders = {},
+                )
             }
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
@@ -98,4 +108,25 @@ class SettingsScreenshotTest {
         SwiperConfig(trayVisible = false, stripVisible = false, swapDirections = true),
         darkTheme = true,
     )
+
+    @Test
+    fun universalFoldersLight() {
+        fun folder(id: Long, name: String, color: Int, universal: Boolean) =
+            TargetFolder(id, "/storage/emulated/0/Pictures/$name", name, color, universal)
+        composeRule.setContent {
+            PhotoTheme(darkTheme = false, dynamicColor = false) {
+                UniversalFoldersScreen(
+                    state = UniversalFoldersState(
+                        universal = listOf(folder(2, "Family", 1, true), folder(4, "Documents", 3, true)),
+                        others = listOf(folder(1, "Cats", 0, false), folder(3, "Trips 2025", 2, false)),
+                    ),
+                    onBack = {},
+                    onAdd = {},
+                    onRemove = {},
+                    onMove = { _, _ -> },
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/universal_folders_light.png")
+    }
 }

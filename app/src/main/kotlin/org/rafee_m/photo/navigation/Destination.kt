@@ -38,4 +38,8 @@ sealed interface Destination : NavKey {
     /** Settings → Swipe & Organize. */
     @Serializable
     data object SwiperSettings : Destination
+
+    /** Settings → Swipe & Organize → Universal folders. */
+    @Serializable
+    data object UniversalFolders : Destination
 }

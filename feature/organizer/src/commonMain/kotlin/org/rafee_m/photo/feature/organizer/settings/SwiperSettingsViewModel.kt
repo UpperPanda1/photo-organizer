@@ -5,19 +5,30 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.rafee_m.photo.core.data.FolderStore
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.SwiperSettingsStore
 
 /**
  * Holds Settings → Swipe & Organize: the stored options (starting from [initial], the app's loaded copy, so the first
- * frame is complete), one write per change, and the reset. Writes are not cancelled by leaving the screen.
+ * frame is complete), the universal folders' names, one write per change, and the reset. Writes are not cancelled by
+ * leaving the screen.
  */
-class SwiperSettingsViewModel(private val store: SwiperSettingsStore, initial: SwiperConfig?) : ViewModel() {
+class SwiperSettingsViewModel(
+    private val store: SwiperSettingsStore,
+    folders: FolderStore,
+    initial: SwiperConfig?,
+) : ViewModel() {
     val config: StateFlow<SwiperConfig?> =
         store.config.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), initial)
+
+    /** The universal folders' names, in order (shown on the link to their page). */
+    val universalNames: StateFlow<List<String>> = folders.universal.map { list -> list.map { it.name } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
     fun change(transform: (SwiperConfig) -> SwiperConfig) = write { store.update(transform) }
 

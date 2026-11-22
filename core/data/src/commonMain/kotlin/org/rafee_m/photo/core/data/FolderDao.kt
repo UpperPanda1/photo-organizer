@@ -42,6 +42,9 @@ internal interface FolderDao {
     @Query("SELECT * FROM folder WHERE universalPosition IS NOT NULL ORDER BY universalPosition")
     suspend fun universal(): List<FolderEntity>
 
+    @Query("SELECT * FROM folder WHERE universalPosition IS NOT NULL ORDER BY universalPosition")
+    fun observeUniversal(): Flow<List<FolderEntity>>
+
     @Query("UPDATE folder SET universalPosition = NULL")
     suspend fun clearUniversal()
 

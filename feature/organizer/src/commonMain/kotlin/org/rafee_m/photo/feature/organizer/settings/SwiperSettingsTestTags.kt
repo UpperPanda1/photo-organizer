@@ -21,6 +21,7 @@ object SwiperSettingsTestTags {
     const val DEFAULT_SORT = "swiper_settings_default_sort"
     const val PRELOAD = "swiper_settings_preload"
     const val RESET = "swiper_settings_reset"
+    const val UNIVERSAL_FOLDERS = "swiper_settings_universal_folders"
     const val CONFIRM_RESET = "swiper_settings_confirm_reset"
 
     fun trayPosition(position: TrayPosition) = "swiper_settings_tray_${position.name.lowercase()}"

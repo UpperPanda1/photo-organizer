@@ -75,6 +75,16 @@ What is configurable, from the code (the plan for the pages): app theme (`PhotoT
 - **Screenshots**: new `swiper_settings_light` (whole page), `swiper_settings_dark_hidden` (tray and strip off); looked at.
 - **Checked**: organizer, settings and navigation tests green; detekt clean (full gate after the last feature, owner's instruction).
 
+
+### Step 6 — Universal folders page
+
+- **Why**: universal folders (copied into every new session) existed in the data since 2026-11-21, but nothing in the app could set them, so the picker's "w/o universal" buttons changed nothing.
+- **Built**: Settings → Swipe & Organize → **Universal folders** (a link in New sessions that names them, or says "None"): the universal folders in their order with move up / down (disabled at the ends) and a filled star to remove; below, every other known folder with an outlined star to add it at the end; an explanation at the top ("Changes here do not affect sessions already started"); an empty state that says where folders come from. Paths are shortened in the middle so their end stays readable (seen in the screenshot). The placement option next to the link is renamed "Place in new sessions" so the two rows do not share a title.
+- **Data**: `FolderStore.universal` (a live, ordered list; a new read query, no schema change). Each change reads the current order from the store and writes it in one step, so a quick second tap never works on a stale copy.
+- **Tests**: `UniversalFoldersTest` (3: order rules on the real store, the screen's actions, empty state), `FolderStoreTest.theUniversalFoldersCanBeWatchedInTheirOrder`, `SwiperSettingsScreenTest.theUniversalFoldersAreNamedAndOpenTheirOwnPage`, `AppNavigationTest.aFolderStarredInSettingsBecomesUniversal` (through the real pages to the store, then named on the link); each failed to compile first. Mutation check: adding at the start instead of the end fails the order test.
+- **Screenshots**: new `universal_folders_light`; the two Swipe & Organize goldens re-recorded with the link; looked at.
+- **Checked**: affected tests green; detekt clean.
+
 ---
 
 ## 2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders

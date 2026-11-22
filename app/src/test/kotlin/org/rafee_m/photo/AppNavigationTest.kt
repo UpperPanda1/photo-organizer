@@ -23,6 +23,7 @@ import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.feature.home.HomeTestTags
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsTestTags
+import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersTestTags
 import org.rafee_m.photo.feature.settings.SettingsTestTags
 import org.rafee_m.photo.feature.settings.ThemeMode
 import org.robolectric.shadows.ShadowLooper
@@ -169,6 +170,26 @@ class AppNavigationTest {
         }
         pressSystemBack()
         assertOnSettings()
+    }
+
+    @Test
+    fun aFolderStarredInSettingsBecomesUniversal() {
+        val app = composeRule.activity.application as PhotoApp
+        val cats = runBlocking { app.organizer.folders.add("/sd/Cats") }
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        assertOnSettings()
+        composeRule.onNodeWithTag(SettingsTestTags.SWIPER_SETTINGS).performScrollTo().performClick()
+        waitForText("Swipe & Organize")
+        composeRule.onNodeWithTag(SwiperSettingsTestTags.UNIVERSAL_FOLDERS).performScrollTo().performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasTestTag(UniversalFoldersTestTags.add(cats.id))).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(UniversalFoldersTestTags.add(cats.id)).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            runBlocking { app.organizer.folders.universalFolders() }.map { it.id } == listOf(cats.id)
+        }
+        pressSystemBack()
+        waitForText("Cats") // the link on the Swipe & Organize page names it
     }
 
     @Test

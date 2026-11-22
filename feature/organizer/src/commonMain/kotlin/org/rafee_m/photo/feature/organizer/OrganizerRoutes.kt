@@ -33,6 +33,8 @@ import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
 import org.rafee_m.photo.feature.organizer.sessions.SessionsViewModel
 import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsScreen
 import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsViewModel
+import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersScreen
+import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersViewModel
 import org.rafee_m.photo.feature.organizer.swipe.DeckState
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
@@ -295,12 +297,45 @@ fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit
     )
 }
 
-/** Settings → Swipe & Organize. [loaded] is the app's current copy of the options (null if not read yet). */
+/**
+ * Settings → Swipe & Organize. [loaded] is the app's current copy of the options (null if not read yet). Opens the
+ * folder store (for the universal folders' names), so it reads [deps] only here.
+ */
 @Composable
-fun SwiperSettingsRoute(store: SwiperSettingsStore, loaded: SwiperConfig?, onBack: () -> Unit) {
-    val viewModel = viewModel { SwiperSettingsViewModel(store, loaded) }
+fun SwiperSettingsRoute(
+    store: SwiperSettingsStore,
+    deps: OrganizerDependencies,
+    loaded: SwiperConfig?,
+    onBack: () -> Unit,
+    onOpenUniversalFolders: () -> Unit,
+) {
+    val viewModel = viewModel { SwiperSettingsViewModel(store, deps.folders, loaded) }
     val config by viewModel.config.collectAsStateWithLifecycle()
+    val universal by viewModel.universalNames.collectAsStateWithLifecycle()
     config?.let {
-        SwiperSettingsScreen(config = it, onBack = onBack, onChange = viewModel::change, onReset = viewModel::reset)
+        SwiperSettingsScreen(
+            config = it,
+            universalFolders = universal,
+            onBack = onBack,
+            onChange = viewModel::change,
+            onReset = viewModel::reset,
+            onOpenUniversalFolders = onOpenUniversalFolders,
+        )
+    }
+}
+
+/** Settings → Universal folders. Shows nothing for the moment before the folders are read. */
+@Composable
+fun UniversalFoldersRoute(deps: OrganizerDependencies, onBack: () -> Unit) {
+    val viewModel = viewModel { UniversalFoldersViewModel(deps.folders) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    state?.let {
+        UniversalFoldersScreen(
+            state = it,
+            onBack = onBack,
+            onAdd = viewModel::add,
+            onRemove = viewModel::remove,
+            onMove = viewModel::move,
+        )
     }
 }

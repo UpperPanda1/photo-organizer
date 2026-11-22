@@ -65,6 +65,15 @@ class FolderStoreTest {
     }
 
     @Test
+    fun theUniversalFoldersCanBeWatchedInTheirOrder() = runBlocking {
+        val cats = folders.add("/sd/Cats")
+        val dogs = folders.add("/sd/Dogs")
+        assertEquals(emptyList<String>(), folders.universal.first().map { it.name })
+        folders.setUniversal(listOf(dogs.id, cats.id))
+        assertEquals(listOf("Dogs", "Cats"), folders.universal.first().map { it.name })
+    }
+
+    @Test
     fun universalFoldersHaveTheirOwnOrderAndAreMarked() = runBlocking {
         val trip = session("trip")
         val cats = folders.add("/sd/Cats")

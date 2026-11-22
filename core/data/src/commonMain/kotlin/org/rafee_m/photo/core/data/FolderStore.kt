@@ -45,6 +45,9 @@ class FolderStore internal constructor(private val db: PhotoDatabase) {
         dao.insertSessionFolders(folderIds.mapIndexed { i, id -> SessionFolderEntity(sessionId, id, i) })
     }
 
+    /** The universal folders in their order, then every change (Settings → Universal folders). */
+    val universal: Flow<List<TargetFolder>> = dao.observeUniversal().map { rows -> rows.map { it.toFolder() } }
+
     /** The universal folders, in their order: copied into every new session unless the user leaves them out. */
     suspend fun universalFolders(): List<TargetFolder> = dao.universal().map { it.toFolder() }
 

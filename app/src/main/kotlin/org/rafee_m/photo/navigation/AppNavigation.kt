@@ -27,6 +27,7 @@ import org.rafee_m.photo.feature.organizer.SessionsRoute
 import org.rafee_m.photo.feature.organizer.SwipeRoute
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.SwiperSettingsRoute
+import org.rafee_m.photo.feature.organizer.UniversalFoldersRoute
 import org.rafee_m.photo.feature.settings.SettingsRoute
 import org.rafee_m.photo.rememberStorageAccess
 
@@ -116,9 +117,14 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             entry<Destination.SwiperSettings> {
                 SwiperSettingsRoute(
                     store = app.swiperSettings,
+                    deps = app.organizer,
                     loaded = app.swiperConfigState.value,
                     onBack = goBack,
+                    onOpenUniversalFolders = { backStack.open(Destination.UniversalFolders) },
                 )
+            }
+            entry<Destination.UniversalFolders> {
+                UniversalFoldersRoute(deps = app.organizer, onBack = goBack)
             }
         },
     )
