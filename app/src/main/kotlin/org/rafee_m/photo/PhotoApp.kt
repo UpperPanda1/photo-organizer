@@ -1,6 +1,8 @@
 package org.rafee_m.photo
 
 import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Build
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -59,7 +61,15 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
     }
 
     /** The installed version's name (Settings → About). */
-    val versionName: String by lazy { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }
+    val versionName: String by lazy {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION") // the only form before Android 13
+            packageManager.getPackageInfo(packageName, 0)
+        }
+        info.versionName.orEmpty()
+    }
 
     /** The swipe screen's and new sessions' options (Settings → Swipe & Organize), in the same file. */
     val swiperSettings: SwiperSettingsStore by lazy { SwiperSettingsStore(settingsFile) }

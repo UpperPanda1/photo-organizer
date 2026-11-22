@@ -12,7 +12,7 @@ Standing instructions for every session in this repository.
 
 ## What this is
 
-Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply). Next: settings (milestone 5), which also owns the universal folders.
+Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply) — and milestone 5's settings (theme, palettes, pure black; every swiper option; universal folders), stored with DataStore. Next: device check, then the quick-settings sheet or the deduplicator (`handoff.md` §12).
 
 ## Commands
 
@@ -42,7 +42,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 
 ## Architecture in one paragraph
 
-`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI, `photo.room` for a module with a Room database). `:core:session` holds the organizer's rules (pure Kotlin); `:core:data` stores them with Room. Screens are stateless composables that take data and callbacks; each has a ViewModel (scoped to its back-stack entry) created in a `*Route` function in its feature. No DI framework: `PhotoApp` builds the shared objects lazily. All swipe-screen options live in `SwiperConfig` (including the tray's position and when a dragged photo becomes the carried preview); skill `swipe-deck` lists the deck's invariants. `:app` depends on features; features never depend on each other.
+`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI, `photo.room` for a module with a Room database). `:core:session` holds the organizer's rules (pure Kotlin); `:core:data` stores them with Room and owns the one settings file (DataStore, `SettingsFile.kt`). `:feature:settings` is the main settings screen and the app-wide settings; each tool's own settings page lives in its module; shared settings rows are in `:core:designsystem` (`component/`). Screens are stateless composables that take data and callbacks; each has a ViewModel (scoped to its back-stack entry) created in a `*Route` function in its feature. No DI framework: `PhotoApp` builds the shared objects lazily. All swipe-screen options live in `SwiperConfig` (including the tray's position and when a dragged photo becomes the carried preview); skill `swipe-deck` lists the deck's invariants. `:app` depends on features; features never depend on each other.
 
 ## Conventions
 

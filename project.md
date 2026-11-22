@@ -1,6 +1,6 @@
 # Photo Organizer — Project Plan
 
-> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); performance review done (`docs/performance.md`)** · Last updated 2026-11-15 · See `CHANGES.md` for progress.
+> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); milestone 5 settings built except the quick-settings sheet; performance review done (`docs/performance.md`)** · Last updated 2026-11-22 · See `CHANGES.md` for progress.
 >
 > Legend: **[Decided]** = chosen by the project owner · **[Proposed]** = my recommendation, open to change · **[Verify]** = must be confirmed by a spike or doc check before we rely on it.
 
@@ -188,6 +188,8 @@ The ⚙ icon opens a bottom sheet: sort, show/hide tray, tray style, show/hide p
 - Detection levels: **Exact** (default) → **Similar photos** (opt-in) → **Burst mode** (opt-in).
 
 ### 4.9 Settings
+**[Built 2026-11-22]** Main settings: Appearance (theme system/light/dark; colours = wallpaper (Android 12+) or one of five palettes, pre-generated with Google's Material colour utilities; pure black for OLED), Tools (one entry per tool's page), About. Swipe & Organize page: every swipe-screen and new-session option in six headed groups, reset; Universal folders page (choose and order). Stored in one DataStore file; only values that differ from their default are kept. Not built from the tree below: language (English only), target-folder management beyond universal folders (rename, colours, pinned count), deduplicator and storage options (features not built), quick-settings sheet (§4.6).
+
 ```
 Settings
 ├─ General         theme (system/light/dark), dynamic colour, language
@@ -343,7 +345,7 @@ Status (2026-11-15, details in `docs/performance.md`): rules 1–7 met by the co
 | 2 ✅ | Swiper: sessions, card deck, four gestures, undo, persistence | core interaction |
 | 3 ✅ | Target folders: tray, drag-and-drop, haptics, colours | the differentiator |
 | 4 ✅ | Review + apply (delete, move; recycle bin postponed) | data safety |
-| 5 | Settings and quick settings | configurability |
+| 5 (settings ✅, quick settings open) | Settings and quick settings | configurability |
 | 6 | Deduplicator: exact | hash cache and staging pipeline |
 | 7 | Deduplicator: similar + burst | perceptual hashing |
 | 8 | Polish, accessibility, benchmarks, F-Droid submission | release |

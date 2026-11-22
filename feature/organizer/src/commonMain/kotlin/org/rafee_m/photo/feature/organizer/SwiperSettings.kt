@@ -65,12 +65,6 @@ private val StripNumbers = booleanPreferencesKey("swiper_strip_numbers")
 private val UniversalPlacementKey = stringPreferencesKey("swiper_universal_placement")
 private val DefaultSort = stringPreferencesKey("swiper_default_sort")
 
-private val AllKeys = listOf(
-    SwapDirections, ShowDetails, Haptics, SwipeThreshold, FlingVelocityDp, PreloadCount, TrayVisible, TrayPositionKey,
-    CarryThreshold, TrayStyleKey, GridRows, PageFlipDelayMillis, StripVisible, StripThumbnailDp, StripNumbers,
-    UniversalPlacementKey, DefaultSort,
-)
-
 /**
  * Reads the swiper options; anything missing or unknown is the default, anything out of range the nearest limit. A
  * value of the wrong type (a hand-edited file) gives all defaults rather than a crash.
@@ -130,10 +124,8 @@ internal fun MutablePreferences.putSwiperConfig(config: SwiperConfig) {
     putOrRemove(DefaultSort, config.defaultSort.name, d.defaultSort.name)
 }
 
-/** Removes every swiper option, so all of them read as their defaults again. */
-internal fun MutablePreferences.removeSwiperConfig() {
-    AllKeys.forEach { remove(it) }
-}
+/** Removes every swiper option, so all of them read as their defaults again (a default is never stored). */
+internal fun MutablePreferences.removeSwiperConfig() = putSwiperConfig(SwiperConfig())
 
 private fun Float?.within(limits: ClosedFloatingPointRange<Float>, default: Float): Float =
     if (this == null || isNaN()) default else coerceIn(limits)

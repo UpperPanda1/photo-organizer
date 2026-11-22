@@ -26,9 +26,9 @@ class SwiperSettingsViewModel(
     val config: StateFlow<SwiperConfig?> =
         store.config.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), initial)
 
-    /** The universal folders' names, in order (shown on the link to their page). */
-    val universalNames: StateFlow<List<String>> = folders.universal.map { list -> list.map { it.name } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+    /** The universal folders' names, in order (shown on the link to their page); null until read. */
+    val universalNames: StateFlow<List<String>?> = folders.universal.map { list -> list.map { it.name } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     fun change(transform: (SwiperConfig) -> SwiperConfig) = write { store.update(transform) }
 

@@ -160,6 +160,7 @@
     <string name="swiper_settings_tray_chips">Row</string>
     <string name="swiper_settings_tray_grid">Grid</string>
     <string name="swiper_settings_grid_rows">Grid rows</string>
+    <string name="swiper_settings_grid_rows_summary">Used when the tray shows the grid</string>
     <string name="swiper_settings_page_flip">Page turn delay</string>
     <string name="swiper_settings_page_flip_summary">Hold a photo at the grid’s edge this long to turn the page</string>
     <string name="swiper_settings_carry">Carry distance</string>

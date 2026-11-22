@@ -85,6 +85,54 @@ What is configurable, from the code (the plan for the pages): app theme (`PhotoT
 - **Screenshots**: new `universal_folders_light`; the two Swipe & Organize goldens re-recorded with the link; looked at.
 - **Checked**: affected tests green; detekt clean. **Mistake**: the step-6 commit was made by a command that ran the tests and then committed without stopping on failure, while `aFolderStarredInSettingsBecomesUniversal` failed (it waited for a write started from the main thread without running Robolectric's main queue, the pitfall in `CLAUDE.md`). Fixed in the next commit (the wait runs the queue; 3 reruns green); no app code changed.
 
+
+### Final review and gate (after the last feature, as the owner asked)
+
+- **First full gate** after step 6: tests 281, 0 failing, but **Android Lint failed** with 2 errors (`StateFlow.value` read during composition in `AppNavigation`, the loaded copies passed to the two settings view models). They entered with steps 4 and 5, whose commits were checked with targeted tests and detekt only. Fixed: the copies are collected as state.
+- **Adversarial review of the last feature** (subagent), taken: (1) two quick taps could interleave — a change read the order outside the write's transaction; reading, changing and writing are now one transaction (`FolderStore.updateUniversal`). Writing the test exposed a second variant the review had not named: both changes were kept but **in the wrong order** (two writes race for the database's single writer connection, which is not first-come-first-served); the view model now applies changes one after another behind a fair lock. The test (`twoQuickChangesAreBothKept`) fails without the lock in about half the runs (a race: it is a guard, not a deterministic reproduction) and passed in every run with it. (2) The Swipe & Organize link said "None" while the folders were being read — it now shows nothing until they arrive. (3) A removed folder showed for a frame among the others with a universal star (the two lists come from two queries) — the others are never marked universal; test failed first. (4) Rows are keyed by folder, so a moved folder keeps its row and TalkBack focus. (5) Test added: a single universal folder cannot be moved. Left: the stars are buttons, not toggles, for TalkBack (their descriptions say what they do); reordering by arrows is not animated.
+- **Overall review** (subagent, whole branch): no blocking bugs; every `SwiperConfig` option and every theme option is configurable (completeness table in the review). Taken: the version name uses the current package API on Android 13+; reset reuses the "a default is never stored" rule instead of a second key list that had to be kept in step; "Grid rows" says it applies when the tray shows the grid. Left, with reasons: a restored swipe or picker screen after process death can show a blank frame or two while the options are read (the screen's own loading state follows); the Swipe & Organize page opens the folder database to name the universal folders (only when that page is opened, never at start-up); the two stores repeat about fifteen lines of flow/update code (not worth a shared abstraction for two); a slider dragged back to its old step keeps the finger's value until the next change (cosmetic).
+- **Not exposed, on purpose** (from the completeness review): undo depth and save delay (reasons in the session introduction), the strip's window of 25 thumbnails (memory bound, not a preference), the deck's animation constants (the system's animation scale applies). Not built, from `project.md` §4.9: language, recycle-bin retention, excluded folders, deduplicator options (the features do not exist), folder colours and pinned count (folder library). Candidates for the owner: keep the screen on while swiping; confirm before Apply.
+
+
+### Is the overall UI modern and does it have its own identity? (analysis; nothing changed outside settings, owner's decision)
+
+From the golden images of every screen and the code:
+
+- **Modern: yes, mostly.** Material 3 throughout, wallpaper colours on Android 12+, edge-to-edge, predictive back, rounded containers, icon-only action row, colour roles only (no literal colours), dark theme on every screen, now pure black. What dates it: default `TopAppBar`s with small titles on every screen; the home screen's lower half is empty; no motion beyond one cross-fade; type is entirely the default scale.
+- **Own identity: present but quiet.** The distinctive pieces are the home cards' mirrored large/small corners, folder colours pulled towards the theme, the round coloured keep/delete buttons, and (new) the swatches in the same mirrored shape. Elsewhere the corner language is uniform (the session cards use one radius), so the signature appears on one screen only.
+- **Proposals** (each small, for the owner to choose; ordered by effect for effort):
+  1. Home cards show state, as `project.md` §4.1 already specifies ("Camera · 1568 left" or "Start"; deduplicator: last result): fills the empty half with something useful.
+  2. Carry the mirrored-corner shape to the session cards and the first and last settings group, so the signature is the app's, not the home screen's.
+  3. A large, collapsing top bar on home, the session list and settings (Material 3 large top app bar): more presence for the screen titles, smaller once scrolled.
+  4. A stronger type hierarchy with the system font (heavier, larger headline styles; Material 3 "emphasized" styles). A custom typeface would need a font file in the repository (a binary, against the F-Droid rule here) or downloadable fonts (need Play Services): not recommended.
+  5. One motion moment: the tapped card or session expands into its screen (container transform) instead of the cross-fade. Larger change; graphics layer only, so within §5.6.
+
+
+### Verified (end of session)
+
+`scripts/verify.sh` green after the review fixes: `BUILD SUCCESSFUL in 2m 36s`; 285 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,294,108 bytes; start-up profile present.
+
+### Session summary
+
+| | |
+|---|---|
+| Commits | 6 steps (palettes and pure black; app settings stored, theme from them; swiper options stored; main settings; Swipe & Organize page; universal folders), a test fix, and the review fixes with this record, on `claude/busy-carson-mpjwll` |
+| Tests | 222 → 285; each new behaviour test seen failing first (or failing to compile, then a mutation check) |
+| Release `classes.dex` | 2,985,680 → 3,294,108 bytes (+308 KB: DataStore with okio and its protobuf reader about 131 KB; three settings pages, shared rows, five palettes) |
+| Screenshots | 10 new goldens (main settings light, dark, pure black, small screen with large text; Swipe & Organize whole page light and with tray/strip hidden dark; universal folders), all looked at; several problems found only in them and fixed (pure-black contrast, swatch colours, cut-off labels, shrunken swatches, a cut-off page, an undimmed disabled value, unreadable paths) |
+| Reviews | an adversarial subagent review after steps 1–4 and after the last feature, and one overall review; every finding either fixed (with a test where it is behaviour) or listed above with the reason it was left |
+| Changed tests | the settings placeholder assertions in `AppNavigationTest` (the placeholder was replaced); no assertion dropped without a replacement |
+
+### Not verified (whole session)
+
+No device or emulator here. Unverified: the theme at a real cold start (the first-frame hold is unit-tested only), how the palettes and pure black look on a real (OLED) screen, slider and swatch feel, TalkBack on the new pages, the database read of the universal folders on a slow phone. The CI run of the last push is reported in the final message.
+
+### Next
+
+1. Install the benchmark APK from this branch's CI run; check the settings items in `handoff.md` §12 item 4 and the earlier device checklist (§11).
+2. Owner decisions: identity proposals above; splash following the app's theme (`setApplicationNightMode`); keep-screen-on and confirm-before-Apply options.
+3. Quick-settings sheet on the swipe screen, or the deduplicator (milestone 6).
+
 ---
 
 ## 2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders

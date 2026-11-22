@@ -24,6 +24,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -93,21 +94,10 @@ fun UniversalFoldersScreen(
                 SettingsHeading(stringResource(Res.string.universal_chosen))
                 SettingsGroup {
                     state.universal.forEachIndexed { index, folder ->
-                        FolderRow(folder) {
-                            Row {
-                                Arrow(folder, up = true, enabled = index > 0, onMove)
-                                Arrow(folder, up = false, enabled = index < state.universal.lastIndex, onMove)
-                                IconButton(
-                                    onClick = { onRemove(folder.id) },
-                                    modifier = Modifier.testTag(UniversalFoldersTestTags.remove(folder.id)),
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Star,
-                                        stringResource(Res.string.universal_remove, folder.name),
-                                        tint = folderAccent(folder.colorIndex),
-                                    )
-                                }
-                            }
+                        // Keyed, so a moved folder keeps its row (and TalkBack focus) instead of its position.
+                        key(folder.id) {
+                            val last = index == state.universal.lastIndex
+                            UniversalRow(folder, isFirst = index == 0, isLast = last, onRemove, onMove)
                         }
                     }
                 }
@@ -115,19 +105,50 @@ fun UniversalFoldersScreen(
             if (state.others.isNotEmpty()) {
                 SettingsHeading(stringResource(Res.string.universal_others))
                 SettingsGroup {
-                    state.others.forEach { folder ->
-                        FolderRow(folder) {
-                            IconButton(
-                                onClick = { onAdd(folder.id) },
-                                modifier = Modifier.testTag(UniversalFoldersTestTags.add(folder.id)),
-                            ) {
-                                Icon(Icons.Rounded.StarOutline, stringResource(Res.string.universal_add, folder.name))
-                            }
-                        }
-                    }
+                    state.others.forEach { folder -> key(folder.id) { OtherRow(folder, onAdd) } }
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** A universal folder: move up / down (not past either end) and a filled star to stop adding it. */
+@Composable
+private fun UniversalRow(
+    folder: TargetFolder,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onRemove: (Long) -> Unit,
+    onMove: (Long, Int) -> Unit,
+) {
+    FolderRow(folder) {
+        Row {
+            Arrow(folder, up = true, enabled = !isFirst, onMove)
+            Arrow(folder, up = false, enabled = !isLast, onMove)
+            IconButton(
+                onClick = { onRemove(folder.id) },
+                modifier = Modifier.testTag(UniversalFoldersTestTags.remove(folder.id)),
+            ) {
+                Icon(
+                    Icons.Rounded.Star,
+                    stringResource(Res.string.universal_remove, folder.name),
+                    tint = folderAccent(folder.colorIndex),
+                )
+            }
+        }
+    }
+}
+
+/** Any other known folder: an outlined star adds it at the end. */
+@Composable
+private fun OtherRow(folder: TargetFolder, onAdd: (Long) -> Unit) {
+    FolderRow(folder) {
+        IconButton(
+            onClick = { onAdd(folder.id) },
+            modifier = Modifier.testTag(UniversalFoldersTestTags.add(folder.id)),
+        ) {
+            Icon(Icons.Rounded.StarOutline, stringResource(Res.string.universal_add, folder.name))
         }
     }
 }

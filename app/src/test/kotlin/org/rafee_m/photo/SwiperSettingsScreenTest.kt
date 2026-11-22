@@ -39,6 +39,7 @@ class SwiperSettingsScreenTest {
     private var config by mutableStateOf(SwiperConfig())
     private var resets = 0
     private var universalOpened = 0
+    private var universal by mutableStateOf<List<String>?>(listOf("Family", "Cats"))
 
     @Before
     fun show() {
@@ -46,7 +47,7 @@ class SwiperSettingsScreenTest {
             PhotoTheme(dynamicColor = false) {
                 SwiperSettingsScreen(
                     config = config,
-                    universalFolders = listOf("Family", "Cats"),
+                    universalFolders = universal,
                     onBack = {},
                     onChange = { transform -> config = transform(config) },
                     onReset = { resets++ },
@@ -148,6 +149,14 @@ class SwiperSettingsScreenTest {
         composeRule.onNodeWithText("Family, Cats").performScrollTo()
         tap(SwiperSettingsTestTags.UNIVERSAL_FOLDERS)
         assertEquals(1, universalOpened)
+    }
+
+    @Test
+    fun theUniversalFoldersLinkSaysNothingUntilTheyAreKnown() {
+        universal = null // still being read: neither names nor "None"
+        composeRule.onNodeWithText("None", substring = true).assertDoesNotExist()
+        universal = emptyList()
+        composeRule.onNodeWithText("None", substring = true).performScrollTo()
     }
 
     @Test

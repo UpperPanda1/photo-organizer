@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -79,6 +80,31 @@ class UniversalFoldersTest {
         assertEquals(listOf("Cats", "Trips"), universalNames())
     }
 
+    @Test
+    fun twoQuickChangesAreBothKept() {
+        val (cats, dogs) = runBlocking { listOf("Cats", "Dogs").map { folders.add("/sd/$it") } }
+        val viewModel = UniversalFoldersViewModel(folders)
+        viewModel.add(cats.id)
+        viewModel.add(dogs.id) // before the first write has finished
+        awaitUniversal("Cats", "Dogs") // both kept, in the order tapped
+    }
+
+    @Test
+    fun aRemovedFolderIsNeverShownAsUniversalAmongTheOthers() {
+        val cats = runBlocking { folders.add("/sd/Cats") }
+        val viewModel = UniversalFoldersViewModel(folders)
+        viewModel.add(cats.id)
+        awaitUniversal("Cats")
+        val seen = mutableListOf<UniversalFoldersState>()
+        val collecting = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined).launch {
+            viewModel.state.collect { it?.let(seen::add) }
+        }
+        viewModel.remove(cats.id)
+        runBlocking { withTimeout(TIMEOUT_MILLIS) { viewModel.state.first { it?.others?.size == 1 } } }
+        collecting.cancel()
+        assertEquals(emptyList<TargetFolder>(), seen.flatMap { it.others }.filter { it.universal })
+    }
+
     private var state by mutableStateOf(UniversalFoldersState(emptyList(), emptyList()))
     private val events = mutableListOf<String>()
 
@@ -113,6 +139,14 @@ class UniversalFoldersTest {
         composeRule.onNodeWithTag(UniversalFoldersTestTags.remove(1)).performClick()
         composeRule.onNodeWithTag(UniversalFoldersTestTags.add(3)).performClick()
         assertEquals(listOf("move 1 1", "move 2 -1", "remove 1", "add 3"), events)
+    }
+
+    @Test
+    fun aSingleUniversalFolderCannotBeMoved() {
+        state = UniversalFoldersState(universal = listOf(folder(1, "Family", true)), others = emptyList())
+        showScreen()
+        composeRule.onNodeWithTag(UniversalFoldersTestTags.moveUp(1)).assertIsNotEnabled()
+        composeRule.onNodeWithTag(UniversalFoldersTestTags.moveDown(1)).assertIsNotEnabled()
     }
 
     @Test

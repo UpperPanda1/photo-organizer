@@ -106,19 +106,21 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 PlaceholderScreen(stringResource(R.string.placeholder_deduplicator_title), onBack = goBack)
             }
             entry<Destination.Settings> {
+                val loaded by app.appSettingsState.collectAsStateWithLifecycle()
                 SettingsRoute(
                     store = app.appSettings,
-                    loaded = app.appSettingsState.value,
+                    loaded = loaded,
                     versionName = app.versionName,
                     onBack = goBack,
                     onOpenSwiperSettings = { backStack.open(Destination.SwiperSettings) },
                 )
             }
             entry<Destination.SwiperSettings> {
+                val loaded by app.swiperConfigState.collectAsStateWithLifecycle()
                 SwiperSettingsRoute(
                     store = app.swiperSettings,
                     deps = app.organizer,
-                    loaded = app.swiperConfigState.value,
+                    loaded = loaded,
                     onBack = goBack,
                     onOpenUniversalFolders = { backStack.open(Destination.UniversalFolders) },
                 )

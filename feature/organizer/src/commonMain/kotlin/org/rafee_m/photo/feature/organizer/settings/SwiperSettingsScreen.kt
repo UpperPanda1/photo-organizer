@@ -73,6 +73,7 @@ import org.rafee_m.photo.feature.organizer.resources.swiper_settings_flick
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_flick_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_gestures
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_grid_rows
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_grid_rows_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_haptics
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_haptics_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_new_sessions
@@ -123,13 +124,13 @@ typealias SwiperConfigChange = ((SwiperConfig) -> SwiperConfig) -> Unit
 /**
  * Settings → Swipe & Organize: every option of the swipe screen and of starting a session, grouped by what it
  * affects. Options of a hidden tray or strip stay visible but disabled. [universalFolders] are the universal folders'
- * names, in order; their own page chooses them. Stateless.
+ * names, in order (null while being read); their own page chooses them. Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwiperSettingsScreen(
     config: SwiperConfig,
-    universalFolders: List<String>,
+    universalFolders: List<String>?,
     onBack: () -> Unit,
     onChange: SwiperConfigChange,
     onReset: () -> Unit,
@@ -293,6 +294,7 @@ private fun Tray(config: SwiperConfig, onChange: SwiperConfigChange) {
         )
         SettingsSegmented(
             title = stringResource(Res.string.swiper_settings_grid_rows),
+            summary = stringResource(Res.string.swiper_settings_grid_rows_summary),
             icon = Icons.Rounded.TableRows,
             options = SwiperLimits.gridRows.toList(),
             selected = config.gridRows,
@@ -370,7 +372,7 @@ private fun Strip(config: SwiperConfig, onChange: SwiperConfigChange) {
 @Composable
 private fun NewSessions(
     config: SwiperConfig,
-    universalFolders: List<String>,
+    universalFolders: List<String>?,
     onChange: SwiperConfigChange,
     onOpenUniversalFolders: () -> Unit,
 ) {
@@ -389,8 +391,9 @@ private fun NewSessions(
         )
         SettingsLink(
             title = stringResource(Res.string.swiper_settings_universal),
-            summary = universalFolders.joinToString()
-                .ifEmpty { stringResource(Res.string.swiper_settings_universal_none) },
+            // Nothing until the folders are read, so "None" never shows for a moment.
+            summary = universalFolders?.joinToString()
+                ?.ifEmpty { stringResource(Res.string.swiper_settings_universal_none) },
             icon = Icons.Rounded.Star,
             onClick = onOpenUniversalFolders,
             modifier = Modifier.testTag(SwiperSettingsTestTags.UNIVERSAL_FOLDERS),

@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-21, after the swipe-screen UI/UX session (hint positions, strip, reopening decided photos, folders per session, removing and reordering folders).
+Everything a new session needs to start working. Last updated 2026-11-22, after the settings session (theme, palettes, pure black, every swiper option, universal folders).
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -76,31 +76,32 @@ Each line exists because of something that happened, or is the project's working
 | 6. One step = one commit | Lets the owner review and revert single changes; each commit passes the gate on its own. |
 | Tests fail first; mutation check | A frame-by-frame test passed at once and turned out to be blind (screen-clipped bounds). Breaking the code on purpose exposed it; the fixed test now catches the break. |
 | Load the project skill | Skills hold procedures that `CLAUDE.md` only names (diagnosis table, performance checklist, deck invariants, module recipe, doc checklist). |
+| Full gate before each commit | 2026-11-22: with the gate deferred to the end of the session (owner's choice for speed), two Android Lint errors entered two commits unseen and one commit went in with a failing test (a chained command did not stop on failure). Each step's commit should still pass `scripts/verify.sh`, or at least lint and the affected tests. |
 | Tests fail first (frame timing) | 2026-11-16: the flash after every swipe had been "ruled out" with the Compose test rule, which runs effects before layout and so cannot show the wrong frame a phone draws. The looper-stepping test (`SwipeHandOverTest`) reproduced it at once. |
 | Follow the CI run | Workflow mistakes only show on GitHub, or in a review of every path a trigger can take: the first version of the new workflow left same-repository pull requests from branches other than `main` / `claude/**` without any build (fixed 2026-11-16). Each push to a branch with an open pull request used to start four builds; this was found in the run list, not locally. |
 | No device in the cloud | No KVM: no emulator. UI is verified by Robolectric and Roborazzi only; anything about feel, speed or real storage must be listed as unverified. |
 
 ## 3. Where things stand
 
-**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) exist in the data but are set only by the future settings screen; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`.
+**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) are copied into new sessions; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`. 2026-11-22: **settings** — main page (theme system/light/dark, wallpaper colours or five palettes, pure black for OLED; Tools; About), Swipe & Organize page (every swiper and new-session option in six groups, reset), Universal folders page; stored in one DataStore file (`core/data/.../SettingsFile.kt`); the theme applies from the first frame.
 
-**Not built:** settings (placeholder screen), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
+**Not built:** quick-settings sheet on the swipe screen, folder library (rename, colours), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-11-21, end of the swipe-screen UI/UX session):
+**Numbers to compare against** (2026-11-22, end of the settings session):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 222, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 285, 0 failing | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 2,985,680 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 3,294,108 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
 **Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
 
-**Branch:** `claude/magical-hawking-xol300` (2026-11-21 session; the earlier branch was merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+**Branch:** `claude/busy-carson-mpjwll` (2026-11-22 session, from `main` at `93d6975`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
 ## 4. Documents and what each is for
 
@@ -223,7 +224,13 @@ In order. The reason for each position is in brackets.
 1. **Device check** ([section 11](#11-to-check-on-a-device)) with the benchmark APK, and fixes from it. [Nothing has run on a phone; every later step builds on unmeasured behaviour.]
 2. **Performance follow-ups** (`docs/performance.md` §4): app-specific baseline profile and startup/jank benchmarks on an emulator in CI first; the smaller items there only when a measurement points at them. [Gives the numbers that every other performance change must be judged by.]
 3. **CI/CD**: owner adds the `TEST_SIGNING_KEYSTORE` secret if wanted (`docs/ci.md`); decide the release signing key before release APKs on GitHub Releases. [Owner decisions; small work once decided.]
-4. **Milestone 5, settings:** [Next feature milestone; its options are already collected.]
+4. **Milestone 5, the rest** (settings built 2026-11-22): [Owner decisions first.]
+   - Device check of the settings: theme at a cold start (no flash; splash follows the phone's mode, known issue below), palettes and pure black on a real OLED screen, slider feel, universal folders reaching a new session.
+   - Identity proposals from 2026-11-22 (`CHANGES.md`, "own identity"): owner to choose.
+   - Quick-settings sheet on the swipe screen (`project.md` §4.6); it would change options while a screen is open, so `preloadCount` and the starting tray style would need to follow live changes (`SUMMARY.md` §9.16).
+   - Folder library: rename and recolour (the session's tray already removes and reorders).
+   - Owner to decide: keep the screen on while swiping; confirm before Apply.
+5. **(was 4) Earlier notes on milestone 5**, kept for reference:
    - Store `SwiperConfig` (DataStore, added then) and pass it to `SwipeRoute`; every option is already listed in `SUMMARY.md` §9.16, including `trayPosition` (folders above/below the photo) and `carryThreshold`. Both are read on every composition, so a change applies at once; `trayStyle` is copied into screen state once (`rememberSaveable`) and needs keying on the config if it should follow a live change.
    - General settings: theme, dynamic colour.
    - Target folders: rename and colour in the library (removing from a session and reordering are built on the swipe screen, 2026-11-21).
@@ -244,11 +251,13 @@ In order. The reason for each position is in brackets.
 | Review regrouping is O(items) on the main thread per change | Lag on very large sessions | Measure with 10 000+ items before optimising |
 | Folder tiles report bounds with `onGloballyPositioned` | Work on every scroll frame of the tray | Change only if profiling shows dropped frames (`docs/performance.md` §4) |
 | `BackHandler` in the picker is deprecated (`NavigationEventHandler`) | Compiler warning; future removal | Switch when touching the picker |
+| Splash screen and window background follow the phone's dark mode, not the app's theme choice | One light frame before a dark app on a light phone (or the reverse) | `UiModeManager.setApplicationNightMode` (Android 12+) would fix it but restarts the screen on every theme change: owner to decide |
+| `classes.dex` +131 KB from DataStore (with okio and its protobuf reader) | Larger download; no measured runtime cost | Chosen over `SharedPreferences` (main-thread first read, Android-only): `CHANGES.md` 2026-11-22 step 2 |
 | Tests use the deprecated `createComposeRule` | Compiler warnings; future removal | Migrate to the `v2` API in one sweep (its dispatcher queues work, so some tests need explicit waits) |
 | One Robolectric native-graphics abort (SIGABRT) seen once | Rare CI flake | Re-run before investigating |
 | Carry gesture tuned without a device (45 % line, 24 dp gap, 0.3 size, 150 ms blend) | Feels off with a real thumb | Section 11, item 5; each is one constant in `SwipeDeck.kt` or a `SwiperConfig` value |
 | With the tray at the bottom, a carried photo released in the photo area past the threshold counts as **undo** (down = undo) | Surprise for users of the bottom tray | Ask the owner after a device try; the rule is in `SwipeDeck.kt` `onDragEnd` |
-| Tray style and collapsed state remembered only per screen | Minor annoyance | Settings (milestone 5) |
+| Collapsed tray and strip remembered only per screen (the starting tray style is a setting now) | Minor annoyance | Quick-settings sheet or a remembered state |
 | Release APK file size is padded | Size changes go unnoticed | Track `classes.dex` (section 6) |
 | Grid tray: a folder can be reordered only within the page shown | Moving a folder to another page needs a remove and re-add | Ask the owner after a device try; flipping the page mid-drag ends the touch (the dragged tile leaves the screen) |
 | Long-press tile gesture (`tileGestures`) replaces `clickable` on folder tiles | No ripple on a tap; tuned without a device | Device check (section 11, item 5) |
