@@ -18,6 +18,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [4.4 `:core:session` — swipe-session rules](#44-coresession--swipe-session-rules)
   - [4.5 `:core:data` — saved sessions (Room)](#45-coredata--saved-sessions-room)
   - [4.6 `:feature:organizer` — organizer screens](#46-featureorganizer--organizer-screens)
+  - [4.7 `:feature:settings` — settings](#47-featuresettings--settings)
 - [5. Tests](#5-tests)
 - [6. Quality tooling and CI](#6-quality-tooling-and-ci)
 - [7. Scripts](#7-scripts)
@@ -72,7 +73,8 @@ photo-organizer/
 │   └── session/              Swipe-session rules: decisions, undo, sorting (no UI, no Android)
 ├── feature/
 │   ├── home/                 Home screen
-│   └── organizer/            Organizer screens: session list, picker (later: swipe, review)
+│   ├── organizer/            Organizer screens: sessions, picker, swipe, review (and its own settings page)
+│   └── settings/             App-wide settings (theme) and the main settings screen
 ├── build-logic/              Shared Gradle configuration ("convention plugins")
 ├── config/                   detekt and Android Lint rules
 ├── gradle/                   Version catalog + Gradle wrapper
@@ -84,7 +86,7 @@ photo-organizer/
 └── *.md                      project.md, SUMMARY.md, CHANGES.md, CLAUDE.md
 ```
 
-Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`. Feature modules never depend on each other or on `:app`.
+Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`; `:feature:settings` → `:core:designsystem`. Feature modules never depend on each other or on `:app`.
 
 `core/` and `feature/` modules are **Kotlin Multiplatform** modules with Android as their only target for now. Their code lives in `src/commonMain` (platform-neutral) and `src/androidMain` (Android-only). `:app` is a plain Android module.
 
@@ -142,9 +144,10 @@ Package `org.rafee_m.photo`. Owns everything Android-specific and wires the feat
 | `app/build.gradle.kts` | App id, version, SDK levels (all read from the catalog), release shrinking (R8), the `benchmark` build type (release code signed with the debug key, id suffix `.benchmark`: the APK to judge speed with), lint settings, dependencies. |
 | `app/proguard-rules.pro` | Extra R8 keep rules. Empty: libraries supply their own. |
 | `app/src/main/AndroidManifest.xml` | Declares `PhotoApp`, the activity, app name, icon, theme, and the storage permissions (all-files access on 11+, read/write storage up to Android 10, legacy storage on 10). Backup disabled. Predictive back enabled. |
-| `app/src/main/kotlin/.../PhotoApp.kt` | The `Application`: creates the organizer's store, media library and `LiveSessions` on first use (not at start-up; only the organizer's screens read `organizer`, and `organizerCreated` lets tests check it); `saveOpenSessions()`; the one Coil image loader (memory cache ≤ 20 % of app memory, **no disk cache**, video first frames, system thumbnails for previews). |
+| `app/src/main/kotlin/.../PhotoApp.kt` | The `Application`: creates the organizer's store, media library and `LiveSessions` on first use (not at start-up; only the organizer's screens read `organizer`, and `organizerCreated` lets tests check it); `saveOpenSessions()`; the one settings file (`openSettingsDataStore`, shared by every settings store), `appSettings` and `appSettingsState` (latest app settings for the whole process, so a re-created activity has them at once); the one Coil image loader (memory cache ≤ 20 % of app memory, **no disk cache**, video first frames, system thumbnails for previews). |
 | `app/src/main/kotlin/.../StorageAccess.kt` | `hasStorageAccess` and `rememberStorageAccess()`: opens the system "All files access" page (11+) or asks for the storage permission (8–10); re-checks on resume. |
-| `app/src/main/kotlin/.../MainActivity.kt` | The only activity. Draws edge-to-edge, applies `PhotoTheme`, shows `AppNavigation`; saves open sessions in `onStop`. |
+| `app/src/main/kotlin/.../MainActivity.kt` | The only activity. Draws edge-to-edge, applies `PhotoTheme` from the stored app settings (`PhotoApp.appSettingsState`; follows a change at once) and sets the status/navigation bar icons to match the app's theme (not the system's), holds the first frame until they are read (`FirstFrame.kt`), shows `AppNavigation`; saves open sessions in `onStop`. |
+| `app/src/main/kotlin/.../FirstFrame.kt` | `View.holdDrawingUntil(ready)`: skips drawing until the settings are read (a few ms, in parallel with the first composition), so the first frame is never in the wrong theme; at most `FIRST_FRAME_TIMEOUT_MILLIS` (500 ms), then draws with the defaults; removes itself. |
 | `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer` = session list, `NewSession`, `Swipe(sessionId)`, `Review(sessionId)`, `Deduplicator`, `Settings`). |
 | `app/src/main/kotlin/.../navigation/AppNavigation.kt` | Maps each destination to its screen; owns the back stack; `open` ignores double taps, `pop` never removes the root. Defines `ScreenTransition`, the one animation used for forward, back and the back gesture. Gives each screen its own saved state and ViewModel store (cleared when the screen leaves the stack). `replaceTop` swaps the picker for the new session. |
 | `app/src/main/kotlin/.../navigation/PlaceholderScreen.kt` | Temporary "not built yet" screen with a back arrow. Delete when unused. |
@@ -211,11 +214,12 @@ Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:sess
 
 | File | Role |
 |---|---|
-| `core/data/build.gradle.kts` | Applies `photo.room`, sets the namespace, depends on `:core:session`. |
+| `core/data/build.gradle.kts` | Applies `photo.room`, sets the namespace, depends on `:core:session`; DataStore for the settings file. |
 | `src/commonMain/.../SessionStore.kt` | **The public API.** `sessions` (Flow of all sessions with counts, latest used first), `create`, `load` (→ `StoredSession`: info + items in order), `save` (writes a `SessionChanges` batch), `updateSort`, `rename`, `removeItems` (applied items, ≤ 500 ids per statement), `delete`. Every write is one transaction. |
 | `src/androidMain/.../Stores.android.kt` | `openStores(context, inMemory = false)` → `Stores(sessions, folders)` sharing one `photo.db` on Android's built-in SQLite (`AndroidSQLiteDriver`); one per process. |
 | `src/commonMain/.../FolderStore.kt` | Target folders: `folders` (the library of every folder used, order added), `sessionFolders(id)` (one session's tray, its order), `add(path)` (library; returns the existing folder for a known path), `addToSession` (at the end), `removeFromSession`, `setSessionFolders`, `universalFolders` / `setUniversal` (for the settings screen). |
 | `src/commonMain/.../FolderDao.kt` | Folder SQL. Internal. |
+| `src/commonMain/.../SettingsFile.kt` | The app's one settings file (DataStore Preferences): `SETTINGS_FILE_NAME`, `openSettingsDataStore` (once per process; a damaged file is replaced by an empty one) and `recoverReadErrors` (a file that cannot be read gives the defaults at once and is retried after 1, 2, 4 … s, at most a minute apart; unit-tested in `SettingsFileTest`). Every settings store reads through it. |
 | `src/commonMain/.../PhotoDatabase.kt` | Room `@Database` (version 3; 1→2 adds the `folder` table, 2→3 adds `session_folder` and `folder.universalPosition`, both automatic; `FoldersPerSession` gives every existing session all folders it showed before) and its generated constructor. |
 | `src/commonMain/.../SessionDao.kt` | The SQL. Internal. |
 | `src/commonMain/.../FileOperations.kt` | `FileOperations` (delete, move, announce to gallery apps), `FileResult`, `FailureReason`, `numberedName` ("a (1).jpg"). Every operation is safe to repeat. |
@@ -270,6 +274,16 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `picker/NewSessionViewModel.kt` | Browsing (cancels a slow folder when another is opened; the previous folder's rows are dropped at once), selection (ticking a folder absorbs items ticked inside it; things inside a ticked folder show as included), options, `next` (scan; says so if nothing was found, else the folder step), `toggleFolder`, `addFolder`, `start(includeUniversal)` (create the session with the chosen folders plus the universal ones at `SwiperConfig.universalPlacement`, `sessionFolderIds`), `up` (folder step → sources). |
 | `src/commonMain/composeResources/values/strings.xml` | All organizer text. |
 
+### 4.7 `:feature:settings` — settings
+
+Package `org.rafee_m.photo.feature.settings`. Applies `photo.kmp.compose`; exposes `:core:designsystem` and `:core:data` (the settings file) (`api`). The main settings screen arrives in a later step; each tool's own settings page lives in that tool's module (features never depend on each other).
+
+| File | Role |
+|---|---|
+| `feature/settings/build.gradle.kts` | Applies `photo.kmp.compose`, namespace, host tests. |
+| `src/commonMain/.../AppSettings.kt` | `AppSettings` (theme mode, wallpaper colours, palette, pure black) and `ThemeMode` (`isDark(systemDark)`); reading and writing them as preferences (keys `theme_*`; a missing or unknown value is the default, so a removed palette never breaks reading). |
+| `src/commonMain/.../AppSettingsStore.kt` | `AppSettingsStore` (`settings` flow, defaults while the file cannot be read; `update { }` in one write, leaving other stores' keys alone). |
+
 ## 5. Tests
 
 UI and integration tests live in `app/src/test` and run on the JVM (no device needed) using Robolectric. Pure-logic tests live in their module's `src/commonTest` (run by `check` through the module's `allTests` task).
@@ -278,6 +292,11 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 |---|---|
 | `HomeScreenTest.kt` | Both cards and the settings button are shown and clickable; each reports exactly its own tap. |
 | `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen; organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; leaving a screen finishes within the shared transition time; the current screen survives activity recreation; start-up does not create the organizer's objects (database, media library); the app does not intercept Back on home (so Back leaves the app). |
+| `ThemeSettingsTest.kt` | The real `MainActivity` draws with the stored settings at start (dark + pure black → black background) and follows changes while running (blue light → black → green light); status-bar icons follow the app's theme, not the system's. |
+| `FirstFrameTest.kt` | The first-frame hold skips frames until ready, then releases for good; a file that never arrives holds the screen for 500 ms only; nothing is held when already ready. |
+| `core/data/src/commonTest/.../SettingsFileTest.kt` | A read error gives the defaults at once and later values still arrive; retries double up to a minute and never stop (virtual time). |
+| `feature/settings/src/commonTest/.../AppSettingsTest.kt` | Defaults when nothing is stored, every setting round-trips, unknown stored names fall back, theme mode → dark. |
+| `feature/settings/src/androidHostTest/.../AppSettingsStoreTest.kt` | On a real file: a change survives reopening; a damaged file gives the defaults and can be written again. |
 | `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
 | `core/designsystem/src/commonTest/.../PhotoColorSchemeTest.kt` | Palette chosen without wallpaper colours, wallpaper wins, green = the original palette, every palette distinct with a light and a dark scheme, pure black (black background, raised surfaces still in steps and visible, accents unchanged; also on wallpaper colours; not in light). |
@@ -368,8 +387,7 @@ The Kotlin package (`org.rafee_m.photo`) and module namespaces are independent o
 
 - **Palettes** (used on Android 8–11, or with wallpaper colours off): green is `core/designsystem/.../theme/FallbackColors.kt`; the others are generated into `PresetColors.kt` by `scripts/generate-palettes.mjs` (Google's Material colour utilities, Tonal Spot, the scheme Android builds from the wallpaper; run instructions at the top of the script). To change a palette, change its seed in the script and run it; to add one, add a seed there and an entry to `ThemePalette`. Then update screenshots ([9.10](#910-update-screenshots)).
 - **Pure black (OLED)**: `ThemePalette.kt` → `withPureBlack` (which roles turn black, `PURE_BLACK_CONTAINER_DARKEN` for raised surfaces).
-- **Turn wallpaper colours off everywhere**: pass `dynamicColor = false` to `PhotoTheme` in `MainActivity.kt` (this will become a setting in milestone 5).
-- **Force light or dark**: pass `darkTheme = true/false` to `PhotoTheme` in `MainActivity.kt`.
+- **Theme settings** (light/dark/system, wallpaper colours, palette, pure black): stored in `AppSettings` (`:feature:settings`), applied in `MainActivity.kt`. Defaults: `AppSettings()`.
 - **Launcher icon colours**: `app/src/main/res/values/colors.xml`.
 - Typography and shapes currently use Material defaults; to customise, pass `typography =` / `shapes =` to `MaterialTheme` inside `PhotoTheme.kt`.
 

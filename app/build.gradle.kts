@@ -87,6 +87,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":feature:home"))
     implementation(project(":feature:organizer"))
+    implementation(project(":feature:settings"))
 
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)

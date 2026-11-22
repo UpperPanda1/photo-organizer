@@ -69,6 +69,8 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **detekt** treats a file with a single top-level declaration as needing a matching file name.
 - **Lazy lists anchor on the first visible item's key**: reordering items under a finger (folder drag) makes a `LazyRow` scroll after the moved item. Keep the position with `requestScrollToItem` while the order changes (see `FolderTray`).
 - **`pointerInput` and recomposition**: a running handler is restarted only for new keys (or a handler of another class), never by a recomposition, and keeps the values it captured. Read callbacks and data through `rememberUpdatedState` (see `FolderTile`).
+- **DataStore: one open instance per file per process.** Cancelling its scope frees the file only when the scope has finished: tests that reopen a file must `cancelAndJoin`, not `cancel` ("multiple DataStores active for the same file").
+- **Robolectric `waitUntil` before an activity exists** sleeps on the main thread without running its queue, so anything posted to `Dispatchers.Main` never arrives: run `ShadowLooper.idleMainLooper()` inside the condition (see `ThemeSettingsTest`).
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 
 ## Cloud container notes (not part of the repo)
