@@ -40,6 +40,14 @@ Baseline (commit `6343fae`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshots**: `organizer_picker_folders_light` re-recorded, new `organizer_picker_folders_small_large_font`; looked at.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 17s`); 314 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,330,368 bytes (+26,232).
 
+### Step 3 — Settings → Universal folders: only universal folders
+
+- **Built**: the page lists only the universal folders (no "Other folders"), each with a **cross** (remove) and a **drag handle** (the folder step's `ColumnReorder`; TalkBack gets move up/down actions); **Add folders** opens the new folder picker and adds the picked folders at the end. Changes are stored at once (the staged Save is only for the folder step, as asked). The arrows and stars are gone; the intro now explains the folder step and Skip.
+- **Rules**: each change is one transaction, applied in the order made (the lock kept from 2026-11-22); a reorder made on a list that changed meanwhile (e.g. a folder removed in between) is ignored, so a removed folder never comes back.
+- **Tests**: `UniversalFoldersTest` rewritten (5; failed to compile first): add at the end, reorder, remove, two quick adds, stale reorder ignored; screen actions and empty state. Mutation check: a reorder without the guard fails `aReorderOfFoldersThatChangedMeanwhileIsIgnored`. (Dropping the "already universal" filter on add changes nothing visible, because the store gives a duplicate its later position, so no test can see it; kept for clean positions.) `AppNavigationTest.aFolderStarredInSettingsBecomesUniversal` replaced by `aUniversalFolderRemovedInSettingsIsStored` (through the real pages to the store, then the link names the remaining folder); the star it used no longer exists.
+- **Screenshot**: `universal_folders_light` re-recorded; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 21s`); 313 tests, 0 failing (the rewritten universal-folders test has 5 tests instead of 6); Android Lint 0 issues; release `classes.dex` 3,328,200 bytes (−2,168).
+
 ## 2026-11-22 — Settings: appearance, swiper settings, universal folders
 
 Owner's ask: build the settings (milestone 5): a main settings page for the whole app with an entry to a swiper settings page that covers everything the swipe screen can configure; clear category headings; Material You themes including OLED black; an adversarial review by a subagent after each step; an analysis of whether the overall UI is modern and has its own identity.

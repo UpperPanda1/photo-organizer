@@ -173,24 +173,30 @@ class AppNavigationTest {
     }
 
     @Test
-    fun aFolderStarredInSettingsBecomesUniversal() {
+    fun aUniversalFolderRemovedInSettingsIsStored() {
         val app = composeRule.activity.application as PhotoApp
-        val cats = runBlocking { app.organizer.folders.add("/sd/Cats") }
+        val (cats, dogs) = runBlocking {
+            val folders = app.organizer.folders
+            listOf(folders.add("/sd/Cats"), folders.add("/sd/Dogs")).also { list ->
+                folders.setUniversal(list.map { it.id })
+            }
+        }
         composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
         assertOnSettings()
         composeRule.onNodeWithTag(SettingsTestTags.SWIPER_SETTINGS).performScrollTo().performClick()
         waitForText("Swipe & Organize")
         composeRule.onNodeWithTag(SwiperSettingsTestTags.UNIVERSAL_FOLDERS).performScrollTo().performClick()
         composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(hasTestTag(UniversalFoldersTestTags.add(cats.id))).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodes(hasTestTag(UniversalFoldersTestTags.remove(cats.id))).fetchSemanticsNodes()
+                .isNotEmpty()
         }
-        composeRule.onNodeWithTag(UniversalFoldersTestTags.add(cats.id)).performClick()
+        composeRule.onNodeWithTag(UniversalFoldersTestTags.remove(cats.id)).performClick()
         composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
             ShadowLooper.idleMainLooper() // the write starts from the main thread's queue
-            runBlocking { app.organizer.folders.universalFolders() }.map { it.id } == listOf(cats.id)
+            runBlocking { app.organizer.folders.universalFolders() }.map { it.id } == listOf(dogs.id)
         }
         pressSystemBack()
-        waitForText("Cats") // the link on the Swipe & Organize page names it
+        waitForText("Dogs") // the link on the Swipe & Organize page names it
     }
 
     @Test

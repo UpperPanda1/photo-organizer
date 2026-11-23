@@ -380,15 +380,32 @@ fun SwiperSettingsRoute(
 /** Settings → Universal folders. Shows nothing for the moment before the folders are read. */
 @Composable
 fun UniversalFoldersRoute(deps: OrganizerDependencies, onBack: () -> Unit) {
-    val viewModel = viewModel { UniversalFoldersViewModel(deps.folders) }
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    state?.let {
-        UniversalFoldersScreen(
-            state = it,
-            onBack = onBack,
-            onAdd = viewModel::add,
-            onRemove = viewModel::remove,
-            onMove = viewModel::move,
-        )
+    val viewModel = viewModel { UniversalFoldersViewModel(deps.folders, deps.library) }
+    val folders by viewModel.state.collectAsStateWithLifecycle()
+    var adding by rememberSaveable { mutableStateOf(false) }
+    Box {
+        folders?.let {
+            UniversalFoldersScreen(
+                modifier = Modifier.hiddenWhile(adding),
+                folders = it,
+                onBack = onBack,
+                onAdd = {
+                    viewModel.folderBrowser.start()
+                    adding = true
+                },
+                onRemove = viewModel::remove,
+                onReorder = viewModel::reorder,
+            )
+        }
+        if (adding) {
+            FolderPickerRoute(
+                browser = viewModel.folderBrowser,
+                onAdd = { paths ->
+                    viewModel.add(paths)
+                    adding = false
+                },
+                onClose = { adding = false },
+            )
+        }
     }
 }

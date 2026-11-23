@@ -200,12 +200,10 @@
     <string name="swiper_settings_reset_body">Every option on this page goes back to its default. Sessions and folders stay as they are.</string>
     <string name="swiper_settings_reset_confirm">Reset</string>
     <string name="universal_title">Universal folders</string>
-    <string name="universal_intro">Copied into every new session’s folder row, unless you start it without them. Changes here do not affect sessions already started.</string>
-    <string name="universal_chosen">Added to new sessions</string>
-    <string name="universal_others">Other folders</string>
-    <string name="universal_empty">No folders yet. Folders you add while sorting or starting a session appear here.</string>
-    <string name="universal_add">Add %1$s to new sessions</string>
-    <string name="universal_remove">Stop adding %1$s to new sessions</string>
+    <string name="universal_intro">Offered in every new session’s folder step; if you choose “Skip” there, all of them are included. Changes here do not affect sessions already started.</string>
+    <string name="universal_empty">No universal folders yet. Add the folders every new session should offer.</string>
+    <string name="universal_remove">Stop offering %1$s to new sessions</string>
+    <string name="universal_drag">Drag to reorder %1$s</string>
     <string name="universal_move_up">Move %1$s up</string>
     <string name="universal_move_down">Move %1$s down</string>
     <string name="swiper_settings_value_percent">%1$s %</string>
