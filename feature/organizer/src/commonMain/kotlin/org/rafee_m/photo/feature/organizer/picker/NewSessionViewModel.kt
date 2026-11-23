@@ -3,11 +3,13 @@ package org.rafee_m.photo.feature.organizer.picker
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.data.FolderEntry
 import org.rafee_m.photo.core.data.FolderStore
 import org.rafee_m.photo.core.data.MediaLibrary
@@ -16,9 +18,7 @@ import org.rafee_m.photo.core.data.StorageRoot
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
-import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.core.session.UniversalPlacement
-import org.rafee_m.photo.core.session.sessionFolderIds
 import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
 import kotlin.random.Random
@@ -42,10 +42,8 @@ data class NewSessionState(
     val sort: SortChoice = SortChoice.NEWEST,
     val creating: Boolean = false,
     val foundNothing: Boolean = false,
-    /** Every folder used before (the library), for the folder step; universal ones are marked. */
-    val knownFolders: List<TargetFolder> = emptyList(),
-    /** Folders ticked for the new session's tray, in the order they were ticked. */
-    val chosenFolders: List<Long> = emptyList(),
+    /** The folder step: universal folders (unsaved changes included) and the folders picked for this session. */
+    val folderStep: FolderStepState = FolderStepState(),
 ) {
     /** Path segments from the root to the open folder, for the breadcrumb. */
     val trail: List<String>
@@ -62,7 +60,8 @@ data class NewSessionState(
 
 /**
  * Browses storage and builds a new session from what the user picks: the sources ([next] scans them), then the
- * session's target folders ([start]); universal folders go at [universalPlacement] unless left out.
+ * session's target folders ([start]): the ticked ones, universal ones at [universalPlacement]. Folders picked here
+ * reach the folder library only when the session starts; universal changes are stored only by [saveUniversal].
  */
 @Suppress("TooManyFunctions") // One function per user action on the screen.
 class NewSessionViewModel(
@@ -84,7 +83,9 @@ class NewSessionViewModel(
 
     init {
         viewModelScope.launch {
-            folders.folders.collect { known -> mutableState.update { it.copy(knownFolders = known) } }
+            folders.universal.collect { stored ->
+                updateStep { withStoredUniversal(stored.map { it.path }) }
+            }
         }
     }
 
@@ -180,36 +181,47 @@ class NewSessionViewModel(
         }
     }
 
-    /** Ticks or unticks a folder for the new session's tray. */
-    fun toggleFolder(id: Long) = mutableState.update {
-        it.copy(chosenFolders = if (id in it.chosenFolders) it.chosenFolders - id else it.chosenFolders + id)
-    }
+    private fun updateStep(change: FolderStepState.() -> FolderStepState) =
+        mutableState.update { it.copy(folderStep = it.folderStep.change()) }
 
-    /** Adds folders to the library (from the folder picker) and ticks them, in that order. */
-    fun addFolders(paths: List<String>) {
+    /** Folders from the folder picker join the selected ones, ticked. */
+    fun addFolders(paths: List<String>) = updateStep { add(paths) }
+
+    fun toggleFolder(path: String) = updateStep { toggle(path) }
+
+    fun removeFolder(path: String) = updateStep { remove(path) }
+
+    fun starFolder(path: String) = updateStep { star(path) }
+
+    fun unstarFolder(path: String) = updateStep { unstar(path) }
+
+    fun reorderUniversal(paths: List<String>) = updateStep { reorderUniversal(paths) }
+
+    fun reorderSelected(paths: List<String>) = updateStep { reorderSelected(paths) }
+
+    fun sortFolders(sort: FolderSort) = updateStep { sort(sort) }
+
+    /** Stores the universal folders as shown (Settings uses the same list). Not cancelled by leaving the screen. */
+    fun saveUniversal() {
+        val paths = state.value.folderStep.universal.map { it.path }
+        updateStep { saved() }
         viewModelScope.launch {
-            paths.forEach { path ->
-                val folder = folders.add(path)
-                mutableState.update {
-                    if (folder.id in it.chosenFolders) it else it.copy(chosenFolders = it.chosenFolders + folder.id)
-                }
-            }
+            withContext(NonCancellable) { folders.setUniversal(paths.map { folders.add(it).id }) }
         }
     }
 
     /**
-     * Saves the scanned session with the chosen folders, plus the universal ones when [includeUniversal], and
-     * reports its id. With nothing chosen this is "skip".
+     * Saves the scanned session with the ticked folders (universal ones at their place), or every universal folder
+     * when nothing is ticked ("Skip"), and reports its id.
      */
-    fun start(includeUniversal: Boolean, onCreated: (Long) -> Unit) {
+    fun start(onCreated: (Long) -> Unit) {
         val (setup, items) = scanned ?: return
         if (state.value.creating) return
-        val chosen = state.value.chosenFolders
+        val paths = state.value.folderStep.sessionPaths(universalPlacement)
         mutableState.update { it.copy(creating = true) }
         viewModelScope.launch {
-            val universal = if (includeUniversal) folders.universalFolders().map { it.id } else emptyList()
             val id = store.create(setup, items)
-            folders.setSessionFolders(id, sessionFolderIds(chosen, universal, universalPlacement))
+            folders.setSessionFolders(id, paths.map { folders.add(it).id }.distinct())
             mutableState.update { it.copy(creating = false) }
             onCreated(id)
         }

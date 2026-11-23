@@ -3,6 +3,8 @@ package org.rafee_m.photo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -13,7 +15,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -27,15 +32,23 @@ import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.folders.RemoveFolderDialog
+import org.rafee_m.photo.feature.organizer.picker.FolderStepActions
+import org.rafee_m.photo.feature.organizer.picker.FolderStepState
+import org.rafee_m.photo.feature.organizer.picker.FolderStepTestTags
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionState
 import org.rafee_m.photo.feature.organizer.picker.PickerStep
+import org.rafee_m.photo.feature.organizer.picker.StepFolder
 import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
 
 /** The organizer's stateless screens: what they show and which callbacks they fire. */
 @RunWith(AndroidJUnit4::class)
 class OrganizerScreensTest {
+    private companion object {
+        const val DRAG_STEPS = 10
+    }
+
     @get:Rule
     val composeRule = createComposeRule()
 
@@ -75,9 +88,18 @@ class OrganizerScreensTest {
                     onMediaType = { type, on -> events += "type $type $on" },
                     onSort = { events += "sort $it" },
                     onNext = { events += "next" },
-                    onToggleFolder = { events += "folder $it" },
-                    onAddFolder = { events += "add folder" },
-                    onStart = { events += "start universal=$it" },
+                    folders = FolderStepActions(
+                        onToggle = { events += "toggle $it" },
+                        onRemove = { events += "remove $it" },
+                        onStar = { events += "star $it" },
+                        onUnstar = { events += "unstar $it" },
+                        onReorderUniversal = { events += "reorder universal $it" },
+                        onReorderSelected = { events += "reorder selected $it" },
+                        onSort = { events += "sort $it" },
+                        onSaveUniversal = { events += "save" },
+                        onAdd = { events += "add folder" },
+                    ),
+                    onStart = { events += "start" },
                 ),
             )
         }
@@ -157,32 +179,97 @@ class OrganizerScreensTest {
     }
 
     private val cats = TargetFolder(1, "/sd/Cats", "Cats", 0)
-    private val trips = TargetFolder(2, "/sd/Trips", "Trips", 1, universal = true)
 
-    private fun folderStep(chosen: List<Long> = emptyList()) =
-        NewSessionState(step = PickerStep.FOLDERS, knownFolders = listOf(cats, trips), chosenFolders = chosen)
+    /** Universal Trips (stored), selected Cats and Dogs; [ticked] paths ticked. */
+    private fun folderStep(vararg ticked: String, stored: List<String> = listOf("/sd/Trips")) = NewSessionState(
+        step = PickerStep.FOLDERS,
+        folderStep = FolderStepState(
+            universal = listOf(StepFolder("/sd/Trips", ticked = "/sd/Trips" in ticked)),
+            selected = listOf("/sd/Cats", "/sd/Dogs").map { StepFolder(it, ticked = it in ticked) },
+            storedUniversal = stored,
+        ),
+    )
 
     @Test
-    fun withNoFolderChosenTheFolderStepOffersSkip() {
+    fun withNothingTickedTheFolderStepSaysSkipAndEachRowReportsItsActions() {
         showPicker(folderStep())
-        composeRule.onNodeWithText("Cats").assertIsDisplayed()
-        composeRule.onNodeWithTag(OrganizerTestTags.universalStar(trips.id), useUnmergedTree = true).assertExists()
-        composeRule.onNodeWithTag(OrganizerTestTags.universalStar(cats.id), useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Universal folders are included if “Skip” is selected").assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_SAVE).assertDoesNotExist()
         composeRule.onNodeWithTag(OrganizerTestTags.START_BUTTON).assertTextEquals("Skip").performClick()
-        composeRule.onNodeWithTag(OrganizerTestTags.START_WITHOUT_UNIVERSAL).assertTextEquals("Skip w/o universal")
-            .performClick()
-        composeRule.onNodeWithText("Cats").performClick()
-        composeRule.onNodeWithTag(OrganizerTestTags.PICKER_ADD_FOLDER).performClick()
-        assertEquals(listOf("start universal=true", "start universal=false", "folder 1", "add folder"), events)
+        composeRule.onNodeWithTag(FolderStepTestTags.stepCheck("/sd/Trips")).performScrollTo().performClick()
+        composeRule.onNodeWithTag(FolderStepTestTags.stepStar("/sd/Trips")).performScrollTo().performClick()
+        composeRule.onNodeWithTag(FolderStepTestTags.stepStar("/sd/Cats")).performScrollTo().performClick()
+        composeRule.onNodeWithTag(FolderStepTestTags.stepRemove("/sd/Dogs")).performScrollTo().performClick()
+        composeRule.onNodeWithText("Cats", useUnmergedTree = true).performScrollTo().performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.PICKER_ADD_FOLDER).performScrollTo().performClick()
+        assertEquals(
+            listOf(
+                "start",
+                "toggle /sd/Trips",
+                "unstar /sd/Trips",
+                "star /sd/Cats",
+                "remove /sd/Dogs",
+                "toggle /sd/Cats",
+                "add folder",
+            ),
+            events,
+        )
     }
 
     @Test
-    fun withAFolderChosenTheFolderStepOffersStart() {
-        showPicker(folderStep(chosen = listOf(cats.id)))
+    fun withAFolderTickedItSaysStartAndUnsavedUniversalChangesOfferSave() {
+        showPicker(folderStep("/sd/Cats", stored = listOf("/sd/Trips", "/sd/Family")))
         composeRule.onNodeWithTag(OrganizerTestTags.START_BUTTON).assertTextEquals("Start")
-        composeRule.onNodeWithTag(OrganizerTestTags.START_WITHOUT_UNIVERSAL).assertTextEquals("Start w/o universal")
-        composeRule.onNodeWithTag(OrganizerTestTags.START_WITHOUT_UNIVERSAL).performClick()
-        assertEquals(listOf("start universal=false"), events)
+        composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_SAVE).performClick()
+        assertEquals(listOf("save"), events)
+    }
+
+    @Test
+    fun eachSectionCollapsesOnItsOwn() {
+        showPicker(folderStep())
+        composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_UNIVERSAL).performClick()
+        composeRule.onNodeWithTag(FolderStepTestTags.stepFolder("/sd/Trips")).assertDoesNotExist()
+        composeRule.onNodeWithText("Universal folders are included if “Skip” is selected").assertDoesNotExist()
+        composeRule.onNodeWithTag(FolderStepTestTags.stepFolder("/sd/Cats")).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_SELECTED).performClick()
+        composeRule.onNodeWithTag(FolderStepTestTags.stepFolder("/sd/Cats")).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_UNIVERSAL).performClick()
+        composeRule.onNodeWithTag(FolderStepTestTags.stepFolder("/sd/Trips")).assertIsDisplayed()
+    }
+
+    @Test
+    fun theSelectedFoldersCanBeSorted() {
+        showPicker(folderStep())
+        composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_SORT).assertTextEquals("Order picked").performClick()
+        composeRule.onNodeWithText("Name Z–A").performClick()
+        assertEquals(listOf("sort NAME_DESC"), events)
+    }
+
+    @Test
+    fun draggingAHandlePastTheNextRowReportsTheNewOrderWhenLifted() {
+        showPicker(folderStep())
+        composeRule.onNodeWithTag(OrganizerTestTags.PICKER_ADD_FOLDER).performScrollTo()
+        val handle = composeRule.onNodeWithTag(FolderStepTestTags.stepHandle("/sd/Cats"))
+        val rowHeight = composeRule.onNodeWithTag(FolderStepTestTags.stepFolder("/sd/Cats")).fetchSemanticsNode()
+            .size.height.toFloat()
+        handle.performTouchInput { down(center) }
+        // Frames between moves, as on a phone: the rows recompose in their new order while the finger is down.
+        repeat(DRAG_STEPS) {
+            handle.performTouchInput { moveBy(Offset(0f, rowHeight * 1.5f / DRAG_STEPS)) }
+            composeRule.waitForIdle()
+        }
+        assertEquals(emptyList<String>(), events)
+        handle.performTouchInput { up() }
+        assertEquals(listOf("reorder selected [/sd/Dogs, /sd/Cats]"), events)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun withTalkBackAFolderMovesByAnAction() {
+        showPicker(folderStep())
+        composeRule.onNodeWithTag(FolderStepTestTags.stepHandle("/sd/Dogs"))
+            .performCustomAccessibilityActionWithLabel("Move Dogs up")
+        assertEquals(listOf("reorder selected [/sd/Dogs, /sd/Cats]"), events)
     }
 
     @Test

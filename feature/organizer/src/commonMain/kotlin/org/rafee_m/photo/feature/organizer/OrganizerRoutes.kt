@@ -28,6 +28,7 @@ import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
 import org.rafee_m.photo.feature.organizer.folders.FolderPicker
 import org.rafee_m.photo.feature.organizer.folders.FolderPickerActions
 import org.rafee_m.photo.feature.organizer.folders.RemoveFolderDialog
+import org.rafee_m.photo.feature.organizer.picker.FolderStepActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionViewModel
@@ -110,12 +111,21 @@ fun NewSessionRoute(
                 onMediaType = viewModel::setMediaType,
                 onSort = viewModel::setSort,
                 onNext = viewModel::next,
-                onToggleFolder = viewModel::toggleFolder,
-                onAddFolder = {
-                    viewModel.folderBrowser.start()
-                    adding = true
-                },
-                onStart = { includeUniversal -> viewModel.start(includeUniversal, onCreated) },
+                folders = FolderStepActions(
+                    onToggle = viewModel::toggleFolder,
+                    onRemove = viewModel::removeFolder,
+                    onStar = viewModel::starFolder,
+                    onUnstar = viewModel::unstarFolder,
+                    onReorderUniversal = viewModel::reorderUniversal,
+                    onReorderSelected = viewModel::reorderSelected,
+                    onSort = viewModel::sortFolders,
+                    onSaveUniversal = viewModel::saveUniversal,
+                    onAdd = {
+                        viewModel.folderBrowser.start()
+                        adding = true
+                    },
+                ),
+                onStart = { viewModel.start(onCreated) },
             ),
         )
         if (adding) {

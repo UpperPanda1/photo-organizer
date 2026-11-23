@@ -1,8 +1,11 @@
 package org.rafee_m.photo
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -17,14 +20,17 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionInfo
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
-import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.folders.FolderBrowserState
 import org.rafee_m.photo.feature.organizer.folders.FolderPicker
 import org.rafee_m.photo.feature.organizer.folders.FolderPickerActions
+import org.rafee_m.photo.feature.organizer.picker.FolderSort
+import org.rafee_m.photo.feature.organizer.picker.FolderStepActions
+import org.rafee_m.photo.feature.organizer.picker.FolderStepState
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionState
 import org.rafee_m.photo.feature.organizer.picker.PickerStep
+import org.rafee_m.photo.feature.organizer.picker.StepFolder
 import org.rafee_m.photo.feature.organizer.review.ApplyFailure
 import org.rafee_m.photo.feature.organizer.review.ApplyState
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
@@ -65,7 +71,7 @@ class OrganizerScreenshotTest {
     @Test
     fun pickerLight() = capture("organizer_picker_light", darkTheme = false, picker(SamplePicker))
 
-    /** The second step: folders to sort into, two ticked, universal ones starred; Start / Start w/o universal. */
+    /** The second step: universal and selected folders, some ticked, an unsaved universal change (Save); Start. */
     @Test
     fun pickerFoldersLight() = capture("organizer_picker_folders_light", darkTheme = false, picker(SampleFolderStep))
 
@@ -81,6 +87,16 @@ class OrganizerScreenshotTest {
             ),
             actions = FolderPickerActions({}, {}, {}, {}, {}, {}, {}),
         )
+    }
+
+    /** 320 dp wide with 1.5× text: each row's controls move under its name; the sort shortens its label. */
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun pickerFoldersSmallLargeFont() = capture("organizer_picker_folders_small_large_font", darkTheme = false) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, LARGE_FONT)) {
+            picker(SampleFolderStep)()
+        }
     }
 
     @Test
@@ -103,17 +119,29 @@ class OrganizerScreenshotTest {
     }
 
     private companion object {
-        val NoActions = NewSessionActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+        const val LARGE_FONT = 1.5f
+
+        val NoActions = NewSessionActions(
+            {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {},
+            FolderStepActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
+            {},
+        )
 
         val SampleFolderStep = NewSessionState(
             step = PickerStep.FOLDERS,
-            knownFolders = listOf(
-                TargetFolder(1, "/sd/Pictures/Cats", "Cats", 0),
-                TargetFolder(2, "/sd/Pictures/Family", "Family", 1, universal = true),
-                TargetFolder(3, "/sd/Pictures/Trips 2025", "Trips 2025", 2),
-                TargetFolder(4, "/sd/Documents", "Documents", 3, universal = true),
+            folderStep = FolderStepState(
+                universal = listOf(
+                    StepFolder("/storage/emulated/0/Pictures/Family", ticked = true),
+                    StepFolder("/storage/emulated/0/Documents"),
+                ),
+                selected = listOf(
+                    StepFolder("/storage/emulated/0/Pictures/Cats", ticked = true),
+                    StepFolder("/storage/emulated/0/Pictures/Trips 2025", ticked = true),
+                    StepFolder("/storage/emulated/0/DCIM/Sorted"),
+                ),
+                sort = FolderSort.NAME_ASC,
+                storedUniversal = listOf("/storage/emulated/0/Documents"),
             ),
-            chosenFolders = listOf(1, 3),
         )
 
         fun session(id: Long, name: String, sources: List<String>, total: Int, undecided: Int) =
