@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -38,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,10 +73,10 @@ import org.rafee_m.photo.feature.organizer.resources.folder_sort_name_asc
 import org.rafee_m.photo.feature.organizer.resources.folder_sort_name_desc
 import org.rafee_m.photo.feature.organizer.resources.folder_sort_picked
 import org.rafee_m.photo.feature.organizer.resources.folder_step_collapse
-import org.rafee_m.photo.feature.organizer.resources.folder_step_drag
 import org.rafee_m.photo.feature.organizer.resources.folder_step_expand
 import org.rafee_m.photo.feature.organizer.resources.folder_step_remove
 import org.rafee_m.photo.feature.organizer.resources.folder_step_save
+import org.rafee_m.photo.feature.organizer.resources.folder_step_section
 import org.rafee_m.photo.feature.organizer.resources.folder_step_selected
 import org.rafee_m.photo.feature.organizer.resources.folder_step_selected_none
 import org.rafee_m.photo.feature.organizer.resources.folder_step_sort
@@ -88,8 +91,6 @@ import org.rafee_m.photo.feature.organizer.resources.picker_folders_hint
 import org.rafee_m.photo.feature.organizer.resources.picker_folders_title
 import org.rafee_m.photo.feature.organizer.resources.picker_skip
 import org.rafee_m.photo.feature.organizer.resources.picker_start
-import org.rafee_m.photo.feature.organizer.resources.universal_move_down
-import org.rafee_m.photo.feature.organizer.resources.universal_move_up
 
 /**
  * The second step of starting a session: two collapsible lists. **Universal folders** (from Settings; unticked at
@@ -128,7 +129,7 @@ internal fun FolderStep(state: NewSessionState, actions: NewSessionActions, modi
                 stringResource(Res.string.picker_folders_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
             )
             UniversalSection(step, folderActions)
             SelectedSection(step, folderActions)
@@ -200,14 +201,15 @@ private fun SectionHeader(
     action: @Composable () -> Unit = {},
 ) {
     val name = stringResource(title)
+    val toggleLabel = stringResource(if (open) Res.string.folder_step_collapse else Res.string.folder_step_expand, name)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.fillMaxWidth()
-            .clickable(onClick = onToggle)
+            .clickable(onClickLabel = toggleLabel, onClick = onToggle)
             .padding(start = 32.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
     ) {
         Text(
-            "$name · $count",
+            stringResource(Res.string.folder_step_section, name, count),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
             softWrap = false,
@@ -218,7 +220,7 @@ private fun SectionHeader(
         Box(Modifier.padding(12.dp)) {
             Icon(
                 if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                stringResource(if (open) Res.string.folder_step_collapse else Res.string.folder_step_expand, name),
+                contentDescription = null, // the row's click label says it
             )
         }
     }
@@ -267,7 +269,10 @@ private fun FolderRow(
     onReorder: (List<String>) -> Unit,
 ) {
     SettingsRowSurface(Modifier.reorderable(reorder, folder.path).testTag(FolderStepTestTags.stepFolder(folder.path))) {
-        BoxWithConstraints(Modifier.clickable { actions.onToggle(folder.path) }) {
+        // One toggle for the whole row (TalkBack: one checkbox, not a row and a checkbox).
+        BoxWithConstraints(
+            Modifier.toggleable(folder.ticked, role = Role.Checkbox) { actions.onToggle(folder.path) },
+        ) {
             // Controls beside the name when the name keeps a readable width; under it on narrow screens or large text.
             val stacked = maxWidth < ControlsWidth + MinNameWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val controls = @Composable {
@@ -280,9 +285,7 @@ private fun FolderRow(
                     reorder = reorder,
                     key = folder.path,
                     keys = keys,
-                    description = stringResource(Res.string.folder_step_drag, folder.name),
-                    moveUp = stringResource(Res.string.universal_move_up, folder.name),
-                    moveDown = stringResource(Res.string.universal_move_down, folder.name),
+                    name = folder.name,
                     onReorder = onReorder,
                     modifier = Modifier.testTag(FolderStepTestTags.stepHandle(folder.path)),
                 )
@@ -291,8 +294,10 @@ private fun FolderRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = folder.ticked,
-                        onCheckedChange = { actions.onToggle(folder.path) },
-                        modifier = Modifier.testTag(FolderStepTestTags.stepCheck(folder.path)),
+                        onCheckedChange = null,
+                        // The row is the toggle; the box keeps the size it has as a control of its own.
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                            .testTag(FolderStepTestTags.stepCheck(folder.path)),
                     )
                     Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                         Text(

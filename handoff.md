@@ -87,14 +87,14 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** quick-settings sheet on the swipe screen, folder library (rename, colours), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-11-23, after the folder-picking session's third step):
+**Numbers to compare against** (2026-11-23, end of the folder-picking session):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 313, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 318, 0 failing | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 3,328,200 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 3,327,292 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |

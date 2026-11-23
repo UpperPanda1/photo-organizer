@@ -4,11 +4,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -196,7 +204,9 @@ class OrganizerScreensTest {
         composeRule.onNodeWithText("Universal folders are included if “Skip” is selected").assertIsDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_SAVE).assertDoesNotExist()
         composeRule.onNodeWithTag(OrganizerTestTags.START_BUTTON).assertTextEquals("Skip").performClick()
-        composeRule.onNodeWithTag(FolderStepTestTags.stepCheck("/sd/Trips")).performScrollTo().performClick()
+        // The checkbox is part of the row's one toggle (one node for TalkBack).
+        composeRule.onNodeWithTag(FolderStepTestTags.stepCheck("/sd/Trips"), useUnmergedTree = true).performScrollTo()
+            .performClick()
         composeRule.onNodeWithTag(FolderStepTestTags.stepStar("/sd/Trips")).performScrollTo().performClick()
         composeRule.onNodeWithTag(FolderStepTestTags.stepStar("/sd/Cats")).performScrollTo().performClick()
         composeRule.onNodeWithTag(FolderStepTestTags.stepRemove("/sd/Dogs")).performScrollTo().performClick()
@@ -261,6 +271,16 @@ class OrganizerScreensTest {
         assertEquals(emptyList<String>(), events)
         handle.performTouchInput { up() }
         assertEquals(listOf("reorder selected [/sd/Dogs, /sd/Cats]"), events)
+    }
+
+    @Test
+    fun forTalkBackEachRowIsOneToggleAndTheHandleOffersNoTap() {
+        showPicker(folderStep("/sd/Cats"))
+        composeRule.onNode(hasText("Cats") and isToggleable()).assertIsOn()
+        composeRule.onNode(hasText("Dogs") and isToggleable()).assertIsOff()
+        composeRule.onNodeWithTag(FolderStepTestTags.stepHandle("/sd/Cats"))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+            .assertContentDescriptionEquals("Drag to reorder Cats")
     }
 
     @OptIn(ExperimentalTestApi::class)

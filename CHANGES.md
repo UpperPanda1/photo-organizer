@@ -58,7 +58,34 @@ Baseline (commit `6343fae`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
   3. Save could flash the old universal list for a frame and drop a tick: adding the new folders to the library and storing the order were separate writes. Now one transaction (`FolderStore.setUniversalPaths`, test failed to compile first), and saves run one after another. `FolderStore.setUniversal(ids)` was then used only by tests (and pushed the class over detekt's function limit): removed, tests use `setUniversalPaths`.
   4. Back while the session is being saved flashed the sources step; it is ignored now (also while scanning). `backWhileTheSessionIsBeingCreatedIsIgnored`; mutation check: without the guard it fails.
 - **Verified** (logic fixes): `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 23s`); 317 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,328,312 bytes (+112).
+- **Fixed, UI and TalkBack** (from the page check and the review): the drag handle was an `IconButton` with an empty tap, so TalkBack offered a button that did nothing; it is now a 48 dp drag target read as "Drag to reorder …" with move up/down actions. Each folder-step row was a clickable row plus a checkbox (two toggles for TalkBack); the row is now one checkbox toggle (the box keeps its 48 dp size: a first try without it squeezed the rows, seen in the screenshot). The section header's tap is labelled show/hide (the chevron is decoration). The count separator ("Selected · 3") is a string, not built in code. The intro text lines up with the headings (32 dp, as on the settings page). Duplicate strings merged (one "Add folders"; the drag and move strings belong to the handle, which takes the folder's name). Test: `forTalkBackEachRowIsOneToggleAndTheHandleOffersNoTap`; mutation check: a clickable handle fails it.
+- **Left from the page check, with reasons**: header spacing (12/4 dp around a 48 dp chevron, about the height of `SettingsHeading`'s 28/10); no colour mark on folder-step rows (picked folders get their colour when the session starts); Start shows no spinner while saving (unchanged from before); "Back" exists twice in the strings (from earlier sessions).
 - **Left, with reasons**: no auto-scroll while dragging a row (the lists are short; device check); a second drag on the settings page before the first is stored can be undone by the arriving data (needs two drags within a database write); a Skip before the stored universal folders are read gives no folders (they are read from the moment the picker opens, long before the folder step).
+
+### Verified (end of session)
+
+`scripts/verify.sh` green after the review fixes: `BUILD SUCCESSFUL in 2m 23s`; 318 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,327,292 bytes (+31,340 over the baseline); start-up profile present.
+
+### Session summary
+
+| | |
+|---|---|
+| Commits | folder picker; folder step rebuilt; universal folders page; spec and handoff; review fixes (logic); review fixes (UI and TalkBack) |
+| Tests | 287 → 318; each new behaviour test seen failing first (failing to compile, or a mutation check) |
+| Release `classes.dex` | 3,295,952 → 3,327,292 bytes |
+| Screenshots | new: folder picker, folder step on a small screen with large text; re-recorded: folder step, universal folders; all looked at; three layout problems found only in them and fixed |
+| Changed tests | the folder-step tests (the "w/o universal" buttons and the library list were replaced), the universal-folders tests (arrows, stars and "Other folders" removed) and their navigation test; the add-folder dialog test (dialog removed); `SessionFoldersTest` (its function moved into `FolderStepState`, tested there) |
+
+### Not verified (no device here)
+
+How dragging a row feels with a thumb (and that the list does not scroll instead), the picker's speed on large folders and SD cards, TalkBack on the new pages, a real process death with the picker open, and the Save button's timing on a slow phone. Device checklist: `handoff.md` §11 item 5.
+
+### Next
+
+1. Install the benchmark APK from this branch's CI run and try the folder step and both pickers (`handoff.md` §11).
+2. Then, as planned: the quick-settings sheet on the swipe screen, then the deduplicator.
+
+---
 
 ## 2026-11-22 — Settings: appearance, swiper settings, universal folders
 

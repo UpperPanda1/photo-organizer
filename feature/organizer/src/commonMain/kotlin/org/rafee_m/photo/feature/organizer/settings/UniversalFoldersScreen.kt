@@ -42,11 +42,8 @@ import org.rafee_m.photo.feature.organizer.folders.reorderable
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.organizer_back
 import org.rafee_m.photo.feature.organizer.resources.picker_add_folder
-import org.rafee_m.photo.feature.organizer.resources.universal_drag
 import org.rafee_m.photo.feature.organizer.resources.universal_empty
 import org.rafee_m.photo.feature.organizer.resources.universal_intro
-import org.rafee_m.photo.feature.organizer.resources.universal_move_down
-import org.rafee_m.photo.feature.organizer.resources.universal_move_up
 import org.rafee_m.photo.feature.organizer.resources.universal_remove
 import org.rafee_m.photo.feature.organizer.resources.universal_title
 
@@ -145,9 +142,7 @@ private fun UniversalRow(
                         reorder = reorder,
                         key = folder.id,
                         keys = keys,
-                        description = stringResource(Res.string.universal_drag, folder.name),
-                        moveUp = stringResource(Res.string.universal_move_up, folder.name),
-                        moveDown = stringResource(Res.string.universal_move_down, folder.name),
+                        name = folder.name,
                         onReorder = onReorder,
                         modifier = Modifier.testTag(UniversalFoldersTestTags.handle(folder.id)),
                     )

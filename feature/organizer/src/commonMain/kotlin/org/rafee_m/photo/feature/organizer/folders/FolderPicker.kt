@@ -52,11 +52,11 @@ import org.rafee_m.photo.feature.organizer.resources.folders_add_action
 import org.rafee_m.photo.feature.organizer.resources.folders_create_note
 import org.rafee_m.photo.feature.organizer.resources.folders_new_here
 import org.rafee_m.photo.feature.organizer.resources.folders_new_name
-import org.rafee_m.photo.feature.organizer.resources.folders_picker_add
 import org.rafee_m.photo.feature.organizer.resources.folders_picker_none
 import org.rafee_m.photo.feature.organizer.resources.folders_picker_nothing_selected
 import org.rafee_m.photo.feature.organizer.resources.folders_picker_title
 import org.rafee_m.photo.feature.organizer.resources.organizer_cancel
+import org.rafee_m.photo.feature.organizer.resources.picker_add_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_close
 import org.rafee_m.photo.feature.organizer.resources.picker_select_this_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_up
@@ -205,7 +205,7 @@ private fun ChosenPanel(state: FolderBrowserState, actions: FolderPickerActions)
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)
                     .testTag(OrganizerTestTags.FOLDER_PICKER_DONE),
             ) {
-                Text(stringResource(Res.string.folders_picker_add))
+                Text(stringResource(Res.string.picker_add_folder))
             }
         }
     }

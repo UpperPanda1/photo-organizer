@@ -1,10 +1,11 @@
 package org.rafee_m.photo.feature.organizer.folders
 
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -23,6 +25,11 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
+import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.feature.organizer.resources.Res
+import org.rafee_m.photo.feature.organizer.resources.folders_drag
+import org.rafee_m.photo.feature.organizer.resources.folders_move_down
+import org.rafee_m.photo.feature.organizer.resources.folders_move_up
 
 /**
  * Reordering a short column of rows by their drag handles. The dragged row follows the finger and takes the place of
@@ -115,21 +122,21 @@ internal fun <K : Any> Modifier.reorderable(reorder: ColumnReorder<K>, key: K): 
     .graphicsLayer { translationY = if (reorder.dragging == key) reorder.offset else 0f }
 
 /**
- * The drag handle (two bars) of row [key] among [keys] (the data's order, not the order shown during a drag): dragging
- * it reorders the rows and reports the new order to [onReorder] when the finger lifts. TalkBack gets "move up" /
- * "move down" actions instead.
+ * The drag handle (two bars) of row [key], named [name], among [keys] (the data's order, not the order shown during
+ * a drag): dragging it reorders the rows and reports the new order to [onReorder] when the finger lifts. TalkBack
+ * reads it as "drag to reorder" with "move up" / "move down" actions instead.
  */
 @Composable
 internal fun <K : Any> DragHandle(
     reorder: ColumnReorder<K>,
     key: K,
     keys: List<K>,
-    description: String,
-    moveUp: String,
-    moveDown: String,
+    name: String,
     onReorder: (List<K>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val moveUp = stringResource(Res.string.folders_move_up, name)
+    val moveDown = stringResource(Res.string.folders_move_down, name)
     val currentKeys by rememberUpdatedState(keys)
     val report by rememberUpdatedState(onReorder)
     val index = keys.indexOf(key)
@@ -151,11 +158,12 @@ internal fun <K : Any> DragHandle(
             )
         }
     }
-    // Not clickable: an IconButton only for its size and shape; the gesture is the drag.
-    IconButton(
-        onClick = {},
+    // Not a button (TalkBack would offer a tap that does nothing): a 48 dp drag target, with actions for TalkBack.
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
-            .semantics { customActions = actions }
+            .minimumInteractiveComponentSize()
+            .semantics(mergeDescendants = true) { customActions = actions }
             .pointerInput(reorder, key) {
                 detectVerticalDragGestures(
                     onDragStart = { reorder.start(key, currentKeys) },
@@ -168,7 +176,7 @@ internal fun <K : Any> DragHandle(
                 )
             },
     ) {
-        Icon(Icons.Rounded.DragHandle, description)
+        Icon(Icons.Rounded.DragHandle, stringResource(Res.string.folders_drag, name))
     }
 }
 
