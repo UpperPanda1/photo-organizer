@@ -69,8 +69,17 @@ class FolderStoreTest {
         val cats = folders.add("/sd/Cats")
         val dogs = folders.add("/sd/Dogs")
         assertEquals(emptyList<String>(), folders.universal.first().map { it.name })
-        folders.setUniversal(listOf(dogs.id, cats.id))
+        folders.setUniversalPaths(listOf(dogs.path, cats.path))
         assertEquals(listOf("Dogs", "Cats"), folders.universal.first().map { it.name })
+    }
+
+    @Test
+    fun universalFoldersCanBeSetByPathAddingNewOnesInOneStep() = runBlocking {
+        val cats = folders.add("/sd/Cats")
+        folders.setUniversalPaths(listOf(cats.path))
+        folders.setUniversalPaths(listOf("/sd/New", "/sd/Cats"))
+        assertEquals(listOf("New", "Cats"), folders.universal.first().map { it.name })
+        assertEquals(listOf("Cats", "New"), folders.folders.first().map { it.name })
     }
 
     @Test
@@ -80,12 +89,12 @@ class FolderStoreTest {
         val dogs = folders.add("/sd/Dogs")
         folders.add("/sd/Other")
 
-        folders.setUniversal(listOf(dogs.id, cats.id))
+        folders.setUniversalPaths(listOf(dogs.path, cats.path))
         folders.setSessionFolders(trip, listOf(cats.id))
 
         assertEquals(listOf("Dogs", "Cats"), folders.universalFolders().map { it.name })
         assertEquals(listOf(true), folders.sessionFolders(trip).first().map { it.universal })
-        folders.setUniversal(listOf(cats.id))
+        folders.setUniversalPaths(listOf(cats.path))
         assertEquals(listOf("Cats"), folders.universalFolders().map { it.name })
     }
 

@@ -64,10 +64,14 @@ class FolderStore internal constructor(private val db: PhotoDatabase) {
         }
     }
 
-    /** Makes exactly [folderIds] universal, in that order (the settings screen). */
-    suspend fun setUniversal(folderIds: List<Long>) = write {
+    /**
+     * Makes exactly [paths] universal, in that order, adding new ones to the library: one transaction, so nobody
+     * watching [universal] sees a half-written state (the folder step's Save).
+     */
+    suspend fun setUniversalPaths(paths: List<String>) = write {
+        val ids = paths.map { addRow(it).id }
         dao.clearUniversal()
-        folderIds.forEachIndexed { i, id -> dao.setUniversal(id, i) }
+        ids.distinct().forEachIndexed { i, id -> dao.setUniversal(id, i) }
     }
 
     private suspend fun addRow(path: String): FolderEntity {

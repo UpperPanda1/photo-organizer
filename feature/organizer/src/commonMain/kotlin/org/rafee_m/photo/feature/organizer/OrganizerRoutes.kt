@@ -90,7 +90,7 @@ fun NewSessionRoute(
         NewSessionViewModel(deps.library, deps.store, deps.folders, config.universalPlacement, config.defaultSort)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var adding by rememberSaveable { mutableStateOf(false) }
+    val adding = viewModel.folderBrowser.state.collectAsStateWithLifecycle().value.open
     LaunchedEffect(hasAccess) { if (hasAccess) viewModel.refresh() }
     // Back leaves the folder step, or goes up one folder while browsing; at the top it leaves the screen as usual.
     BackHandler(enabled = state.folder != null || state.step == PickerStep.FOLDERS) { viewModel.up() }
@@ -122,7 +122,6 @@ fun NewSessionRoute(
                     onSaveUniversal = viewModel::saveUniversal,
                     onAdd = {
                         viewModel.folderBrowser.start()
-                        adding = true
                     },
                 ),
                 onStart = { viewModel.start(onCreated) },
@@ -131,11 +130,7 @@ fun NewSessionRoute(
         if (adding) {
             FolderPickerRoute(
                 browser = viewModel.folderBrowser,
-                onAdd = { paths ->
-                    viewModel.addFolders(paths)
-                    adding = false
-                },
-                onClose = { adding = false },
+                onAdd = viewModel::addFolders,
             )
         }
     }
@@ -164,7 +159,7 @@ fun SwipeRoute(
     val targets = remember { DropTargets() }
     var trayStyle by rememberSaveable { mutableStateOf(config.trayStyle) }
     var trayExpanded by rememberSaveable { mutableStateOf(true) }
-    var adding by rememberSaveable { mutableStateOf(false) }
+    val adding = viewModel.folderBrowser.state.collectAsStateWithLifecycle().value.open
     var removing by remember { mutableStateOf<Pair<TargetFolder, Int>?>(null) }
     var stripExpanded by rememberSaveable { mutableStateOf(true) }
     // One short tick when a carried photo enters a folder tile; nothing while it stays there. The effect runs once,
@@ -210,7 +205,6 @@ fun SwipeRoute(
                     },
                     onAdd = {
                         viewModel.folderBrowser.start()
-                        adding = true
                     },
                     onToggleExpanded = { trayExpanded = !trayExpanded },
                     onToggleStyle = {
@@ -242,7 +236,6 @@ fun SwipeRoute(
         FolderDialogs(
             viewModel,
             adding,
-            onAddingDone = { adding = false },
             removing,
             onRemovingDone = { removing = null },
         )
@@ -257,18 +250,13 @@ fun SwipeRoute(
 private fun FolderDialogs(
     viewModel: SwipeViewModel,
     adding: Boolean,
-    onAddingDone: () -> Unit,
     removing: Pair<TargetFolder, Int>?,
     onRemovingDone: () -> Unit,
 ) {
     if (adding) {
         FolderPickerRoute(
             browser = viewModel.folderBrowser,
-            onAdd = { paths ->
-                viewModel.addFolders(paths)
-                onAddingDone()
-            },
-            onClose = onAddingDone,
+            onAdd = viewModel::addFolders,
         )
     }
     removing?.let { (folder, pending) ->
@@ -286,23 +274,26 @@ private fun FolderDialogs(
 
 /**
  * The full-screen folder picker, shown over the calling screen and driven by [browser]: back goes up one folder
- * and, at the storage roots, closes it; [onAdd] gets the ticked folders.
+ * and, at the storage roots, closes it; [onAdd] gets the ticked folders. Shown while the browser is open.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun FolderPickerRoute(browser: FolderBrowser, onAdd: (List<String>) -> Unit, onClose: () -> Unit) {
+fun FolderPickerRoute(browser: FolderBrowser, onAdd: (List<String>) -> Unit) {
     val state by browser.state.collectAsStateWithLifecycle()
-    BackHandler { if (!browser.up()) onClose() }
+    BackHandler { if (!browser.up()) browser.close() }
     FolderPicker(
         state = state,
         actions = FolderPickerActions(
-            onClose = onClose,
+            onClose = browser::close,
             onUp = { browser.up() },
             onOpen = browser::open,
             onOpenTrail = browser::openTrail,
             onToggle = browser::toggle,
             onCreate = browser::create,
-            onDone = { onAdd(state.selected) },
+            onDone = {
+                onAdd(state.selected)
+                browser.close()
+            },
         ),
     )
 }
@@ -382,7 +373,7 @@ fun SwiperSettingsRoute(
 fun UniversalFoldersRoute(deps: OrganizerDependencies, onBack: () -> Unit) {
     val viewModel = viewModel { UniversalFoldersViewModel(deps.folders, deps.library) }
     val folders by viewModel.state.collectAsStateWithLifecycle()
-    var adding by rememberSaveable { mutableStateOf(false) }
+    val adding = viewModel.folderBrowser.state.collectAsStateWithLifecycle().value.open
     Box {
         folders?.let {
             UniversalFoldersScreen(
@@ -391,7 +382,6 @@ fun UniversalFoldersRoute(deps: OrganizerDependencies, onBack: () -> Unit) {
                 onBack = onBack,
                 onAdd = {
                     viewModel.folderBrowser.start()
-                    adding = true
                 },
                 onRemove = viewModel::remove,
                 onReorder = viewModel::reorder,
@@ -400,11 +390,7 @@ fun UniversalFoldersRoute(deps: OrganizerDependencies, onBack: () -> Unit) {
         if (adding) {
             FolderPickerRoute(
                 browser = viewModel.folderBrowser,
-                onAdd = { paths ->
-                    viewModel.add(paths)
-                    adding = false
-                },
-                onClose = { adding = false },
+                onAdd = viewModel::add,
             )
         }
     }

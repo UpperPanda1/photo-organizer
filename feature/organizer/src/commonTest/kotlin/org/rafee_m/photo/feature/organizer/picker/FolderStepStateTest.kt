@@ -28,6 +28,14 @@ class FolderStepStateTest {
     }
 
     @Test
+    fun pickingAFolderThatIsAlreadyOfferedTicksIt() {
+        val state = loaded.add(listOf("/sd/Cats")).toggle("/sd/Cats").add(listOf("/sd/Family", "/sd/Cats"))
+        assertTrue(state.universal.single { it.path == "/sd/Family" }.ticked)
+        assertTrue(state.selected.single().ticked)
+        assertEquals(listOf("/sd/Family", "/sd/Docs"), state.universalPaths())
+    }
+
+    @Test
     fun theSortOrdersTheSelectedFoldersAndNewOnesJoinInTheirSortedPlace() {
         val picked = loaded.add(listOf("/sd/cats", "/sd/Apes", "/sd/Dogs"))
         assertEquals(listOf("/sd/Apes", "/sd/cats", "/sd/Dogs"), picked.sort(FolderSort.NAME_ASC).selectedPaths())

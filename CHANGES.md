@@ -48,6 +48,18 @@ Baseline (commit `6343fae`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshot**: `universal_folders_light` re-recorded; looked at.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 21s`); 313 tests, 0 failing (the rewritten universal-folders test has 5 tests instead of 6); Android Lint 0 issues; release `classes.dex` 3,328,200 bytes (−2,168).
 
+### Review (independent agents) and fixes
+
+- **UI consistency check** (`ui-consistency:verifying`): a separate agent checked the three pages against the checklist, after a calibration run on a temporary copy with one planted difference (a different colour role on the picker's bottom panel), which it found. The plant tested colour roles only; nothing planted tested spacing, words or semantics.
+- **Adversarial bug review** (subagent, read-only): no severe bug; the drag maths checked.
+- **Fixed, logic** (each with a test that failed first, or a mutation check):
+  1. Picker open across process death: the open flag was saved with the screen while the view model (and the browser's roots) was not, so a restored app could show a blank picker over the sources step. The flag now lives in `FolderBrowserState.open` (the view model): kept on rotation, closed after process death. Test: `thePickerIsOpenFromStartUntilClosed` (failed to compile first).
+  2. Picking a folder that is already offered did nothing; it now ticks it (`pickingAFolderThatIsAlreadyOfferedTicksIt`, failed first).
+  3. Save could flash the old universal list for a frame and drop a tick: adding the new folders to the library and storing the order were separate writes. Now one transaction (`FolderStore.setUniversalPaths`, test failed to compile first), and saves run one after another. `FolderStore.setUniversal(ids)` was then used only by tests (and pushed the class over detekt's function limit): removed, tests use `setUniversalPaths`.
+  4. Back while the session is being saved flashed the sources step; it is ignored now (also while scanning). `backWhileTheSessionIsBeingCreatedIsIgnored`; mutation check: without the guard it fails.
+- **Verified** (logic fixes): `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 23s`); 317 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,328,312 bytes (+112).
+- **Left, with reasons**: no auto-scroll while dragging a row (the lists are short; device check); a second drag on the settings page before the first is stored can be undone by the arriving data (needs two drags within a database write); a Skip before the stored universal folders are read gives no folders (they are read from the moment the picker opens, long before the folder step).
+
 ## 2026-11-22 — Settings: appearance, swiper settings, universal folders
 
 Owner's ask: build the settings (milestone 5): a main settings page for the whole app with an entry to a swiper settings page that covers everything the swipe screen can configure; clear category headings; Material You themes including OLED black; an adversarial review by a subagent after each step; an analysis of whether the overall UI is modern and has its own identity.

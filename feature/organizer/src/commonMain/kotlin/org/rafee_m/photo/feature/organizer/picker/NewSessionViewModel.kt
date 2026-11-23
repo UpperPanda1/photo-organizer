@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.data.FolderEntry
 import org.rafee_m.photo.core.data.FolderStore
@@ -120,6 +122,7 @@ class NewSessionViewModel(
         val current = state.value
         val folder = current.folder
         when {
+            current.creating -> Unit // the session is being saved: it opens next; going back now would only flash
             current.step == PickerStep.FOLDERS -> {
                 scanned = null
                 mutableState.update { it.copy(step = PickerStep.SOURCES) }
@@ -201,12 +204,18 @@ class NewSessionViewModel(
 
     fun sortFolders(sort: FolderSort) = updateStep { sort(sort) }
 
-    /** Stores the universal folders as shown (Settings uses the same list). Not cancelled by leaving the screen. */
+    /** Saves are written one after another, in the order made. */
+    private val saving = Mutex()
+
+    /**
+     * Stores the universal folders as shown (Settings uses the same list), in one transaction. Not cancelled by
+     * leaving the screen.
+     */
     fun saveUniversal() {
         val paths = state.value.folderStep.universal.map { it.path }
         updateStep { saved() }
         viewModelScope.launch {
-            withContext(NonCancellable) { folders.setUniversal(paths.map { folders.add(it).id }) }
+            withContext(NonCancellable) { saving.withLock { folders.setUniversalPaths(paths) } }
         }
     }
 

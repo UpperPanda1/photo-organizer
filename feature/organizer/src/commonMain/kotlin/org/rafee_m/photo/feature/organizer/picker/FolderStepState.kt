@@ -41,10 +41,14 @@ data class FolderStepState(
         return copy(universal = shown.map { StepFolder(it, ticked = it in ticked) }, storedUniversal = paths)
     }
 
-    /** Folders from the picker join the selected ones, ticked; ones already offered are left as they are. */
+    /** Folders from the picker join the selected ones, ticked; one already offered (in either list) is ticked. */
     fun add(paths: List<String>): FolderStepState {
-        var state = this
-        paths.distinct().filterNot { has(it) }.forEach { path ->
+        val offered = paths.filter { has(it) }.toSet()
+        var state = copy(
+            universal = universal.map { if (it.path in offered) it.copy(ticked = true) else it },
+            selected = selected.map { if (it.path in offered) it.copy(ticked = true) else it },
+        )
+        paths.distinct().filterNot { it in offered }.forEach { path ->
             val folder = StepFolder(path, ticked = true, picked = state.nextPick)
             state = state.copy(selected = state.placed(folder, manualAtTop = false), nextPick = state.nextPick + 1)
         }

@@ -178,7 +178,7 @@ class AppNavigationTest {
         val (cats, dogs) = runBlocking {
             val folders = app.organizer.folders
             listOf(folders.add("/sd/Cats"), folders.add("/sd/Dogs")).also { list ->
-                folders.setUniversal(list.map { it.id })
+                folders.setUniversalPaths(list.map { it.path })
             }
         }
         composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()

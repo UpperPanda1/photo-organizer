@@ -104,7 +104,7 @@ class NewSessionViewModelTest {
     /** Cats was used in an earlier session; Family and Trips are universal, in that order. */
     private fun storedFolders() = runBlocking {
         folders.add("/sd/Cats")
-        folders.setUniversal(listOf(folders.add("/sd/Family").id, folders.add("/sd/Trips").id))
+        folders.setUniversalPaths(listOf("/sd/Family", "/sd/Trips"))
     }
 
     @After
@@ -284,6 +284,19 @@ class NewSessionViewModelTest {
         viewModel.removeFolder("/sd/Trips")
         assertEquals(listOf("Family"), trayOf(start()))
         assertEquals(listOf("Family", "Trips"), universalNames())
+    }
+
+    @Test
+    fun backWhileTheSessionIsBeingCreatedIsIgnored() {
+        toFolderStep()
+        val created = CompletableDeferred<Long>()
+        viewModel.start { created.complete(it) }
+        assertTrue(viewModel.state.value.creating)
+
+        viewModel.up()
+
+        assertEquals(PickerStep.FOLDERS, viewModel.state.value.step)
+        runBlocking { withTimeout(TIMEOUT_MILLIS) { created.await() } }
     }
 
     @Test

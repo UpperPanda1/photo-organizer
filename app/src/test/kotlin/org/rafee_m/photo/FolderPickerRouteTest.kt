@@ -46,11 +46,11 @@ class FolderPickerRouteTest {
 
     private val browser = FolderBrowser(Library, CoroutineScope(UnconfinedTestDispatcher())).apply { start() }
     private var added: List<String>? = null
-    private var closed = false
+    private val closed get() = !browser.state.value.open
 
     private fun show() = composeRule.setContent {
         PhotoTheme(dynamicColor = false) {
-            FolderPickerRoute(browser, onAdd = { added = it }, onClose = { closed = true })
+            FolderPickerRoute(browser, onAdd = { added = it })
         }
     }
 
@@ -64,6 +64,7 @@ class FolderPickerRouteTest {
         composeRule.onAllNodesWithTag(OrganizerTestTags.FOLDER_PICKER_CHECKBOX)[1].performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_PICKER_DONE).performClick()
         assertEquals(listOf("/sd/Cats", "/sd/Dogs"), added)
+        assertEquals(true, closed)
     }
 
     @Test

@@ -18,6 +18,11 @@ data class FolderBrowserState(
     val loading: Boolean = false,
     /** Ticked folders (existing, or new ones named here), in the order they were ticked. */
     val selected: List<String> = emptyList(),
+    /**
+     * The picker is shown. Kept here (in the screen's view model), so it survives rotation; after the process was
+     * killed the view model is new and the picker closed, never a blank one over a screen in another state.
+     */
+    val open: Boolean = false,
 ) {
     /** The storage root the open folder is on. */
     val root: StorageRoot?
@@ -42,7 +47,13 @@ class FolderBrowser(private val library: MediaLibrary, private val scope: Corout
     /** Opens the picker at the storage roots with nothing ticked. */
     fun start() {
         listing?.cancel()
-        mutableState.value = FolderBrowserState(roots = library.roots())
+        mutableState.value = FolderBrowserState(roots = library.roots(), open = true)
+    }
+
+    /** Closes the picker (added, cancelled or backed out of). */
+    fun close() {
+        listing?.cancel()
+        mutableState.update { it.copy(open = false) }
     }
 
     fun open(path: String) {

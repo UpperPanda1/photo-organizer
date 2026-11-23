@@ -82,7 +82,16 @@ class FolderPickerTest {
         browser.create(" Birds ")
         assertEquals(listOf("/sd/Pictures/Birds"), browser.state.value.selected)
         browser.start()
-        assertEquals(FolderBrowserState(roots = Library.roots()), browser.state.value)
+        assertEquals(FolderBrowserState(roots = Library.roots(), open = true), browser.state.value)
+    }
+
+    @Test
+    fun thePickerIsOpenFromStartUntilClosed() {
+        assertFalse("closed until started", browser.state.value.open)
+        browser.start()
+        assertTrue(browser.state.value.open)
+        browser.close()
+        assertFalse(browser.state.value.open)
     }
 
     @Test
