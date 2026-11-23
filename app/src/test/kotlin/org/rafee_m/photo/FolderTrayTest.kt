@@ -11,7 +11,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -30,9 +29,7 @@ import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.TrayStyle
-import org.rafee_m.photo.feature.organizer.folders.AddFolderDialog
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
-import org.rafee_m.photo.feature.organizer.folders.FolderBrowserState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
@@ -480,25 +477,6 @@ class FolderTrayTest {
         composeRule.onNodeWithTag(OrganizerTestTags.folderTile(7)).assertIsDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.TRAY_HANDLE).performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.folderTile(7)).assertDoesNotExist()
-    }
-
-    @Test
-    fun addFolderDialogOffersTheShownFolder() {
-        var added: String? = null
-        composeRule.setContent {
-            PhotoTheme(dynamicColor = false) {
-                AddFolderDialog(
-                    state = FolderBrowserState(folder = "/sd/Pictures", subfolders = listOf("/sd/Pictures/Cats")),
-                    onOpen = {},
-                    onUp = {},
-                    onAdd = { added = it },
-                    onDismiss = {},
-                )
-            }
-        }
-        composeRule.onNodeWithText("Cats").assertIsDisplayed()
-        composeRule.onNodeWithTag(OrganizerTestTags.USE_FOLDER).performClick()
-        assertEquals("/sd/Pictures", added)
     }
 
     private companion object {

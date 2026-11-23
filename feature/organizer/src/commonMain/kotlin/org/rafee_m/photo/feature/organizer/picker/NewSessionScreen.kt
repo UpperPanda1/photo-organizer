@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,21 +14,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -40,7 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -62,10 +54,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.data.FolderEntry
-import org.rafee_m.photo.core.data.StorageRoot
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SortChoice
@@ -77,15 +67,11 @@ import org.rafee_m.photo.feature.organizer.resources.access_title
 import org.rafee_m.photo.feature.organizer.resources.picker_close
 import org.rafee_m.photo.feature.organizer.resources.picker_empty_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_found_nothing
-import org.rafee_m.photo.feature.organizer.resources.picker_internal_storage
 import org.rafee_m.photo.feature.organizer.resources.picker_next
 import org.rafee_m.photo.feature.organizer.resources.picker_nothing_selected
 import org.rafee_m.photo.feature.organizer.resources.picker_photos
-import org.rafee_m.photo.feature.organizer.resources.picker_remove
 import org.rafee_m.photo.feature.organizer.resources.picker_scanning
-import org.rafee_m.photo.feature.organizer.resources.picker_sd_card
 import org.rafee_m.photo.feature.organizer.resources.picker_select_this_folder
-import org.rafee_m.photo.feature.organizer.resources.picker_selected_count
 import org.rafee_m.photo.feature.organizer.resources.picker_sort
 import org.rafee_m.photo.feature.organizer.resources.picker_title
 import org.rafee_m.photo.feature.organizer.resources.picker_up
@@ -146,7 +132,7 @@ fun NewSessionScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
                 !hasAccess -> AccessRequest(actions.onRequestAccess)
-                state.folder == null -> RootList(state.roots, actions.onOpenRoot)
+                state.folder == null -> StorageRootList(state.roots, actions.onOpenRoot)
                 else -> FolderList(state, actions)
             }
         }
@@ -183,31 +169,6 @@ private fun AccessRequest(onRequestAccess: () -> Unit) {
 }
 
 @Composable
-private fun RootList(roots: List<StorageRoot>, onOpenRoot: (StorageRoot) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize()) {
-        items(roots, key = { it.path }) { root ->
-            ListItem(
-                headlineContent = {
-                    Text(
-                        when {
-                            !root.removable -> stringResource(Res.string.picker_internal_storage)
-                            root.label.isNotBlank() -> root.label
-                            else -> stringResource(Res.string.picker_sd_card)
-                        },
-                    )
-                },
-                supportingContent = { Text(root.path) },
-                leadingContent = {
-                    Icon(if (root.removable) Icons.Rounded.SdCard else Icons.Rounded.PhoneAndroid, null)
-                },
-                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) },
-                modifier = Modifier.clickable { onOpenRoot(root) }.testTag(OrganizerTestTags.PICKER_ROW),
-            )
-        }
-    }
-}
-
-@Composable
 private fun FolderList(state: NewSessionState, actions: NewSessionActions) {
     Column(Modifier.fillMaxSize()) {
         Breadcrumb(state.trail, actions.onOpenTrail)
@@ -229,36 +190,6 @@ private fun FolderList(state: NewSessionState, actions: NewSessionActions) {
                         EntryRow(entry, state, actions)
                     }
                 }
-            }
-        }
-    }
-}
-
-/** A spinner that appears only if loading takes a noticeable time, so quick folders do not flash it. */
-@Composable
-private fun DelayedProgress() {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(PROGRESS_DELAY_MILLIS)
-        visible = true
-    }
-    if (visible) CircularProgressIndicator()
-}
-
-private const val PROGRESS_DELAY_MILLIS = 150L
-
-@Composable
-private fun Breadcrumb(trail: List<String>, onOpenTrail: (Int) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        item { TextButton(onClick = { onOpenTrail(-1) }) { Icon(Icons.Rounded.PhoneAndroid, null) } }
-        itemsIndexed(trail) { index, name ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { onOpenTrail(index) }) { Text(name, maxLines = 1) }
             }
         }
     }
@@ -318,30 +249,7 @@ private fun SelectionPanel(state: NewSessionState, actions: NewSessionActions) {
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             } else {
-                Text(
-                    stringResource(Res.string.picker_selected_count, state.selected.size),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(state.selected, key = { it.path }) { entry ->
-                        InputChip(
-                            selected = true,
-                            onClick = { actions.onToggle(entry) },
-                            label = { Text(entry.name, maxLines = 1) },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Rounded.Close,
-                                    stringResource(Res.string.picker_remove, entry.name),
-                                    Modifier.size(18.dp),
-                                )
-                            },
-                        )
-                    }
-                }
+                SelectedChips(state.selected, key = { it.path }, name = { it.name }, onRemove = actions.onToggle)
             }
             if (state.foundNothing) {
                 Text(

@@ -186,11 +186,11 @@ class SwipeViewModelTest {
             )
         }
 
-        first.addFolder("/sd/Cats")
+        first.addFolders(listOf("/sd/Cats", "/sd/Dogs"))
 
         runBlocking {
-            withTimeout(TIMEOUT_MILLIS) { stores.folders.sessionFolders(id).first { it.isNotEmpty() } }
-            assertEquals(listOf("Cats"), stores.folders.sessionFolders(id).first().map { it.name })
+            withTimeout(TIMEOUT_MILLIS) { stores.folders.sessionFolders(id).first { it.size == 2 } }
+            assertEquals(listOf("Cats", "Dogs"), stores.folders.sessionFolders(id).first().map { it.name })
             assertEquals(emptyList<String>(), stores.folders.sessionFolders(otherId).first().map { it.name })
         }
     }

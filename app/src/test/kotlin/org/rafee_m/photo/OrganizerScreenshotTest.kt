@@ -18,6 +18,9 @@ import org.rafee_m.photo.core.session.SessionInfo
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.feature.organizer.folders.FolderBrowserState
+import org.rafee_m.photo.feature.organizer.folders.FolderPicker
+import org.rafee_m.photo.feature.organizer.folders.FolderPickerActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionState
@@ -65,6 +68,20 @@ class OrganizerScreenshotTest {
     /** The second step: folders to sort into, two ticked, universal ones starred; Start / Start w/o universal. */
     @Test
     fun pickerFoldersLight() = capture("organizer_picker_folders_light", darkTheme = false, picker(SampleFolderStep))
+
+    /** The folder picker: two folders ticked in different places, one of them a new folder. */
+    @Test
+    fun folderPickerLight() = capture("organizer_folder_picker_light", darkTheme = false) {
+        FolderPicker(
+            state = FolderBrowserState(
+                roots = listOf(StorageRoot("/sd", "", removable = false)),
+                folder = "/sd/Pictures",
+                subfolders = listOf("/sd/Pictures/Cats", "/sd/Pictures/Family", "/sd/Pictures/Trips 2025"),
+                selected = listOf("/sd/Pictures/Cats", "/sd/Pictures/Trips 2025", "/sd/DCIM/Sorted"),
+            ),
+            actions = FolderPickerActions({}, {}, {}, {}, {}, {}, {}),
+        )
+    }
 
     @Test
     fun pickerAccessDark() = capture("organizer_picker_access_dark", darkTheme = true, picker(NewSessionState(), false))

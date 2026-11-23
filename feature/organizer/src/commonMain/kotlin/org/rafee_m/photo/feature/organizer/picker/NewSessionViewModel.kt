@@ -76,7 +76,7 @@ class NewSessionViewModel(
     val state: StateFlow<NewSessionState> = mutableState.asStateFlow()
     private var listing: Job? = null
 
-    /** Browsing for the folder step's "add folder" dialog. */
+    /** Browsing for the folder step's folder picker. */
     val folderBrowser = FolderBrowser(library, viewModelScope)
 
     /** The scan behind the folder step: what the session will hold. Kept out of the state (it can be large). */
@@ -185,12 +185,14 @@ class NewSessionViewModel(
         it.copy(chosenFolders = if (id in it.chosenFolders) it.chosenFolders - id else it.chosenFolders + id)
     }
 
-    /** Adds a folder to the library (from the add-folder dialog) and ticks it. */
-    fun addFolder(path: String) {
+    /** Adds folders to the library (from the folder picker) and ticks them, in that order. */
+    fun addFolders(paths: List<String>) {
         viewModelScope.launch {
-            val folder = folders.add(path)
-            mutableState.update {
-                if (folder.id in it.chosenFolders) it else it.copy(chosenFolders = it.chosenFolders + folder.id)
+            paths.forEach { path ->
+                val folder = folders.add(path)
+                mutableState.update {
+                    if (folder.id in it.chosenFolders) it else it.copy(chosenFolders = it.chosenFolders + folder.id)
+                }
             }
         }
     }

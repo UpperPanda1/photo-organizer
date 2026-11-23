@@ -1,5 +1,6 @@
 package org.rafee_m.photo.feature.organizer
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,9 +11,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.SingletonImageLoader
@@ -20,8 +23,10 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.flow.drop
 import org.rafee_m.photo.core.session.TargetFolder
-import org.rafee_m.photo.feature.organizer.folders.AddFolderDialog
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
+import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
+import org.rafee_m.photo.feature.organizer.folders.FolderPicker
+import org.rafee_m.photo.feature.organizer.folders.FolderPickerActions
 import org.rafee_m.photo.feature.organizer.folders.RemoveFolderDialog
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
@@ -88,41 +93,41 @@ fun NewSessionRoute(
     LaunchedEffect(hasAccess) { if (hasAccess) viewModel.refresh() }
     // Back leaves the folder step, or goes up one folder while browsing; at the top it leaves the screen as usual.
     BackHandler(enabled = state.folder != null || state.step == PickerStep.FOLDERS) { viewModel.up() }
-    NewSessionScreen(
-        state = state,
-        hasAccess = hasAccess,
-        actions = NewSessionActions(
-            onClose = onClose,
-            onUp = { viewModel.up() },
-            onRequestAccess = onRequestAccess,
-            onOpenRoot = viewModel::openRoot,
-            onOpen = viewModel::open,
-            onOpenTrail = viewModel::openTrail,
-            onToggle = viewModel::toggle,
-            onToggleCurrentFolder = viewModel::toggleCurrentFolder,
-            onMediaType = viewModel::setMediaType,
-            onSort = viewModel::setSort,
-            onNext = viewModel::next,
-            onToggleFolder = viewModel::toggleFolder,
-            onAddFolder = {
-                viewModel.folderBrowser.start()
-                adding = true
-            },
-            onStart = { includeUniversal -> viewModel.start(includeUniversal, onCreated) },
-        ),
-    )
-    if (adding) {
-        val browser by viewModel.folderBrowser.state.collectAsStateWithLifecycle()
-        AddFolderDialog(
-            state = browser,
-            onOpen = viewModel.folderBrowser::open,
-            onUp = viewModel.folderBrowser::up,
-            onAdd = { path ->
-                viewModel.addFolder(path)
-                adding = false
-            },
-            onDismiss = { adding = false },
+    Box {
+        NewSessionScreen(
+            modifier = Modifier.hiddenWhile(adding),
+            state = state,
+            hasAccess = hasAccess,
+            actions = NewSessionActions(
+                onClose = onClose,
+                onUp = { viewModel.up() },
+                onRequestAccess = onRequestAccess,
+                onOpenRoot = viewModel::openRoot,
+                onOpen = viewModel::open,
+                onOpenTrail = viewModel::openTrail,
+                onToggle = viewModel::toggle,
+                onToggleCurrentFolder = viewModel::toggleCurrentFolder,
+                onMediaType = viewModel::setMediaType,
+                onSort = viewModel::setSort,
+                onNext = viewModel::next,
+                onToggleFolder = viewModel::toggleFolder,
+                onAddFolder = {
+                    viewModel.folderBrowser.start()
+                    adding = true
+                },
+                onStart = { includeUniversal -> viewModel.start(includeUniversal, onCreated) },
+            ),
         )
+        if (adding) {
+            FolderPickerRoute(
+                browser = viewModel.folderBrowser,
+                onAdd = { paths ->
+                    viewModel.addFolders(paths)
+                    adding = false
+                },
+                onClose = { adding = false },
+            )
+        }
     }
 }
 
@@ -161,62 +166,77 @@ fun SwipeRoute(
         }
     }
     PreloadUpcoming(screen, deck)
-    SwipeScreen(
-        screen = screen,
-        config = config,
-        deck = deck,
-        onOutcome = { outcome ->
-            if (outcome != SwipeOutcome.NONE) tick()
-            when (outcome) {
-                SwipeOutcome.KEEP -> viewModel.keep()
-                SwipeOutcome.DELETE -> viewModel.delete()
-                SwipeOutcome.SKIP -> viewModel.skip()
-                SwipeOutcome.UNDO -> viewModel.undo()
-                SwipeOutcome.NONE -> Unit
-            }
-        },
-        onClose = onClose,
-        onOpenReview = onOpenReview,
-        tray = if (!config.trayVisible) {
-            null
-        } else {
-            TrayUi(
-                folders = folders,
-                style = trayStyle,
-                expanded = trayExpanded,
-                targets = targets,
-                onFolder = { folder ->
-                    deck.playMove {
-                        tick()
-                        viewModel.move(folder.id)
-                    }
-                },
-                onAdd = {
-                    viewModel.folderBrowser.start()
-                    adding = true
-                },
-                onToggleExpanded = { trayExpanded = !trayExpanded },
-                onToggleStyle = { trayStyle = if (trayStyle == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS },
-                onRemove = { folder ->
-                    // Ask only when photos would lose their move.
-                    val pending = viewModel.pendingMovesTo(folder.id)
-                    if (pending == 0) viewModel.removeFolder(folder.id) else removing = folder to pending
-                },
-                onReorder = viewModel::reorderFolders,
-            )
-        },
-        onMove = { folderId ->
-            tick()
-            viewModel.move(folderId)
-        },
-        strip = if (config.stripVisible) {
-            StripUi(stripExpanded, onToggleExpanded = { stripExpanded = !stripExpanded }, onJump = viewModel::jumpTo)
-        } else {
-            null
-        },
-        onSort = viewModel::changeSort,
-    )
-    FolderDialogs(viewModel, adding, onAddingDone = { adding = false }, removing, onRemovingDone = { removing = null })
+    Box {
+        SwipeScreen(
+            modifier = Modifier.hiddenWhile(adding),
+            screen = screen,
+            config = config,
+            deck = deck,
+            onOutcome = { outcome ->
+                if (outcome != SwipeOutcome.NONE) tick()
+                when (outcome) {
+                    SwipeOutcome.KEEP -> viewModel.keep()
+                    SwipeOutcome.DELETE -> viewModel.delete()
+                    SwipeOutcome.SKIP -> viewModel.skip()
+                    SwipeOutcome.UNDO -> viewModel.undo()
+                    SwipeOutcome.NONE -> Unit
+                }
+            },
+            onClose = onClose,
+            onOpenReview = onOpenReview,
+            tray = if (!config.trayVisible) {
+                null
+            } else {
+                TrayUi(
+                    folders = folders,
+                    style = trayStyle,
+                    expanded = trayExpanded,
+                    targets = targets,
+                    onFolder = { folder ->
+                        deck.playMove {
+                            tick()
+                            viewModel.move(folder.id)
+                        }
+                    },
+                    onAdd = {
+                        viewModel.folderBrowser.start()
+                        adding = true
+                    },
+                    onToggleExpanded = { trayExpanded = !trayExpanded },
+                    onToggleStyle = {
+                        trayStyle = if (trayStyle == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS
+                    },
+                    onRemove = { folder ->
+                        // Ask only when photos would lose their move.
+                        val pending = viewModel.pendingMovesTo(folder.id)
+                        if (pending == 0) viewModel.removeFolder(folder.id) else removing = folder to pending
+                    },
+                    onReorder = viewModel::reorderFolders,
+                )
+            },
+            onMove = { folderId ->
+                tick()
+                viewModel.move(folderId)
+            },
+            strip = if (config.stripVisible) {
+                StripUi(
+                    stripExpanded,
+                    onToggleExpanded = { stripExpanded = !stripExpanded },
+                    onJump = viewModel::jumpTo,
+                )
+            } else {
+                null
+            },
+            onSort = viewModel::changeSort,
+        )
+        FolderDialogs(
+            viewModel,
+            adding,
+            onAddingDone = { adding = false },
+            removing,
+            onRemovingDone = { removing = null },
+        )
+    }
 }
 
 /**
@@ -232,16 +252,13 @@ private fun FolderDialogs(
     onRemovingDone: () -> Unit,
 ) {
     if (adding) {
-        val browser by viewModel.folderBrowser.state.collectAsStateWithLifecycle()
-        AddFolderDialog(
-            state = browser,
-            onOpen = viewModel.folderBrowser::open,
-            onUp = viewModel.folderBrowser::up,
-            onAdd = { path ->
-                viewModel.addFolder(path)
+        FolderPickerRoute(
+            browser = viewModel.folderBrowser,
+            onAdd = { paths ->
+                viewModel.addFolders(paths)
                 onAddingDone()
             },
-            onDismiss = onAddingDone,
+            onClose = onAddingDone,
         )
     }
     removing?.let { (folder, pending) ->
@@ -256,6 +273,32 @@ private fun FolderDialogs(
         )
     }
 }
+
+/**
+ * The full-screen folder picker, shown over the calling screen and driven by [browser]: back goes up one folder
+ * and, at the storage roots, closes it; [onAdd] gets the ticked folders.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun FolderPickerRoute(browser: FolderBrowser, onAdd: (List<String>) -> Unit, onClose: () -> Unit) {
+    val state by browser.state.collectAsStateWithLifecycle()
+    BackHandler { if (!browser.up()) onClose() }
+    FolderPicker(
+        state = state,
+        actions = FolderPickerActions(
+            onClose = onClose,
+            onUp = { browser.up() },
+            onOpen = browser::open,
+            onOpenTrail = browser::openTrail,
+            onToggle = browser::toggle,
+            onCreate = browser::create,
+            onDone = { onAdd(state.selected) },
+        ),
+    )
+}
+
+/** The screen under the folder picker: kept (with its state) but out of reach of TalkBack while covered. */
+private fun Modifier.hiddenWhile(covered: Boolean): Modifier = if (covered) clearAndSetSemantics {} else this
 
 /**
  * Decodes the cards after the one under the top card into the memory cache, at card size, so they appear at once.

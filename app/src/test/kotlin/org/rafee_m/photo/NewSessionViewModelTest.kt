@@ -238,7 +238,7 @@ class NewSessionViewModelTest {
         viewModel.toggle(folder("/sd/DCIM"))
         viewModel.next()
 
-        viewModel.addFolder("/sd/New")
+        viewModel.addFolders(listOf("/sd/New"))
 
         val state = awaitState { it.knownFolders.isNotEmpty() && it.chosenFolders.isNotEmpty() }
         assertEquals(listOf("New"), state.knownFolders.map { it.name })

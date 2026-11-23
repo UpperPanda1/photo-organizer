@@ -112,9 +112,9 @@ class SwipeViewModel(
     /** Keep the current photo and move it into [folderId] when the session is applied. */
     fun move(folderId: Long) = act { decide(Decision.MOVE, folderId) }
 
-    /** Adds a target folder to this session's tray (not to other sessions). */
-    fun addFolder(path: String) {
-        viewModelScope.launch { folderStore.addToSession(sessionId, path) }
+    /** Adds folders (from the folder picker) to the end of this session's tray, in order; not to other sessions. */
+    fun addFolders(paths: List<String>) {
+        viewModelScope.launch { paths.forEach { folderStore.addToSession(sessionId, it) } }
     }
 
     /** Saves this session's folders in the new order [folderIds] (a folder dragged to a new place). */

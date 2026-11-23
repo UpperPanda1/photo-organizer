@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page](#2026-11-23--folder-picking-multi-select-picker-folder-step-rebuilt-universal-folders-page)
 - [2026-11-22 — Settings: appearance, swiper settings, universal folders](#2026-11-22--settings-appearance-swiper-settings-universal-folders)
 - [2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders](#2026-11-21--swipe-screen-uiux-hint-positions-strip-revisiting-decisions-per-session-folders)
 - [2026-11-16 — Swipe screen: flash after a swipe, carrying a photo to a folder, tray position](#2026-11-16--swipe-screen-flash-after-a-swipe-carrying-a-photo-to-a-folder-tray-position)
@@ -13,6 +14,21 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
+
+Owner's ask: (1) choose target folders with the same picker as photos, several at once; (2) the folder step must not list every folder used before: a collapsible **Universal folders** list (unticked by default; "included if Skip is selected"; unstar, remove and reorder staged until a Save button in the top bar is tapped) and a collapsible **Selected** list (folders picked now: tick, remove, star to make universal, drag, sort); the Universal folders settings page lists only universal folders, each with a remove cross and a drag handle, and adds new ones.
+
+Owner's decisions (asked this session): bottom buttons are only Skip (nothing ticked: every universal folder) / Start (exactly the ticked folders), the "w/o universal" buttons go; an unstarred universal folder moves to Selected in the list's current sort, or to the top when the list was reordered by hand; sort options Name A–Z, Name Z–A, order picked; the swipe tray's add uses the new picker too.
+
+Baseline (commit `6343fae`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL in 7m 24s`, 287 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 3,295,952 bytes. Container-local Maven mirror applied pre-emptively (owner-approved; nothing in the repository).
+
+### Step 1 — Folder picker like the photo picker, several folders at once
+
+- **Built**: `FolderPicker` (full screen) replaces the one-folder `AddFolderDialog`: the photo picker's top bar (folder name, back / close, "Select this folder"), breadcrumb, folder rows with checkboxes (ticked rows tinted), a bottom panel with the ticked folders as removable chips and **Add folders**. "New folder here" is kept (first row in a folder; named in a small dialog, created at apply time). Targets are independent: a folder and one inside it can both be ticked (unlike sources). Used by the folder step and the swipe screen's tray (`FolderPickerRoute` over the calling screen; back goes up a folder and closes at the roots; the covered screen is hidden from TalkBack meanwhile). The pieces both browsers share moved to `picker/BrowseParts.kt` unchanged (the photo picker's golden images are byte-identical).
+- **Tests**: `FolderPickerTest` (7), `FolderPickerRouteTest` (2), both failed to compile first; `SwipeViewModelTest` now adds two folders in one go and checks their order. Mutation check: back always closing the picker fails `backGoesUpFolderByFolderAndClosesAtTheRoots`. Removed: `FolderTrayTest.addFolderDialogOffersTheShownFolder` (the dialog is gone; "Select this folder" is covered by `FolderPickerTest.rowsOpenOrTickAndAddNeedsAChoice`).
+- **Screenshot**: new `organizer_folder_picker_light`, looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 14s`); 296 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,304,136 bytes (+8,184).
 
 ## 2026-11-22 — Settings: appearance, swiper settings, universal folders
 

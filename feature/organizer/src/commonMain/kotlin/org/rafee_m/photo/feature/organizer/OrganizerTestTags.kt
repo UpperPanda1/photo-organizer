@@ -24,7 +24,12 @@ object OrganizerTestTags {
     const val TRAY_HANDLE = "organizer_tray_handle"
     const val TRAY_STYLE = "organizer_tray_style"
     const val ADD_FOLDER = "organizer_add_folder"
-    const val USE_FOLDER = "organizer_use_folder"
+    const val FOLDER_PICKER_ROW = "organizer_folder_picker_row"
+    const val FOLDER_PICKER_CHECKBOX = "organizer_folder_picker_checkbox"
+    const val FOLDER_PICKER_NEW = "organizer_folder_picker_new"
+    const val FOLDER_PICKER_NEW_NAME = "organizer_folder_picker_new_name"
+    const val FOLDER_PICKER_CREATE = "organizer_folder_picker_create"
+    const val FOLDER_PICKER_DONE = "organizer_folder_picker_done"
     const val STRIP_HANDLE = "organizer_strip_handle"
     const val SWIPE_SORT = "organizer_swipe_sort"
 
