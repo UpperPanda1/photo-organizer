@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-22, after the settings session (theme, palettes, pure black, every swiper option, universal folders) and its follow-up (signature shape on session cards and settings, splash screen follows the app's theme).
+Everything a new session needs to start working. Last updated 2026-11-23, after the folder-picking session (multi-select folder picker, folder step rebuilt with universal and selected folders, universal folders page with drag handles).
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -83,25 +83,25 @@ Each line exists because of something that happened, or is the project's working
 
 ## 3. Where things stand
 
-**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) are copied into new sessions; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`. 2026-11-22: **settings** — main page (theme system/light/dark, wallpaper colours or five palettes, pure black for OLED; Tools; About), Swipe & Organize page (every swiper and new-session option in six groups, reset), Universal folders page; stored in one DataStore file (`core/data/.../SettingsFile.kt`); the theme applies from the first frame and, on Android 12+, also to the splash screen; the home cards' mirrored-corner shape is now on session cards and settings groups too.
+**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) are copied into new sessions; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`. 2026-11-22: **settings** — main page (theme system/light/dark, wallpaper colours or five palettes, pure black for OLED; Tools; About), Swipe & Organize page (every swiper and new-session option in six groups, reset), Universal folders page; stored in one DataStore file (`core/data/.../SettingsFile.kt`); the theme applies from the first frame and, on Android 12+, also to the splash screen; the home cards' mirrored-corner shape is now on session cards and settings groups too. 2026-11-23: **folder picking** — target folders are chosen with a full-screen multi-select picker like the photo picker (folder step, swipe tray, universal settings); the folder step shows only Universal folders (unticked; Skip includes them all; changes stored with Save) and Selected (picked now: tick, star, remove, drag, sort), no longer the folders of earlier sessions; Settings → Universal folders lists only them with remove and drag handles.
 
 **Not built:** quick-settings sheet on the swipe screen, folder library (rename, colours), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-11-22, end of the settings session):
+**Numbers to compare against** (2026-11-23, after the folder-picking session's third step):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 287, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 313, 0 failing | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 3,295,952 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 3,328,200 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
 **Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
 
-**Branch:** `claude/busy-carson-mpjwll` (2026-11-22 session, from `main` at `93d6975`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+**Branch:** `claude/busy-carson-mpjwll` (2026-11-22 and 2026-11-23 sessions, from `main` at `93d6975`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
 ## 4. Documents and what each is for
 
@@ -206,7 +206,8 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
 3. **Picker:** storage roots, folders, SD card listed; opening a folder clears the old list at once and starts at the top; ticking folders and single photos; Start creates a session.
 4. **Swiping:** right keep, left delete, up skip, down undo; buttons do the same; next card appears instantly with **no flash of another photo** (fixed 2026-11-16; watch closely, also after Skip and after a folder drop); haptics feel right; with one photo left, Skip is greyed out and a swipe up springs back.
 5. **Folders:** add a folder, tap a tile, drag a photo onto a tile, edge scrolling in the chip row, page flip in the grid.
-   - **Per session** (2026-11-21): a new session asks for its folders after "Next"; Skip / Start and the "w/o universal" buttons; a folder added in one session is not in another; an older session still shows all its folders after the update (database upgrade 2 → 3).
+   - **Per session** (2026-11-21, folder step rebuilt 2026-11-23): a new session asks for its folders after "Next"; the folder picker ticks several folders at once and "New folder here" works; the folder step shows only universal (unticked) and newly picked folders, Skip gives every universal folder, Start exactly the ticked ones; Save appears after a universal change and stores it, leaving without Save does not; a folder added in one session is not offered in the next; an older session still shows all its folders after the update (database upgrade 2 → 3).
+   - **Drag handles** (2026-11-23): in the folder step and Settings → Universal folders, dragging the two-bar handle moves the row past the next row's middle; the list does not scroll instead; does it feel right with a thumb? Rows on a small phone with large text put their buttons under the name.
    - **Long press**: highlight and close button; the next tap only hides it; removing a folder with pending moves asks first and returns them to the deck. **Drag after the long press**: the folder follows the thumb and the others make room; the order is kept after reopening the session; dragging to the row's edge scrolls it. Does the long-press time feel right?
 6a. **Strip and hints** (2026-11-21): hint icons appear on the side the drag uncovers; strip thumbnails are larger and numbered; on the last photo the strip scrolls back; tapping a decided thumbnail shows that photo with its faded heart/trash, a swipe changes it and the deck returns to where you were; up makes it undecided again.
    - **Carrying** (2026-11-16): drag a photo up slowly; at about 45 % it becomes a small, see-through preview below-left of the thumb. Is the folder under the thumb always visible? Is the gap big enough for a thumb, and the 45 % line comfortable? Releasing in the photo area after that skips, on the tray off a folder does nothing, on a folder moves (the preview fades out).
