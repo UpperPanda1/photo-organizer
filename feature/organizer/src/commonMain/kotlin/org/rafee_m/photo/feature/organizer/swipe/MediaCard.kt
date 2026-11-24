@@ -87,7 +87,6 @@ internal fun MediaCard(
     }
 }
 
-/** The chosen details: the file name on its own line, then size · date (or whichever of the two is shown). */
 /** In place of a photo that cannot be shown; the photo can still be decided or opened elsewhere. */
 @Composable
 private fun NoPreview(modifier: Modifier = Modifier) {
@@ -106,6 +105,7 @@ private fun NoPreview(modifier: Modifier = Modifier) {
     }
 }
 
+/** The chosen details: the file name on its own line, then size · date (or whichever of the two is shown). */
 @Composable
 private fun Details(item: SessionItem, config: SwiperConfig, modifier: Modifier = Modifier) {
     val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = DETAILS_SCRIM_ALPHA)

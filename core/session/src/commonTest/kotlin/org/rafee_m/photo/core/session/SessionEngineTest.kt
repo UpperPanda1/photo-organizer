@@ -348,6 +348,21 @@ class SessionEngineTest {
     }
 
     @Test
+    fun aBatchMadeUndecidedWithNoOtherUndecidedLeftIsSortedInItsOwnPlaces() {
+        // Re-sorted mid-way, then everything decided: [1K, 2K, 6, 5, 4, 3] all decided, by size largest first.
+        val engine = keptTwoThenSortedBySize()
+        repeat(4) { engine.decide(Decision.DELETE) }
+        engine.drainChanges()
+
+        engine.setDecisions(setOf(1L, 2L, 4L, 6L), Decision.UNDECIDED)
+
+        // The four take the four slots they had (0, 1, 2, 4), in size order; 5 and 3 stay where they are.
+        assertEquals(listOf(6L, 4L, 2L, 5L, 1L, 3L), engine.ids())
+        assertEquals(6L, engine.current?.id)
+        assertEquals(engine.ids(), engine.drainChanges().order)
+    }
+
+    @Test
     fun aBatchMadeUndecidedInRandomOrderStaysInPlace() {
         val engine = SessionEngine((1L..4).map { item(it) }, order = SortOrder(SortField.RANDOM))
         engine.decide(Decision.KEEP)

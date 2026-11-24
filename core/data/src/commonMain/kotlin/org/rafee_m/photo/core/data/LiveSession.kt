@@ -69,12 +69,12 @@ class LiveSession internal constructor(
         return result
     }
 
-    /** Re-orders the undecided items and stores the new choice. */
     /** Every decision cleared, all items in the session's order and seed, from the first (`SessionEngine.restart`). */
     fun restart() {
         edit { restart(info.setup.sort, info.setup.seed) }
     }
 
+    /** Re-orders the undecided items and stores the new choice. */
     fun changeSort(sort: SortOrder, seed: Long) {
         // Store the choice first: edit() tells screens to redraw, and they read it from info.
         info = info.copy(setup = info.setup.copy(sort = sort, seed = seed))

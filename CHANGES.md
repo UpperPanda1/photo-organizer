@@ -126,6 +126,16 @@ Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Test**: `SwipeTest.aPhotoThatCannotBeShownSaysSoAndCanStillBeDecided` (failed first: no text). **Screenshot**: new `organizer_no_preview_light`; looked at.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 51s`); 369 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,379,452 bytes (+1,800).
 
+### Review 2 (independent Sonnet agent, steps 7–10) and fixes
+
+- **Agent**: read-only review of `c37c986..4659ddc`; no high-severity defect; checked clean: batch bookkeeping (totals, changed items, order, current photo), restart edge cases, selection by id through sorting and applying, `ReviewItem.index` after a group sort, Back and Apply while selecting.
+- **Fixed**:
+  1. With no other undecided photo left (e.g. re-sorted mid-way, everything decided, then "Decide later" on all), the batch left the photos in their mixed old places, while the docs promised the one-by-one result (which there even depends on the order of the calls). They are now sorted within their own places, like a re-sort (`SessionEngineTest.aBatchMadeUndecidedWithNoOtherUndecidedLeftIsSortedInItsOwnPlaces`, failed first).
+  2. Two doc comments had landed on the wrong functions (`LiveSession.changeSort`, `MediaCard`'s `Details`).
+  3. `ReviewViewModel.restart()` returns whether it restarted; the route goes back to swiping only then (it could not happen today: the Apply dialog is modal). Restart also clears the selection (`ReviewTest.restartClearsEveryDecision…` now asserts both; mutation check: without clearing it fails).
+- **Not changed**: selection cost for tens of thousands of photos (set copied per tap, headers count per change): logged in `handoff.md` §13, measure first. A video whose frame cannot be decoded now shows "Can't show this file" instead of the play badge: intended.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 54s`); 370 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,379,744 bytes (+292; session total +52,452 from the 3,327,292 baseline).
+
 ## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
 
 Owner's ask: (1) choose target folders with the same picker as photos, several at once; (2) the folder step must not list every folder used before: a collapsible **Universal folders** list (unticked by default; "included if Skip is selected"; unstar, remove and reorder staged until a Save button in the top bar is tapped) and a collapsible **Selected** list (folders picked now: tick, remove, star to make universal, drag, sort); the Universal folders settings page lists only universal folders, each with a remove cross and a drag handle, and adds new ones.

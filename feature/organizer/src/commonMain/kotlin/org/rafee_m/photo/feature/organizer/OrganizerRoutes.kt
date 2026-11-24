@@ -342,8 +342,8 @@ fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit
         onStopApply = viewModel::cancelApply,
         onCloseResult = viewModel::dismissApplyResult,
         onRestart = {
-            viewModel.restart()
-            onBack() // swiping starts again, from the first photo
+            // Swiping starts again, from the first photo; nothing to go back to if it did not restart.
+            if (viewModel.restart()) onBack()
         },
         onSortSection = viewModel::sortSection,
         selection = ReviewSelection(

@@ -206,8 +206,9 @@ class SessionEngine(
 
     /**
      * Changes the decision of every item in [ids] at once (review's batch selection), like [setDecision] for each of
-     * them but in one pass: items made undecided again are merged into the undecided items in the current order
-     * together, O(items + k log k) for k of them, instead of one O(items) placement each. Forgets the undo log.
+     * them but in one pass: items made undecided again are merged into the other undecided items in the current order
+     * together, O(items + k log k) for k of them, instead of one O(items) placement each (same result). With no other
+     * undecided item left they are sorted in their own places, like [resort]. Forgets the undo log.
      */
     fun setDecisions(ids: Set<Long>, decision: Decision, targetFolderId: Long? = null) {
         require((decision == Decision.MOVE) == (targetFolderId != null)) { "A folder is needed exactly for MOVE" }
@@ -261,15 +262,19 @@ class SessionEngine(
     /**
      * [placeInOrder] for all the (undecided) items in [moved] at once. The other undecided items are already in the
      * current order, so the moved ones, sorted, are merged into them: each goes in front of the first other undecided
-     * item that sorts after it, or behind the last one; decided items keep their order. Random order, or no other
-     * undecided item: everything stays where it is.
+     * item that sorts after it, or behind the last one; decided items keep their order. With no other undecided item
+     * the moved ones are sorted within their own places (one by one would depend on the order of the calls). Random
+     * order: everything stays where it is.
      */
     private fun placeAllInOrder(moved: Set<Long>) {
         if (order.field == SortField.RANDOM) return
         val comparator = order.comparator()
         val rest = items.filter { it.id !in moved }
         val lastOther = rest.indexOfLast { it.isUndecided() }
-        if (lastOther < 0) return
+        if (lastOther < 0) {
+            sortInPlace(moved, comparator)
+            return
+        }
         val pending = ArrayDeque(items.filter { it.id in moved }.sortedWith(comparator))
         val placed = ArrayList<SessionItem>(items.size)
         rest.forEachIndexed { i, item ->
@@ -287,6 +292,15 @@ class SessionEngine(
             items.addAll(placed)
             orderChanged = true
         }
+    }
+
+    /** Sorts the items in [ids] by [comparator] within the positions they hold; the others stay. */
+    private fun sortInPlace(ids: Set<Long>, comparator: Comparator<SessionItem>) {
+        val slots = items.indices.filter { items[it].id in ids }
+        val sorted = slots.map { items[it] }.sortedWith(comparator)
+        if (sorted == slots.map { items[it] }) return
+        slots.forEachIndexed { i, slot -> items[slot] = sorted[i] }
+        orderChanged = true
     }
 
     /**

@@ -92,9 +92,9 @@ Each line exists because of something that happened, or is the project's working
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 369, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 370, 0 failing | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 3,379,452 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 3,379,744 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
@@ -265,6 +265,7 @@ In order. The reason for each position is in brackets.
 | `classes.dex` +131 KB from DataStore (with okio and its protobuf reader) | Larger download; no measured runtime cost | Chosen over `SharedPreferences` (main-thread first read, Android-only): `CHANGES.md` 2026-11-22 step 2 |
 | Tests use the deprecated `createComposeRule` | Compiler warnings; future removal | Migrate to the `v2` API in one sweep (its dispatcher queues work, so some tests need explicit waits) |
 | One Robolectric native-graphics abort (SIGABRT) seen once | Rare CI flake | Re-run before investigating |
+| Review selection copies the selected-id set per tap and each group header counts its selected photos per change | Possible lag selecting in a session of tens of thousands | Measure first (device); then per-thumbnail derived state |
 | `NewSessionViewModelTest.backWhileTheSessionIsBeingCreatedIsIgnored` races the database thread (asserts `creating` after `start()`) | Rare failure (seen once, 2026-11-24) | Hold the session write in the test (a gate in a fake store) so `creating` is checked while it is certainly true |
 | Carry gesture tuned without a device (45 % line, 24 dp gap, 0.3 size, 150 ms blend) | Feels off with a real thumb | Section 11, item 5; each is one constant in `SwipeDeck.kt` or a `SwiperConfig` value |
 | With the tray at the bottom, a carried photo released in the photo area past the threshold counts as **undo** (down = undo) | Surprise for users of the bottom tray | Ask the owner after a device try; the rule is in `SwipeDeck.kt` `onDragEnd` |

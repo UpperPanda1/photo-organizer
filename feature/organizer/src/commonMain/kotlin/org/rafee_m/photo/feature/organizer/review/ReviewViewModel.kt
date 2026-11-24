@@ -156,10 +156,16 @@ class ReviewViewModel(
         live?.edit { setDecision(index, decision, folderId) }
     }
 
-    /** Starts the session again: every decision cleared, swiping back at the first photo. Not while applying. */
-    fun restart() {
-        if (applying?.isActive == true) return
-        live?.restart()
+    /**
+     * Starts the session again: every decision cleared, swiping back at the first photo, nothing selected. Not while
+     * applying (or before the session is open): then returns false and changes nothing.
+     */
+    fun restart(): Boolean {
+        val session = live
+        if (session == null || applying?.isActive == true) return false
+        session.restart()
+        clearSelection()
+        return true
     }
 
     /**

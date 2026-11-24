@@ -118,9 +118,11 @@ class ReviewTest {
             val swipe = runBlocking { sessions.acquire(id)!! }
             swipe.edit { decide(Decision.DELETE) } // 3
             val review = ReviewViewModel(sessions, stores.folders, stores.sessions, NoFiles, id)
-            awaitReady(review) { it.deleteCount == 1 }
+            val before = awaitReady(review) { it.deleteCount == 1 }
+            review.toggleSelected(before.sections.first().items.first().item.id)
 
-            review.restart()
+            assertEquals(true, review.restart())
+            assertEquals(emptySet<Long>(), review.selection.value) // nothing stays selected
 
             val after = awaitReady(review) { it.sections.map { s -> s.decision } == listOf(Decision.UNDECIDED) }
             assertEquals(4, after.sections.single().items.size)
