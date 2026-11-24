@@ -91,9 +91,10 @@ fun PreviewStrip(
         }
         val list = rememberLazyListState()
         val current = items.indexOfFirst { it.isCurrent }
-        // Keep the current item in view, a little in from the left edge.
+        // Keep the current item in view, a little in from the left edge; with none (session finished), the end.
         LaunchedEffect(items.firstOrNull()?.index, current) {
-            if (current >= 0) list.animateScrollToItem((current - 2).coerceAtLeast(0))
+            val target = if (current >= 0) current - 2 else items.lastIndex
+            list.animateScrollToItem(target.coerceAtLeast(0))
         }
         LazyRow(
             state = list,

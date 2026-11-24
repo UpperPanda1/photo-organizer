@@ -328,6 +328,15 @@ class SwipeScreenshotTest {
     }
 
     @Test
-    fun finishedDark() =
-        capture("organizer_swipe_finished_dark", darkTheme = true, state(current = null, undecided = 0))
+    fun finishedDark() {
+        // Every photo decided: the strip stays (to reopen any of them) and undo stays on; the tray is not shown.
+        val decisions = listOf(Decision.KEEP, Decision.DELETE, Decision.KEEP, Decision.MOVE, Decision.KEEP)
+        val sample = sampleItem()
+        val strip = decisions.mapIndexed { i, decision ->
+            val item = sample.copy(id = i + 10L, decision = decision, targetFolderId = if (i == 3) 1L else null)
+            StripItem(i, item, isCurrent = false)
+        }
+        val finished = state(current = null, undecided = 0).state.copy(strip = strip, canSkip = false)
+        capture("organizer_swipe_finished_dark", darkTheme = true, SwipeScreenState.Ready(finished), TrayStyle.CHIPS)
+    }
 }

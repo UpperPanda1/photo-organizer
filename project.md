@@ -135,6 +135,8 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 
 **Preview strip [Built 2026-11-21]**: thumbnails (52 dp, setting `stripThumbnailDp`) numbered with their place in the session (setting `stripNumbers`); a window of 25 around the current photo that keeps its size at the session's ends. Tapping any thumbnail but the current one shows it on the card. A decided one is *reopened*: its heart or trash shows faded at rest on its side (a pending move: the move icon in the middle) and a drag that way continues that hint's animation; right/left/folder change its decision, up makes it undecided again, down is still undo; afterwards the deck returns to the photo the user was on. A photo made undecided again goes to its place in the current order (random order: stays where it is).
 
+**After the last photo [Built 2026-11-24]**: the finished screen (Review and apply) keeps the preview strip (reopen any photo), the undo button and the undo swipe (down); the other actions are greyed.
+
 **Tray position [Built 2026-11-16]**: above the photo (default) or below it, above the buttons (setting `trayPosition`). Every carry rule mirrors: with the tray at the bottom the photo is carried down and its preview sits above-left of the finger.
 
 ### 4.4 Target folders — display options

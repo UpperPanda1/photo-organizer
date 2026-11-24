@@ -213,6 +213,12 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
         busy = false
     }
 
+    /**
+     * No card is up (the session is finished). The last card's fly-off offset must not stay with it: undo brings that
+     * same card back, and it would be drawn at the old offset until [reset] runs after its first frame.
+     */
+    internal suspend fun clear() = reset(NO_CARD)
+
     private companion object {
         const val NO_CARD = Long.MIN_VALUE
     }

@@ -160,6 +160,22 @@ class SwipeViewModelTest {
     }
 
     @Test
+    fun aFinishedSessionKeepsItsStripAndUndo() {
+        val vm = viewModel()
+        vm.ready()
+        repeat(6) { vm.keep() }
+
+        val finished = vm.ready { it.current == null }
+
+        // Every photo of this small session, none of them current: any can be reopened from the strip.
+        assertEquals((0..5).toList(), finished.strip.map { it.index })
+        assertEquals(false, finished.strip.any { it.isCurrent })
+        assertEquals(true, finished.canUndo)
+        vm.undo()
+        assertEquals("6.jpg", vm.ready { it.current != null }.current?.name)
+    }
+
+    @Test
     fun aPhotoReopenedInAFinishedSessionCanBeMadeUndecided() {
         val vm = viewModel()
         vm.ready()

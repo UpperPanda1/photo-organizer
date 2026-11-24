@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,10 +18,8 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -62,15 +57,12 @@ import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.swipe_close
 import org.rafee_m.photo.feature.organizer.resources.swipe_delete
 import org.rafee_m.photo.feature.organizer.resources.swipe_deleted
-import org.rafee_m.photo.feature.organizer.resources.swipe_done_body
-import org.rafee_m.photo.feature.organizer.resources.swipe_done_title
 import org.rafee_m.photo.feature.organizer.resources.swipe_keep
 import org.rafee_m.photo.feature.organizer.resources.swipe_kept
 import org.rafee_m.photo.feature.organizer.resources.swipe_left
 import org.rafee_m.photo.feature.organizer.resources.swipe_missing
 import org.rafee_m.photo.feature.organizer.resources.swipe_moved
 import org.rafee_m.photo.feature.organizer.resources.swipe_review
-import org.rafee_m.photo.feature.organizer.resources.swipe_review_apply
 import org.rafee_m.photo.feature.organizer.resources.swipe_skip
 import org.rafee_m.photo.feature.organizer.resources.swipe_sort
 import org.rafee_m.photo.feature.organizer.resources.swipe_undo
@@ -127,16 +119,17 @@ fun SwipeScreen(
                         progress = { if (state.total == 0) 1f else 1f - state.undecided.toFloat() / state.total },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     )
+                    if (strip != null) {
+                        PreviewStrip(state.strip, strip.expanded, config, strip.onToggleExpanded, strip.onJump)
+                    }
                     val current = state.current
                     if (current == null) {
-                        Finished(onOpenReview)
+                        // Every photo decided: undo, the strip and the undo swipe still work.
+                        Finished(deck, config, state.canUndo, onOutcome, onOpenReview, Modifier.weight(1f))
                     } else {
-                        if (strip != null) {
-                            PreviewStrip(state.strip, strip.expanded, config, strip.onToggleExpanded, strip.onJump)
-                        }
                         TrayAndDeck(state, current, config, deck, tray, onOutcome, onMove)
-                        ActionRow(deck, state.canUndo, state.canSkip, onOutcome)
                     }
+                    ActionRow(deck, state.canUndo, state.canSkip, canDecide = current != null, onOutcome)
                 }
             }
         }
@@ -253,7 +246,13 @@ private fun Count(icon: ImageVector, count: Int, label: String, tint: Color) {
 
 /** Delete, undo, skip, keep: the same as the swipe directions, for one-handed tapping and accessibility. */
 @Composable
-private fun ActionRow(deck: DeckState, canUndo: Boolean, canSkip: Boolean, onOutcome: (SwipeOutcome) -> Unit) {
+private fun ActionRow(
+    deck: DeckState,
+    canUndo: Boolean,
+    canSkip: Boolean,
+    canDecide: Boolean,
+    onOutcome: (SwipeOutcome) -> Unit,
+) {
     Row(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -265,6 +264,7 @@ private fun ActionRow(deck: DeckState, canUndo: Boolean, canSkip: Boolean, onOut
             OrganizerTestTags.DELETE_BUTTON,
             MaterialTheme.colorScheme.errorContainer,
             MaterialTheme.colorScheme.onErrorContainer,
+            enabled = canDecide,
         ) { deck.play(SwipeOutcome.DELETE, onOutcome) }
         ActionButton(
             Icons.AutoMirrored.Rounded.Undo,
@@ -276,7 +276,7 @@ private fun ActionRow(deck: DeckState, canUndo: Boolean, canSkip: Boolean, onOut
             Icons.Rounded.SkipNext,
             stringResource(Res.string.swipe_skip),
             OrganizerTestTags.SKIP_BUTTON,
-            enabled = canSkip,
+            enabled = canDecide && canSkip,
         ) { deck.play(SwipeOutcome.SKIP, onOutcome) }
         ActionButton(
             Icons.Rounded.Favorite,
@@ -284,6 +284,7 @@ private fun ActionRow(deck: DeckState, canUndo: Boolean, canSkip: Boolean, onOut
             OrganizerTestTags.KEEP_BUTTON,
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.onPrimaryContainer,
+            enabled = canDecide,
         ) { deck.play(SwipeOutcome.KEEP, onOutcome) }
     }
 }
@@ -309,26 +310,8 @@ private fun ActionButton(
 }
 
 @Composable
-private fun Finished(onOpenReview: () -> Unit) {
-    Centered {
-        Icon(Icons.Rounded.DoneAll, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(Res.string.swipe_done_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(Res.string.swipe_done_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = onOpenReview) { Text(stringResource(Res.string.swipe_review_apply)) }
-    }
-}
-
-@Composable
-private fun Centered(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+internal fun Centered(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
     }
 }

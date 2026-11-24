@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ViewRootForTest
@@ -16,6 +17,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -98,6 +100,58 @@ class SwipeHandOverTest {
                 if (compose.photoOrNull("3.jpg") != null) handedOver = true
             }
             assertTrue("the hand-over never happened", handedOver)
+        }
+    }
+
+    /**
+     * The last photo flies off (its offset stays at the fly-off position, the deck is not shown while finished);
+     * undo brings the same photo back. It must be drawn at rest from its first frame, not at the old fly-off offset
+     * until the deck's reset effect runs.
+     */
+    @Test
+    fun undoAfterTheLastPhotoShowsItAtRestFromItsFirstFrame() {
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            lateinit var root: View
+            scenario.onActivity { activity ->
+                activity.setContent {
+                    var finished by remember { mutableStateOf(false) }
+                    val last = state(9).copy(upcoming = emptyList(), canUndo = true)
+                    PhotoTheme(dynamicColor = false) {
+                        SwipeScreen(
+                            screen = SwipeScreenState.Ready(if (finished) last.copy(current = null) else last),
+                            config = SwiperConfig(),
+                            deck = rememberDeckState(),
+                            onOutcome = {
+                                when (it) {
+                                    SwipeOutcome.KEEP -> finished = true
+                                    SwipeOutcome.UNDO -> finished = false
+                                    else -> Unit
+                                }
+                            },
+                            onClose = {},
+                            onOpenReview = {},
+                        )
+                    }
+                }
+                root = activity.window.decorView
+            }
+            val looper = shadowOf(Looper.getMainLooper())
+            looper.idleFor(SETTLE)
+            val compose = root.composeRoot()
+            val atRest = compose.photo("9.jpg").boundsInRoot
+            compose.click(OrganizerTestTags.KEEP_BUTTON)
+            looper.idleFor(SETTLE)
+            assertTrue("the session did not finish", compose.photoOrNull("9.jpg") == null)
+
+            compose.click(OrganizerTestTags.UNDO_BUTTON)
+            var shown = false
+            repeat(MAX_MESSAGES) { message ->
+                looper.runOneTask()
+                val photo = compose.photoOrNull("9.jpg") ?: return@repeat
+                shown = true
+                assertEquals("after message $message: photo not at rest", atRest.left, photo.boundsInRoot.left, 1f)
+            }
+            assertTrue("undo never brought the photo back", shown)
         }
     }
 

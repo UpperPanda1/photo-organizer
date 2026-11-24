@@ -279,6 +279,30 @@ class SwipeTest {
         composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).assertDoesNotExist()
     }
 
+    @Test
+    fun aFinishedSessionCanStillUndoAndReopenFromTheStrip() {
+        show(stripState().copy(current = null, strip = stripState().strip.map { it.copy(isCurrent = false) }))
+
+        composeRule.onNodeWithTag(OrganizerTestTags.DELETE_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OrganizerTestTags.SKIP_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OrganizerTestTags.UNDO_BUTTON).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.stripItem(11)).performClick()
+        // Down is undo, as on a card.
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_FINISHED).performTouchInput { swipeDown() }
+
+        assertEquals(listOf(SwipeOutcome.UNDO, SwipeOutcome.UNDO), outcomes)
+        assertEquals(listOf(11), jumps)
+    }
+
+    @Test
+    fun aFinishedSessionWithNothingToUndoIgnoresASwipeDown() {
+        show(state(current = null, canUndo = false))
+        composeRule.onNodeWithTag(OrganizerTestTags.UNDO_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_FINISHED).performTouchInput { swipeDown() }
+        assertEquals(emptyList<SwipeOutcome>(), outcomes)
+    }
+
     private companion object {
         const val PHONE = "w411dp-h891dp"
     }

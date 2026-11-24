@@ -31,6 +31,15 @@ Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshots**: `organizer_hint_keep_light`, `organizer_reopened_keep_light` re-recorded; looked at (heart centre at 30 % from the card's top).
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 9s`); 318 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,327,812 bytes (+520).
 
+### Step 2 — Undo and the strip after the last photo
+
+- **Built**: with every photo decided, the screen still shows the preview strip (the session's last 25 items, none current, scrolled to the end; tap one to reopen it), the action row with **Undo** enabled (delete, skip and keep greyed, in their usual places) and a swipe down on the finished panel undoes too (same rule and settings as on a card). The tray is hidden (nothing to move).
+- **Bug found by a new test and fixed**: the last card's fly-off offset stayed with the deck while finished, so undo drew that same photo off-screen for one frame before the deck's reset ran. `DeckState.clear()` now gives up the offset when the session finishes.
+- **Tests** (each failed first): `SwipeViewModelTest.aFinishedSessionKeepsItsStripAndUndo`, `SwipeTest.aFinishedSessionCanStillUndoAndReopenFromTheStrip`, `SwipeTest.aFinishedSessionWithNothingToUndoIgnoresASwipeDown`, `SwipeHandOverTest.undoAfterTheLastPhotoShowsItAtRestFromItsFirstFrame` (looper-stepped; mutation check: without `deck.clear()` it fails).
+- **Screenshot**: `organizer_swipe_finished_dark` re-recorded with the strip; looked at.
+- **Structure**: the finished panel and its undo swipe moved to `swipe/Finished.kt` (detekt's function limit per file).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 23s`); 322 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,330,388 bytes (+2,576).
+
 ## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
 
 Owner's ask: (1) choose target folders with the same picker as photos, several at once; (2) the folder step must not list every folder used before: a collapsible **Universal folders** list (unticked by default; "included if Skip is selected"; unstar, remove and reorder staged until a Save button in the top bar is tapped) and a collapsible **Selected** list (folders picked now: tick, remove, star to make universal, drag, sort); the Universal folders settings page lists only universal folders, each with a remove cross and a drag handle, and adds new ones.

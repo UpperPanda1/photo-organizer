@@ -164,9 +164,10 @@ class SwipeViewModel(
      * A window of [STRIP_SIZE] items around the current one; cost is the window size, not the session size. Near
      * either end of the session the window shifts inwards instead of shrinking, so the strip always holds more than
      * fits on screen and can be scrolled both ways (a shrunken window at the last photo could not be scrolled).
+     * A finished session shows its last items, none of them current, so any can still be reopened.
      */
     private fun strip(engine: SessionEngine): List<StripItem> {
-        if (engine.isFinished) return emptyList()
+        if (engine.size == 0) return emptyList()
         val from = (engine.cursor - STRIP_BEFORE).coerceAtMost(engine.size - STRIP_SIZE).coerceAtLeast(0)
         val to = (from + STRIP_SIZE - 1).coerceAtMost(engine.size - 1)
         return (from..to).map { StripItem(it, engine.itemAt(it), it == engine.cursor) }
