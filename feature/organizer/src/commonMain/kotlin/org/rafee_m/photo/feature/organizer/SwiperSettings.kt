@@ -55,6 +55,7 @@ private val LegacyShowDetails = booleanPreferencesKey("swiper_show_details")
 private val ShowFileName = booleanPreferencesKey("swiper_show_file_name")
 private val ShowDate = booleanPreferencesKey("swiper_show_date")
 private val ShowSize = booleanPreferencesKey("swiper_show_size")
+private val ShowOpenWithButton = booleanPreferencesKey("swiper_show_open_with_button")
 private val Haptics = booleanPreferencesKey("swiper_haptics")
 private val SwipeThreshold = floatPreferencesKey("swiper_swipe_threshold")
 private val FlingVelocityDp = floatPreferencesKey("swiper_fling_velocity_dp")
@@ -90,6 +91,7 @@ private fun Preferences.readSwiperConfig(): SwiperConfig {
         showFileName = valueOr(ShowFileName, details ?: d.showFileName),
         showDate = valueOr(ShowDate, details ?: d.showDate),
         showSize = valueOr(ShowSize, details ?: d.showSize),
+        showOpenWithButton = valueOr(ShowOpenWithButton, d.showOpenWithButton),
         haptics = valueOr(Haptics, d.haptics),
         swipeThreshold = this[SwipeThreshold].within(SwiperLimits.swipeThreshold, d.swipeThreshold),
         flingVelocityDp = this[FlingVelocityDp].within(SwiperLimits.flingVelocityDp, d.flingVelocityDp),
@@ -120,6 +122,7 @@ internal fun MutablePreferences.putSwiperConfig(config: SwiperConfig) {
     putOrRemove(ShowFileName, config.showFileName, d.showFileName)
     putOrRemove(ShowDate, config.showDate, d.showDate)
     putOrRemove(ShowSize, config.showSize, d.showSize)
+    putOrRemove(ShowOpenWithButton, config.showOpenWithButton, d.showOpenWithButton)
     putOrRemove(Haptics, config.haptics, d.haptics)
     putOrRemove(SwipeThreshold, config.swipeThreshold, d.swipeThreshold)
     putOrRemove(FlingVelocityDp, config.flingVelocityDp, d.flingVelocityDp)

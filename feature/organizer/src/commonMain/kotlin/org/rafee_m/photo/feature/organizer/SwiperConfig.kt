@@ -34,6 +34,8 @@ data class SwiperConfig(
     val showDate: Boolean = true,
     /** The file size at the bottom of the card. */
     val showSize: Boolean = true,
+    /** A small button at the card's top left that opens the photo or video in another app. */
+    val showOpenWithButton: Boolean = true,
     /** One short vibration when a swipe or a folder drop is accepted. */
     val haptics: Boolean = true,
     /** How far (fraction of the card's width or height) a card must be dragged to count as a swipe. */

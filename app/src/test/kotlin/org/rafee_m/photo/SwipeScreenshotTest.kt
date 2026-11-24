@@ -40,6 +40,7 @@ import org.rafee_m.photo.feature.organizer.review.ReviewScreen
 import org.rafee_m.photo.feature.organizer.review.ReviewScreenState
 import org.rafee_m.photo.feature.organizer.review.ReviewSection
 import org.rafee_m.photo.feature.organizer.review.ReviewState
+import org.rafee_m.photo.feature.organizer.swipe.CardActions
 import org.rafee_m.photo.feature.organizer.swipe.StripItem
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
@@ -122,6 +123,7 @@ class SwipeScreenshotTest {
                     strip = if (withChrome) StripUi(expanded = true, onToggleExpanded = {}, onJump = {}) else null,
                     onSort = if (withChrome) ({}) else null,
                     onOpenSettings = if (withChrome) ({}) else null,
+                    card = if (withChrome) CardActions(onOpenElsewhere = {}) else null,
                 )
             }
         }

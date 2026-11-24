@@ -89,6 +89,7 @@ fun SwipeScreen(
     strip: StripUi? = null,
     onSort: ((SortChoice) -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
+    card: CardActions? = null,
 ) {
     val state = (screen as? SwipeScreenState.Ready)?.state
     Scaffold(
@@ -138,7 +139,7 @@ fun SwipeScreen(
                         // Every photo decided: undo, the strip and the undo swipe still work.
                         Finished(deck, config, state.canUndo, onOutcome, onOpenReview, Modifier.weight(1f))
                     } else {
-                        TrayAndDeck(state, current, config, deck, tray, onOutcome, onMove)
+                        TrayAndDeck(state, current, config, deck, tray, onOutcome, onMove, card)
                     }
                     ActionRow(deck, state.canUndo, state.canSkip, canDecide = current != null, onOutcome)
                 }
@@ -158,6 +159,7 @@ private fun ColumnScope.TrayAndDeck(
     tray: TrayUi?,
     onOutcome: (SwipeOutcome) -> Unit,
     onMove: (Long) -> Unit,
+    card: CardActions?,
 ) {
     if (tray != null && config.trayPosition == TrayPosition.TOP) Tray(tray, config)
     SwipeDeck(
@@ -171,6 +173,7 @@ private fun ColumnScope.TrayAndDeck(
         modifier = Modifier.weight(1f).zIndex(1f),
         targets = tray?.targets,
         onMove = onMove,
+        card = card,
     )
     if (tray != null && config.trayPosition == TrayPosition.BOTTOM) Tray(tray, config)
 }

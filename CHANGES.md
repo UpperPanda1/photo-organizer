@@ -61,6 +61,15 @@ Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshots**: `swiper_settings_light`, `swiper_settings_dark_hidden` re-recorded; looked at.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 36s`); 328 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,335,216 bytes (+2,976).
 
+### Step 5 — Open in another app from the card
+
+- **Built**: a small "open in another app" icon at the top card's top left (no fill; a faint shade at the card's top keeps the white icon readable on light photos). It opens an **Open with** chooser for the photo or video: `ACTION_VIEW` on the file's MediaStore `content://` entry with a read grant, so no own `FileProvider` (which would expose storage) and no new permission. A file MediaStore does not know, or no app for its type, shows a short message. Setting: Image card → Open in another app (`showOpenWithButton`, on).
+- **Refactor**: the MediaStore lookup by path moved out of `MediaThumbnail` into `mediaStoreEntry` (now also for Android 8–9 and with the MIME type); thumbnails use it unchanged (`MediaThumbnailsTest` green).
+- **Found while testing**: the message after the lookup could run on the lookup's thread in tests (the composition's dispatcher resumes on the caller's thread there); the chooser and message now run explicitly on the main thread.
+- **Tests**: `OpenElsewhereTest` (4: photo and video entries with type and grant, Android 9's external collection with `@Config(sdk = [28])`, an unknown file; failed to compile first); `SwipeTest.theOpenInAnotherAppButtonOpensTheTopPhoto`, `…CanBeTurnedOff`, `aSwipeThatStartsOnACardButtonStillSwipes` (a first version swiped only across the 48 dp button and failed for that reason; fixed to a real distance; mutation check: a button that consumes movement makes it fail); settings tests with the new switch.
+- **Screenshots**: swipe screens with the button (`SwipeScreenshotTest` passes `CardActions` with the tray and strip), settings page; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 39s`); 335 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,341,476 bytes (+6,260).
+
 ## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
 
 Owner's ask: (1) choose target folders with the same picker as photos, several at once; (2) the folder step must not list every folder used before: a collapsible **Universal folders** list (unticked by default; "included if Skip is selected"; unstar, remove and reorder staged until a Save button in the top bar is tapped) and a collapsible **Selected** list (folders picked now: tick, remove, star to make universal, drag, sort); the Universal folders settings page lists only universal folders, each with a remove cross and a drag handle, and adds new ones.

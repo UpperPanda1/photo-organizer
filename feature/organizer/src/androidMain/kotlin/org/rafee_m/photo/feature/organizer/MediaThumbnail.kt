@@ -1,12 +1,8 @@
 package org.rafee_m.photo.feature.organizer
 
-import android.content.ContentResolver
-import android.content.ContentUris
 import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
-import android.provider.MediaStore
 import android.util.Size
 import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
@@ -66,7 +62,7 @@ private class MediaThumbnailFetcher(private val data: MediaThumbnail, private va
     @RequiresApi(Build.VERSION_CODES.Q)
     private suspend fun systemThumbnail(): Bitmap? {
         val resolver = options.context.contentResolver
-        val uri = contentUri(resolver, data.path) ?: return null
+        val uri = mediaStoreEntry(resolver, data.path)?.uri ?: return null
         val size = Size(
             options.size.width.pxOrElse { DEFAULT_SIZE_PX },
             options.size.height.pxOrElse { DEFAULT_SIZE_PX },
@@ -90,30 +86,5 @@ private class MediaThumbnailFetcher(private val data: MediaThumbnail, private va
 
     private companion object {
         const val DEFAULT_SIZE_PX = 512
-
-        /** MediaStore's entry for [path]: one indexed lookup by path. */
-        @RequiresApi(Build.VERSION_CODES.Q)
-        fun contentUri(resolver: ContentResolver, path: String): Uri? {
-            val projection = arrayOf(
-                MediaStore.MediaColumns._ID,
-                MediaStore.Files.FileColumns.MEDIA_TYPE,
-                MediaStore.MediaColumns.VOLUME_NAME,
-            )
-            val files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
-
-            @Suppress("DEPRECATION") // DATA is the documented way to match a file path with all-files access.
-            val selection = "${MediaStore.MediaColumns.DATA} = ?"
-            return resolver.query(files, projection, selection, arrayOf(path), null)?.use { cursor ->
-                if (!cursor.moveToFirst()) return@use null
-                val id = cursor.getLong(0)
-                val volume = cursor.getString(2) ?: MediaStore.VOLUME_EXTERNAL
-                val collection = when (cursor.getInt(1)) {
-                    MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE -> MediaStore.Images.Media.getContentUri(volume)
-                    MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO -> MediaStore.Video.Media.getContentUri(volume)
-                    else -> return@use null
-                }
-                ContentUris.withAppendedId(collection, id)
-            }
-        }
     }
 }

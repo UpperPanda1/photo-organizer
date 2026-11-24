@@ -22,6 +22,7 @@ class SwiperSettingsTest {
         showFileName = false,
         showDate = false,
         showSize = false,
+        showOpenWithButton = false,
         haptics = false,
         swipeThreshold = 0.4f,
         flingVelocityDp = 1800f,

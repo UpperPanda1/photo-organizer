@@ -3,6 +3,7 @@ package org.rafee_m.photo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -29,6 +31,7 @@ import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.swipe.CardActions
 import org.rafee_m.photo.feature.organizer.swipe.StripItem
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
@@ -61,6 +64,7 @@ class SwipeTest {
     )
 
     private val jumps = mutableListOf<Int>()
+    private val openedElsewhere = mutableListOf<Long>()
     private val sorts = mutableListOf<SortChoice>()
 
     private fun show(state: SwipeState, config: SwiperConfig = SwiperConfig()) = composeRule.setContent {
@@ -74,6 +78,7 @@ class SwipeTest {
                 onOpenReview = {},
                 strip = StripUi(expanded = true, onToggleExpanded = {}, onJump = { jumps += it }),
                 onSort = { sorts += it },
+                card = CardActions(onOpenElsewhere = { openedElsewhere += it.id }),
             )
         }
     }
@@ -185,6 +190,33 @@ class SwipeTest {
         show(state(), SwiperConfig(showFileName = false, showDate = false, showSize = false))
         composeRule.onNodeWithText("1.jpg").assertDoesNotExist()
         composeRule.onNodeWithText("MB", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun theOpenInAnotherAppButtonOpensTheTopPhoto() {
+        show(state())
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_OPEN_ELSEWHERE).assertIsDisplayed().performClick()
+        assertEquals(listOf(1L), openedElsewhere)
+        assertEquals(emptyList<SwipeOutcome>(), outcomes) // a tap on the button is not a swipe
+    }
+
+    @Test
+    fun theOpenInAnotherAppButtonCanBeTurnedOff() {
+        show(state(), SwiperConfig(showOpenWithButton = false))
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_OPEN_ELSEWHERE).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun aSwipeThatStartsOnACardButtonStillSwipes() {
+        show(state())
+        // From the button to well past the swipe threshold (the button alone is only 48 dp wide).
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_OPEN_ELSEWHERE).performTouchInput {
+            this.swipe(center, center + Offset(width * 8f, 0f))
+        }
+        composeRule.waitForIdle()
+        assertEquals(listOf(SwipeOutcome.KEEP), outcomes)
+        assertEquals(emptyList<Long>(), openedElsewhere)
     }
 
     @Test

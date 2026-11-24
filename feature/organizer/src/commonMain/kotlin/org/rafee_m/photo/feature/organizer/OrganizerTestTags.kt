@@ -20,6 +20,7 @@ object OrganizerTestTags {
     const val CONFIRM_REMOVE_FOLDER = "organizer_confirm_remove_folder"
     const val SWIPE_CARD = "organizer_swipe_card"
     const val SWIPE_FINISHED = "organizer_swipe_finished"
+    const val CARD_OPEN_ELSEWHERE = "organizer_card_open_elsewhere"
     const val KEEP_BUTTON = "organizer_keep"
     const val DELETE_BUTTON = "organizer_delete"
     const val SKIP_BUTTON = "organizer_skip"

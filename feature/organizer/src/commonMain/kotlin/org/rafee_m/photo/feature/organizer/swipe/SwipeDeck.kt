@@ -101,7 +101,7 @@ private val CardShape = RoundedCornerShape(28.dp)
  * Text and icons drawn over the photo itself, on a dark scrim. Deliberately not a theme role: it must stay light
  * in both light and dark theme (`inverseOnSurface` turns dark in dark theme and disappears).
  */
-private val OnPhoto = Color.White
+internal val OnPhoto = Color.White
 
 /**
  * Position of the top card. Lives outside composition: a drag only changes the graphics layer (no
@@ -245,6 +245,7 @@ fun SwipeDeck(
     canSkip: Boolean = true,
     targets: DropTargets? = null,
     onMove: (Long) -> Unit = {},
+    card: CardActions? = null,
 ) {
     val flingVelocityPx = with(LocalDensity.current) { config.flingVelocityDp.dp.toPx() }
     // Keyed on the whole item: skipping a reopened photo can leave the same photo on top, now undecided.
@@ -264,6 +265,7 @@ fun SwipeDeck(
                 MediaCard(
                     item = item,
                     details = if (isTop) config else null,
+                    buttons = if (isTop) card else null,
                     modifier = if (isTop) {
                         Modifier.testTag(OrganizerTestTags.SWIPE_CARD)
                             .topCard(item.id, deck, config, canSkip, flingVelocityPx, onOutcome, targets, onMove)
@@ -417,6 +419,7 @@ internal fun MediaCard(
     item: SessionItem,
     details: SwiperConfig?,
     modifier: Modifier = Modifier,
+    buttons: CardActions? = null,
     overlay: @Composable () -> Unit = {},
 ) {
     Surface(
@@ -443,6 +446,7 @@ internal fun MediaCard(
             }
             if (details != null && details.showsDetails) Details(item, details, Modifier.align(Alignment.BottomStart))
             overlay()
+            if (details != null && buttons != null) CardButtons(item, details, buttons)
         }
     }
 }

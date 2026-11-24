@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Folder
@@ -79,6 +80,8 @@ import org.rafee_m.photo.feature.organizer.resources.swiper_settings_grid_rows_s
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_haptics
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_haptics_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_new_sessions
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_open_button
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_open_button_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_page_flip
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_page_flip_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_performance
@@ -271,6 +274,14 @@ private fun ImageCard(config: SwiperConfig, onChange: SwiperConfigChange) {
             checked = config.showSize,
             onCheckedChange = { on -> onChange { it.copy(showSize = on) } },
             modifier = Modifier.testTag(SwiperSettingsTestTags.SIZE),
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_open_button),
+            summary = stringResource(Res.string.swiper_settings_open_button_summary),
+            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+            checked = config.showOpenWithButton,
+            onCheckedChange = { on -> onChange { it.copy(showOpenWithButton = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.OPEN_BUTTON),
         )
     }
 }

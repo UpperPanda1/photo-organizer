@@ -128,6 +128,7 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 | Drag onto a folder tile | Keep + move to that folder |
 | Tap a folder tile | Same, without dragging (faster one-handed) |
 | Tap photo | Full-screen, pinch to zoom; videos play |
+| Card buttons **[Built 2026-11-24]** | Top left: open in another app ("Open with", the file's MediaStore entry); top right: full screen. Each can be hidden (Settings → Image card) |
 
 **Drag-to-folder and swipe-up share a direction.** **[Built 2026-11-16]** Once the card is dragged 45 % of its height towards the tray (setting `carryThreshold`), the finger leaves the card area on the tray's side, or the finger is over the tray, the card becomes a small preview (0.3 of the card, 75 % opaque) beside the finger on the side away from the tray, with a gap, so the folder under the finger stays visible. Releasing **over a tile** assigns the folder (the preview fades into it); over the tray elsewhere does nothing; **anywhere else** the normal swipe rule applies (past the threshold upward = skip). A tile under the finger scales up, takes its accent colour, and gives one short haptic tick on entry (and a confirm tick on drop). No continuous vibration — it costs battery and feels noisy.
 

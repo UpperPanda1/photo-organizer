@@ -41,6 +41,7 @@ import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsScreen
 import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsViewModel
 import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersScreen
 import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersViewModel
+import org.rafee_m.photo.feature.organizer.swipe.CardActions
 import org.rafee_m.photo.feature.organizer.swipe.DeckState
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
@@ -233,6 +234,7 @@ fun SwipeRoute(
             },
             onSort = viewModel::changeSort,
             onOpenSettings = onOpenSettings,
+            card = CardActions(onOpenElsewhere = rememberOpenElsewhere()),
         )
         FolderDialogs(
             viewModel,
