@@ -12,7 +12,7 @@ Standing instructions for every session in this repository.
 
 ## What this is
 
-Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply) — and milestone 5's settings (theme, palettes, pure black; every swiper option; universal folders), stored with DataStore. Next: device check, then the deduplicator (`handoff.md` §12).
+Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply) — and milestone 5's settings (theme, palettes, pure black; every swiper option; universal folders), stored with DataStore, reachable from the session screens; full-screen zoom; review restart, per-group sort and batch selection. Next: device check, then the deduplicator (`handoff.md` §12).
 
 ## Commands
 
@@ -71,6 +71,8 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **`pointerInput` and recomposition**: a running handler is restarted only for new keys (or a handler of another class), never by a recomposition, and keeps the values it captured. Read callbacks and data through `rememberUpdatedState` (see `FolderTile`).
 - **DataStore: one open instance per file per process.** Cancelling its scope frees the file only when the scope has finished: tests that reopen a file must `cancelAndJoin`, not `cancel` ("multiple DataStores active for the same file").
 - **Robolectric `waitUntil` before an activity exists** sleeps on the main thread without running its queue, so anything posted to `Dispatchers.Main` never arrives: run `ShadowLooper.idleMainLooper()` inside the condition (see `ThemeSettingsTest`).
+- **Route wiring is code too**: a ViewModel test plus a screen test can both pass while the `*Route` never connects them (2026-11-24: the review's sort menu did nothing in the app). A new screen callback gets one test through the real route (`AppNavigationTest`).
+- **`rememberSaveable(key)` does not reset on restore**: a screen coming back from the back stack gets its saved value without comparing keys. To follow a setting that can change meanwhile, remember what the value was based on (see `rememberTrayStyle`).
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 
 ## Cloud container notes (not part of the repo)
