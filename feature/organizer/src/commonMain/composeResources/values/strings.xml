@@ -117,6 +117,10 @@
     <string name="review_effect">Delete %1$s · Move %2$s · frees %3$s</string>
     <string name="review_nothing">Nothing to delete or move.</string>
     <string name="review_apply">Apply</string>
+    <string name="review_restart">Restart session</string>
+    <string name="review_restart_title">Restart this session?</string>
+    <string name="review_restart_body">Every photo becomes undecided and sorting starts again from the first photo. Nothing on your device changes.</string>
+    <string name="review_restart_confirm">Restart</string>
     <string name="review_change_title">Change decision</string>
     <string name="review_keep">Keep</string>
     <string name="review_delete">Delete</string>

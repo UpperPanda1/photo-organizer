@@ -182,6 +182,7 @@ Other folder behaviour:
 - Thumbnail grid; tap an item to change its decision.
 - One primary **Apply** button showing the effect ("Delete 3 · Move 25 · frees 14 MB"); secondary actions in an overflow menu instead of a row of large buttons.
 - Apply runs as one batch with progress; failures stay listed with a retry.
+- **Restart [Built 2026-11-24]** (top bar, asks first): every decision cleared, all photos in the session's order (a random order as it started), swiping again from the first photo; nothing on the device changes.
 
 ### 4.8 Deduplicator
 - Choose scope → scan with progress, cancellable and resumable.

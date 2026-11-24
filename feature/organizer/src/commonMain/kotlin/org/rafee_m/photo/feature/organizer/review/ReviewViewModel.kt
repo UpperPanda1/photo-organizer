@@ -102,6 +102,12 @@ class ReviewViewModel(
         live?.edit { setDecision(index, decision, folderId) }
     }
 
+    /** Starts the session again: every decision cleared, swiping back at the first photo. Not while applying. */
+    fun restart() {
+        if (applying?.isActive == true) return
+        live?.restart()
+    }
+
     /**
      * Deletes and moves the files the user confirmed, one by one. Applied items leave the session (store and
      * memory) in batches; failures keep their decision for a retry. Safe to interrupt: what was applied is recorded

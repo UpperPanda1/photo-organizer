@@ -339,6 +339,10 @@ fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit
         onConfirmApply = viewModel::startApply,
         onStopApply = viewModel::cancelApply,
         onCloseResult = viewModel::dismissApplyResult,
+        onRestart = {
+            viewModel.restart()
+            onBack() // swiping starts again, from the first photo
+        },
     )
 }
 

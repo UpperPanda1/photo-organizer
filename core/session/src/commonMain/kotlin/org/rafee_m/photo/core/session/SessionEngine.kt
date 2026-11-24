@@ -252,6 +252,23 @@ class SessionEngine(
     }
 
     /**
+     * Starts the session again: every item undecided (folder choices too), all of them in [order] (with the session's
+     * [seed], so a random order comes back as it started), the first one current. Forgets the undo log. O(items log
+     * items).
+     */
+    fun restart(order: SortOrder, seed: Long) {
+        items.indices.forEach { replace(it, items[it].copy(decision = Decision.UNDECIDED, targetFolderId = null)) }
+        this.order = order
+        val sorted = items.sortedFor(order, seed)
+        items.clear()
+        items.addAll(sorted)
+        orderChanged = true
+        undoLog.clear()
+        returnTo = null
+        cursor = 0
+    }
+
+    /**
      * Drops items whose decision has been applied (deleted or moved on disk). Positions after them shift, so the
      * undo log is cleared; the current item stays current if it is still there. O(items).
      */

@@ -80,6 +80,15 @@ Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshots**: new `organizer_full_screen_dark`; swipe screens with both buttons; settings page; looked at.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 13s`); 349 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,353,548 bytes (+12,072).
 
+### Step 7 — Restart a session from the review screen
+
+- **Built**: a Restart button in the review's top bar asks first ("Every photo becomes undecided and sorting starts again from the first photo. Nothing on your device changes."), then clears every decision (folder choices too), puts all photos in the session's current order with its stored seed (a random order comes back as it started), clears undo and returns to swiping at the first photo. Not while Apply runs.
+- **Rules**: `SessionEngine.restart(order, seed)`; `LiveSession.restart()` supplies the session's order and seed; saved like any change (changed items and the new order in one batch).
+- **Structure**: `ReviewScreen` was at detekt's complexity and function limits; the top bar became `ReviewTopBar` and the grid pieces moved to `review/ReviewGrid.kt` (also where the next two steps add sorting and selection).
+- **Tests** (failed to compile first): `SessionEngineTest.restartMakesEveryItemUndecidedInTheSessionsOrderFromTheFirst`, `…restartingAReopenedItemForgetsWhereTheDeckWouldReturn`, `ReviewTest.restartClearsEveryDecisionAndSwipingStartsAgainFromTheFirst` (through the store: saved), `ReviewTest.restartAsksFirstAndCancelChangesNothing`.
+- **Screenshots**: `organizer_review_light`, `organizer_apply_result_light` (top bar) re-recorded; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 52s`); 353 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,357,564 bytes (+4,016).
+
 ## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
 
 Owner's ask: (1) choose target folders with the same picker as photos, several at once; (2) the folder step must not list every folder used before: a collapsible **Universal folders** list (unticked by default; "included if Skip is selected"; unstar, remove and reorder staged until a Save button in the top bar is tapped) and a collapsible **Selected** list (folders picked now: tick, remove, star to make universal, drag, sort); the Universal folders settings page lists only universal folders, each with a remove cross and a drag handle, and adds new ones.

@@ -95,6 +95,37 @@ class ReviewTest {
         }
     }
 
+    @Test
+    fun restartClearsEveryDecisionAndSwipingStartsAgainFromTheFirst() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val stores = openStores(ApplicationProvider.getApplicationContext(), inMemory = true)
+            val sessions = LiveSessions(stores.sessions, MainScope(), saveDelayMillis = 0)
+            val id = runBlocking {
+                val cats = stores.folders.add("/sd/Cats")
+                val decided = listOf(item(1, Decision.KEEP), item(2, Decision.MOVE, cats.id), item(3), item(4))
+                stores.sessions.create(SessionSetup("s", listOf("/sd")), decided)
+            }
+            val swipe = runBlocking { sessions.acquire(id)!! }
+            swipe.edit { decide(Decision.DELETE) } // 3
+            val review = ReviewViewModel(sessions, stores.folders, stores.sessions, NoFiles, id)
+            awaitReady(review) { it.deleteCount == 1 }
+
+            review.restart()
+
+            val after = awaitReady(review) { it.sections.map { s -> s.decision } == listOf(Decision.UNDECIDED) }
+            assertEquals(4, after.sections.single().items.size)
+            assertEquals(0 to 0, after.deleteCount to after.moveCount)
+            assertEquals("1.jpg", swipe.engine.current?.name) // the swipe screen starts again at the first photo
+            assertEquals(false, swipe.engine.canUndo)
+            runBlocking { swipe.flush() }
+            val stored = runBlocking { stores.sessions.load(id)!! }
+            assertEquals(List(4) { Decision.UNDECIDED }, stored.items.map { it.decision }) // and it was saved
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private object NoFiles : FileOperations {
         override suspend fun delete(path: String) = error("not used")
         override suspend fun move(path: String, targetFolder: String) = error("not used")
@@ -109,6 +140,7 @@ class ReviewTest {
 
     private val changes = mutableListOf<Triple<Int, Decision, Long?>>()
     private var applied = 0
+    private var restarted = 0
 
     private fun show(state: ReviewState, apply: ApplyState = ApplyState.Idle) = composeRule.setContent {
         PhotoTheme(dynamicColor = false) {
@@ -118,6 +150,7 @@ class ReviewTest {
                 onChange = { index, decision, folder -> changes += Triple(index, decision, folder) },
                 apply = apply,
                 onConfirmApply = { applied++ },
+                onRestart = { restarted++ },
             )
         }
     }
@@ -147,6 +180,20 @@ class ReviewTest {
 
         composeRule.onNodeWithTag(OrganizerTestTags.reviewSection("keep")).performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(1)).assertExists()
+    }
+
+    @Test
+    fun restartAsksFirstAndCancelChangesNothing() {
+        show(sampleState())
+        composeRule.onNodeWithTag(OrganizerTestTags.REVIEW_RESTART).performClick()
+        composeRule.onNodeWithText("Cancel").performClick()
+        assertEquals(0, restarted)
+
+        composeRule.onNodeWithTag(OrganizerTestTags.REVIEW_RESTART).performClick()
+        composeRule.onNodeWithText("Every photo becomes undecided", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.CONFIRM_RESTART).performClick()
+        assertEquals(1, restarted)
+        composeRule.onNodeWithTag(OrganizerTestTags.CONFIRM_RESTART).assertDoesNotExist()
     }
 
     @Test

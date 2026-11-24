@@ -307,6 +307,40 @@ class SessionEngineTest {
     private fun SessionEngine.ids() = (0 until size).map { itemAt(it).id }
 
     @Test
+    fun restartMakesEveryItemUndecidedInTheSessionsOrderFromTheFirst() {
+        val engine = keptTwoThenSortedBySize() // [1K, 2K, 6, 5, 4, 3], sorted by size, largest first
+        engine.decide(Decision.DELETE) // 6
+        engine.decide(Decision.MOVE, FOLDER) // 5
+
+        engine.restart(SortOrder(SortField.SIZE, ascending = false), seed = 0)
+
+        assertEquals(listOf(6L, 5L, 4L, 3L, 2L, 1L), engine.ids()) // all of them in that order now
+        assertTrue((0 until engine.size).all { engine.itemAt(it).decision == Decision.UNDECIDED })
+        assertEquals(null, engine.itemAt(1).targetFolderId)
+        assertEquals(6L, engine.current?.id)
+        assertEquals(engine.size, engine.totals.count(Decision.UNDECIDED))
+        assertFalse(engine.canUndo, "undo cannot reach across a restart")
+        val changes = engine.drainChanges()
+        assertEquals(setOf(1L, 2L, 5L, 6L), changes.items.map { it.id }.toSet()) // only those that were decided
+        assertEquals(listOf(6L, 5L, 4L, 3L, 2L, 1L), changes.order)
+        assertEquals(0, changes.cursor)
+    }
+
+    @Test
+    fun restartingAReopenedItemForgetsWhereTheDeckWouldReturn() {
+        val engine = engine(3)
+        engine.decide(Decision.KEEP)
+        engine.jumpTo(0) // reopened: would return to 2 afterwards
+
+        engine.restart(SortOrder(SortField.DATE_TAKEN, ascending = true), seed = 0)
+
+        assertEquals(1L, engine.current?.id)
+        assertFalse(engine.isRevisiting)
+        engine.decide(Decision.KEEP)
+        assertEquals(2L, engine.current?.id) // simply the next one
+    }
+
+    @Test
     fun anItemSetBackToUndecidedGoesToItsPlaceInTheCurrentOrder() {
         val engine = keptTwoThenSortedBySize()
         assertEquals(listOf(1L, 2L, 6L, 5L, 4L, 3L), engine.ids())

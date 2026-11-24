@@ -51,6 +51,8 @@ object OrganizerTestTags {
     const val HINT_MOVED = "organizer_hint_moved"
 
     const val APPLY_BUTTON = "organizer_apply"
+    const val REVIEW_RESTART = "organizer_review_restart"
+    const val CONFIRM_RESTART = "organizer_confirm_restart"
     const val CONFIRM_APPLY = "organizer_confirm_apply"
     const val CLOSE_RESULT = "organizer_close_result"
 
