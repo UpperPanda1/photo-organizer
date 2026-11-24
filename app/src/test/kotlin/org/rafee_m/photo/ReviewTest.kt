@@ -1,13 +1,20 @@
 package org.rafee_m.photo
 
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +48,7 @@ import org.rafee_m.photo.feature.organizer.review.ReviewItem
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
 import org.rafee_m.photo.feature.organizer.review.ReviewScreenState
 import org.rafee_m.photo.feature.organizer.review.ReviewSection
+import org.rafee_m.photo.feature.organizer.review.ReviewSelection
 import org.rafee_m.photo.feature.organizer.review.ReviewState
 import org.rafee_m.photo.feature.organizer.review.ReviewViewModel
 import org.robolectric.annotation.Config
@@ -51,7 +59,7 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h891dp-xxhdpi") // a phone-sized screen, like the screenshot tests
 class ReviewTest {
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private fun item(n: Int, decision: Decision = Decision.UNDECIDED, folder: Long? = null) =
         SessionItem(n.toLong(), "/sd/$n.jpg", "$n.jpg", n * 1_000_000L, 0, 0, MediaType.PHOTO, decision, folder)
@@ -158,6 +166,32 @@ class ReviewTest {
         }
     }
 
+    @Test
+    fun aBatchDecisionReachesTheSelectedPhotosOfEveryGroupAndEndsTheSelection() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val stores = openStores(ApplicationProvider.getApplicationContext(), inMemory = true)
+            val sessions = LiveSessions(stores.sessions, MainScope())
+            val items = listOf(item(1, Decision.DELETE), item(2, Decision.KEEP), item(3), item(4, Decision.KEEP))
+            val id = runBlocking { stores.sessions.create(SessionSetup("s", listOf("/sd")), items) }
+            val review = ReviewViewModel(sessions, stores.folders, stores.sessions, NoFiles, id)
+            val ready = awaitReady(review) { it.sections.size == 3 }
+            val ids = ready.sections.flatMap { s -> s.items.map { it.item.id } }.toSet()
+
+            review.toggleSelected(ids.first { it != ids.last() }) // one from "delete"
+            review.setSelected(ready.sections.last().items.map { it.item.id }, selected = true) // all "undecided"
+            review.setSelected(ready.sections[1].items.map { it.item.id }.take(1), selected = true) // one "keep"
+            assertEquals(3, review.selection.value.size)
+            review.changeSelected(Decision.DELETE)
+
+            val after = awaitReady(review) { it.deleteCount == 3 }
+            assertEquals(listOf(Decision.DELETE, Decision.KEEP), after.sections.map { it.decision })
+            assertEquals(emptySet<Long>(), review.selection.value)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private object NoFiles : FileOperations {
         override suspend fun delete(path: String) = error("not used")
         override suspend fun move(path: String, targetFolder: String) = error("not used")
@@ -226,6 +260,75 @@ class ReviewTest {
         composeRule.onNodeWithTag(OrganizerTestTags.reviewSort("keep")).performClick()
         composeRule.onNodeWithText("Session order").performClick()
         assertEquals(listOf("delete" to SortChoice.OLDEST, "keep" to null), sorts)
+    }
+
+    private val batch = mutableListOf<Pair<Decision, Long?>>()
+
+    /** The screen with selection kept the way the view model keeps it, so it reacts to every tap. */
+    private fun showSelectable(state: ReviewState) = composeRule.setContent {
+        var selected by remember { mutableStateOf(emptySet<Long>()) }
+        PhotoTheme(dynamicColor = false) {
+            ReviewScreen(
+                screen = ReviewScreenState.Ready(state),
+                onBack = {},
+                onChange = { index, decision, folder -> changes += Triple(index, decision, folder) },
+                selection = ReviewSelection(
+                    ids = selected,
+                    onToggle = { id -> selected = if (id in selected) selected - id else selected + id },
+                    onSetAll = { ids, on -> selected = if (on) selected + ids else selected - ids.toSet() },
+                    onClear = { selected = emptySet() },
+                    onDecide = { decision, folder ->
+                        batch += decision to folder
+                        selected = emptySet()
+                    },
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun aLongPressStartsSelectingAndTapsThenAddOrRemove() {
+        showSelectable(sampleState())
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(0)).performTouchInput { longClick() }
+        composeRule.onNodeWithText("1 selected").assertIsDisplayed()
+
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewSelectAll("keep")).performClick() // a closed group, too
+        composeRule.onNodeWithText("2 selected").assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(0)).performClick() // a tap now unselects
+        composeRule.onNodeWithText("1 selected").assertIsDisplayed()
+        assertEquals(emptyList<Triple<Int, Decision, Long?>>(), changes) // no single-photo dialog while selecting
+
+        composeRule.onNodeWithTag(OrganizerTestTags.BATCH_KEEP).performClick()
+        assertEquals(listOf(Decision.KEEP to null), batch)
+        composeRule.onNodeWithText("1 selected").assertDoesNotExist()
+        composeRule.onNodeWithTag(OrganizerTestTags.REVIEW_RESTART).assertIsDisplayed() // the normal bar is back
+    }
+
+    @Test
+    fun selectedPhotosCanBeMovedToAFolderOrLeftUndecided() {
+        showSelectable(sampleState())
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(0)).performTouchInput { longClick() }
+        composeRule.onNodeWithTag(OrganizerTestTags.BATCH_MOVE).performClick()
+        composeRule.onNodeWithText("Cats").performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(0)).performTouchInput { longClick() }
+        composeRule.onNodeWithTag(OrganizerTestTags.BATCH_UNDECIDED).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(0)).performTouchInput { longClick() }
+        composeRule.onNodeWithTag(OrganizerTestTags.BATCH_DELETE).performClick()
+        assertEquals(listOf(Decision.MOVE to 7L, Decision.UNDECIDED to null, Decision.DELETE to null), batch)
+    }
+
+    @Test
+    fun theGroupBoxSelectsAndUnselectsTheWholeGroupAndBackEndsSelecting() {
+        showSelectable(sampleState())
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(0)).performTouchInput { longClick() }
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewSelectAll("delete")).performClick() // all were selected
+        composeRule.onNodeWithText("1 selected").assertDoesNotExist()
+        composeRule.onNodeWithTag(OrganizerTestTags.REVIEW_RESTART).assertIsDisplayed()
+
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(0)).performTouchInput { longClick() }
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("1 selected").assertDoesNotExist()
     }
 
     @Test

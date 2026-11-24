@@ -39,6 +39,7 @@ import org.rafee_m.photo.feature.organizer.review.ReviewItem
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
 import org.rafee_m.photo.feature.organizer.review.ReviewScreenState
 import org.rafee_m.photo.feature.organizer.review.ReviewSection
+import org.rafee_m.photo.feature.organizer.review.ReviewSelection
 import org.rafee_m.photo.feature.organizer.review.ReviewState
 import org.rafee_m.photo.feature.organizer.swipe.CardActions
 import org.rafee_m.photo.feature.organizer.swipe.FullScreenViewer
@@ -302,7 +303,13 @@ class SwipeScreenshotTest {
     }
 
     @Test
-    fun reviewLight() {
+    fun reviewLight() = review("organizer_review_light")
+
+    /** Selecting: two of the deletes and one move selected, the contextual bar, a box per group. */
+    @Test
+    fun reviewSelectingLight() = review("organizer_review_selecting_light", selected = setOf(0L, 1L, 3L))
+
+    private fun review(name: String, selected: Set<Long> = emptySet()) {
         val file = picture()
         fun entry(i: Int, decision: Decision, folder: Long? = null) = ReviewItem(
             i,
@@ -324,11 +331,16 @@ class SwipeScreenshotTest {
         )
         composeRule.setContent {
             PhotoTheme(darkTheme = false, dynamicColor = false) {
-                ReviewScreen(ReviewScreenState.Ready(state), onBack = {}, onChange = { _, _, _ -> })
+                ReviewScreen(
+                    ReviewScreenState.Ready(state),
+                    onBack = {},
+                    onChange = { _, _, _ -> },
+                    selection = ReviewSelection(selected, {}, { _, _ -> }, {}, { _, _ -> }),
+                )
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/organizer_review_light.png")
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test

@@ -182,6 +182,7 @@ Other folder behaviour:
 - Thumbnail grid; tap an item to change its decision.
 - One primary **Apply** button showing the effect ("Delete 3 · Move 25 · frees 14 MB"); secondary actions in an overflow menu instead of a row of large buttons.
 - Apply runs as one batch with progress; failures stay listed with a retry.
+- **Batch selection [Built 2026-11-24]**: long-press a photo to start selecting, tap to add or remove, a box per group selects all of it (also closed); photos from several groups at once get Keep, Delete, Move (folder menu) or Decide later from the top bar; Back ends selecting.
 - **Sorting per group [Built 2026-11-24]**: each group's header has its own order (session order, date taken, name, size, date changed; not random), kept while the review is open.
 - **Restart [Built 2026-11-24]** (top bar, asks first): every decision cleared, all photos in the session's order (a random order as it started), swiping again from the first photo; nothing on the device changes.
 

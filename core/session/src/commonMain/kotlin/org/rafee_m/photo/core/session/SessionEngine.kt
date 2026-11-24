@@ -191,12 +191,34 @@ class SessionEngine(
         undoLog.clear()
         returnTo = null
         if (decision == Decision.UNDECIDED) placeInOrder(index)
+        keepCurrent(currentId)
+    }
+
+    /** After a review edit: the item [currentId] stays current while undecided, else the next undecided one. */
+    private fun keepCurrent(currentId: Long?) {
         val currentAt = items.indexOfFirst { it.id == currentId }
         cursor = when {
             currentAt >= 0 && items[currentAt].isUndecided() -> currentAt
             currentAt >= 0 -> nextUndecided(after = currentAt - 1)
             else -> nextUndecided(after = -1)
         }
+    }
+
+    /**
+     * Changes the decision of every item in [ids] at once (review's batch selection), like [setDecision] for each of
+     * them but in one pass: items made undecided again are merged into the undecided items in the current order
+     * together, O(items + k log k) for k of them, instead of one O(items) placement each. Forgets the undo log.
+     */
+    fun setDecisions(ids: Set<Long>, decision: Decision, targetFolderId: Long? = null) {
+        require((decision == Decision.MOVE) == (targetFolderId != null)) { "A folder is needed exactly for MOVE" }
+        val currentId = current?.id
+        items.indices.forEach { i ->
+            if (items[i].id in ids) replace(i, items[i].copy(decision = decision, targetFolderId = targetFolderId))
+        }
+        undoLog.clear()
+        returnTo = null
+        if (decision == Decision.UNDECIDED) placeAllInOrder(ids)
+        keepCurrent(currentId)
     }
 
     /**
@@ -234,6 +256,37 @@ class SessionEngine(
         }
         items.add(target, item)
         if (target != index) orderChanged = true
+    }
+
+    /**
+     * [placeInOrder] for all the (undecided) items in [moved] at once. The other undecided items are already in the
+     * current order, so the moved ones, sorted, are merged into them: each goes in front of the first other undecided
+     * item that sorts after it, or behind the last one; decided items keep their order. Random order, or no other
+     * undecided item: everything stays where it is.
+     */
+    private fun placeAllInOrder(moved: Set<Long>) {
+        if (order.field == SortField.RANDOM) return
+        val comparator = order.comparator()
+        val rest = items.filter { it.id !in moved }
+        val lastOther = rest.indexOfLast { it.isUndecided() }
+        if (lastOther < 0) return
+        val pending = ArrayDeque(items.filter { it.id in moved }.sortedWith(comparator))
+        val placed = ArrayList<SessionItem>(items.size)
+        rest.forEachIndexed { i, item ->
+            while (item.isUndecided() && pending.isNotEmpty() && comparator.compare(pending.first(), item) < 0) {
+                placed += pending.removeFirst()
+            }
+            placed += item
+            if (i == lastOther) {
+                placed += pending
+                pending.clear()
+            }
+        }
+        if (placed != items) {
+            items.clear()
+            items.addAll(placed)
+            orderChanged = true
+        }
     }
 
     /**

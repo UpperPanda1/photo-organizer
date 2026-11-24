@@ -1,6 +1,9 @@
 package org.rafee_m.photo.feature.organizer.review
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +27,13 @@ import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -36,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +53,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -68,6 +78,8 @@ import org.rafee_m.photo.feature.organizer.resources.review_section_move_unknown
 import org.rafee_m.photo.feature.organizer.resources.review_section_summary
 import org.rafee_m.photo.feature.organizer.resources.review_section_summary_sorted
 import org.rafee_m.photo.feature.organizer.resources.review_section_undecided
+import org.rafee_m.photo.feature.organizer.resources.review_select
+import org.rafee_m.photo.feature.organizer.resources.review_select_group
 import org.rafee_m.photo.feature.organizer.resources.review_sort
 import org.rafee_m.photo.feature.organizer.resources.review_sort_session
 import org.rafee_m.photo.feature.organizer.thumbnailModel
@@ -80,6 +92,7 @@ internal fun ReviewGrid(
     onToggleSection: (String) -> Unit,
     onItem: (ReviewItem) -> Unit,
     onSort: (key: String, SortChoice?) -> Unit,
+    selection: ReviewSelection?,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(ThumbnailSize),
@@ -97,11 +110,20 @@ internal fun ReviewGrid(
                     open = open,
                     onToggle = { onToggleSection(key) },
                     onSort = { onSort(key, it) },
+                    selection = selection,
                 )
             }
             if (open) {
                 items(section.items, key = { it.item.id }, contentType = { CONTENT_THUMBNAIL }) { entry ->
-                    Thumbnail(entry) { onItem(entry) }
+                    val id = entry.item.id
+                    Thumbnail(
+                        entry = entry,
+                        selecting = selection?.active == true,
+                        selected = selection != null && id in selection.ids,
+                        // Selecting: a tap adds or removes; otherwise it opens the photo's decision.
+                        onClick = { if (selection?.active == true) selection.onToggle(id) else onItem(entry) },
+                        onLongClick = selection?.let { { it.onToggle(id) } },
+                    )
                 }
             }
         }
@@ -112,6 +134,11 @@ internal fun ReviewGrid(
 private const val CONTENT_HEADER = "header"
 private const val CONTENT_THUMBNAIL = "thumbnail"
 
+/** A selected thumbnail: its outline, and how faded the photo is under the check. */
+private val SelectedBorder = 3.dp
+private const val SELECTED_ALPHA = 0.7f
+private const val MARK_BACKDROP_ALPHA = 0.4f
+
 /** Minimum thumbnail width: four per row on a typical phone. */
 private val ThumbnailSize = 84.dp
 
@@ -121,6 +148,7 @@ private fun SectionHeader(
     open: Boolean,
     onToggle: () -> Unit,
     onSort: (SortChoice?) -> Unit,
+    selection: ReviewSelection?,
 ) {
     val (icon, color) = decisionLook(section.decision, section.folder)
     val title = when {
@@ -158,6 +186,7 @@ private fun SectionHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (selection != null && selection.active) SelectAllBox(section, selection)
         SectionSortMenu(section, onSort)
         Icon(
             if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -178,14 +207,27 @@ private fun decisionLook(decision: Decision, folder: TargetFolder?): Pair<ImageV
     Decision.UNDECIDED -> Icons.AutoMirrored.Rounded.HelpOutline to MaterialTheme.colorScheme.outline
 }
 
+/**
+ * One photo of a group. While selecting it shows a check (selected) or an empty circle; a long press selects it
+ * ([onLongClick] null: no batch selection).
+ */
 @Composable
-private fun Thumbnail(entry: ReviewItem, onClick: () -> Unit) {
+private fun Thumbnail(
+    entry: ReviewItem,
+    selecting: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+) {
+    val selectLabel = stringResource(Res.string.review_select)
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        border = if (selected) BorderStroke(SelectedBorder, MaterialTheme.colorScheme.primary) else null,
         modifier = Modifier
             .aspectRatio(1f)
-            .clickable(onClick = onClick)
+            .combinedClickable(onLongClickLabel = selectLabel, onLongClick = onLongClick, onClick = onClick)
+            .then(if (selecting) Modifier.semantics { this.selected = selected } else Modifier)
             .testTag(OrganizerTestTags.reviewItem(entry.index)),
     ) {
         Box {
@@ -194,6 +236,7 @@ private fun Thumbnail(entry: ReviewItem, onClick: () -> Unit) {
                 model = thumbnailModel(entry.item.path),
                 contentDescription = entry.item.name,
                 contentScale = ContentScale.Crop,
+                alpha = if (selected) SELECTED_ALPHA else 1f,
                 modifier = Modifier.fillMaxSize(),
             )
             if (entry.item.type == MediaType.VIDEO) {
@@ -204,8 +247,37 @@ private fun Thumbnail(entry: ReviewItem, onClick: () -> Unit) {
                     modifier = Modifier.align(Alignment.Center).size(28.dp),
                 )
             }
+            if (selecting) {
+                Icon(
+                    if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                    contentDescription = null,
+                    tint = if (selected) MaterialTheme.colorScheme.primary else Color.White,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = MARK_BACKDROP_ALPHA), CircleShape),
+                )
+            }
         }
     }
+}
+
+/** While selecting: one box for the whole group (also while it is closed): all, some or none of it selected. */
+@Composable
+private fun SelectAllBox(section: ReviewSection, selection: ReviewSelection) {
+    val ids = section.items.map { it.item.id }
+    val count = ids.count { it in selection.ids }
+    val state = when (count) {
+        0 -> ToggleableState.Off
+        ids.size -> ToggleableState.On
+        else -> ToggleableState.Indeterminate
+    }
+    val label = stringResource(Res.string.review_select_group)
+    TriStateCheckbox(
+        state = state,
+        onClick = { selection.onSetAll(ids, state != ToggleableState.On) },
+        modifier = Modifier.testTag(OrganizerTestTags.reviewSelectAll(section.key())).semantics {
+            contentDescription = label
+        },
+    )
 }
 
 /** The section's own order: the session's order, or any choice but random (it means nothing in a review). */

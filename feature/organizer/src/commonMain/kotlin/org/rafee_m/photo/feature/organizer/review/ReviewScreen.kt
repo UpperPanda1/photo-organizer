@@ -39,7 +39,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -74,7 +76,7 @@ import org.rafee_m.photo.feature.organizer.thumbnailModel
  * Apply asks for confirmation, then shows progress (can be stopped) and the result with any failures.
  * Stateless apart from which sections are open.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun ReviewScreen(
     screen: ReviewScreenState,
@@ -87,6 +89,7 @@ fun ReviewScreen(
     onCloseResult: () -> Unit = {},
     onRestart: () -> Unit = {},
     onSortSection: (key: String, SortChoice?) -> Unit = { _, _ -> },
+    selection: ReviewSelection? = null,
 ) {
     var confirming by remember { mutableStateOf(false) }
     var confirmingRestart by remember { mutableStateOf(false) }
@@ -94,9 +97,17 @@ fun ReviewScreen(
     // Keep and undecided can be thousands of photos: closed until asked for.
     var collapsed by rememberSaveable { mutableStateOf(setOf(Decision.KEEP.key(), Decision.UNDECIDED.key())) }
     var changing by remember { mutableStateOf<ReviewItem?>(null) }
+    // Back ends selecting before it leaves the screen.
+    BackHandler(enabled = selection?.active == true) { selection?.onClear?.invoke() }
     Scaffold(
         modifier = modifier,
-        topBar = { ReviewTopBar(state, onBack, onRestart = { confirmingRestart = true }) },
+        topBar = {
+            if (selection != null && selection.active && state != null) {
+                SelectionBar(selection, state.folders)
+            } else {
+                ReviewTopBar(state, onBack, onRestart = { confirmingRestart = true })
+            }
+        },
         bottomBar = { if (state != null) ApplyBar(state) { confirming = true } },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
@@ -110,6 +121,7 @@ fun ReviewScreen(
                     onToggleSection = { key -> collapsed = if (key in collapsed) collapsed - key else collapsed + key },
                     onItem = { changing = it },
                     onSort = onSortSection,
+                    selection = selection,
                 )
             }
         }

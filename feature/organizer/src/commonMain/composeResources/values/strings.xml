@@ -119,6 +119,11 @@
     <string name="review_nothing">Nothing to delete or move.</string>
     <string name="review_apply">Apply</string>
     <string name="review_sort">Order of this group</string>
+    <string name="review_selected">%1$s selected</string>
+    <string name="review_selection_clear">End selecting</string>
+    <string name="review_select">Select</string>
+    <string name="review_select_group">Select the whole group</string>
+    <string name="review_move">Move to a folder</string>
     <string name="review_sort_session">Session order</string>
     <string name="review_restart">Restart session</string>
     <string name="review_restart_title">Restart this session?</string>

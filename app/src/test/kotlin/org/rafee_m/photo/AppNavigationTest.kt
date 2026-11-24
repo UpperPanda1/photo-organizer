@@ -4,11 +4,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -17,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
@@ -217,6 +220,40 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(OrganizerTestTags.FULL_SCREEN_VIEWER).assertDoesNotExist()
         composeRule.onNodeWithText("2 left").assertIsDisplayed() // still in the session, on the same photo
         composeRule.onNodeWithContentDescription("2.jpg").assertExists()
+    }
+
+    /** The review route connects sorting a group and a batch decision to the session (not just the screen). */
+    @Test
+    fun reviewSortsAGroupAndAppliesABatchDecisionToTheSession() {
+        val app = composeRule.activity.application as PhotoApp
+        val id = runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map {
+                    val size = it * 1_000_000L
+                    SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", size, 1, 1, MediaType.PHOTO, Decision.DELETE)
+                },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("All sorted · 3 items")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.REVIEW_BUTTON)
+        composeRule.onNodeWithTag(OrganizerTestTags.REVIEW_BUTTON).performClick()
+        waitForTag(OrganizerTestTags.reviewSort("delete"))
+
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewSort("delete")).performClick()
+        composeRule.onNodeWithText("Largest first").performClick()
+        waitForText("3 · 6.0 MB · Largest first")
+
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(0)).performTouchInput { longClick() }
+        composeRule.onNodeWithTag(OrganizerTestTags.BATCH_KEEP).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            runBlocking { app.organizer.liveSessions.acquire(id) }!!.let { live ->
+                (live.engine.totals.count(Decision.KEEP) == 1).also { app.organizer.liveSessions.release(live) }
+            }
+        }
     }
 
     @Test

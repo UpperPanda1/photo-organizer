@@ -53,6 +53,10 @@ object OrganizerTestTags {
     const val APPLY_BUTTON = "organizer_apply"
     const val REVIEW_RESTART = "organizer_review_restart"
     const val CONFIRM_RESTART = "organizer_confirm_restart"
+    const val BATCH_KEEP = "organizer_batch_keep"
+    const val BATCH_DELETE = "organizer_batch_delete"
+    const val BATCH_MOVE = "organizer_batch_move"
+    const val BATCH_UNDECIDED = "organizer_batch_undecided"
     const val CONFIRM_APPLY = "organizer_confirm_apply"
     const val CLOSE_RESULT = "organizer_close_result"
 
@@ -65,6 +69,8 @@ object OrganizerTestTags {
     fun reviewSection(key: String) = "organizer_review_section_$key"
 
     fun reviewSort(key: String) = "organizer_review_sort_$key"
+
+    fun reviewSelectAll(key: String) = "organizer_review_select_all_$key"
 
     fun folderTile(id: Long) = "organizer_folder_$id"
 

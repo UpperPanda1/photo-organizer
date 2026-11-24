@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.data.FailureReason
@@ -77,6 +78,7 @@ sealed interface ReviewScreenState {
 }
 
 /** Every decision of a session, grouped, through the same [LiveSession] the swipe screen uses. */
+@Suppress("TooManyFunctions") // One function per user action on the screen.
 class ReviewViewModel(
     private val sessions: LiveSessions,
     folderStore: FolderStore,
@@ -90,6 +92,13 @@ class ReviewViewModel(
 
     /** Each section's own order, by section key, while this screen is open (missing: the session's order). */
     private val sorts = MutableStateFlow<Map<String, SortChoice>>(emptyMap())
+
+    /**
+     * The photos picked for a batch decision, by id (stable while groups and orders change). Kept here, not in the
+     * screen's saved state: thousands of ids would not fit there.
+     */
+    private val mutableSelection = MutableStateFlow<Set<Long>>(emptySet())
+    val selection: StateFlow<Set<Long>> = mutableSelection.asStateFlow()
 
     private val mutableApply = MutableStateFlow<ApplyState>(ApplyState.Idle)
     val apply: StateFlow<ApplyState> = mutableApply.asStateFlow()
@@ -107,13 +116,39 @@ class ReviewViewModel(
             combine(session.revision, folderStore.folders, sorts) { _, folders, sorts ->
                 group(session, folders, sorts)
             }
-                .collect { mutableState.value = ReviewScreenState.Ready(it) }
+                .collect { state ->
+                    // Photos applied (gone from the session) leave the selection too.
+                    if (mutableSelection.value.isNotEmpty()) {
+                        val present = state.sections.flatMapTo(HashSet()) { s -> s.items.map { it.item.id } }
+                        mutableSelection.update { it intersect present }
+                    }
+                    mutableState.value = ReviewScreenState.Ready(state)
+                }
         }
     }
 
     /** Orders the section with [key] by [choice] (null: the session's order); the other sections keep theirs. */
     fun sortSection(key: String, choice: SortChoice?) {
         sorts.value = if (choice == null) sorts.value - key else sorts.value + (key to choice)
+    }
+
+    /** Adds the photo [id] to the selection, or takes it out. */
+    fun toggleSelected(id: Long) = mutableSelection.update { if (id in it) it - id else it + id }
+
+    /** Adds all of [ids] to the selection (a whole group) or takes them all out. */
+    fun setSelected(ids: Collection<Long>, selected: Boolean) =
+        mutableSelection.update { if (selected) it + ids else it - ids.toSet() }
+
+    fun clearSelection() {
+        mutableSelection.value = emptySet()
+    }
+
+    /** Gives every selected photo [decision] ([folderId] for a move) in one change, then ends the selection. */
+    fun changeSelected(decision: Decision, folderId: Long? = null) {
+        val ids = mutableSelection.value
+        if (ids.isEmpty()) return
+        live?.edit { setDecisions(ids, decision, folderId) }
+        clearSelection()
     }
 
     /** Changes one item's decision; [folderId] is needed for [Decision.MOVE]. */

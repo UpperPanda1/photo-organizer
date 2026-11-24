@@ -307,6 +307,57 @@ class SessionEngineTest {
     private fun SessionEngine.ids() = (0 until size).map { itemAt(it).id }
 
     @Test
+    fun aBatchDecisionChangesEachChosenItemAndForgetsUndo() {
+        val engine = engine(5)
+        engine.decide(Decision.KEEP) // 1
+        engine.decide(Decision.KEEP) // 2
+
+        engine.setDecisions(setOf(1L, 3L, 5L), Decision.MOVE, FOLDER)
+
+        assertEquals(
+            listOf(Decision.MOVE, Decision.KEEP, Decision.MOVE, Decision.UNDECIDED, Decision.MOVE),
+            (0 until engine.size).map { engine.itemAt(it).decision },
+        )
+        assertEquals(FOLDER, engine.itemAt(4).targetFolderId)
+        assertEquals(4L, engine.current?.id) // the current photo was decided: the next undecided one
+        assertEquals(3, engine.totals.count(Decision.MOVE))
+        assertFalse(engine.canUndo)
+        assertEquals(setOf(1L, 2L, 3L, 5L), engine.drainChanges().items.map { it.id }.toSet())
+    }
+
+    @Test
+    fun aBatchMadeUndecidedLandsWhereOneByOneWouldPutThem() {
+        // Sizes 10..60 re-sorted by size after keeping 1 and 2: [1K, 2K, 6, 5, 4, 3]; then 6 and 4 deleted.
+        fun prepared() = keptTwoThenSortedBySize().apply {
+            decide(Decision.DELETE) // 6
+            skip() // 5
+            decide(Decision.DELETE) // 4
+        }
+        val batch = prepared()
+        val oneByOne = prepared()
+
+        batch.setDecisions(setOf(1L, 6L, 4L), Decision.UNDECIDED)
+        listOf(1L, 6L, 4L).forEach { id ->
+            oneByOne.setDecision((0 until oneByOne.size).first { oneByOne.itemAt(it).id == id }, Decision.UNDECIDED)
+        }
+
+        assertEquals(oneByOne.ids(), batch.ids())
+        assertEquals(listOf(2L, 6L, 5L, 4L, 3L, 1L), batch.ids()) // in size order among the undecided
+        assertEquals(oneByOne.current?.id, batch.current?.id)
+        assertEquals(batch.ids(), batch.drainChanges().order)
+    }
+
+    @Test
+    fun aBatchMadeUndecidedInRandomOrderStaysInPlace() {
+        val engine = SessionEngine((1L..4).map { item(it) }, order = SortOrder(SortField.RANDOM))
+        engine.decide(Decision.KEEP)
+        engine.decide(Decision.KEEP)
+        engine.setDecisions(setOf(1L, 2L), Decision.UNDECIDED)
+        assertEquals(listOf(1L, 2L, 3L, 4L), engine.ids())
+        assertEquals(3L, engine.current?.id) // the current photo stays current while undecided
+    }
+
+    @Test
     fun restartMakesEveryItemUndecidedInTheSessionsOrderFromTheFirst() {
         val engine = keptTwoThenSortedBySize() // [1K, 2K, 6, 5, 4, 3], sorted by size, largest first
         engine.decide(Decision.DELETE) // 6

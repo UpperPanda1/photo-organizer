@@ -34,6 +34,7 @@ import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionViewModel
 import org.rafee_m.photo.feature.organizer.picker.PickerStep
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
+import org.rafee_m.photo.feature.organizer.review.ReviewSelection
 import org.rafee_m.photo.feature.organizer.review.ReviewViewModel
 import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
 import org.rafee_m.photo.feature.organizer.sessions.SessionsViewModel
@@ -331,6 +332,7 @@ fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit
     }
     val screen by viewModel.state.collectAsStateWithLifecycle()
     val apply by viewModel.apply.collectAsStateWithLifecycle()
+    val selected by viewModel.selection.collectAsStateWithLifecycle()
     ReviewScreen(
         screen = screen,
         onBack = onBack,
@@ -343,6 +345,14 @@ fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit
             viewModel.restart()
             onBack() // swiping starts again, from the first photo
         },
+        onSortSection = viewModel::sortSection,
+        selection = ReviewSelection(
+            ids = selected,
+            onToggle = viewModel::toggleSelected,
+            onSetAll = viewModel::setSelected,
+            onClear = viewModel::clearSelection,
+            onDecide = viewModel::changeSelected,
+        ),
     )
 }
 
