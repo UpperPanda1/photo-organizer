@@ -69,7 +69,7 @@ data class SwiperConfig(
     val stripNumbers: Boolean = true,
     /** Where a new session's folder row gets the universal folders: after (default) or before the chosen ones. */
     val universalPlacement: UniversalPlacement = UniversalPlacement.END,
-    /** The order a new session starts with (the picker can still change it). */
+    /** The order a new session starts with; the swipe screen can change it later (the picker only orders its list). */
     val defaultSort: SortChoice = SortChoice.NEWEST,
 ) {
     /** Any of the file details is shown at the bottom of the card. */

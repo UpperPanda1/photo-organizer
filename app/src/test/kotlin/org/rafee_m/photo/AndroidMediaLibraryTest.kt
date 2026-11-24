@@ -38,12 +38,17 @@ class AndroidMediaLibraryTest {
         root.resolve("a.mp4").writeText("1")
         root.resolve("notes.txt").writeText("x")
         root.resolve(".hidden.jpg").writeText("x")
+        root.resolve("Trips").setLastModified(1_600_000_000_000)
+        root.resolve("b.JPG").setLastModified(1_700_000_000_000)
 
         val entries = library.list(root.absolutePath)
 
         assertEquals(listOf("Trips", "a.mp4", "b.JPG"), entries.map { it.name })
         assertEquals(listOf(null, MediaType.VIDEO, MediaType.PHOTO), entries.map { it.type })
         assertEquals(5L, entries[2].sizeBytes)
+        // The date changed, for the picker's order: files and folders alike.
+        assertEquals(1_700_000_000_000, entries[2].modifiedMillis)
+        assertEquals(1_600_000_000_000, entries[0].modifiedMillis)
         assertTrue(library.list(root.resolve("missing").absolutePath).isEmpty())
     }
 

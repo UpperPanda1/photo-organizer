@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-24 (second session) — Picker list order, picker thumbnails, image-loading review](#2026-11-24-second-session--picker-list-order-picker-thumbnails-image-loading-review)
 - [2026-11-24 — Swiper and review: settings access, finished screen, image card, review batch editing](#2026-11-24--swiper-and-review-settings-access-finished-screen-image-card-review-batch-editing)
 - [2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page](#2026-11-23--folder-picking-multi-select-picker-folder-step-rebuilt-universal-folders-page)
 - [2026-11-22 — Settings: appearance, swiper settings, universal folders](#2026-11-22--settings-appearance-swiper-settings-universal-folders)
@@ -13,6 +14,40 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-24 (second session) — Picker list order, picker thumbnails, image-loading review
+
+Owner's ask: (1) the picker's sort option should order the picker's folders and files: it set the session's order, which the swipe screen already changes, so it misled; (2) optional thumbnails in the picker, planned in depth (cache or memory, RAM sizes, disk writes) with pros and cons for the owner to choose; (2.1, 2.2) critical review of the preview strip's and the swipe card's image loading (speed, RAM or disk, best practice).
+
+Owner's decisions (asked this session): the picker's ⇅ orders only its list, reset to name A–Z each time; thumbnails by option C (system thumbnails and the memory cache only, **no disk writes by the app**, cheap fallbacks on Android 8–9 and for files MediaStore does not know, at most 4 at once, real cancellation; off by default); review findings tested first and reported before fixing (the cancellation, 4-worker and Android 8–9 fixes are part of option C).
+
+Baseline (commit `a0567ff`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL in 8m 13s`, 370 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 3,379,744 bytes. Container-local Maven mirror applied (a 429 seen; owner-approved; nothing in the repository).
+
+### Review findings, each tested before any fix
+
+Temporary tests (not committed while they fail) against the code at `a0567ff`:
+
+| # | Finding | Test result | Fix |
+|---|---|---|---|
+| F1 | A thumbnail scrolled away keeps being made: `invokeOnCompletion` runs only when the job *completes*, which a job blocked in `loadThumbnail` cannot do, so the `CancellationSignal` was cancelled after the work was done | Confirmed: the system's request was never cancelled | Option C, step 2 |
+| F2 | Thumbnails are made without a limit (the fetcher returns a bitmap, so Coil's 4-decoder lock never applies; Coil's IO pool allows 64): against `project.md` §5.6 rule 4 | Confirmed: 12 at once | Option C, step 2 |
+| F3 | Suspected: Coil keys a card's `File` with a `stat` on the main thread | **Withdrawn**: `addLastModifiedToFileCacheKey` is off by default in Coil 3.6 (it was on in Coil 2); a mutation (turning it on) made the test fail, so the test could see it | none |
+| F4 | Full screen is black until its 2× decode finishes, although the card's image is in the memory cache | Confirmed (centre pixel black; a positive control with the decode allowed to finish shows the photo) | Proposed: the card's image as placeholder; owner to decide |
+| F5 | On Android 8–9 every thumbnail decodes the whole photo or video, though the system has a thumbnail | Confirmed: MediaStore never asked | Option C |
+| F6 | The image memory cache (≤ 20 % of the app's heap limit) stays full while the app is in the background | Code fact (Coil's default does not trim) | Proposed: `trimMemoryCacheOnBackground`; owner to decide |
+
+Checked and found fine: card decoding at card size with hardware bitmaps and Coil's 4-decoder lock; preloads hit the memory cache (preload `EXACT` at the deck's size, card `INEXACT` at the same size, 1 px tolerance in `MemoryCacheService`); about five card bitmaps of 3–6 MB against a cache of 25–51 MB (20 % of a 128–256 MB heap class); the strip's 25-item window in a `LazyRow` (about 2.5 MB of thumbnails); no disk cache.
+
+### Step 1 — The picker's ⇅ orders its list; the session starts in the setting's order
+
+- **Changed**: the Order chip in the picker's bottom panel is gone; a ⇅ action in the top bar (inside a folder, like the swipe screen's) orders the open folder's list and every folder opened after: Name A–Z (default, each time the picker opens) / Z–A, Recently / Least recently changed, Largest / Smallest first (`PickerSort`). Folders stay first; folders have no size, so the size orders list them by name; ties by name. Date taken and random are not offered: the file system has no date taken, and a random list helps no one. A new session now starts in Settings → Starting order (`SwiperConfig.defaultSort`), re-sortable on the swipe screen as before. Content description "Sort the list".
+- **Listing**: `FolderEntry.modifiedMillis`; `AndroidMediaLibrary.list` reads each entry with one `Files.readAttributes` (type, size, date) instead of `isDirectory` + `length` (`docs/performance.md` §4 item 5); entries that vanished or cannot be read since the directory was listed are left out (before: listed as size 0).
+- **Cost**: the default order is what `list` already returns from its IO thread, so opening a folder adds no sorting; another order sorts the folder's list on the main thread once per change or folder opened (O(n log n); a user action, allowed by `docs/performance.md` §1.2).
+- **Tests** (written before the code; they did not compile without it, so each was then shown to catch its bug by a mutation): `PickerSortTest` (five tests, pure), `NewSessionViewModelTest.theOrderSortsTheOpenFolderAndEveryFolderOpenedAfter` (mutations: setSort not re-sorting; a newly opened folder ignoring the order — both fail it), `…theSessionStartsInTheOrderFromTheSettingsWhateverOrderTheListIsIn` (mutation: fixed order — fails), `AndroidMediaLibraryTest.listShowsFoldersThenMediaAndHidesEverythingElse` now checks dates (mutation: date 0 — fails), `OrganizerScreensTest.theListOrderIsInTheTopBarOfAnOpenFolderOnlyAndShowsTheCurrentChoice` (mutation: action at the roots too — fails). `nextScansWithTheChosenOptions…` now expects the default session order.
+- **Screenshot**: `organizer_picker_light.png` re-recorded and looked at: ⇅ beside "Select this folder", the bottom panel with Photos, Videos and Next only.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m`, warm cache); 377 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,373,016 bytes (−6,728). The first full run failed once on `ApplyTest.aFailedItemKeepsItsDecisionAndIsRetriedByApplyingAgain` (its 5 s wait for Room's thread timed out while lint, R8 and all tests ran in parallel); the class passed 3 of 3 runs alone and the next full run passed. Unrelated to this change (no apply code touched); logged in `handoff.md` §13, test left as it is.
 
 ---
 

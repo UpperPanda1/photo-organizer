@@ -30,7 +30,7 @@
     <string name="picker_selected_count">%1$s selected</string>
     <string name="picker_photos">Photos</string>
     <string name="picker_videos">Videos</string>
-    <string name="picker_sort">Order</string>
+    <string name="picker_sort">Sort the list</string>
     <string name="picker_start">Start</string>
     <string name="picker_next">Next</string>
     <string name="picker_back">Back</string>

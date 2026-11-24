@@ -172,6 +172,7 @@ Other folder behaviour:
 ### 4.5 Ordering and filtering
 - Sort by **name, date taken, date modified, size** — each ascending or descending — plus **random** (seed stored in the session so order survives a restart).
 - Filter: photos / videos / both; by source folder.
+- **[Decided 2026-11-24]** A new session starts in the order set in Settings (Starting order) and is re-sorted on the swipe screen. The picker's ⇅ menu orders only its own list (name, date changed, size; folders first), reset to name A–Z each time it opens: one order control per screen, each for what that screen shows.
 - Changing the sort mid-session re-orders only the undecided items.
 
 ### 4.6 Quick settings (global)

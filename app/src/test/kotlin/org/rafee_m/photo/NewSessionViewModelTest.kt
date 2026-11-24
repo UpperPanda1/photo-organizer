@@ -26,12 +26,12 @@ import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
-import org.rafee_m.photo.core.session.SortField
 import org.rafee_m.photo.core.session.UniversalPlacement
 import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.picker.FolderSort
 import org.rafee_m.photo.feature.organizer.picker.NewSessionState
 import org.rafee_m.photo.feature.organizer.picker.NewSessionViewModel
+import org.rafee_m.photo.feature.organizer.picker.PickerSort
 import org.rafee_m.photo.feature.organizer.picker.PickerStep
 import org.rafee_m.photo.feature.organizer.picker.StepFolder
 
@@ -43,6 +43,12 @@ class NewSessionViewModelTest {
             "/sd" to listOf(folder("/sd/DCIM"), photo("/sd/top.jpg")),
             "/sd/DCIM" to listOf(folder("/sd/DCIM/Camera"), photo("/sd/DCIM/a.jpg")),
             "/sd/DCIM/Camera" to listOf(photo("/sd/DCIM/Camera/b.jpg")),
+            // As the library lists them: folders first, then by name.
+            "/sd/Pics" to listOf(
+                folder("/sd/Pics/Old"),
+                photo("/sd/Pics/a.jpg").copy(sizeBytes = 1),
+                photo("/sd/Pics/b.jpg").copy(sizeBytes = 9),
+            ),
         )
         var scanned: SessionSetup? = null
         var found = listOf(SessionItem(0, "/sd/top.jpg", "top.jpg", 1, 1, 1, MediaType.PHOTO))
@@ -72,10 +78,30 @@ class NewSessionViewModelTest {
     }
 
     @Test
-    fun theOrderStartsAtTheDefaultFromTheSettings() {
+    fun theSessionStartsInTheOrderFromTheSettingsWhateverOrderTheListIsIn() {
         val custom = NewSessionViewModel(library, store, folders, UniversalPlacement.END, SortChoice.OLDEST)
-        assertEquals(SortChoice.OLDEST, custom.state.value.sort)
-        assertEquals("newest first without a setting", SortChoice.NEWEST, viewModel.state.value.sort)
+        custom.toggle(folder("/sd/DCIM"))
+        custom.setSort(PickerSort.LARGEST)
+
+        custom.next()
+
+        assertEquals(SortChoice.OLDEST.order, library.scanned!!.sort)
+    }
+
+    @Test
+    fun theOrderSortsTheOpenFolderAndEveryFolderOpenedAfter() {
+        viewModel.openRoot(library.roots().single())
+        viewModel.open(folder("/sd/Pics"))
+        assertEquals(PickerSort.NAME_AZ, viewModel.state.value.sort)
+        assertEquals(listOf("Old", "a.jpg", "b.jpg"), viewModel.state.value.entries.map { it.name })
+
+        viewModel.setSort(PickerSort.LARGEST)
+        assertEquals(listOf("Old", "b.jpg", "a.jpg"), viewModel.state.value.entries.map { it.name })
+
+        viewModel.up()
+        viewModel.open(folder("/sd/Pics"))
+        assertEquals(PickerSort.LARGEST, viewModel.state.value.sort)
+        assertEquals(listOf("Old", "b.jpg", "a.jpg"), viewModel.state.value.entries.map { it.name })
     }
 
     /** Waits for a state matching [condition]: the folder store answers on Room's own thread. */
@@ -166,7 +192,6 @@ class NewSessionViewModelTest {
         viewModel.toggle(folder("/sd/DCIM"))
         viewModel.toggle(photo("/sd/top.jpg"))
         viewModel.setMediaType(MediaType.VIDEO, included = false)
-        viewModel.setSort(SortChoice.LARGEST)
         val created = CompletableDeferred<Long>()
 
         viewModel.next()
@@ -178,7 +203,7 @@ class NewSessionViewModelTest {
         val setup = library.scanned!!
         assertEquals(listOf("/sd/DCIM", "/sd/top.jpg"), setup.sources)
         assertEquals(setOf(MediaType.PHOTO), setup.mediaTypes)
-        assertEquals(SortField.SIZE, setup.sort.field)
+        assertEquals("newest first without a setting", SortChoice.NEWEST.order, setup.sort)
         assertEquals("DCIM +1", setup.name)
         val saved = runBlocking { store.load(id) }!!
         assertEquals(listOf("top.jpg"), saved.items.map { it.name })

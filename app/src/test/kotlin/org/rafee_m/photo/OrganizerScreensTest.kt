@@ -178,6 +178,23 @@ class OrganizerScreensTest {
     }
 
     @Test
+    fun theListOrderIsInTheTopBarOfAnOpenFolderOnlyAndShowsTheCurrentChoice() {
+        showPicker(NewSessionState())
+        composeRule.onNodeWithTag(OrganizerTestTags.SORT_BUTTON).assertDoesNotExist() // the list of storage roots
+
+        val photo = FolderEntry("/sd/a.jpg", "a.jpg", MediaType.PHOTO)
+        pickerState = NewSessionState(folder = "/sd", entries = listOf(photo))
+        composeRule.onNodeWithTag(OrganizerTestTags.SORT_BUTTON).assertContentDescriptionEquals("Sort the list")
+            .performClick()
+        composeRule.onNodeWithText("Name A–Z").assertIsDisplayed() // the current choice, with a tick
+        composeRule.onNodeWithText("Largest first").performClick()
+
+        assertEquals(listOf("sort LARGEST"), events)
+        // Six list orders; the session's own orders (date taken, random) are not offered here.
+        composeRule.onNodeWithText("Random").assertDoesNotExist()
+    }
+
+    @Test
     fun selectedItemsAreListedAndNextIsOffered() {
         val folder = FolderEntry("/sd/DCIM", "DCIM", type = null)
         showPicker(NewSessionState(folder = "/sd", entries = listOf(folder), selected = listOf(folder)))

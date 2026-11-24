@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,7 +57,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.data.FolderEntry
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
-import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.formatSize
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.access_body
@@ -78,9 +76,9 @@ import org.rafee_m.photo.feature.organizer.resources.picker_up
 import org.rafee_m.photo.feature.organizer.resources.picker_videos
 
 /**
- * Custom picker for a new session: browse storage, tick folders and single photos, choose the media types and
- * the order; then ([PickerStep.FOLDERS], see [FolderStep]) the folders to sort into, and start. Asks for storage
- * access first when [hasAccess] is false. Stateless.
+ * Custom picker for a new session: browse storage (each folder's list in the order chosen in the top bar), tick
+ * folders and single photos, choose the media types; then ([PickerStep.FOLDERS], see [FolderStep]) the folders to
+ * sort into, and start. Asks for storage access first when [hasAccess] is false. Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,6 +116,7 @@ fun NewSessionScreen(
                 },
                 actions = {
                     if (state.folder != null) {
+                        SortAction(state.sort, actions.onSort)
                         val selected = state.isSelected(state.folder)
                         TextButton(onClick = actions.onToggleCurrentFolder) {
                             if (selected) Icon(Icons.Rounded.Check, contentDescription = null)
@@ -266,7 +265,6 @@ private fun SelectionPanel(state: NewSessionState, actions: NewSessionActions) {
             ) {
                 MediaChip(stringResource(Res.string.picker_photos), MediaType.PHOTO, state, actions)
                 MediaChip(stringResource(Res.string.picker_videos), MediaType.VIDEO, state, actions)
-                SortMenu(state.sort, actions.onSort)
             }
             Button(
                 onClick = actions.onNext,
@@ -296,24 +294,16 @@ private fun MediaChip(label: String, type: MediaType, state: NewSessionState, ac
     )
 }
 
+/** Top-bar button to change the order of the folder's list (like the swipe screen's, which orders the session). */
 @Composable
-private fun SortMenu(current: SortChoice, onSort: (SortChoice) -> Unit, modifier: Modifier = Modifier) {
+private fun SortAction(current: PickerSort, onSort: (PickerSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        AssistChip(
-            onClick = { open = true },
-            label = { Text(stringResource(current.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = {
-                Icon(
-                    Icons.AutoMirrored.Rounded.Sort,
-                    stringResource(Res.string.picker_sort),
-                    Modifier.size(18.dp)
-                )
-            },
-            modifier = Modifier.testTag(OrganizerTestTags.SORT_BUTTON),
-        )
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag(OrganizerTestTags.SORT_BUTTON)) {
+            Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(Res.string.picker_sort))
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            SortChoice.entries.forEach { choice ->
+            PickerSort.entries.forEach { choice ->
                 DropdownMenuItem(
                     text = { Text(stringResource(choice.label)) },
                     onClick = {

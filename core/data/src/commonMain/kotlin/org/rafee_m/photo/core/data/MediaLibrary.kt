@@ -14,6 +14,8 @@ data class FolderEntry(
     /** Null for a folder. */
     val type: MediaType?,
     val sizeBytes: Long = 0,
+    /** When the folder or file was last changed, in milliseconds; 0 when unknown. */
+    val modifiedMillis: Long = 0,
 ) {
     val isFolder: Boolean get() = type == null
 }
