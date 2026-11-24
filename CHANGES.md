@@ -101,6 +101,14 @@ Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Docs only**: zoom beyond 2× enlarges the 2×-decoded photo; deliberate (3× would cost about 56 MB), now stated.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 54s`); 356 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,357,748 bytes (+184).
 
+### Step 8 — Sorting each review group on its own
+
+- **Built**: each review group's header has a sort button: **Session order** or any of the session's sort choices except random (which means nothing here). The group says its order next to its count ("3 · 6.0 MB · Largest first"), so it is clear while closed. Other groups keep theirs; the order holds while decisions change (a photo moved into a sorted group lands in its sorted place) for as long as the review is open.
+- **Rules**: `ReviewViewModel.sortSection(key, choice)`; `group` sorts a section only when it has its own order (O(n log n) for that section; the regroup on each change stays O(items) otherwise). `ReviewSection.key()` moved next to the model.
+- **Tests** (failed to compile first): `ReviewTest.eachSectionSortsOnItsOwnAndKeepsItsOrderThroughChanges` (real store), `ReviewTest.eachSectionHasItsOwnSortMenu`.
+- **Screenshots**: `organizer_review_light`, `organizer_apply_result_light` re-recorded (sort button per header); looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 59s`); 358 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,360,724 bytes (+2,976). (The libraries' start-up profile in the APK went from 8,854 to 7,156 bytes: it lists library classes R8 keeps, which shift with the code; still present.)
+
 ## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
 
 Owner's ask: (1) choose target folders with the same picker as photos, several at once; (2) the folder step must not list every folder used before: a collapsible **Universal folders** list (unticked by default; "included if Skip is selected"; unstar, remove and reorder staged until a Save button in the top bar is tapped) and a collapsible **Selected** list (folders picked now: tick, remove, star to make universal, drag, sort); the Universal folders settings page lists only universal folders, each with a remove cross and a drag handle, and adds new ones.

@@ -21,17 +21,26 @@ import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.SessionEngine
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.core.session.sortedFor
+import org.rafee_m.photo.feature.organizer.SortChoice
 
 /** An item and its place in the session (needed to change its decision). */
 data class ReviewItem(val index: Int, val item: SessionItem)
 
-/** One group on the review screen. [folder] is set for the per-folder groups of moves. */
+/**
+ * One group on the review screen. [folder] is set for the per-folder groups of moves. [sort] is the group's own order
+ * (null: the session's order).
+ */
 data class ReviewSection(
     val decision: Decision,
     val items: List<ReviewItem>,
     val bytes: Long,
     val folder: TargetFolder? = null,
+    val sort: SortChoice? = null,
 )
+
+/** Stable key of a section, for its collapsed state, its sort and its test tag. */
+internal fun ReviewSection.key(): String = folder?.let { "move_${it.id}" } ?: decision.name.lowercase()
 
 data class ReviewState(
     val name: String,
@@ -79,6 +88,9 @@ class ReviewViewModel(
     val state: StateFlow<ReviewScreenState> = mutableState.asStateFlow()
     private var live: LiveSession? = null
 
+    /** Each section's own order, by section key, while this screen is open (missing: the session's order). */
+    private val sorts = MutableStateFlow<Map<String, SortChoice>>(emptyMap())
+
     private val mutableApply = MutableStateFlow<ApplyState>(ApplyState.Idle)
     val apply: StateFlow<ApplyState> = mutableApply.asStateFlow()
     private var applying: Job? = null
@@ -91,10 +103,17 @@ class ReviewViewModel(
                 return@launch
             }
             live = session
-            // Regroup on every change (here or on the swipe screen) and when folders change.
-            combine(session.revision, folderStore.folders) { _, folders -> group(session, folders) }
+            // Regroup on every change (here or on the swipe screen), on folder changes and on a section's new order.
+            combine(session.revision, folderStore.folders, sorts) { _, folders, sorts ->
+                group(session, folders, sorts)
+            }
                 .collect { mutableState.value = ReviewScreenState.Ready(it) }
         }
+    }
+
+    /** Orders the section with [key] by [choice] (null: the session's order); the other sections keep theirs. */
+    fun sortSection(key: String, choice: SortChoice?) {
+        sorts.value = if (choice == null) sorts.value - key else sorts.value + (key to choice)
     }
 
     /** Changes one item's decision; [folderId] is needed for [Decision.MOVE]. */
@@ -179,8 +198,12 @@ class ReviewViewModel(
     }
 }
 
-/** One pass over the session: O(items). */
-internal fun group(session: LiveSession, folders: List<TargetFolder>): ReviewState {
+/** One pass over the session: O(items), plus O(n log n) for each section with its own order ([sorts], by key). */
+internal fun group(
+    session: LiveSession,
+    folders: List<TargetFolder>,
+    sorts: Map<String, SortChoice> = emptyMap(),
+): ReviewState {
     val engine: SessionEngine = session.engine
     val byDecision = Decision.entries.associateWith { mutableListOf<ReviewItem>() }
     val byFolder = LinkedHashMap<Long, MutableList<ReviewItem>>()
@@ -194,8 +217,11 @@ internal fun group(session: LiveSession, folders: List<TargetFolder>): ReviewSta
         }
     }
     val known = folders.associateBy { it.id }
-    fun section(decision: Decision, items: List<ReviewItem>, folder: TargetFolder? = null) =
-        ReviewSection(decision, items, items.sumOf { it.item.sizeBytes }, folder)
+    fun section(decision: Decision, items: List<ReviewItem>, folder: TargetFolder? = null): ReviewSection {
+        val plain = ReviewSection(decision, items, items.sumOf { it.item.sizeBytes }, folder)
+        val sort = sorts[plain.key()] ?: return plain
+        return plain.copy(items = items.sortedFor(sort), sort = sort)
+    }
     val sections = buildList {
         add(section(Decision.DELETE, byDecision.getValue(Decision.DELETE)))
         // Moves in tray order; a folder that no longer exists comes last.
@@ -213,6 +239,12 @@ internal fun group(session: LiveSession, folders: List<TargetFolder>): ReviewSta
         moveCount = totals.count(Decision.MOVE),
         freedBytes = totals.bytes(Decision.DELETE),
     )
+}
+
+/** [items] in [choice]'s order (never random: the review does not offer it). */
+private fun List<ReviewItem>.sortedFor(choice: SortChoice): List<ReviewItem> {
+    val byId = associateBy { it.item.id }
+    return map { it.item }.sortedFor(choice.order, seed = 0).map { byId.getValue(it.id) }
 }
 
 private const val UNKNOWN_FOLDER = -1L

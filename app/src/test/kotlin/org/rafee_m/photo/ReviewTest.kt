@@ -34,6 +34,7 @@ import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.review.ApplyFailure
 import org.rafee_m.photo.feature.organizer.review.ApplyState
 import org.rafee_m.photo.feature.organizer.review.ReviewItem
@@ -126,6 +127,37 @@ class ReviewTest {
         }
     }
 
+    @Test
+    fun eachSectionSortsOnItsOwnAndKeepsItsOrderThroughChanges() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val stores = openStores(ApplicationProvider.getApplicationContext(), inMemory = true)
+            val sessions = LiveSessions(stores.sessions, MainScope())
+            // Sizes 1..6 MB; deletes 1, 3, 5 and keeps 2, 4, 6, all in session order.
+            val items = (1..6).map { item(it, if (it % 2 == 1) Decision.DELETE else Decision.KEEP) }
+            val id = runBlocking { stores.sessions.create(SessionSetup("s", listOf("/sd")), items) }
+            val review = ReviewViewModel(sessions, stores.folders, stores.sessions, NoFiles, id)
+            awaitReady(review) { it.sections.size == 2 }
+
+            review.sortSection("delete", SortChoice.LARGEST)
+
+            val sorted = awaitReady(review) { it.sections.first().sort == SortChoice.LARGEST }
+            assertEquals(listOf("5.jpg", "3.jpg", "1.jpg"), sorted.sections[0].items.map { it.item.name })
+            assertEquals(listOf("2.jpg", "4.jpg", "6.jpg"), sorted.sections[1].items.map { it.item.name }) // alone
+            assertEquals(null, sorted.sections[1].sort)
+
+            review.change(index = 1, decision = Decision.DELETE) // 2.jpg joins the sorted section in its place
+            val joined = awaitReady(review) { it.deleteCount == 4 }
+            assertEquals(listOf("5.jpg", "3.jpg", "2.jpg", "1.jpg"), joined.sections[0].items.map { it.item.name })
+
+            review.sortSection("delete", null) // back to the session's order
+            val back = awaitReady(review) { it.sections.first().sort == null }
+            assertEquals(listOf("1.jpg", "2.jpg", "3.jpg", "5.jpg"), back.sections[0].items.map { it.item.name })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     private object NoFiles : FileOperations {
         override suspend fun delete(path: String) = error("not used")
         override suspend fun move(path: String, targetFolder: String) = error("not used")
@@ -141,6 +173,7 @@ class ReviewTest {
     private val changes = mutableListOf<Triple<Int, Decision, Long?>>()
     private var applied = 0
     private var restarted = 0
+    private val sorts = mutableListOf<Pair<String, SortChoice?>>()
 
     private fun show(state: ReviewState, apply: ApplyState = ApplyState.Idle) = composeRule.setContent {
         PhotoTheme(dynamicColor = false) {
@@ -151,6 +184,7 @@ class ReviewTest {
                 apply = apply,
                 onConfirmApply = { applied++ },
                 onRestart = { restarted++ },
+                onSortSection = { key, choice -> sorts += key to choice },
             )
         }
     }
@@ -180,6 +214,18 @@ class ReviewTest {
 
         composeRule.onNodeWithTag(OrganizerTestTags.reviewSection("keep")).performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(1)).assertExists()
+    }
+
+    @Test
+    fun eachSectionHasItsOwnSortMenu() {
+        show(sampleState().let { it.copy(sections = it.sections.map { s -> s.copy(sort = SortChoice.LARGEST) }) })
+        composeRule.onNodeWithText("1 · 1.0 MB · Largest first").assertIsDisplayed() // says its order
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewSort("delete")).performClick()
+        composeRule.onNodeWithText("Random").assertDoesNotExist() // means nothing in a review
+        composeRule.onNodeWithText("Oldest first").performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewSort("keep")).performClick()
+        composeRule.onNodeWithText("Session order").performClick()
+        assertEquals(listOf("delete" to SortChoice.OLDEST, "keep" to null), sorts)
     }
 
     @Test

@@ -50,6 +50,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.formatSize
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.organizer_back
@@ -66,9 +67,6 @@ import org.rafee_m.photo.feature.organizer.resources.review_title
 import org.rafee_m.photo.feature.organizer.resources.review_undecided
 import org.rafee_m.photo.feature.organizer.resources.swipe_missing
 import org.rafee_m.photo.feature.organizer.thumbnailModel
-
-/** Stable key of a section, for its collapsed state and test tag. */
-internal fun ReviewSection.key(): String = folder?.let { "move_${it.id}" } ?: decision.name.lowercase()
 
 /**
  * Every decision of the session, grouped (delete, move per folder, keep, undecided) with counts and sizes, as a
@@ -88,6 +86,7 @@ fun ReviewScreen(
     onStopApply: () -> Unit = {},
     onCloseResult: () -> Unit = {},
     onRestart: () -> Unit = {},
+    onSortSection: (key: String, SortChoice?) -> Unit = { _, _ -> },
 ) {
     var confirming by remember { mutableStateOf(false) }
     var confirmingRestart by remember { mutableStateOf(false) }
@@ -110,6 +109,7 @@ fun ReviewScreen(
                     collapsed = collapsed,
                     onToggleSection = { key -> collapsed = if (key in collapsed) collapsed - key else collapsed + key },
                     onItem = { changing = it },
+                    onSort = onSortSection,
                 )
             }
         }

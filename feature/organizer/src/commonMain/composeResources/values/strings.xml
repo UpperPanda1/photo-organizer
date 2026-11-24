@@ -112,11 +112,14 @@
     <string name="review_section_keep">Keep</string>
     <string name="review_section_undecided">Not decided</string>
     <string name="review_section_summary">%1$s · %2$s</string>
+    <string name="review_section_summary_sorted">%1$s · %2$s · %3$s</string>
     <string name="review_expand">Show</string>
     <string name="review_collapse">Hide</string>
     <string name="review_effect">Delete %1$s · Move %2$s · frees %3$s</string>
     <string name="review_nothing">Nothing to delete or move.</string>
     <string name="review_apply">Apply</string>
+    <string name="review_sort">Order of this group</string>
+    <string name="review_sort_session">Session order</string>
     <string name="review_restart">Restart session</string>
     <string name="review_restart_title">Restart this session?</string>
     <string name="review_restart_body">Every photo becomes undecided and sorting starts again from the first photo. Nothing on your device changes.</string>

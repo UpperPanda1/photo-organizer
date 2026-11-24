@@ -64,6 +64,8 @@ object OrganizerTestTags {
 
     fun reviewSection(key: String) = "organizer_review_section_$key"
 
+    fun reviewSort(key: String) = "organizer_review_sort_$key"
+
     fun folderTile(id: Long) = "organizer_folder_$id"
 
     /** The close button a long-pressed folder tile shows. */

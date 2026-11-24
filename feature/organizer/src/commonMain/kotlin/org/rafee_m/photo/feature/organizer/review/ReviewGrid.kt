@@ -22,17 +22,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +56,7 @@ import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.formatSize
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.review_collapse
@@ -58,7 +66,10 @@ import org.rafee_m.photo.feature.organizer.resources.review_section_keep
 import org.rafee_m.photo.feature.organizer.resources.review_section_move
 import org.rafee_m.photo.feature.organizer.resources.review_section_move_unknown
 import org.rafee_m.photo.feature.organizer.resources.review_section_summary
+import org.rafee_m.photo.feature.organizer.resources.review_section_summary_sorted
 import org.rafee_m.photo.feature.organizer.resources.review_section_undecided
+import org.rafee_m.photo.feature.organizer.resources.review_sort
+import org.rafee_m.photo.feature.organizer.resources.review_sort_session
 import org.rafee_m.photo.feature.organizer.thumbnailModel
 
 /** The sections, each a full-width header followed by its thumbnails while open ([collapsed] holds closed keys). */
@@ -68,6 +79,7 @@ internal fun ReviewGrid(
     collapsed: Set<String>,
     onToggleSection: (String) -> Unit,
     onItem: (ReviewItem) -> Unit,
+    onSort: (key: String, SortChoice?) -> Unit,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(ThumbnailSize),
@@ -80,7 +92,12 @@ internal fun ReviewGrid(
             val key = section.key()
             val open = key !in collapsed
             item(key = "header_$key", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_HEADER) {
-                SectionHeader(section, open) { onToggleSection(key) }
+                SectionHeader(
+                    section = section,
+                    open = open,
+                    onToggle = { onToggleSection(key) },
+                    onSort = { onSort(key, it) },
+                )
             }
             if (open) {
                 items(section.items, key = { it.item.id }, contentType = { CONTENT_THUMBNAIL }) { entry ->
@@ -99,7 +116,12 @@ private const val CONTENT_THUMBNAIL = "thumbnail"
 private val ThumbnailSize = 84.dp
 
 @Composable
-private fun SectionHeader(section: ReviewSection, open: Boolean, onToggle: () -> Unit) {
+private fun SectionHeader(
+    section: ReviewSection,
+    open: Boolean,
+    onToggle: () -> Unit,
+    onSort: (SortChoice?) -> Unit,
+) {
     val (icon, color) = decisionLook(section.decision, section.folder)
     val title = when {
         section.decision == Decision.DELETE -> stringResource(Res.string.review_section_delete)
@@ -123,11 +145,20 @@ private fun SectionHeader(section: ReviewSection, open: Boolean, onToggle: () ->
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                stringResource(Res.string.review_section_summary, section.items.size, formatSize(section.bytes)),
+                // A group in its own order says which, so the order is clear even while it is closed.
+                section.sort?.let { sort ->
+                    stringResource(
+                        Res.string.review_section_summary_sorted,
+                        section.items.size,
+                        formatSize(section.bytes),
+                        stringResource(sort.label),
+                    )
+                } ?: stringResource(Res.string.review_section_summary, section.items.size, formatSize(section.bytes)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        SectionSortMenu(section, onSort)
         Icon(
             if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
             stringResource(if (open) Res.string.review_collapse else Res.string.review_expand),
@@ -171,6 +202,33 @@ private fun Thumbnail(entry: ReviewItem, onClick: () -> Unit) {
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.align(Alignment.Center).size(28.dp),
+                )
+            }
+        }
+    }
+}
+
+/** The section's own order: the session's order, or any choice but random (it means nothing in a review). */
+@Composable
+private fun SectionSortMenu(section: ReviewSection, onSort: (SortChoice?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(
+            onClick = { open = true },
+            modifier = Modifier.testTag(OrganizerTestTags.reviewSort(section.key())),
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(Res.string.review_sort))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val choices = listOf(null) + SortChoice.entries.filter { it != SortChoice.RANDOM }
+            choices.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(choice?.label ?: Res.string.review_sort_session)) },
+                    onClick = {
+                        open = false
+                        onSort(choice)
+                    },
+                    leadingIcon = if (choice == section.sort) ({ Icon(Icons.Rounded.Check, null) }) else null,
                 )
             }
         }
