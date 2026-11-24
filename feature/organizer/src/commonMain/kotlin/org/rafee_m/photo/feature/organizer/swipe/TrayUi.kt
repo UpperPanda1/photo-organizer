@@ -1,6 +1,7 @@
 package org.rafee_m.photo.feature.organizer.swipe
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +37,8 @@ internal fun rememberTrayStyle(setting: TrayStyle): Pair<TrayStyle, () -> Unit> 
     var chosen by rememberSaveable { mutableStateOf<TrayStyle?>(null) }
     var chosenUnder by rememberSaveable { mutableStateOf(setting) }
     val shown = chosen?.takeIf { chosenUnder == setting } ?: setting
+    // A setting that replaced the choice ends it for good: going back to the old setting must not revive it.
+    if (chosen != null && chosenUnder != setting) SideEffect { chosen = null }
     return shown to {
         chosenUnder = setting
         chosen = if (shown == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS

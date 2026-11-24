@@ -247,6 +247,39 @@ class AppNavigationTest {
         composeRule.onNodeWithContentDescription("Show as one row").assertExists()
     }
 
+    /** A handle choice replaced by a new setting stays forgotten when the setting goes back to the old value. */
+    @Test
+    fun aReplacedHandleChoiceDoesNotComeBackWithTheOldSetting() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithTag(OrganizerTestTags.TRAY_STYLE).performClick() // row → grid, chosen under "row"
+
+        fun chooseInSettings(style: TrayStyle) {
+            composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_SETTINGS).performClick()
+            waitForTag(SwiperSettingsTestTags.HAPTICS)
+            composeRule.onNodeWithTag(SwiperSettingsTestTags.trayStyle(style)).performScrollTo().performClick()
+            composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+                ShadowLooper.idleMainLooper()
+                app.swiperConfigState.value?.trayStyle == style
+            }
+            pressSystemBack()
+            waitForTag(OrganizerTestTags.SWIPE_CARD)
+        }
+        chooseInSettings(TrayStyle.GRID)
+        chooseInSettings(TrayStyle.CHIPS)
+
+        composeRule.onNodeWithContentDescription("Show as grid").assertExists() // the setting's row, not the old grid
+    }
+
     @Test
     fun settingsChosenOnBothSettingsPagesAreStored() {
         val app = composeRule.activity.application as PhotoApp

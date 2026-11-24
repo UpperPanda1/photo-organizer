@@ -51,7 +51,10 @@ import org.rafee_m.photo.feature.organizer.imageModel
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.viewer_close
 
-/** The photo is decoded at this multiple of the screen: sharp up to this zoom, far smaller than the full photo. */
+/**
+ * The photo is decoded at this multiple of the screen: sharp up to this zoom (beyond it, up to [MAX_ZOOM], it is
+ * enlarged), and far smaller than the full photo. 3× would cost about 56 MB for a portrait photo on a phone.
+ */
 private const val DECODE_FACTOR = 2
 private const val DOUBLE_TAP_MILLIS = 250
 

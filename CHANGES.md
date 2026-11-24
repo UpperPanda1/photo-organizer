@@ -89,6 +89,18 @@ Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshots**: `organizer_review_light`, `organizer_apply_result_light` (top bar) re-recorded; looked at.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 52s`); 353 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,357,564 bytes (+4,016).
 
+### Review 1 (independent Sonnet agent, steps 1–6) and fixes
+
+- **Agent**: read-only review of `531943c..447b036`; no high-severity defect. Each finding checked against the code before acting.
+- **Fixed** (each with a test that failed first, or a mutation check):
+  1. "Open in another app" promised a message when no app can open the file, but `createChooser` always resolves (the system chooser shows its own "no apps" text): the docs now say so. A MediaStore lookup that throws (`SecurityException`, `IllegalArgumentException`) would have crashed the app inside the coroutine; it now shows the message (`OpenElsewhereTest.aMediaStoreThatRefusesTheLookupSaysSoInsteadOfCrashing`).
+  2. The chooser was started with `FLAG_ACTIVITY_NEW_TASK` from an activity: an extra Recents entry and odd Back. Only a non-activity context adds it now (assertion added to `aPhotoOpensInTheChosenAppThroughItsMediaStoreEntry`, failed first).
+  3. A handle choice replaced by a new tray-layout setting came back when the setting returned to its old value; a setting change now ends it for good (`AppNavigationTest.aReplacedHandleChoiceDoesNotComeBackWithTheOldSetting`, failed first).
+  4. The viewer's tests never loaded an image, so the photo's own shape never reached the pan limits: `FullScreenViewerTest.aLoadedPhotosOwnShapeLimitsPanning` decodes a real landscape photo (native graphics; passes on the code; mutation check: dropping the `onSuccess` wiring fails it).
+  5. The finished panel's undo swipe captured its callback without `rememberUpdatedState` (CLAUDE.md pitfall); it reads the latest one now. Harmless today (no test can see it), done to keep the rule.
+- **Docs only**: zoom beyond 2× enlarges the 2×-decoded photo; deliberate (3× would cost about 56 MB), now stated.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 54s`); 356 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,357,748 bytes (+184).
+
 ## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
 
 Owner's ask: (1) choose target folders with the same picker as photos, several at once; (2) the folder step must not list every folder used before: a collapsible **Universal folders** list (unticked by default; "included if Skip is selected"; unstar, remove and reorder staged until a Save button in the top bar is tapped) and a collapsible **Selected** list (folders picked now: tick, remove, star to make universal, drag, sort); the Universal folders settings page lists only universal folders, each with a remove cross and a drag handle, and adds new ones.

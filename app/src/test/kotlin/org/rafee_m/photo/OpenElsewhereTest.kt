@@ -64,6 +64,22 @@ class OpenElsewhereTest {
         assertEquals("content://media/external_primary/images/media/7", view.data.toString())
         assertEquals("image/heic", view.type)
         assertTrue(view.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        // Started from the activity: the chooser and the app picked stay in the app's task (no extra Recents entry).
+        assertEquals(0, chooser.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    @Test
+    fun aMediaStoreThatRefusesTheLookupSaysSoInsteadOfCrashing() {
+        val provider = Robolectric.setupContentProvider(MediaRows::class.java, MediaStore.AUTHORITY)
+        provider.refuse = true
+
+        open(photo)
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            ShadowToast.getTextOfLatestToast() != null
+        }
+        assertEquals("This file can’t be opened in another app", ShadowToast.getTextOfLatestToast())
     }
 
     @Test
@@ -112,6 +128,7 @@ class OpenElsewhereTest {
     /** MediaStore's files table, answering a lookup by path. */
     class MediaRows : ContentProvider() {
         var rows: Map<String, Row> = emptyMap()
+        var refuse = false
 
         override fun onCreate() = true
 
@@ -122,6 +139,7 @@ class OpenElsewhereTest {
             selectionArgs: Array<out String>?,
             sortOrder: String?,
         ): Cursor {
+            if (refuse) throw SecurityException("no access to this volume")
             val cursor = MatrixCursor(projection)
             rows[selectionArgs?.firstOrNull()]?.let { row ->
                 cursor.addRow(

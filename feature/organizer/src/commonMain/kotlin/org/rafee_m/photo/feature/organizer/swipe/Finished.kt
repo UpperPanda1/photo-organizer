@@ -12,6 +12,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,9 +47,12 @@ internal fun Finished(
 ) {
     LaunchedEffect(deck) { deck.clear() }
     val flingVelocityPx = with(LocalDensity.current) { config.flingVelocityDp.dp.toPx() }
+    // The gesture handler keeps the lambda it started with; it reads the latest callback through this (CLAUDE.md
+    // pitfall: pointerInput is not restarted by a recomposition).
+    val outcome by rememberUpdatedState(onOutcome)
     Centered(
         modifier.testTag(OrganizerTestTags.SWIPE_FINISHED).undoSwipe(canUndo, config, flingVelocityPx) {
-            onOutcome(SwipeOutcome.UNDO)
+            outcome(SwipeOutcome.UNDO)
         },
     ) {
         Icon(Icons.Rounded.DoneAll, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
