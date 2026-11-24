@@ -53,6 +53,14 @@ Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Flaky test seen once (not from this change)**: `NewSessionViewModelTest.backWhileTheSessionIsBeingCreatedIsIgnored` failed in one gate run: it reads `creating` after `start()`, and the database thread can finish first. Passed in 3 reruns and the next gate; recorded in `handoff.md` §13.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 55s`); 325 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,332,240 bytes (+1,852).
 
+### Step 4 — Image card settings: file name, date and size
+
+- **Built**: the settings group "Photo card" (one switch for all details) is now **Image card** with a switch each for **File name**, **Date** and **Size** (`SwiperConfig.showFileName`, `showDate`, `showSize`); the card shows the name on its own line, then size · date or whichever of the two is on, and no scrim when none is. The two card buttons (steps 5 and 6) join this group.
+- **Stored settings**: the old key `swiper_show_details` is read as the default of the three (someone who hid the details keeps them hidden) and removed on the next write.
+- **Tests** (failed to compile first): `SwiperSettingsTest.theSingleDetailsSwitchOfAnEarlierVersionStillHidesEachDetail` (mutation check: without the fallback it fails), `everythingChanged` with the three fields, `SwipeTest.theCardShowsOnlyTheDetailsChosenInTheSettings`, `SwipeTest.aCardWithNoDetailsChosenHasNoDetailsLine`; `SwiperSettingsScreenTest` uses the three switches (**changed tests**: the one details switch is gone).
+- **Screenshots**: `swiper_settings_light`, `swiper_settings_dark_hidden` re-recorded; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 36s`); 328 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,335,216 bytes (+2,976).
+
 ## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
 
 Owner's ask: (1) choose target folders with the same picker as photos, several at once; (2) the folder step must not list every folder used before: a collapsible **Universal folders** list (unticked by default; "included if Skip is selected"; unstar, remove and reorder staged until a Save button in the top bar is tapped) and a collapsible **Selected** list (folders picked now: tick, remove, star to make universal, drag, sort); the Universal folders settings page lists only universal folders, each with a remove cross and a drag handle, and adds new ones.

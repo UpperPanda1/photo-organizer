@@ -263,7 +263,7 @@ fun SwipeDeck(
                 val isTop = item.id == current.id
                 MediaCard(
                     item = item,
-                    showDetails = isTop && config.showDetails,
+                    details = if (isTop) config else null,
                     modifier = if (isTop) {
                         Modifier.testTag(OrganizerTestTags.SWIPE_CARD)
                             .topCard(item.id, deck, config, canSkip, flingVelocityPx, onOutcome, targets, onMove)
@@ -277,7 +277,7 @@ fun SwipeDeck(
                         }
                     },
                 ) {
-                    if (isTop) DragHints(deck, item, config.swapDirections, aboveDetails = config.showDetails)
+                    if (isTop) DragHints(deck, item, config.swapDirections, aboveDetails = config.showsDetails)
                 }
             }
         }
@@ -411,11 +411,11 @@ private fun DeckState.outcomeOf(
     swapDirections = config.swapDirections,
 )
 
-/** One photo or video, fitted into a rounded card, with optional details at the bottom. */
+/** One photo or video fitted into a rounded card; at the bottom, the [details] chosen in the settings (null: none). */
 @Composable
 internal fun MediaCard(
     item: SessionItem,
-    showDetails: Boolean,
+    details: SwiperConfig?,
     modifier: Modifier = Modifier,
     overlay: @Composable () -> Unit = {},
 ) {
@@ -441,14 +441,15 @@ internal fun MediaCard(
                     modifier = Modifier.align(Alignment.Center).size(64.dp),
                 )
             }
-            if (showDetails) Details(item, Modifier.align(Alignment.BottomStart))
+            if (details != null && details.showsDetails) Details(item, details, Modifier.align(Alignment.BottomStart))
             overlay()
         }
     }
 }
 
+/** The chosen details: the file name on its own line, then size · date (or whichever of the two is shown). */
 @Composable
-private fun Details(item: SessionItem, modifier: Modifier = Modifier) {
+private fun Details(item: SessionItem, config: SwiperConfig, modifier: Modifier = Modifier) {
     val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = DETAILS_SCRIM_ALPHA)
     Column(
         modifier
@@ -456,18 +457,22 @@ private fun Details(item: SessionItem, modifier: Modifier = Modifier) {
             .background(Brush.verticalGradient(listOf(Color.Transparent, scrim)))
             .padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 16.dp),
     ) {
-        Text(
-            item.name,
-            style = MaterialTheme.typography.titleSmall,
-            color = OnPhoto,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        if (config.showFileName) {
+            Text(
+                item.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = OnPhoto,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val facts = listOfNotNull(
+            formatSize(item.sizeBytes).takeIf { config.showSize },
+            formatDate(item.dateTaken).takeIf { config.showDate },
         )
-        Text(
-            "${formatSize(item.sizeBytes)} · ${formatDate(item.dateTaken)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = OnPhoto,
-        )
+        if (facts.isNotEmpty()) {
+            Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = OnPhoto)
+        }
     }
 }
 

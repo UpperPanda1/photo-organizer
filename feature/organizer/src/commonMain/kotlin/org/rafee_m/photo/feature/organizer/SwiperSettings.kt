@@ -48,7 +48,13 @@ class SwiperSettingsStore(private val dataStore: DataStore<Preferences>) {
 }
 
 private val SwapDirections = booleanPreferencesKey("swiper_swap_directions")
-private val ShowDetails = booleanPreferencesKey("swiper_show_details")
+
+/** One switch for name, size and date in versions before 2026-11-24; read as the default of the three below. */
+private val LegacyShowDetails = booleanPreferencesKey("swiper_show_details")
+
+private val ShowFileName = booleanPreferencesKey("swiper_show_file_name")
+private val ShowDate = booleanPreferencesKey("swiper_show_date")
+private val ShowSize = booleanPreferencesKey("swiper_show_size")
 private val Haptics = booleanPreferencesKey("swiper_haptics")
 private val SwipeThreshold = floatPreferencesKey("swiper_swipe_threshold")
 private val FlingVelocityDp = floatPreferencesKey("swiper_fling_velocity_dp")
@@ -77,9 +83,13 @@ internal fun Preferences.toSwiperConfig(): SwiperConfig = try {
 
 private fun Preferences.readSwiperConfig(): SwiperConfig {
     val d = SwiperConfig()
+    // Someone who turned the old details switch off keeps all three details off until changed.
+    val details = this[LegacyShowDetails]
     return SwiperConfig(
         swapDirections = valueOr(SwapDirections, d.swapDirections),
-        showDetails = valueOr(ShowDetails, d.showDetails),
+        showFileName = valueOr(ShowFileName, details ?: d.showFileName),
+        showDate = valueOr(ShowDate, details ?: d.showDate),
+        showSize = valueOr(ShowSize, details ?: d.showSize),
         haptics = valueOr(Haptics, d.haptics),
         swipeThreshold = this[SwipeThreshold].within(SwiperLimits.swipeThreshold, d.swipeThreshold),
         flingVelocityDp = this[FlingVelocityDp].within(SwiperLimits.flingVelocityDp, d.flingVelocityDp),
@@ -106,7 +116,10 @@ private fun Preferences.readSwiperConfig(): SwiperConfig {
 internal fun MutablePreferences.putSwiperConfig(config: SwiperConfig) {
     val d = SwiperConfig()
     putOrRemove(SwapDirections, config.swapDirections, d.swapDirections)
-    putOrRemove(ShowDetails, config.showDetails, d.showDetails)
+    remove(LegacyShowDetails) // its value lives on in the three below
+    putOrRemove(ShowFileName, config.showFileName, d.showFileName)
+    putOrRemove(ShowDate, config.showDate, d.showDate)
+    putOrRemove(ShowSize, config.showSize, d.showSize)
     putOrRemove(Haptics, config.haptics, d.haptics)
     putOrRemove(SwipeThreshold, config.swipeThreshold, d.swipeThreshold)
     putOrRemove(FlingVelocityDp, config.flingVelocityDp, d.flingVelocityDp)

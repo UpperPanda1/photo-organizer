@@ -152,7 +152,7 @@
     <!-- Settings → Swipe & Organize -->
     <string name="swiper_settings_title">Swipe &amp; Organize</string>
     <string name="swiper_settings_gestures">Gestures</string>
-    <string name="swiper_settings_card">Photo card</string>
+    <string name="swiper_settings_card">Image card</string>
     <string name="swiper_settings_tray">Folder tray</string>
     <string name="swiper_settings_strip">Preview strip</string>
     <string name="swiper_settings_new_sessions">New sessions</string>
@@ -166,8 +166,9 @@
     <string name="swiper_settings_flick_summary">A flick faster than this counts even when short</string>
     <string name="swiper_settings_haptics">Vibration</string>
     <string name="swiper_settings_haptics_summary">A short tick when a swipe or folder drop is accepted, and when a carried photo reaches a folder</string>
-    <string name="swiper_settings_details">Photo details</string>
-    <string name="swiper_settings_details_summary">Name, size and date at the bottom of the photo</string>
+    <string name="swiper_settings_file_name">File name</string>
+    <string name="swiper_settings_date">Date</string>
+    <string name="swiper_settings_size">Size</string>
     <string name="swiper_settings_tray_visible">Show folder tray</string>
     <string name="swiper_settings_tray_visible_summary">Folders to drop photos into while swiping</string>
     <string name="swiper_settings_tray_position">Position</string>

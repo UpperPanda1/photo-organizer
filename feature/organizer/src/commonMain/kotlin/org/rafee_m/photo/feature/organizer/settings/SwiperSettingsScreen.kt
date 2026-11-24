@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TableRows
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.ViewCarousel
@@ -64,11 +66,11 @@ import org.rafee_m.photo.feature.organizer.resources.organizer_cancel
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_card
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_carry
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_carry_summary
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_date
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_default_sort
-import org.rafee_m.photo.feature.organizer.resources.swiper_settings_details
-import org.rafee_m.photo.feature.organizer.resources.swiper_settings_details_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_distance
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_distance_summary
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_file_name
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_flick
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_flick_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_gestures
@@ -87,6 +89,7 @@ import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_body
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_confirm
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_title
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_size
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_strip
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_strip_numbers
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_strip_numbers_summary
@@ -153,17 +156,7 @@ fun SwiperSettingsScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
             Gestures(config, onChange)
-            SettingsHeading(stringResource(Res.string.swiper_settings_card))
-            SettingsGroup {
-                SettingsSwitch(
-                    title = stringResource(Res.string.swiper_settings_details),
-                    summary = stringResource(Res.string.swiper_settings_details_summary),
-                    icon = Icons.Rounded.Info,
-                    checked = config.showDetails,
-                    onCheckedChange = { on -> onChange { it.copy(showDetails = on) } },
-                    modifier = Modifier.testTag(SwiperSettingsTestTags.DETAILS),
-                )
-            }
+            ImageCard(config, onChange)
             Tray(config, onChange)
             Strip(config, onChange)
             NewSessions(config, universalFolders, onChange, onOpenUniversalFolders)
@@ -249,6 +242,35 @@ private fun Gestures(config: SwiperConfig, onChange: SwiperConfigChange) {
             checked = config.haptics,
             onCheckedChange = { on -> onChange { it.copy(haptics = on) } },
             modifier = Modifier.testTag(SwiperSettingsTestTags.HAPTICS),
+        )
+    }
+}
+
+/** What the photo card shows over the photo. */
+@Composable
+private fun ImageCard(config: SwiperConfig, onChange: SwiperConfigChange) {
+    SettingsHeading(stringResource(Res.string.swiper_settings_card))
+    SettingsGroup {
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_file_name),
+            icon = Icons.Rounded.Title,
+            checked = config.showFileName,
+            onCheckedChange = { on -> onChange { it.copy(showFileName = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.FILE_NAME),
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_date),
+            icon = Icons.Rounded.Event,
+            checked = config.showDate,
+            onCheckedChange = { on -> onChange { it.copy(showDate = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.DATE),
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_size),
+            icon = Icons.Rounded.Info,
+            checked = config.showSize,
+            onCheckedChange = { on -> onChange { it.copy(showSize = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.SIZE),
         )
     }
 }

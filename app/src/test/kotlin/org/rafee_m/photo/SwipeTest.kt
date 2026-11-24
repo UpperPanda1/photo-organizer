@@ -174,6 +174,20 @@ class SwipeTest {
     }
 
     @Test
+    fun theCardShowsOnlyTheDetailsChosenInTheSettings() {
+        show(state(), SwiperConfig(showFileName = false, showDate = false))
+        composeRule.onNodeWithText("1.jpg").assertDoesNotExist()
+        composeRule.onNodeWithText("2.0 MB").assertIsDisplayed() // the whole line: size alone, no date
+    }
+
+    @Test
+    fun aCardWithNoDetailsChosenHasNoDetailsLine() {
+        show(state(), SwiperConfig(showFileName = false, showDate = false, showSize = false))
+        composeRule.onNodeWithText("1.jpg").assertDoesNotExist()
+        composeRule.onNodeWithText("MB", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun topBarShowsTheCountsAndTheCardItsDetails() {
         show(state())
         composeRule.onNodeWithText("8 left").assertIsDisplayed()
