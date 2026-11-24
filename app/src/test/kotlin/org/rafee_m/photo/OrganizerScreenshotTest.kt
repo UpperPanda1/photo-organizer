@@ -98,6 +98,22 @@ class OrganizerScreenshotTest {
     }
 
     /** 320 dp wide with 1.5× text: each row's controls move under its name; the sort shortens its label. */
+    /** 320 dp wide with 1.5× text, a long folder name, the folder ticked: the name keeps room in the top bar. */
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun pickerSmallLargeFont() = capture("organizer_picker_small_large_font", darkTheme = false) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, LARGE_FONT)) {
+            val folder = "/sd/DCIM/Holiday in the mountains"
+            picker(
+                SamplePicker.copy(
+                    folder = folder,
+                    selected = listOf(FolderEntry(folder, "Holiday in the mountains", type = null)),
+                ),
+            )()
+        }
+    }
+
     @Test
     @Config(qualifiers = "w320dp-h700dp-xhdpi")
     fun pickerFoldersSmallLargeFont() = capture("organizer_picker_folders_small_large_font", darkTheme = false) {

@@ -76,7 +76,7 @@ import org.rafee_m.photo.feature.organizer.resources.picker_up
 import org.rafee_m.photo.feature.organizer.resources.picker_videos
 
 /**
- * Custom picker for a new session: browse storage (each folder's list in the order chosen in the top bar), tick
+ * Custom picker for a new session: browse storage (each folder's list in the order chosen above it), tick
  * folders and single photos, choose the media types; then ([PickerStep.FOLDERS], see [FolderStep]) the folders to
  * sort into, and start. Asks for storage access first when [hasAccess] is false. Stateless.
  */
@@ -116,7 +116,6 @@ fun NewSessionScreen(
                 },
                 actions = {
                     if (state.folder != null) {
-                        SortAction(state.sort, actions.onSort)
                         val selected = state.isSelected(state.folder)
                         TextButton(onClick = actions.onToggleCurrentFolder) {
                             if (selected) Icon(Icons.Rounded.Check, contentDescription = null)
@@ -170,7 +169,11 @@ private fun AccessRequest(onRequestAccess: () -> Unit) {
 @Composable
 private fun FolderList(state: NewSessionState, actions: NewSessionActions) {
     Column(Modifier.fillMaxSize()) {
-        Breadcrumb(state.trail, actions.onOpenTrail)
+        // The list's order sits right above it, at the end of the breadcrumb: the top bar keeps room for the name.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Breadcrumb(state.trail, actions.onOpenTrail, Modifier.weight(1f))
+            SortAction(state.sort, actions.onSort)
+        }
         // Each folder gets its own list (and scroll position), starting at the top.
         key(state.folder) {
             when {
@@ -294,7 +297,7 @@ private fun MediaChip(label: String, type: MediaType, state: NewSessionState, ac
     )
 }
 
-/** Top-bar button to change the order of the folder's list (like the swipe screen's, which orders the session). */
+/** Button at the end of the breadcrumb that changes the order of the folder's list below it (not the session's). */
 @Composable
 private fun SortAction(current: PickerSort, onSort: (PickerSort) -> Unit) {
     var open by remember { mutableStateOf(false) }

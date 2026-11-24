@@ -20,6 +20,7 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.core.session.SortField
 import org.rafee_m.photo.core.session.SortOrder
+import org.rafee_m.photo.feature.organizer.picker.PickerSort
 import org.robolectric.Robolectric
 
 @RunWith(AndroidJUnit4::class)
@@ -50,6 +51,20 @@ class AndroidMediaLibraryTest {
         assertEquals(1_700_000_000_000, entries[2].modifiedMillis)
         assertEquals(1_600_000_000_000, entries[0].modifiedMillis)
         assertTrue(library.list(root.resolve("missing").absolutePath).isEmpty())
+    }
+
+    /** The picker skips sorting in its default order because the library already lists in it. */
+    @Test
+    fun listIsAlreadyInThePickersDefaultOrder() = runBlocking {
+        val root = temp.root
+        listOf("beta", "Alpha", "zeta").forEach { root.resolve(it).mkdir() }
+        listOf("b.jpg", "A.JPG", "c.mp4", "a2.png", "Z.heic").forEach { root.resolve(it).writeText("x") }
+
+        val entries = library.list(root.absolutePath)
+
+        assertEquals(PickerSort.DEFAULT.sorted(entries), entries)
+        val expected = listOf("Alpha", "beta", "zeta", "A.JPG", "a2.png", "b.jpg", "c.mp4", "Z.heic")
+        assertEquals(expected, entries.map { it.name })
     }
 
     @Test

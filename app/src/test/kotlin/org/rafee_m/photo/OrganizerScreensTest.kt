@@ -178,7 +178,7 @@ class OrganizerScreensTest {
     }
 
     @Test
-    fun theListOrderIsInTheTopBarOfAnOpenFolderOnlyAndShowsTheCurrentChoice() {
+    fun theListOrderIsAboveAnOpenFoldersListOnlyAndShowsTheCurrentChoice() {
         showPicker(NewSessionState())
         composeRule.onNodeWithTag(OrganizerTestTags.SORT_BUTTON).assertDoesNotExist() // the list of storage roots
 

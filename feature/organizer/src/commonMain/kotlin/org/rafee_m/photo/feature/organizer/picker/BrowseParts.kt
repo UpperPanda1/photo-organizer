@@ -74,8 +74,9 @@ internal fun StorageRootList(roots: List<StorageRoot>, onOpenRoot: (StorageRoot)
 
 /** The path from the root to the open folder; each part opens that folder (-1 = the root). */
 @Composable
-internal fun Breadcrumb(trail: List<String>, onOpenTrail: (Int) -> Unit) {
+internal fun Breadcrumb(trail: List<String>, onOpenTrail: (Int) -> Unit, modifier: Modifier = Modifier) {
     LazyRow(
+        modifier = modifier,
         contentPadding = PaddingValues(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,

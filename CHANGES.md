@@ -49,6 +49,15 @@ Checked and found fine: card decoding at card size with hardware bitmaps and Coi
 - **Screenshot**: `organizer_picker_light.png` re-recorded and looked at: ⇅ beside "Select this folder", the bottom panel with Photos, Videos and Next only.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m`, warm cache); 377 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,373,016 bytes (−6,728). The first full run failed once on `ApplyTest.aFailedItemKeepsItsDecisionAndIsRetriedByApplyingAgain` (its 5 s wait for Room's thread timed out while lint, R8 and all tests ran in parallel); the class passed 3 of 3 runs alone and the next full run passed. Unrelated to this change (no apply code touched); logged in `handoff.md` §13, test left as it is.
 
+### Step 3 — Review of step 1 (Sonnet sub-agent): two risks fixed
+
+The review found no bug (checked: `PickerSort.NAME_AZ` equals the library's `FolderEntryOrder`; no race between `setSort` and a pending load, as `load` reads the order inside the atomic update; symlinks followed like `File.isDirectory`; Android reports missing or unreadable entries as `IOException`s). Two risks, both acted on:
+
+- **Top bar on a small phone**: at 320 dp with 1.5× text the ⇅ took the last room in the top bar and the folder's name disappeared (new screenshot `organizer_picker_small_large_font.png`, seen before the fix). The ⇅ moved to the end of the breadcrumb row, right above the list it orders (as the folder step puts its sort in the list's header); the top bar is again exactly as before this session. Still there and older than this session: "✓ Select this folder" leaves the name only "…" in that configuration; logged in `handoff.md` §13 for the owner.
+- **Skipping the default sort relied on an unenforced match**: `AndroidMediaLibraryTest.listIsAlreadyInThePickersDefaultOrder` lists a real directory with mixed-case names and asserts it is already in `PickerSort.DEFAULT` (mutation: a case-sensitive library order fails it).
+- Not changed: an entry gone since listing is now left out; this is noted in step 1.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 46s`); 381 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,374,096 bytes (+516); both screenshots looked at.
+
 ### Step 2 — Thumbnails: cancelled when no longer wanted, at most four at once (findings F1, F2)
 
 - **Changed** (`MediaThumbnail.kt`): the `CancellationSignal` given to `loadThumbnail` (and now also to the MediaStore lookup, `mediaStoreEntry(…, signal)`) is cancelled by a child coroutine the moment the request is cancelled (`withCancellationSignal`); before, a completion handler cancelled it only after the blocking call had returned. A shared `Semaphore(4)` limits system thumbnails being made at once; a request cancelled while waiting never starts. Decoding files (Android 8–9, unknown files) was already limited by Coil's own lock.
