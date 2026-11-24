@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -235,6 +236,18 @@ class SwipeTest {
         composeRule.waitForIdle()
         assertEquals(listOf(SwipeOutcome.KEEP), outcomes)
         assertEquals(emptyList<Long>(), openedElsewhere)
+    }
+
+    /** A file that cannot be shown (deleted elsewhere, damaged, a format the phone cannot decode) says so. */
+    @Test
+    fun aPhotoThatCannotBeShownSaysSoAndCanStillBeDecided() {
+        show(state()) // /sd/1.jpg does not exist in the test
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Can’t show this file").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(SwipeOutcome.KEEP), outcomes)
     }
 
     @Test

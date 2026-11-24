@@ -274,6 +274,12 @@ Dependencies point inward only: feature → domain → model; data and platform 
 - After every change, tell the media scanner so gallery apps stay correct.
 - Every apply step is recorded before and after, so an interrupted batch resumes safely.
 
+### 5.5.1 File formats [Checked 2026-11-24, from the code; not on a device]
+- Listed (`MediaFiles.kt`): jpg, jpeg, png, webp, heic, heif, gif, bmp, avif, dng; mp4, m4v, mkv, webm, 3gp, mov, avi. Sessions come from MediaStore, so the set a gallery app shows.
+- Full photos are decoded by Android's own decoders: HEIC/HEIF from Android 9, AVIF from Android 12; Android 8 has no HEIF decoder (the card says "Can't show this file", the photo can still be decided or opened elsewhere). DNG decoding is device-dependent (unverified).
+- Previews on Android 10+ are the system's cached thumbnails (also HEIC and videos); before that the file is decoded.
+- Videos (H.264, HEVC, …) show their first frame (Coil's video-frame decoder, the phone's codecs, at card size, off the main thread). Playback is not built (owner, 2026-11-24: hold off).
+
 ### 5.6 Performance and battery rules
 1. No background work unless the user starts it; long scans run as a visible, cancellable task.
 2. Read from the system's index and thumbnails before touching files.

@@ -4,28 +4,22 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -38,38 +32,29 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.rafee_m.photo.core.session.Decision
-import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
-import org.rafee_m.photo.feature.organizer.formatDate
-import org.rafee_m.photo.feature.organizer.formatSize
-import org.rafee_m.photo.feature.organizer.imageModel
 import kotlin.math.abs
 
 private const val MAX_ROTATION_DEGREES = 12f
@@ -77,7 +62,6 @@ private const val UNDER_CARD_SCALE = 0.94f
 private const val FLY_OFF_FACTOR = 1.5f
 private const val FLY_OFF_MILLIS = 180
 private const val HINT_MIN_SCALE = 0.6f
-private const val DETAILS_SCRIM_ALPHA = 0.6f
 
 /** Distance of the drag hints from the card's edges. */
 private val HintInset = 24.dp
@@ -95,7 +79,6 @@ private const val CARRY_MILLIS = 150
 
 /** How much smaller a preview dropped onto a folder gets while it fades out. */
 private const val DROP_SHRINK = 0.5f
-private val CardShape = RoundedCornerShape(28.dp)
 
 /**
  * Text and icons drawn over the photo itself, on a dark scrim. Deliberately not a theme role: it must stay light
@@ -412,73 +395,6 @@ private fun DeckState.outcomeOf(
     flingVelocity = flingVelocityPx,
     swapDirections = config.swapDirections,
 )
-
-/** One photo or video fitted into a rounded card; at the bottom, the [details] chosen in the settings (null: none). */
-@Composable
-internal fun MediaCard(
-    item: SessionItem,
-    details: SwiperConfig?,
-    modifier: Modifier = Modifier,
-    buttons: CardActions? = null,
-    overlay: @Composable () -> Unit = {},
-) {
-    Surface(
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shadowElevation = 2.dp,
-        modifier = modifier.fillMaxSize(),
-    ) {
-        Box(Modifier.fillMaxSize().clip(CardShape)) {
-            // Coil decodes at this composable's size: a card-sized bitmap, not the full-resolution photo.
-            AsyncImage(
-                model = imageModel(item.path),
-                contentDescription = item.name,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (item.type == MediaType.VIDEO) {
-                Icon(
-                    Icons.Rounded.PlayCircle,
-                    contentDescription = null,
-                    tint = OnPhoto,
-                    modifier = Modifier.align(Alignment.Center).size(64.dp),
-                )
-            }
-            if (details != null && details.showsDetails) Details(item, details, Modifier.align(Alignment.BottomStart))
-            overlay()
-            if (details != null && buttons != null) CardButtons(item, details, buttons)
-        }
-    }
-}
-
-/** The chosen details: the file name on its own line, then size · date (or whichever of the two is shown). */
-@Composable
-private fun Details(item: SessionItem, config: SwiperConfig, modifier: Modifier = Modifier) {
-    val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = DETAILS_SCRIM_ALPHA)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, scrim)))
-            .padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 16.dp),
-    ) {
-        if (config.showFileName) {
-            Text(
-                item.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = OnPhoto,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        val facts = listOfNotNull(
-            formatSize(item.sizeBytes).takeIf { config.showSize },
-            formatDate(item.dateTaken).takeIf { config.showDate },
-        )
-        if (facts.isNotEmpty()) {
-            Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = OnPhoto)
-        }
-    }
-}
 
 /**
  * Icons that fade in as the card is dragged, showing what letting go will do. Each sits on the side of the card the

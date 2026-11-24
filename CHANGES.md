@@ -118,6 +118,14 @@ Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL 
 - **Screenshot**: new `organizer_review_selecting_light`; looked at.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 3m 2s`); 367 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,377,652 bytes (+16,928).
 
+### Step 10 — Formats, video, and a card for files that cannot be shown
+
+- **HEIF/HEIC and video/HEVC (task 6), from the code**: every common photo and video extension is listed (`MediaFiles.kt`); sessions come from MediaStore. Full photos use Android's decoders: HEIC/HEIF from Android 9, AVIF from 12; Android 8 cannot decode HEIC at all. Previews on Android 10+ are system thumbnails (fine for HEIC and video). Videos, HEVC included, show their first frame through Coil's video-frame decoder (the phone's codecs, decoded at card size off the main thread: efficient). **Video playback does not exist**; held off as asked. Written down in `project.md` §5.5.1. Not verifiable here: real HEIC/HEVC/DNG files on a phone (no device; Robolectric has no HEIF decoder).
+- **Built (task 3)**: a photo that cannot be shown (deleted outside the app, damaged, HEIC on Android 8) used to leave a blank card; it now says "Can’t show this file" with its details, and can still be decided or opened in another app. `MediaCard` moved to `swipe/MediaCard.kt` (detekt's function limit).
+- **Swiper check (task 3), not built (suggestions for the owner)**: tap the photo to open full screen (`project.md` §4.3 says so; the button exists now, a tap would compete with drags); keep the screen on while swiping (already on the owner's later list); a video's length on the card (needs MediaStore's duration column in the session); the first-run gesture tutorial (§4.10). Everything else checked in steps 2–6 (finished screen, settings live, card buttons).
+- **Test**: `SwipeTest.aPhotoThatCannotBeShownSaysSoAndCanStillBeDecided` (failed first: no text). **Screenshot**: new `organizer_no_preview_light`; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 51s`); 369 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,379,452 bytes (+1,800).
+
 ## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
 
 Owner's ask: (1) choose target folders with the same picker as photos, several at once; (2) the folder step must not list every folder used before: a collapsible **Universal folders** list (unticked by default; "included if Skip is selected"; unstar, remove and reorder staged until a Save button in the top bar is tapped) and a collapsible **Selected** list (folders picked now: tick, remove, star to make universal, drag, sort); the Universal folders settings page lists only universal folders, each with a remove cross and a drag handle, and adds new ones.

@@ -201,6 +201,14 @@ class SwipeScreenshotTest {
     }
 
     /** Dragged right: the heart fades in at the card's left edge, the side the drag uncovers. */
+    /** A file the phone cannot show (missing here): the card says so; it can still be decided. */
+    @Test
+    fun noPreviewLight() = capture(
+        "organizer_no_preview_light",
+        darkTheme = false,
+        state(SessionItem(1, "/sd/missing.heic", "IMG_0001.heic", 3_100_000, 1_740_046_500_000, 0, MediaType.PHOTO)),
+    )
+
     @Test
     fun keepHintLight() =
         capture("organizer_hint_keep_light", darkTheme = false, state(sampleItem()), holdDragged = Offset(0.25f, 0f))
