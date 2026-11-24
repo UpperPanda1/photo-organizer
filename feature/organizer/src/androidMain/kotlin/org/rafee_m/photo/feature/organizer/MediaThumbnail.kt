@@ -3,6 +3,7 @@ package org.rafee_m.photo.feature.organizer
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import android.util.Size
 import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
@@ -18,8 +19,13 @@ import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
 import coil3.size.pxOrElse
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import java.io.IOException
@@ -47,7 +53,9 @@ private object ThumbnailKeyer : Keyer<MediaThumbnail> {
 private class MediaThumbnailFetcher(private val data: MediaThumbnail, private val options: Options) : Fetcher {
     override suspend fun fetch(): FetchResult {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            systemThumbnail()?.let { return ImageFetchResult(it.asImage(), isSampled = true, DataSource.DISK) }
+            // Waiting here costs nothing: a request cancelled while waiting never starts.
+            val bitmap = SystemThumbnailPermits.withPermit { systemThumbnail() }
+            bitmap?.let { return ImageFetchResult(it.asImage(), isSampled = true, DataSource.DISK) }
         }
         val extension = data.path.substringAfterLast('.', missingDelimiterValue = "").lowercase()
         return SourceFetchResult(
@@ -58,24 +66,22 @@ private class MediaThumbnailFetcher(private val data: MediaThumbnail, private va
         )
     }
 
-    /** The system's thumbnail, or null when MediaStore does not know the file or cannot make one. */
+    /**
+     * The system's thumbnail, or null when MediaStore does not know the file or cannot make one. A thumbnail no
+     * longer wanted (scrolled away) stops being looked up and made.
+     */
     @RequiresApi(Build.VERSION_CODES.Q)
-    private suspend fun systemThumbnail(): Bitmap? {
+    private suspend fun systemThumbnail(): Bitmap? = withCancellationSignal { signal ->
         val resolver = options.context.contentResolver
-        val uri = mediaStoreEntry(resolver, data.path)?.uri ?: return null
+        val uri = mediaStoreEntry(resolver, data.path, signal)?.uri ?: return@withCancellationSignal null
         val size = Size(
             options.size.width.pxOrElse { DEFAULT_SIZE_PX },
             options.size.height.pxOrElse { DEFAULT_SIZE_PX },
         )
-        // A thumbnail scrolled away before it arrives stops being made.
-        val signal = CancellationSignal()
-        val cancel = currentCoroutineContext().job.invokeOnCompletion { signal.cancel() }
-        return try {
+        try {
             resolver.loadThumbnail(uri, size, signal)
         } catch (_: IOException) {
             null
-        } finally {
-            cancel.dispose()
         }
     }
 
@@ -86,5 +92,35 @@ private class MediaThumbnailFetcher(private val data: MediaThumbnail, private va
 
     private companion object {
         const val DEFAULT_SIZE_PX = 512
+    }
+}
+
+/**
+ * At most this many system thumbnails are made at once (`project.md` §5.6 rule 4). Coil's own limit covers only
+ * its decoders; a fetcher that returns a finished bitmap bypasses it, and Coil's IO threads allow 64.
+ */
+private const val MAX_PARALLEL_THUMBNAILS = 4
+private val SystemThumbnailPermits = Semaphore(MAX_PARALLEL_THUMBNAILS)
+
+/**
+ * Runs the blocking [block] with a [CancellationSignal] that is cancelled as soon as the calling coroutine is
+ * cancelled. A blocked coroutine cannot complete, so a completion handler would fire only after the work was done;
+ * a child coroutine is cancelled at once and cancels the signal from another thread.
+ */
+private suspend fun <T> withCancellationSignal(block: (CancellationSignal) -> T): T = coroutineScope {
+    val signal = CancellationSignal()
+    val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            awaitCancellation()
+        } finally {
+            signal.cancel()
+        }
+    }
+    try {
+        block(signal)
+    } catch (_: OperationCanceledException) {
+        throw CancellationException("thumbnail no longer wanted")
+    } finally {
+        watcher.cancel()
     }
 }

@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.provider.MediaStore
 
 /** A file's MediaStore entry: its `content://` address in the image or video collection, and its type. */
@@ -12,9 +13,13 @@ internal data class MediaStoreEntry(val uri: Uri, val mimeType: String?)
 /**
  * MediaStore's entry for the photo or video at [path] (one indexed lookup by path), or null when MediaStore does not
  * know it or it is neither. Android 10+ names the file's volume; before that every entry is in "external". Blocking:
- * call it off the main thread.
+ * call it off the main thread; [signal] cancels it.
  */
-internal fun mediaStoreEntry(resolver: ContentResolver, path: String): MediaStoreEntry? {
+internal fun mediaStoreEntry(
+    resolver: ContentResolver,
+    path: String,
+    signal: CancellationSignal? = null,
+): MediaStoreEntry? {
     val withVolume = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     val projection = listOfNotNull(
         MediaStore.MediaColumns._ID,
@@ -26,7 +31,7 @@ internal fun mediaStoreEntry(resolver: ContentResolver, path: String): MediaStor
 
     @Suppress("DEPRECATION") // DATA is the documented way to match a file path with all-files access.
     val selection = "${MediaStore.MediaColumns.DATA} = ?"
-    return resolver.query(files, projection, selection, arrayOf(path), null)?.use { cursor ->
+    return resolver.query(files, projection, selection, arrayOf(path), null, signal)?.use { cursor ->
         if (!cursor.moveToFirst()) return@use null
         val id = cursor.getLong(0)
         val volume = if (withVolume) cursor.getString(VOLUME_COLUMN) ?: EXTERNAL else EXTERNAL

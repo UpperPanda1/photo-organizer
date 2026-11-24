@@ -49,6 +49,13 @@ Checked and found fine: card decoding at card size with hardware bitmaps and Coi
 - **Screenshot**: `organizer_picker_light.png` re-recorded and looked at: ⇅ beside "Select this folder", the bottom panel with Photos, Videos and Next only.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m`, warm cache); 377 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,373,016 bytes (−6,728). The first full run failed once on `ApplyTest.aFailedItemKeepsItsDecisionAndIsRetriedByApplyingAgain` (its 5 s wait for Room's thread timed out while lint, R8 and all tests ran in parallel); the class passed 3 of 3 runs alone and the next full run passed. Unrelated to this change (no apply code touched); logged in `handoff.md` §13, test left as it is.
 
+### Step 2 — Thumbnails: cancelled when no longer wanted, at most four at once (findings F1, F2)
+
+- **Changed** (`MediaThumbnail.kt`): the `CancellationSignal` given to `loadThumbnail` (and now also to the MediaStore lookup, `mediaStoreEntry(…, signal)`) is cancelled by a child coroutine the moment the request is cancelled (`withCancellationSignal`); before, a completion handler cancelled it only after the blocking call had returned. A shared `Semaphore(4)` limits system thumbnails being made at once; a request cancelled while waiting never starts. Decoding files (Android 8–9, unknown files) was already limited by Coil's own lock.
+- **Effect**: flinging the strip, review grid (and the coming picker thumbnails) stops the system's work for thumbnails scrolled away, and never runs more than four. Not measured on a device.
+- **Tests** (both failed before the change, pass after): `MediaThumbnailsTest.aThumbnailNoLongerWantedStopsTheSystemsWork` (a fake MediaStore holds the thumbnail until its signal is cancelled; the loader runs on its real threads), `…atMostFourThumbnailsAreMadeAtOnce` (12 requests at once: before 12, now 4).
+- **Verified**: `scripts/verify.sh` (all tasks with `--continue`): tests 379, 0 failing; Android Lint 0 issues; screenshots match; release built, `classes.dex` 3,373,580 bytes (+564). detekt failed on one test line over 120 characters; wrapped, `./gradlew detekt` then clean.
+
 ---
 
 ## 2026-11-24 — Swiper and review: settings access, finished screen, image card, review batch editing
