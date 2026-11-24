@@ -71,6 +71,11 @@ data class SwiperConfig(
     val universalPlacement: UniversalPlacement = UniversalPlacement.END,
     /** The order a new session starts with; the swipe screen can change it later (the picker only orders its list). */
     val defaultSort: SortChoice = SortChoice.NEWEST,
+    /**
+     * Small previews of photos and videos in the new-session picker, instead of their type icon. Off by default: they
+     * cost a small read (or, for a file without a system or EXIF thumbnail, a decode) per row shown, never a write.
+     */
+    val pickerThumbnails: Boolean = false,
 ) {
     /** Any of the file details is shown at the bottom of the card. */
     val showsDetails: Boolean get() = showFileName || showDate || showSize

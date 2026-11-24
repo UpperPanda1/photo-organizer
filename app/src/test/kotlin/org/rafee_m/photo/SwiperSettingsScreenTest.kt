@@ -82,6 +82,7 @@ class SwiperSettingsScreenTest {
             SwiperSettingsTestTags.gridRows(3), SwiperSettingsTestTags.PAGE_FLIP, SwiperSettingsTestTags.CARRY,
             SwiperSettingsTestTags.STRIP, SwiperSettingsTestTags.STRIP_SIZE, SwiperSettingsTestTags.STRIP_NUMBERS,
             SwiperSettingsTestTags.DEFAULT_SORT, SwiperSettingsTestTags.universalPlacement(UniversalPlacement.START),
+            SwiperSettingsTestTags.PICKER_THUMBNAILS,
             SwiperSettingsTestTags.PRELOAD, SwiperSettingsTestTags.RESET,
         ).forEach { composeRule.onNodeWithTag(it).performScrollTo() }
     }
@@ -100,6 +101,7 @@ class SwiperSettingsScreenTest {
         tap(SwiperSettingsTestTags.gridRows(3))
         tap(SwiperSettingsTestTags.STRIP_NUMBERS)
         tap(SwiperSettingsTestTags.universalPlacement(UniversalPlacement.START))
+        tap(SwiperSettingsTestTags.PICKER_THUMBNAILS)
         assertEquals(
             SwiperConfig(
                 swapDirections = true,
@@ -114,6 +116,7 @@ class SwiperSettingsScreenTest {
                 gridRows = 3,
                 stripNumbers = false,
                 universalPlacement = UniversalPlacement.START,
+                pickerThumbnails = true,
             ),
             config,
         )

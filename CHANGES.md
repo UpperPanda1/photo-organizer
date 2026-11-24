@@ -74,6 +74,14 @@ The review found no bug (checked: `PickerSort.NAME_AZ` equals the library's `Fol
 - **Not verified** (no device): how many photos on a real Android 8–9 phone have a stored thumbnail; EXIF thumbnail coverage of real camera files (Android 9's own `ThumbnailUtils` tries it first too, `createThumbnailFromEXIF`); decode times.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 25s`); 387 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,376,488 bytes (+2,908).
 
+### Step 5 — Thumbnails in the picker (setting, off by default)
+
+- **Added**: `SwiperConfig.pickerThumbnails` (stored as `swiper_picker_thumbnails`), a switch "Thumbnails when choosing photos — Small previews instead of icons; nothing is stored" at the end of Settings → Swipe & Organize → New sessions. With it on, photo and video rows of the picker show a 48 dp rounded preview (`thumbnailModel`: steps 2 and 4's sources, decoded at 48 dp, memory cache only); the type icon shows until the preview arrives and stays when there is none; folders keep their icon. `NewSessionRoute` passes the setting (read when the picker opens).
+- **Why this costs little**: rows are a `LazyColumn` (only rows on screen, plus one prefetched, ask for previews); a 48 dp preview is about 60–80 KB in the memory cache (≤ 20 % of the app's heap limit, trimmed by the system under pressure); a row scrolled away cancels its request (step 2), at most four are made at once; nothing is written to disk.
+- **Tests** (written first; they did not compile without the field, so each was shown to catch a mutation): `SwiperSettingsTest.everyOptionSurvivesBeingStored` (not stored → fails), `SwiperSettingsScreenTest` (the switch listed and storing only its option; a switch that does nothing → fails), `OrganizerScreensTest.photosAndVideosShowThumbnailsOnlyWhenTheSettingIsOnAndFoldersNever` / `…withoutTheSettingRowsShowOnlyTheirIcon` (folders given previews → fails), new `NewSessionRouteTest` (the route not passing the setting → fails). The thumbnail's tag is inside the clickable row, whose semantics merge: tests read the unmerged tree.
+- **Screenshots** (looked at): new `organizer_picker_thumbnails_light.png` (two real decoded photos, a file that cannot be decoded keeps its icon, folders keep theirs); `swiper_settings_light.png` and `swiper_settings_dark_hidden.png` re-recorded with the new switch at the end of New sessions.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 11s`); 392 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,379,788 bytes (+3,300; session total +44 from the 3,379,744 baseline).
+
 ---
 
 ## 2026-11-24 — Swiper and review: settings access, finished screen, image card, review batch editing

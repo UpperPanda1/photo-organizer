@@ -1,5 +1,6 @@
 package org.rafee_m.photo.feature.organizer.picker
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
@@ -49,10 +51,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.data.FolderEntry
 import org.rafee_m.photo.core.session.MediaType
@@ -74,11 +79,16 @@ import org.rafee_m.photo.feature.organizer.resources.picker_sort
 import org.rafee_m.photo.feature.organizer.resources.picker_title
 import org.rafee_m.photo.feature.organizer.resources.picker_up
 import org.rafee_m.photo.feature.organizer.resources.picker_videos
+import org.rafee_m.photo.feature.organizer.thumbnailModel
+
+private val ThumbnailSize = 48.dp
+private val ThumbnailShape = RoundedCornerShape(8.dp)
 
 /**
  * Custom picker for a new session: browse storage (each folder's list in the order chosen above it), tick
  * folders and single photos, choose the media types; then ([PickerStep.FOLDERS], see [FolderStep]) the folders to
- * sort into, and start. Asks for storage access first when [hasAccess] is false. Stateless.
+ * sort into, and start. Asks for storage access first when [hasAccess] is false. With [showThumbnails] photos and
+ * videos show a small preview instead of their type icon. Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,6 +97,7 @@ fun NewSessionScreen(
     hasAccess: Boolean,
     actions: NewSessionActions,
     modifier: Modifier = Modifier,
+    showThumbnails: Boolean = false,
 ) {
     if (state.step == PickerStep.FOLDERS) {
         FolderStep(state, actions, modifier)
@@ -131,7 +142,7 @@ fun NewSessionScreen(
             when {
                 !hasAccess -> AccessRequest(actions.onRequestAccess)
                 state.folder == null -> StorageRootList(state.roots, actions.onOpenRoot)
-                else -> FolderList(state, actions)
+                else -> FolderList(state, actions, showThumbnails)
             }
         }
     }
@@ -167,7 +178,7 @@ private fun AccessRequest(onRequestAccess: () -> Unit) {
 }
 
 @Composable
-private fun FolderList(state: NewSessionState, actions: NewSessionActions) {
+private fun FolderList(state: NewSessionState, actions: NewSessionActions, showThumbnails: Boolean) {
     Column(Modifier.fillMaxSize()) {
         // The list's order sits right above it, at the end of the breadcrumb: the top bar keeps room for the name.
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -189,7 +200,7 @@ private fun FolderList(state: NewSessionState, actions: NewSessionActions) {
                 else -> LazyColumn(Modifier.fillMaxSize().testTag(OrganizerTestTags.PICKER_LIST)) {
                     // Folder and file rows differ in shape; the content type lets rows of the same kind be reused.
                     items(state.entries, key = { it.path }, contentType = { it.isFolder }) { entry ->
-                        EntryRow(entry, state, actions)
+                        EntryRow(entry, state, actions, showThumbnails)
                     }
                 }
             }
@@ -198,7 +209,7 @@ private fun FolderList(state: NewSessionState, actions: NewSessionActions) {
 }
 
 @Composable
-private fun EntryRow(entry: FolderEntry, state: NewSessionState, actions: NewSessionActions) {
+private fun EntryRow(entry: FolderEntry, state: NewSessionState, actions: NewSessionActions, showThumbnails: Boolean) {
     val ticked = state.isIncluded(entry.path)
     // Something inside a ticked folder is included already; it cannot be unticked on its own.
     val insideTicked = ticked && !state.isSelected(entry.path)
@@ -206,19 +217,7 @@ private fun EntryRow(entry: FolderEntry, state: NewSessionState, actions: NewSes
         headlineContent = { Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = if (entry.isFolder) null else ({ Text(formatSize(entry.sizeBytes)) }),
         leadingContent = {
-            Icon(
-                when (entry.type) {
-                    null -> Icons.Rounded.Folder
-                    MediaType.PHOTO -> Icons.Rounded.Image
-                    MediaType.VIDEO -> Icons.Rounded.Movie
-                },
-                contentDescription = null,
-                tint = if (entry.isFolder) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
+            if (showThumbnails && !entry.isFolder) EntryThumbnail(entry) else EntryIcon(entry)
         },
         trailingContent = {
             Checkbox(
@@ -237,6 +236,46 @@ private fun EntryRow(entry: FolderEntry, state: NewSessionState, actions: NewSes
         ),
         modifier = Modifier.clickable { actions.onOpen(entry) }.testTag(OrganizerTestTags.PICKER_ROW),
     )
+}
+
+@Composable
+private fun EntryIcon(entry: FolderEntry, modifier: Modifier = Modifier) {
+    Icon(
+        when (entry.type) {
+            null -> Icons.Rounded.Folder
+            MediaType.PHOTO -> Icons.Rounded.Image
+            MediaType.VIDEO -> Icons.Rounded.Movie
+        },
+        contentDescription = null,
+        tint = if (entry.isFolder) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+/**
+ * A photo's or video's preview, decoded at this small size ([thumbnailModel]: the system's thumbnail where there is
+ * one; kept only in the memory cache). Its type icon shows until the preview arrives, and stays if there is none.
+ */
+@Composable
+private fun EntryThumbnail(entry: FolderEntry) {
+    var shown by remember(entry.path) { mutableStateOf(false) }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(ThumbnailSize)
+            .clip(ThumbnailShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .testTag(OrganizerTestTags.PICKER_THUMBNAIL),
+    ) {
+        if (!shown) EntryIcon(entry)
+        AsyncImage(
+            model = thumbnailModel(entry.path),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            onSuccess = { shown = true },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }
 
 @Composable

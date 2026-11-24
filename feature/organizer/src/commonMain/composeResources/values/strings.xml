@@ -212,6 +212,8 @@
     <string name="swiper_settings_strip_numbers">Position numbers</string>
     <string name="swiper_settings_strip_numbers_summary">Each thumbnail’s place in the session</string>
     <string name="swiper_settings_default_sort">Starting order</string>
+    <string name="swiper_settings_picker_thumbnails">Thumbnails when choosing photos</string>
+    <string name="swiper_settings_picker_thumbnails_summary">Small previews instead of icons; nothing is stored</string>
     <string name="swiper_settings_universal">Universal folders</string>
     <string name="swiper_settings_universal_none">None: new sessions get only the folders you pick</string>
     <string name="swiper_settings_universal_placement">Place in new sessions</string>

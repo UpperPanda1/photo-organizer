@@ -212,6 +212,10 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
 6a. **Strip and hints** (2026-11-21): hint icons appear on the side the drag uncovers; strip thumbnails are larger and numbered; on the last photo the strip scrolls back; tapping a decided thumbnail shows that photo with its faded heart/trash, a swipe changes it and the deck returns to where you were; up makes it undecided again.
    - **Carrying** (2026-11-16): drag a photo up slowly; at about 45 % it becomes a small, see-through preview below-left of the thumb. Is the folder under the thumb always visible? Is the gap big enough for a thumb, and the 45 % line comfortable? Releasing in the photo area after that skips, on the tray off a folder does nothing, on a folder moves (the preview fades out).
    - **Tray at the bottom**: set `trayPosition = TrayPosition.BOTTOM` in `SwipeRoute`'s default config for a test build (no settings screen yet) and repeat downwards.
+6c. **2026-11-24, second session:**
+   - Picker ⇅ (end of the breadcrumb): each order lists as expected on a large folder; any lag choosing an order in a folder of thousands?
+   - Settings → New sessions → Thumbnails when choosing photos: fling a folder of thousands of photos (Android 10+, and an Android 8–9 phone if available); previews appear quickly, scrolling stays smooth, nothing new appears in the phone's storage (the app writes nothing; on Android 10+ the system may cache thumbnails it did not have, as for a gallery app).
+   - Strip and review grid flinging: thumbnails scrolled away stop being made (battery; only measurable with a profiler).
 6b. **2026-11-24 session:**
    - ⚙ from the session list and from a session; change "Photos loaded ahead", tray layout, strip, card details there and come back: the session shows them at once, same photo, undo still there.
    - Keep/delete hint at 70 % height: comfortable with a thumb?

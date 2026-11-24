@@ -9,6 +9,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -79,40 +80,42 @@ class OrganizerScreensTest {
     /** What the picker shows; tests can change it after [showPicker] (e.g. open another folder). */
     private var pickerState by mutableStateOf(NewSessionState())
 
-    private fun showPicker(state: NewSessionState, hasAccess: Boolean = true) = composeRule.setContent {
-        pickerState = state
-        PhotoTheme(dynamicColor = false) {
-            NewSessionScreen(
-                state = pickerState,
-                hasAccess = hasAccess,
-                actions = NewSessionActions(
-                    onClose = { events += "close" },
-                    onUp = { events += "up" },
-                    onRequestAccess = { events += "access" },
-                    onOpenRoot = { events += "root ${it.path}" },
-                    onOpen = { events += "open ${it.path}" },
-                    onOpenTrail = { events += "trail $it" },
-                    onToggle = { events += "toggle ${it.path}" },
-                    onToggleCurrentFolder = { events += "toggle folder" },
-                    onMediaType = { type, on -> events += "type $type $on" },
-                    onSort = { events += "sort $it" },
-                    onNext = { events += "next" },
-                    folders = FolderStepActions(
-                        onToggle = { events += "toggle $it" },
-                        onRemove = { events += "remove $it" },
-                        onStar = { events += "star $it" },
-                        onUnstar = { events += "unstar $it" },
-                        onReorderUniversal = { events += "reorder universal $it" },
-                        onReorderSelected = { events += "reorder selected $it" },
+    private fun showPicker(state: NewSessionState, hasAccess: Boolean = true, thumbnails: Boolean = false) =
+        composeRule.setContent {
+            pickerState = state
+            PhotoTheme(dynamicColor = false) {
+                NewSessionScreen(
+                    state = pickerState,
+                    hasAccess = hasAccess,
+                    showThumbnails = thumbnails,
+                    actions = NewSessionActions(
+                        onClose = { events += "close" },
+                        onUp = { events += "up" },
+                        onRequestAccess = { events += "access" },
+                        onOpenRoot = { events += "root ${it.path}" },
+                        onOpen = { events += "open ${it.path}" },
+                        onOpenTrail = { events += "trail $it" },
+                        onToggle = { events += "toggle ${it.path}" },
+                        onToggleCurrentFolder = { events += "toggle folder" },
+                        onMediaType = { type, on -> events += "type $type $on" },
                         onSort = { events += "sort $it" },
-                        onSaveUniversal = { events += "save" },
-                        onAdd = { events += "add folder" },
+                        onNext = { events += "next" },
+                        folders = FolderStepActions(
+                            onToggle = { events += "toggle $it" },
+                            onRemove = { events += "remove $it" },
+                            onStar = { events += "star $it" },
+                            onUnstar = { events += "unstar $it" },
+                            onReorderUniversal = { events += "reorder universal $it" },
+                            onReorderSelected = { events += "reorder selected $it" },
+                            onSort = { events += "sort $it" },
+                            onSaveUniversal = { events += "save" },
+                            onAdd = { events += "add folder" },
+                        ),
+                        onStart = { events += "start" },
                     ),
-                    onStart = { events += "start" },
-                ),
-            )
+                )
+            }
         }
-    }
 
     @Test
     fun emptySessionListInvitesToStartOne() {
@@ -192,6 +195,28 @@ class OrganizerScreensTest {
         assertEquals(listOf("sort LARGEST"), events)
         // Six list orders; the session's own orders (date taken, random) are not offered here.
         composeRule.onNodeWithText("Random").assertDoesNotExist()
+    }
+
+    @Test
+    fun photosAndVideosShowThumbnailsOnlyWhenTheSettingIsOnAndFoldersNever() {
+        val entries = listOf(
+            FolderEntry("/sd/DCIM", "DCIM", type = null),
+            FolderEntry("/sd/a.jpg", "a.jpg", MediaType.PHOTO),
+            FolderEntry("/sd/b.mp4", "b.mp4", MediaType.VIDEO),
+        )
+        showPicker(NewSessionState(folder = "/sd", entries = entries), thumbnails = true)
+        composeRule.onAllNodesWithTag(OrganizerTestTags.PICKER_THUMBNAIL, useUnmergedTree = true).assertCountEquals(2)
+
+        pickerState = pickerState.copy(folder = "/sd/other") // a fresh list
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag(OrganizerTestTags.PICKER_THUMBNAIL, useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun withoutTheSettingRowsShowOnlyTheirIcon() {
+        val photo = FolderEntry("/sd/a.jpg", "a.jpg", MediaType.PHOTO)
+        showPicker(NewSessionState(folder = "/sd", entries = listOf(photo)))
+        composeRule.onAllNodesWithTag(OrganizerTestTags.PICKER_THUMBNAIL, useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

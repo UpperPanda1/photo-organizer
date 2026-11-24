@@ -39,6 +39,7 @@ class SwiperSettingsTest {
         stripNumbers = false,
         universalPlacement = UniversalPlacement.START,
         defaultSort = SortChoice.LARGEST,
+        pickerThumbnails = true,
     )
 
     @Test

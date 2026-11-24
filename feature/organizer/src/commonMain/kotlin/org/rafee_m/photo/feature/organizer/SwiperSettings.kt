@@ -70,6 +70,7 @@ private val PageFlipDelayMillis = longPreferencesKey("swiper_page_flip_delay_mil
 private val StripVisible = booleanPreferencesKey("swiper_strip_visible")
 private val StripThumbnailDp = intPreferencesKey("swiper_strip_thumbnail_dp")
 private val StripNumbers = booleanPreferencesKey("swiper_strip_numbers")
+private val PickerThumbnails = booleanPreferencesKey("swiper_picker_thumbnails")
 private val UniversalPlacementKey = stringPreferencesKey("swiper_universal_placement")
 private val DefaultSort = stringPreferencesKey("swiper_default_sort")
 
@@ -110,6 +111,7 @@ private fun Preferences.readSwiperConfig(): SwiperConfig {
         stripNumbers = valueOr(StripNumbers, d.stripNumbers),
         universalPlacement = enumOr(UniversalPlacementKey, d.universalPlacement),
         defaultSort = enumOr(DefaultSort, d.defaultSort),
+        pickerThumbnails = valueOr(PickerThumbnails, d.pickerThumbnails),
     )
 }
 
@@ -141,6 +143,7 @@ internal fun MutablePreferences.putSwiperConfig(config: SwiperConfig) {
     putOrRemove(StripNumbers, config.stripNumbers, d.stripNumbers)
     putOrRemove(UniversalPlacementKey, config.universalPlacement.name, d.universalPlacement.name)
     putOrRemove(DefaultSort, config.defaultSort.name, d.defaultSort.name)
+    putOrRemove(PickerThumbnails, config.pickerThumbnails, d.pickerThumbnails)
 }
 
 /** Removes every swiper option, so all of them read as their defaults again (a default is never stored). */

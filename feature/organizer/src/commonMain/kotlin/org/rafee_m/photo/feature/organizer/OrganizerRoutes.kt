@@ -81,7 +81,7 @@ fun SessionsRoute(
 
 /**
  * [hasAccess] and [onRequestAccess] come from the platform (all-files access on Android). [config] is read when the
- * screen opens (universal folders' place, the starting order).
+ * screen opens (universal folders' place, the starting order, thumbnails in the list).
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -106,6 +106,7 @@ fun NewSessionRoute(
             modifier = Modifier.hiddenWhile(adding),
             state = state,
             hasAccess = hasAccess,
+            showThumbnails = config.pickerThumbnails,
             actions = NewSessionActions(
                 onClose = onClose,
                 onUp = { viewModel.up() },

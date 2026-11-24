@@ -8,6 +8,7 @@ object OrganizerTestTags {
     const val GRANT_ACCESS_BUTTON = "organizer_grant_access"
     const val PICKER_ROW = "organizer_picker_row"
     const val PICKER_CHECKBOX = "organizer_picker_checkbox"
+    const val PICKER_THUMBNAIL = "organizer_picker_thumbnail"
     const val PICKER_LIST = "organizer_picker_list"
     const val SORT_BUTTON = "organizer_sort_button"
     const val START_BUTTON = "organizer_start"

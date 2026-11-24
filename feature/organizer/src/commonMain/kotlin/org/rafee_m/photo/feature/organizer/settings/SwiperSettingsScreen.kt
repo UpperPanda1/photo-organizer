@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Numbers
@@ -88,6 +89,8 @@ import org.rafee_m.photo.feature.organizer.resources.swiper_settings_open_button
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_page_flip
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_page_flip_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_performance
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_picker_thumbnails
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_picker_thumbnails_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_preload
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_preload_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset
@@ -459,6 +462,14 @@ private fun NewSessions(
             },
             onSelect = { placement -> onChange { it.copy(universalPlacement = placement) } },
             optionTag = SwiperSettingsTestTags::universalPlacement,
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_picker_thumbnails),
+            summary = stringResource(Res.string.swiper_settings_picker_thumbnails_summary),
+            icon = Icons.Rounded.Image,
+            checked = config.pickerThumbnails,
+            onCheckedChange = { on -> onChange { it.copy(pickerThumbnails = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.PICKER_THUMBNAILS),
         )
     }
 }

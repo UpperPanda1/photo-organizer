@@ -23,6 +23,7 @@ object SwiperSettingsTestTags {
     const val STRIP_SIZE = "swiper_settings_strip_size"
     const val STRIP_NUMBERS = "swiper_settings_strip_numbers"
     const val DEFAULT_SORT = "swiper_settings_default_sort"
+    const val PICKER_THUMBNAILS = "swiper_settings_picker_thumbnails"
     const val PRELOAD = "swiper_settings_preload"
     const val RESET = "swiper_settings_reset"
     const val UNIVERSAL_FOLDERS = "swiper_settings_universal_folders"
