@@ -134,8 +134,10 @@ class SwipeTest {
         assertTrue(hint(OrganizerTestTags.HINT_LEFT).center.x > photo.right - third)
         assertTrue(hint(OrganizerTestTags.HINT_DOWN).center.y < photo.top + photo.height / 3)
         assertTrue(hint(OrganizerTestTags.HINT_UP).center.y > photo.bottom - photo.height / 3)
-        // Centred on the other axis.
-        assertEquals(photo.center.y, hint(OrganizerTestTags.HINT_RIGHT).center.y, 2f)
+        // Keep and delete sit at 70 % of the card's height from its bottom; up and down are centred across.
+        val sideHintY = photo.bottom - photo.height * 0.7f
+        assertEquals(sideHintY, hint(OrganizerTestTags.HINT_RIGHT).center.y, 2f)
+        assertEquals(sideHintY, hint(OrganizerTestTags.HINT_LEFT).center.y, 2f)
         assertEquals(photo.center.x, hint(OrganizerTestTags.HINT_DOWN).center.x, 2f)
     }
 

@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-24 — Swiper and review: settings access, finished screen, image card, review batch editing](#2026-11-24--swiper-and-review-settings-access-finished-screen-image-card-review-batch-editing)
 - [2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page](#2026-11-23--folder-picking-multi-select-picker-folder-step-rebuilt-universal-folders-page)
 - [2026-11-22 — Settings: appearance, swiper settings, universal folders](#2026-11-22--settings-appearance-swiper-settings-universal-folders)
 - [2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders](#2026-11-21--swipe-screen-uiux-hint-positions-strip-revisiting-decisions-per-session-folders)
@@ -14,6 +15,21 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-11-24 — Swiper and review: settings access, finished screen, image card, review batch editing
+
+Owner's ask: (1) swiper settings reachable from the session screens; (2) check the swiper settings and their grouping; (3) find missing swiper logic or UX; (4) review screen: batch selection across groups with Keep / Delete / Undecided / Move, sorting per group, a Restart button with confirmation; (5) undo and the strip still usable after every photo is decided; (6) check HEIF/HEIC and video/HEVC support and video preview; (7) open-in-another-app (top left) and full-screen (top right) buttons on the card, and an image-card settings group (buttons, file name, date, size); (8) keep and delete hints 20 % higher, at 70 % of the card's height from its bottom.
+
+Owner's decisions (asked this session): a settings button on the session list and on the swipe screen, both opening Swipe & Organize, the open session following changes live; universal-folder changes must not change a live session; review sorting is a menu per group; Restart clears every decision (order and folders kept); full screen is a viewer with pinch and double-tap zoom, videos showing their frame.
+
+Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL in 7m 54s`, 318 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 3,327,292 bytes. Container-local Maven mirror applied pre-emptively (owner-approved; nothing in the repository).
+
+### Step 1 — Keep and delete hints at 70 % of the card's height
+
+- **Changed**: the keep and delete hint icons (also the faded resting hint of a reopened photo) are centred at 70 % of the card's height from its bottom instead of the middle (`SIDE_HINT_HEIGHT`, a small `Alignment` in `Hints.kt`); each icon now carries its own inset, so the fraction is of the card itself. Up, down and the move hint are unchanged.
+- **Test**: `SwipeTest.hintIconsSitOnTheSideTheDragUncovers` now asserts both side hints' centres at 70 % from the bottom; it failed before the change (line 139).
+- **Screenshots**: `organizer_hint_keep_light`, `organizer_reopened_keep_light` re-recorded; looked at (heart centre at 30 % from the card's top).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 9s`); 318 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,327,812 bytes (+520).
 
 ## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
 

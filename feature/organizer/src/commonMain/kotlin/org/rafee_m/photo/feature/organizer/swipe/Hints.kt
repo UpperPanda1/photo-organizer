@@ -1,16 +1,23 @@
 package org.rafee_m.photo.feature.organizer.swipe
 
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Drag past this fraction of the card's size (times the gain) and a hint is at full strength. */
 private const val HINT_GAIN = 3f
 
 /** How strongly a reopened photo shows its decision's hint at rest: the start of that hint's fade-in. */
 internal const val RESTING_HINT = 0.35f
+
+/** The keep and delete hints are centred this far up the card (fraction of its height, from the bottom). */
+internal const val SIDE_HINT_HEIGHT = 0.7f
 
 /** A swipe direction, as far as the drag hints are concerned. */
 internal enum class HintDirection(val testTag: String) {
@@ -23,8 +30,8 @@ internal enum class HintDirection(val testTag: String) {
     /** Where the hint for a drag this way sits on the card: the side the drag uncovers. */
     val alignment: Alignment
         get() = when (this) {
-            RIGHT -> Alignment.CenterStart
-            LEFT -> Alignment.CenterEnd
+            RIGHT -> SideHintAlignment(atEnd = false)
+            LEFT -> SideHintAlignment(atEnd = true)
             DOWN -> Alignment.TopCenter
             UP -> Alignment.BottomCenter
         }
@@ -65,4 +72,18 @@ internal fun hintAlpha(
     if (growing > 0f) return max(resting, growing)
     val strongest = (max(abs(dx) / width, abs(dy) / height) * HINT_GAIN).coerceIn(0f, 1f)
     return resting * (1 - strongest)
+}
+
+/**
+ * At the start or end edge, with the centre at [SIDE_HINT_HEIGHT] of the space's height from its bottom (kept inside
+ * the space on a very short card). Start and end follow the layout direction, like [Alignment.CenterStart].
+ */
+private data class SideHintAlignment(val atEnd: Boolean) : Alignment {
+    override fun align(size: IntSize, space: IntSize, layoutDirection: LayoutDirection): IntOffset {
+        val end = atEnd != (layoutDirection == LayoutDirection.Rtl)
+        val x = if (end) space.width - size.width else 0
+        val freeHeight = (space.height - size.height).coerceAtLeast(0)
+        val y = (space.height * (1 - SIDE_HINT_HEIGHT) - size.height / 2f).roundToInt().coerceIn(0, freeHeight)
+        return IntOffset(x, y)
+    }
 }

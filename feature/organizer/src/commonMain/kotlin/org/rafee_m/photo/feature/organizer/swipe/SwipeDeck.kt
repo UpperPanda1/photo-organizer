@@ -477,7 +477,8 @@ private fun DragHints(deck: DeckState, item: SessionItem, swapDirections: Boolea
     val id = item.id
     val resting = restingHint(item.decision, swapDirections)
     fun restingFor(direction: HintDirection) = if (direction == resting) RESTING_HINT else 0f
-    Box(Modifier.fillMaxSize().padding(HintInset)) {
+    // Each icon keeps its own inset from the edges, so the side hints' height is a fraction of the card's own.
+    Box(Modifier.fillMaxSize()) {
         val keepSide = if (swapDirections) HintDirection.LEFT else HintDirection.RIGHT
         val deleteSide = if (swapDirections) HintDirection.RIGHT else HintDirection.LEFT
         HintIcon(deck, id, keepSide, restingFor(keepSide), Icons.Rounded.Favorite, MaterialTheme.colorScheme.primary)
@@ -524,6 +525,7 @@ private fun BoxScope.HintIcon(
         color = color,
         modifier = modifier
             .align(direction?.alignment ?: Alignment.Center)
+            .padding(HintInset)
             .size(88.dp)
             .then(if (direction != null) Modifier.testTag(direction.testTag) else Modifier)
             .graphicsLayer {
