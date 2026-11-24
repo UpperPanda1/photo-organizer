@@ -76,7 +76,8 @@ class SwiperSettingsScreenTest {
         listOf(
             SwiperSettingsTestTags.SWAP, SwiperSettingsTestTags.DISTANCE, SwiperSettingsTestTags.FLICK,
             SwiperSettingsTestTags.HAPTICS, SwiperSettingsTestTags.FILE_NAME, SwiperSettingsTestTags.DATE,
-            SwiperSettingsTestTags.SIZE, SwiperSettingsTestTags.OPEN_BUTTON, SwiperSettingsTestTags.TRAY,
+            SwiperSettingsTestTags.SIZE, SwiperSettingsTestTags.OPEN_BUTTON,
+            SwiperSettingsTestTags.FULL_SCREEN_BUTTON, SwiperSettingsTestTags.TRAY,
             SwiperSettingsTestTags.trayPosition(TrayPosition.BOTTOM), SwiperSettingsTestTags.trayStyle(TrayStyle.GRID),
             SwiperSettingsTestTags.gridRows(3), SwiperSettingsTestTags.PAGE_FLIP, SwiperSettingsTestTags.CARRY,
             SwiperSettingsTestTags.STRIP, SwiperSettingsTestTags.STRIP_SIZE, SwiperSettingsTestTags.STRIP_NUMBERS,
@@ -93,6 +94,7 @@ class SwiperSettingsScreenTest {
         tap(SwiperSettingsTestTags.DATE)
         tap(SwiperSettingsTestTags.SIZE)
         tap(SwiperSettingsTestTags.OPEN_BUTTON)
+        tap(SwiperSettingsTestTags.FULL_SCREEN_BUTTON)
         tap(SwiperSettingsTestTags.trayPosition(TrayPosition.BOTTOM))
         tap(SwiperSettingsTestTags.trayStyle(TrayStyle.GRID))
         tap(SwiperSettingsTestTags.gridRows(3))
@@ -106,6 +108,7 @@ class SwiperSettingsScreenTest {
                 showDate = false,
                 showSize = false,
                 showOpenWithButton = false,
+                showFullScreenButton = false,
                 trayPosition = TrayPosition.BOTTOM,
                 trayStyle = TrayStyle.GRID,
                 gridRows = 3,

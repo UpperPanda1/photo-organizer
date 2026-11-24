@@ -23,6 +23,7 @@ class SwiperSettingsTest {
         showDate = false,
         showSize = false,
         showOpenWithButton = false,
+        showFullScreenButton = false,
         haptics = false,
         swipeThreshold = 0.4f,
         flingVelocityDp = 1800f,

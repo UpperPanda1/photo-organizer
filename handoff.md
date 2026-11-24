@@ -240,7 +240,7 @@ In order. The reason for each position is in brackets.
    - New strip options: `stripThumbnailDp`, `stripNumbers`.
    - (Quick-settings sheet: replaced by the ⚙ buttons, 2026-11-24.)
 5. **Recycle bin**, if the owner wants it back (decision in `project.md` §2).
-6. **Organizer polish:** full-screen zoom and video playback (`project.md` §4.3), folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders.
+6. **Organizer polish:** video playback (`project.md` §4.3; full-screen zoom built 2026-11-24), folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders.
 7. **Milestones 6–7, deduplicator:** exact duplicates with a hash cache, then similar photos and burst mode (`project.md` §3.4, §4.8). Hashing from system thumbnails can reuse the `MediaThumbnail` lookup.
 8. **Milestone 8, release:** accessibility pass, final application id, F-Droid submission.
 

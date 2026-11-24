@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
@@ -74,6 +75,8 @@ import org.rafee_m.photo.feature.organizer.resources.swiper_settings_distance_su
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_file_name
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_flick
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_flick_summary
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_full_screen_button
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_full_screen_button_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_gestures
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_grid_rows
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_grid_rows_summary
@@ -282,6 +285,14 @@ private fun ImageCard(config: SwiperConfig, onChange: SwiperConfigChange) {
             checked = config.showOpenWithButton,
             onCheckedChange = { on -> onChange { it.copy(showOpenWithButton = on) } },
             modifier = Modifier.testTag(SwiperSettingsTestTags.OPEN_BUTTON),
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_full_screen_button),
+            summary = stringResource(Res.string.swiper_settings_full_screen_button_summary),
+            icon = Icons.Rounded.Fullscreen,
+            checked = config.showFullScreenButton,
+            onCheckedChange = { on -> onChange { it.copy(showFullScreenButton = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.FULL_SCREEN_BUTTON),
         )
     }
 }

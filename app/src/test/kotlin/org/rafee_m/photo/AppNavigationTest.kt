@@ -195,6 +195,31 @@ class AppNavigationTest {
     }
 
     @Test
+    fun theFullScreenViewerOpensFromTheCardAndBackReturnsToTheSameCard() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        waitForText("2 left")
+
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_FULL_SCREEN).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.FULL_SCREEN_VIEWER).assertExists()
+        pressSystemBack()
+
+        composeRule.onNodeWithTag(OrganizerTestTags.FULL_SCREEN_VIEWER).assertDoesNotExist()
+        composeRule.onNodeWithText("2 left").assertIsDisplayed() // still in the session, on the same photo
+        composeRule.onNodeWithContentDescription("2.jpg").assertExists()
+    }
+
+    @Test
     fun theTrayLayoutChosenWithItsHandleSurvivesASettingsVisitThatLeftTheLayoutAlone() {
         val app = composeRule.activity.application as PhotoApp
         runBlocking {

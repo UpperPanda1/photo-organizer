@@ -15,6 +15,7 @@ object SwiperSettingsTestTags {
     const val DATE = "swiper_settings_date"
     const val SIZE = "swiper_settings_size"
     const val OPEN_BUTTON = "swiper_settings_open_button"
+    const val FULL_SCREEN_BUTTON = "swiper_settings_full_screen_button"
     const val TRAY = "swiper_settings_tray"
     const val PAGE_FLIP = "swiper_settings_page_flip"
     const val CARRY = "swiper_settings_carry"

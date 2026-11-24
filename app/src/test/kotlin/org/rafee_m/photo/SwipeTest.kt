@@ -65,6 +65,7 @@ class SwipeTest {
 
     private val jumps = mutableListOf<Int>()
     private val openedElsewhere = mutableListOf<Long>()
+    private val fullScreen = mutableListOf<Long>()
     private val sorts = mutableListOf<SortChoice>()
 
     private fun show(state: SwipeState, config: SwiperConfig = SwiperConfig()) = composeRule.setContent {
@@ -78,7 +79,10 @@ class SwipeTest {
                 onOpenReview = {},
                 strip = StripUi(expanded = true, onToggleExpanded = {}, onJump = { jumps += it }),
                 onSort = { sorts += it },
-                card = CardActions(onOpenElsewhere = { openedElsewhere += it.id }),
+                card = CardActions(
+                    onOpenElsewhere = { openedElsewhere += it.id },
+                    onFullScreen = { fullScreen += it.id },
+                ),
             )
         }
     }
@@ -204,6 +208,20 @@ class SwipeTest {
     fun theOpenInAnotherAppButtonCanBeTurnedOff() {
         show(state(), SwiperConfig(showOpenWithButton = false))
         composeRule.onNodeWithTag(OrganizerTestTags.CARD_OPEN_ELSEWHERE).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_FULL_SCREEN).assertExists() // the other button stays
+    }
+
+    @Test
+    fun theFullScreenButtonOpensTheTopPhotoAndCanBeTurnedOff() {
+        show(state())
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_FULL_SCREEN).assertIsDisplayed().performClick()
+        assertEquals(listOf(1L), fullScreen)
+    }
+
+    @Test
+    fun theFullScreenButtonCanBeTurnedOff() {
+        show(state(), SwiperConfig(showFullScreenButton = false))
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_FULL_SCREEN).assertDoesNotExist()
     }
 
     @Test

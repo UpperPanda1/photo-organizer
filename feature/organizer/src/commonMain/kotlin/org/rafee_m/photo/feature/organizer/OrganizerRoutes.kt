@@ -43,6 +43,7 @@ import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersScreen
 import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersViewModel
 import org.rafee_m.photo.feature.organizer.swipe.CardActions
 import org.rafee_m.photo.feature.organizer.swipe.DeckState
+import org.rafee_m.photo.feature.organizer.swipe.FullScreenViewer
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
@@ -50,6 +51,7 @@ import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeViewModel
 import org.rafee_m.photo.feature.organizer.swipe.TrayUi
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+import org.rafee_m.photo.feature.organizer.swipe.rememberFullScreen
 import org.rafee_m.photo.feature.organizer.swipe.rememberTrayStyle
 
 // Entry points for :app's navigation: each creates its screen's state holder and connects it to the
@@ -165,6 +167,7 @@ fun SwipeRoute(
     val adding = viewModel.folderBrowser.state.collectAsStateWithLifecycle().value.open
     var removing by remember { mutableStateOf<Pair<TargetFolder, Int>?>(null) }
     var stripExpanded by rememberSaveable { mutableStateOf(true) }
+    val fullScreen = rememberFullScreen(screen)
     // One short tick when a carried photo enters a folder tile; nothing while it stays there. The effect runs once,
     // so it reads the haptics option through rememberUpdatedState to follow a change.
     val hapticsOn by rememberUpdatedState(config.haptics)
@@ -176,19 +179,13 @@ fun SwipeRoute(
     PreloadUpcoming(screen, deck, config.preloadCount)
     Box {
         SwipeScreen(
-            modifier = Modifier.hiddenWhile(adding),
+            modifier = Modifier.hiddenWhile(adding || fullScreen.item != null),
             screen = screen,
             config = config,
             deck = deck,
             onOutcome = { outcome ->
                 if (outcome != SwipeOutcome.NONE) tick()
-                when (outcome) {
-                    SwipeOutcome.KEEP -> viewModel.keep()
-                    SwipeOutcome.DELETE -> viewModel.delete()
-                    SwipeOutcome.SKIP -> viewModel.skip()
-                    SwipeOutcome.UNDO -> viewModel.undo()
-                    SwipeOutcome.NONE -> Unit
-                }
+                viewModel.decide(outcome)
             },
             onClose = onClose,
             onOpenReview = onOpenReview,
@@ -234,8 +231,9 @@ fun SwipeRoute(
             },
             onSort = viewModel::changeSort,
             onOpenSettings = onOpenSettings,
-            card = CardActions(onOpenElsewhere = rememberOpenElsewhere()),
+            card = CardActions(onOpenElsewhere = rememberOpenElsewhere(), onFullScreen = fullScreen.open),
         )
+        fullScreen.item?.let { FullScreenViewer(it, onClose = fullScreen.close) }
         FolderDialogs(
             viewModel,
             adding,

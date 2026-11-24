@@ -100,6 +100,15 @@ class SwipeViewModel(
 
     fun undo() = act { undo() }
 
+    /** The decision a swipe or button gave ([SwipeOutcome.NONE]: nothing). */
+    fun decide(outcome: SwipeOutcome) = when (outcome) {
+        SwipeOutcome.KEEP -> keep()
+        SwipeOutcome.DELETE -> delete()
+        SwipeOutcome.SKIP -> skip()
+        SwipeOutcome.UNDO -> undo()
+        SwipeOutcome.NONE -> Unit
+    }
+
     /** Makes the item at [index] current (tap in the preview strip); a decided one is reopened to change it. */
     fun jumpTo(index: Int) = act { jumpTo(index) }
 

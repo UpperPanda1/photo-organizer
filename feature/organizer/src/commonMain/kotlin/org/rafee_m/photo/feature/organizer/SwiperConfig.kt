@@ -36,6 +36,8 @@ data class SwiperConfig(
     val showSize: Boolean = true,
     /** A small button at the card's top left that opens the photo or video in another app. */
     val showOpenWithButton: Boolean = true,
+    /** A small button at the card's top right that shows the photo full screen, to zoom in. */
+    val showFullScreenButton: Boolean = true,
     /** One short vibration when a swipe or a folder drop is accepted. */
     val haptics: Boolean = true,
     /** How far (fraction of the card's width or height) a card must be dragged to count as a swipe. */

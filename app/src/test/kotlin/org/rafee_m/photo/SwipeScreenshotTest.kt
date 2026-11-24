@@ -41,6 +41,7 @@ import org.rafee_m.photo.feature.organizer.review.ReviewScreenState
 import org.rafee_m.photo.feature.organizer.review.ReviewSection
 import org.rafee_m.photo.feature.organizer.review.ReviewState
 import org.rafee_m.photo.feature.organizer.swipe.CardActions
+import org.rafee_m.photo.feature.organizer.swipe.FullScreenViewer
 import org.rafee_m.photo.feature.organizer.swipe.StripItem
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
@@ -123,7 +124,7 @@ class SwipeScreenshotTest {
                     strip = if (withChrome) StripUi(expanded = true, onToggleExpanded = {}, onJump = {}) else null,
                     onSort = if (withChrome) ({}) else null,
                     onOpenSettings = if (withChrome) ({}) else null,
-                    card = if (withChrome) CardActions(onOpenElsewhere = {}) else null,
+                    card = if (withChrome) CardActions(onOpenElsewhere = {}, onFullScreen = {}) else null,
                 )
             }
         }
@@ -328,6 +329,16 @@ class SwipeScreenshotTest {
         }
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/organizer_review_light.png")
+    }
+
+    @Test
+    fun fullScreenViewerDark() {
+        val item = sampleItem()
+        composeRule.setContent {
+            PhotoTheme(darkTheme = true, dynamicColor = false) { FullScreenViewer(item, onClose = {}) }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/organizer_full_screen_dark.png")
     }
 
     @Test
