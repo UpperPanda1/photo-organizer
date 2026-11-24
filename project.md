@@ -241,7 +241,7 @@ Settings
 | Database | **[Decided]** Room 3 (`androidx.room3`, KMP) with Android's built-in SQLite | sessions and decisions now; folders, hash cache later. In `:core:data`. Compatibility checked 2026-11-15, see `CHANGES.md` |
 | Preferences | DataStore | global settings — not added yet; arrives with the settings screen (all options already in `SwiperConfig`) |
 | DI | **[Built]** none: `PhotoApp` creates the few shared objects lazily and passes them in (`OrganizerDependencies`) | revisit if wiring grows |
-| Images | **[Built]** Coil 3.6: decode at display size, memory cache ≤ 20 %, no disk cache; previews from the system's thumbnail cache (`MediaThumbnail`, Android 10+) | thumbnails, video first frames |
+| Images | **[Built]** Coil 3.6: decode at display size, memory cache ≤ 20 %, no disk cache; previews from the system's thumbnails (`MediaThumbnail`: Android 10+ cache, 8–9 stored ones read only), else the EXIF thumbnail inside the file, else the file at preview size; at most 4 at once, cancelled when no longer wanted; nothing written by the app | thumbnails, video first frames |
 | Video | Media3 ExoPlayer | Android side only |
 | Async | Coroutines + Flow | bounded parallelism |
 | Logging | Kermit | not added yet (nothing logs) |

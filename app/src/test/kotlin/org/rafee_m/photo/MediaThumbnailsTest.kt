@@ -8,9 +8,11 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.ExifInterface.ORIENTATION_ROTATE_90
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.Environment
 import android.os.OperationCanceledException
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
@@ -27,6 +29,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +38,9 @@ import org.junit.runner.RunWith
 import org.rafee_m.photo.feature.organizer.MediaThumbnail
 import org.rafee_m.photo.feature.organizer.addMediaThumbnails
 import org.robolectric.Robolectric
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.Collections
@@ -59,9 +64,91 @@ class MediaThumbnailsTest {
         .components { addMediaThumbnails() }
         .build()
 
-    private fun jpeg(name: String, width: Int, height: Int, color: Int): File {
+    private fun jpeg(name: String, width: Int, height: Int, color: Int): File =
+        temp.newFile(name).apply { writeBytes(jpegBytes(width, height, color)) }
+
+    private fun jpegBytes(width: Int, height: Int, color: Int): ByteArray {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
-        return temp.newFile(name).apply { outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) } }
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }.toByteArray()
+    }
+
+    /** A blue 1200 × 800 photo whose EXIF holds a red thumbnail of [width] × [height]. */
+    private fun photoWithThumbnail(width: Int, height: Int, orientation: Int = 1): File =
+        temp.newFile("camera.jpg").apply {
+            val photo = jpegBytes(1200, 800, Color.BLUE)
+            writeBytes(jpegWithThumbnail(photo, jpegBytes(width, height, Color.RED), orientation))
+        }
+
+    /** Where Android 8–9's own thumbnail code (`MiniThumbFile`) would create files: nothing may appear there. */
+    private val systemThumbnailFolder get() = File(Environment.getExternalStorageDirectory(), "DCIM/.thumbnails")
+
+    @Test
+    fun aPhotoMediaStoreDoesNotKnowShowsTheThumbnailInsideTheFile() {
+        val bitmap = load(photoWithThumbnail(320, 240).path)
+
+        assertEquals("red", bitmap.centreColour())
+        assertEquals(320, bitmap.width)
+    }
+
+    @Test
+    fun theThumbnailInsideTheFileIsTurnedAsThePhotoIs() {
+        val bitmap = load(photoWithThumbnail(320, 240, orientation = ORIENTATION_ROTATE_90).path)
+
+        assertEquals("red", bitmap.centreColour())
+        assertEquals(240 to 320, bitmap.width to bitmap.height)
+    }
+
+    @Test
+    fun aThumbnailInsideTheFileSmallerThanWantedIsNotUsed() {
+        val bitmap = load(photoWithThumbnail(80, 60).path) // 60 px high for a 120 px thumbnail: would look blurred
+
+        assertEquals("blue", bitmap.centreColour())
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun onAndroid9TheSystemsStoredThumbnailIsReadAndNothingIsWritten() {
+        val photo = jpeg("big.jpg", 1200, 800, Color.BLUE)
+        val provider = Robolectric.setupContentProvider(ThumbnailProvider::class.java, MediaStore.AUTHORITY)
+        provider.known = photo.path to File(temp.root, "unused")
+        provider.storedThumbnail = jpeg("stored.jpg", 512, 384, Color.RED)
+
+        val bitmap = load(photo.path)
+
+        assertEquals("red", bitmap.centreColour())
+        assertTrue("decoded at ${bitmap.width} px, not near $THUMB", bitmap.width in THUMB..THUMB * 2 + 16)
+        assertEquals("content://media/external/images/thumbnails", provider.thumbnailQueries.single())
+        assertFalse("nothing created under DCIM/.thumbnails", systemThumbnailFolder.exists())
+    }
+
+    /** Android 8–9 store thumbnails as the camera wrote the pixels; MediaStore's orientation column turns them. */
+    @Test
+    @Config(sdk = [28])
+    fun onAndroid9TheStoredThumbnailIsTurnedAsThePhotoIs() {
+        val photo = jpeg("big.jpg", 1200, 800, Color.BLUE)
+        val provider = Robolectric.setupContentProvider(ThumbnailProvider::class.java, MediaStore.AUTHORITY)
+        provider.known = photo.path to File(temp.root, "unused")
+        provider.storedThumbnail = jpeg("stored.jpg", 512, 384, Color.RED)
+        provider.orientation = 90
+
+        val bitmap = load(photo.path)
+
+        assertEquals("red", bitmap.centreColour())
+        assertTrue("${bitmap.width} × ${bitmap.height} is not upright", bitmap.height > bitmap.width)
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun onAndroid9WithoutAStoredThumbnailNoneIsMadeAndTheFileIsDecoded() {
+        val photo = jpeg("big.jpg", 1200, 800, Color.BLUE)
+        val provider = Robolectric.setupContentProvider(ThumbnailProvider::class.java, MediaStore.AUTHORITY)
+        provider.known = photo.path to File(temp.root, "unused")
+
+        val bitmap = load(photo.path)
+
+        assertEquals("blue", bitmap.centreColour())
+        assertTrue("no request to make one", provider.thumbnailQueries.none { "blocking" in it })
+        assertFalse("nothing created under DCIM/.thumbnails", systemThumbnailFolder.exists())
     }
 
     private fun load(path: String): Bitmap = runBlocking {
@@ -161,6 +248,13 @@ class MediaThumbnailsTest {
         val queriedPaths: MutableList<String> = Collections.synchronizedList(mutableListOf())
         var openedUri: String? = null
 
+        /** Android 8–9: the thumbnail MediaStore has stored for [known], if any. */
+        var storedThumbnail: File? = null
+
+        /** Android 8–9: the photo's orientation in degrees, as MediaStore reports it. */
+        var orientation = 0
+        val thumbnailQueries: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
         override fun onCreate() = true
 
         override fun query(
@@ -170,6 +264,7 @@ class MediaThumbnailsTest {
             selectionArgs: Array<out String>?,
             sortOrder: String?,
         ): Cursor {
+            if ("thumbnails" in uri.toString()) return storedThumbnails(uri, projection)
             queriedPaths += selectionArgs.orEmpty()
             val cursor = MatrixCursor(projection)
             if (knowsEveryPath != null || known?.first == selectionArgs?.firstOrNull()) {
@@ -178,6 +273,7 @@ class MediaThumbnailsTest {
                         MediaStore.MediaColumns._ID -> MEDIA_ID
                         MediaStore.Files.FileColumns.MEDIA_TYPE -> MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
                         MediaStore.MediaColumns.VOLUME_NAME -> "external_primary"
+                        "orientation" -> orientation
                         else -> null
                     }
                 }
@@ -198,6 +294,14 @@ class MediaThumbnailsTest {
             if (!file.exists()) throw FileNotFoundException(file.path) // what MediaStore does without a thumbnail
             val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             return AssetFileDescriptor(descriptor, 0, file.length())
+        }
+
+        private fun storedThumbnails(uri: Uri, projection: Array<out String>?): Cursor {
+            thumbnailQueries += uri.toString()
+            val cursor = MatrixCursor(projection)
+            val stored = storedThumbnail ?: return cursor
+            cursor.addRow(projection.orEmpty().map { if (it == MediaStore.MediaColumns.DATA) stored.path else null })
+            return cursor
         }
 
         private fun hold(signal: CancellationSignal?) {
