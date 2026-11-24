@@ -49,6 +49,7 @@ import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeViewModel
 import org.rafee_m.photo.feature.organizer.swipe.TrayUi
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+import org.rafee_m.photo.feature.organizer.swipe.rememberTrayStyle
 
 // Entry points for :app's navigation: each creates its screen's state holder and connects it to the
 // stateless screen. A state holder lives as long as its screen is on the back stack.
@@ -59,6 +60,7 @@ fun SessionsRoute(
     onBack: () -> Unit,
     onNewSession: () -> Unit,
     onOpenSession: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val viewModel = viewModel { SessionsViewModel(deps.store) }
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
@@ -67,6 +69,7 @@ fun SessionsRoute(
         onBack = onBack,
         onNewSession = onNewSession,
         onOpenSession = onOpenSession,
+        onOpenSettings = onOpenSettings,
         onRename = viewModel::rename,
         onDelete = viewModel::delete,
     )
@@ -137,8 +140,8 @@ fun NewSessionRoute(
 }
 
 /**
- * [config] is the stored swiper options. Most apply at once when it changes; the number of cards preloaded and the
- * tray's starting style are read when the screen opens.
+ * [config] is the stored swiper options; every change applies at once, also when [onOpenSettings] changed it while
+ * the session stayed open (a new starting tray layout replaces the one chosen with the tray's handle).
  */
 @Composable
 fun SwipeRoute(
@@ -147,17 +150,16 @@ fun SwipeRoute(
     onClose: () -> Unit,
     onOpenReview: () -> Unit,
     config: SwiperConfig = SwiperConfig(),
+    onOpenSettings: (() -> Unit)? = null,
 ) {
-    val viewModel = viewModel {
-        SwipeViewModel(deps.liveSessions, deps.folders, deps.library, sessionId, config.preloadCount)
-    }
+    val viewModel = viewModel { SwipeViewModel(deps.liveSessions, deps.folders, deps.library, sessionId) }
     val screen by viewModel.state.collectAsStateWithLifecycle()
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val deck = rememberDeckState()
     val haptics = LocalHapticFeedback.current
     val tick = { if (config.haptics) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
     val targets = remember { DropTargets() }
-    var trayStyle by rememberSaveable { mutableStateOf(config.trayStyle) }
+    val (trayStyle, toggleTrayStyle) = rememberTrayStyle(config.trayStyle)
     var trayExpanded by rememberSaveable { mutableStateOf(true) }
     val adding = viewModel.folderBrowser.state.collectAsStateWithLifecycle().value.open
     var removing by remember { mutableStateOf<Pair<TargetFolder, Int>?>(null) }
@@ -170,7 +172,7 @@ fun SwipeRoute(
             if (hovered != null && hapticsOn) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
     }
-    PreloadUpcoming(screen, deck)
+    PreloadUpcoming(screen, deck, config.preloadCount)
     Box {
         SwipeScreen(
             modifier = Modifier.hiddenWhile(adding),
@@ -207,9 +209,7 @@ fun SwipeRoute(
                         viewModel.folderBrowser.start()
                     },
                     onToggleExpanded = { trayExpanded = !trayExpanded },
-                    onToggleStyle = {
-                        trayStyle = if (trayStyle == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS
-                    },
+                    onToggleStyle = toggleTrayStyle,
                     onRemove = { folder ->
                         // Ask only when photos would lose their move.
                         val pending = viewModel.pendingMovesTo(folder.id)
@@ -232,6 +232,7 @@ fun SwipeRoute(
                 null
             },
             onSort = viewModel::changeSort,
+            onOpenSettings = onOpenSettings,
         )
         FolderDialogs(
             viewModel,
@@ -302,13 +303,13 @@ fun FolderPickerRoute(browser: FolderBrowser, onAdd: (List<String>) -> Unit) {
 private fun Modifier.hiddenWhile(covered: Boolean): Modifier = if (covered) clearAndSetSemantics {} else this
 
 /**
- * Decodes the cards after the one under the top card into the memory cache, at card size, so they appear at once.
+ * Decodes [count] cards after the one under the top card into the memory cache, at card size, so they appear at once.
  * The card directly under the top one loads itself (it is already on screen).
  */
 @Composable
-private fun PreloadUpcoming(screen: SwipeScreenState, deck: DeckState) {
+private fun PreloadUpcoming(screen: SwipeScreenState, deck: DeckState, count: Int) {
     val context = LocalPlatformContext.current
-    val ahead = (screen as? SwipeScreenState.Ready)?.state?.upcoming?.drop(1).orEmpty()
+    val ahead = (screen as? SwipeScreenState.Ready)?.state?.upcoming?.drop(1)?.take(count).orEmpty()
     LaunchedEffect(ahead.map { it.id }) {
         if (deck.width < 2f) return@LaunchedEffect // not measured yet; the next card change preloads
         val loader = SingletonImageLoader.get(context)

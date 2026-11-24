@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -54,6 +55,7 @@ import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.folders.FolderTray
 import org.rafee_m.photo.feature.organizer.resources.Res
+import org.rafee_m.photo.feature.organizer.resources.organizer_settings
 import org.rafee_m.photo.feature.organizer.resources.swipe_close
 import org.rafee_m.photo.feature.organizer.resources.swipe_delete
 import org.rafee_m.photo.feature.organizer.resources.swipe_deleted
@@ -86,6 +88,7 @@ fun SwipeScreen(
     onMove: (Long) -> Unit = {},
     strip: StripUi? = null,
     onSort: ((SortChoice) -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     val state = (screen as? SwipeScreenState.Ready)?.state
     Scaffold(
@@ -98,6 +101,14 @@ fun SwipeScreen(
                 },
                 actions = {
                     if (state != null && onSort != null) SortAction(state.sort, onSort)
+                    if (onOpenSettings != null) {
+                        IconButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier.testTag(OrganizerTestTags.SWIPE_SETTINGS),
+                        ) {
+                            Icon(Icons.Rounded.Settings, stringResource(Res.string.organizer_settings))
+                        }
+                    }
                     if (state != null) {
                         IconButton(
                             onClick = onOpenReview,

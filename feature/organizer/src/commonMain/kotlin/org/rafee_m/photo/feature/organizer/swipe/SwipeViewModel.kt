@@ -17,6 +17,7 @@ import org.rafee_m.photo.core.session.SessionEngine
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.SortChoice
+import org.rafee_m.photo.feature.organizer.SwiperLimits
 import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
 import kotlin.random.Random
 
@@ -62,7 +63,6 @@ class SwipeViewModel(
     private val folderStore: FolderStore,
     library: MediaLibrary,
     private val sessionId: Long,
-    private val preloadCount: Int,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<SwipeScreenState>(SwipeScreenState.Loading)
     val state: StateFlow<SwipeScreenState> = mutableState.asStateFlow()
@@ -142,7 +142,7 @@ class SwipeViewModel(
     private fun snapshot(session: LiveSession): SwipeState {
         val engine = session.engine
         val totals = engine.totals
-        val upcoming = engine.upcoming(preloadCount + 1)
+        val upcoming = engine.upcoming(LOOKAHEAD)
         return SwipeState(
             name = session.info.setup.name,
             current = engine.current,
@@ -177,5 +177,11 @@ class SwipeViewModel(
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val STRIP_BEFORE = 12
         const val STRIP_SIZE = 25
+
+        /**
+         * The card under the top one plus the most the preload setting allows: the screen preloads as many as the
+         * current setting asks, so a change in Settings applies without reopening the session.
+         */
+        val LOOKAHEAD = SwiperLimits.preloadCount.last + 1
     }
 }

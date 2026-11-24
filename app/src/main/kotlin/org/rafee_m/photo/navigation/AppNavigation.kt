@@ -71,6 +71,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     onBack = goBack,
                     onNewSession = { backStack.open(Destination.NewSession) },
                     onOpenSession = { id -> backStack.open(Destination.Swipe(id)) },
+                    onOpenSettings = { backStack.open(Destination.SwiperSettings) },
                 )
             }
             entry<Destination.NewSession> {
@@ -95,6 +96,8 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                         onClose = goBack,
                         onOpenReview = { backStack.open(Destination.Review(swipe.sessionId)) },
                         config = config,
+                        // Opened over the session: it stays open and follows every change on return.
+                        onOpenSettings = { backStack.open(Destination.SwiperSettings) },
                     )
                 }
             }

@@ -174,7 +174,7 @@ Other folder behaviour:
 - Changing the sort mid-session re-orders only the undecided items.
 
 ### 4.6 Quick settings (global)
-The ⚙ icon opens a bottom sheet: sort, show/hide tray, tray style, show/hide preview strip, file-details overlay, haptics, swap directions. Values are stored once and apply to every session; the same options appear under Settings → Photo Organizer.
+**[Decided 2026-11-24, built]** No separate sheet: a ⚙ in the session list's top bar and in the swipe screen's top bar opens Settings → Swipe & Organize (one page to maintain). Opened from a session, the session stays open underneath and follows every change on return (including photos loaded ahead and the tray's starting layout). Values are stored once and apply to every session. Universal-folder changes affect new sessions only. (Was: a bottom sheet with a subset of the options.)
 
 ### 4.7 Review screen
 - Sections: **Delete**, **Move** (grouped per target folder), **Keep**, **Undecided**, each with count and total size.
@@ -190,7 +190,7 @@ The ⚙ icon opens a bottom sheet: sort, show/hide tray, tray style, show/hide p
 - Detection levels: **Exact** (default) → **Similar photos** (opt-in) → **Burst mode** (opt-in).
 
 ### 4.9 Settings
-**[Built 2026-11-22]** Main settings: Appearance (theme system/light/dark; colours = wallpaper (Android 12+) or one of five palettes, pre-generated with Google's Material colour utilities; pure black for OLED), Tools (one entry per tool's page), About. Swipe & Organize page: every swipe-screen and new-session option in six headed groups, reset; Universal folders page (only the universal folders: remove, drag to reorder, add with the folder picker). Stored in one DataStore file; only values that differ from their default are kept. Not built from the tree below: language (English only), target-folder management beyond universal folders (rename, colours, pinned count), deduplicator and storage options (features not built), quick-settings sheet (§4.6).
+**[Built 2026-11-22]** Main settings: Appearance (theme system/light/dark; colours = wallpaper (Android 12+) or one of five palettes, pre-generated with Google's Material colour utilities; pure black for OLED), Tools (one entry per tool's page), About. Swipe & Organize page: every swipe-screen and new-session option in six headed groups, reset; Universal folders page (only the universal folders: remove, drag to reorder, add with the folder picker). Stored in one DataStore file; only values that differ from their default are kept. Not built from the tree below: language (English only), target-folder management beyond universal folders (rename, colours, pinned count), deduplicator and storage options (features not built), the quick-settings sheet (§4.6, replaced by the ⚙ buttons 2026-11-24).
 
 ```
 Settings

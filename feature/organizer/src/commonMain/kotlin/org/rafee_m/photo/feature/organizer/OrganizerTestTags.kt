@@ -36,6 +36,8 @@ object OrganizerTestTags {
     const val FOLDER_PICKER_DONE = "organizer_folder_picker_done"
     const val STRIP_HANDLE = "organizer_strip_handle"
     const val SWIPE_SORT = "organizer_swipe_sort"
+    const val SWIPE_SETTINGS = "organizer_swipe_settings"
+    const val SESSIONS_SETTINGS = "organizer_sessions_settings"
 
     /** Drag hint icons on the top card, by the swipe direction they belong to. */
     const val HINT_RIGHT = "organizer_hint_right"

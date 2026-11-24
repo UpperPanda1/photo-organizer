@@ -55,7 +55,15 @@ class OrganizerScreenshotTest {
     }
 
     private fun sessions(list: List<SessionInfo>) = @Composable {
-        SessionsScreen(list, onBack = {}, onNewSession = {}, onOpenSession = {}, onRename = { _, _ -> }, onDelete = {})
+        SessionsScreen(
+            list,
+            onBack = {},
+            onNewSession = {},
+            onOpenSession = {},
+            onOpenSettings = {},
+            onRename = { _, _ -> },
+            onDelete = {},
+        )
     }
 
     private fun picker(state: NewSessionState, hasAccess: Boolean = true) = @Composable {

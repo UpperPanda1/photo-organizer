@@ -69,6 +69,7 @@ class OrganizerScreensTest {
                 onBack = { events += "back" },
                 onNewSession = { events += "new" },
                 onOpenSession = { events += "open $it" },
+                onOpenSettings = { events += "settings" },
                 onRename = { id, name -> events += "rename $id $name" },
                 onDelete = { events += "delete $it" },
             )

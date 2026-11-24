@@ -85,7 +85,7 @@ Each line exists because of something that happened, or is the project's working
 
 **Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) are copied into new sessions; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`. 2026-11-22: **settings** — main page (theme system/light/dark, wallpaper colours or five palettes, pure black for OLED; Tools; About), Swipe & Organize page (every swiper and new-session option in six groups, reset), Universal folders page; stored in one DataStore file (`core/data/.../SettingsFile.kt`); the theme applies from the first frame and, on Android 12+, also to the splash screen; the home cards' mirrored-corner shape is now on session cards and settings groups too. 2026-11-23: **folder picking** — target folders are chosen with a full-screen multi-select picker like the photo picker (folder step, swipe tray, universal settings); the folder step shows only Universal folders (unticked; Skip includes them all; changes stored with Save) and Selected (picked now: tick, star, remove, drag, sort), no longer the folders of earlier sessions; Settings → Universal folders lists only them with remove and drag handles.
 
-**Not built:** quick-settings sheet on the swipe screen, folder library (rename, colours), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
+**Not built:** folder library (rename, colours), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
 **Numbers to compare against** (2026-11-23, end of the folder-picking session):
 
@@ -227,7 +227,7 @@ In order. The reason for each position is in brackets.
 3. **CI/CD**: owner adds the `TEST_SIGNING_KEYSTORE` secret if wanted (`docs/ci.md`); decide the release signing key before release APKs on GitHub Releases. [Owner decisions; small work once decided.]
 4. **Milestone 5, the rest** (settings built 2026-11-22): [Owner decisions first.]
    - Device check of the settings: theme at a cold start (no flash; splash follows the phone's mode, known issue below), palettes and pure black on a real OLED screen, slider feel, universal folders reaching a new session.
-   - **Next feature: the quick-settings sheet** on the swipe screen (`project.md` §4.6, owner's order 2026-11-22). It changes options while a screen is open, so `preloadCount` and the starting tray style must follow live changes (`SUMMARY.md` §9.16); reuse the shared rows in `:core:designsystem/component/`.
+   - ~~Quick-settings sheet~~: replaced 2026-11-24 by ⚙ buttons on the session list and swipe screen opening Swipe & Organize; the open session follows changes live.
    - **Then the deduplicator** (milestones 6–7, item 7 below).
    - Identity: proposal 2 (signature shape) done 2026-11-22; proposals 1 (home cards show state), 3 (large collapsing top bars), 4 (type hierarchy), 5 (card-to-screen motion) open, see `CHANGES.md` 2026-11-22.
    - Later (owner, 2026-11-22): settings "keep the screen on while swiping" and "confirm before Apply".
@@ -238,7 +238,7 @@ In order. The reason for each position is in brackets.
    - Target folders: rename and colour in the library (removing from a session and reordering are built on the swipe screen, 2026-11-21).
    - **Universal folders** (2026-11-21, data built): choose them and their order (`FolderStore.setUniversal`), and whether they go at the start or end of a new session's row (`SwiperConfig.universalPlacement`). Until then no folder is universal and the "w/o universal" buttons change nothing.
    - New strip options: `stripThumbnailDp`, `stripNumbers`.
-   - Quick-settings sheet on the swipe screen (`project.md` §4.6).
+   - (Quick-settings sheet: replaced by the ⚙ buttons, 2026-11-24.)
 5. **Recycle bin**, if the owner wants it back (decision in `project.md` §2).
 6. **Organizer polish:** full-screen zoom and video playback (`project.md` §4.3), folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders.
 7. **Milestones 6–7, deduplicator:** exact duplicates with a hash cache, then similar photos and burst mode (`project.md` §3.4, §4.8). Hashing from system thumbnails can reuse the `MediaThumbnail` lookup.
@@ -257,9 +257,10 @@ In order. The reason for each position is in brackets.
 | `classes.dex` +131 KB from DataStore (with okio and its protobuf reader) | Larger download; no measured runtime cost | Chosen over `SharedPreferences` (main-thread first read, Android-only): `CHANGES.md` 2026-11-22 step 2 |
 | Tests use the deprecated `createComposeRule` | Compiler warnings; future removal | Migrate to the `v2` API in one sweep (its dispatcher queues work, so some tests need explicit waits) |
 | One Robolectric native-graphics abort (SIGABRT) seen once | Rare CI flake | Re-run before investigating |
+| `NewSessionViewModelTest.backWhileTheSessionIsBeingCreatedIsIgnored` races the database thread (asserts `creating` after `start()`) | Rare failure (seen once, 2026-11-24) | Hold the session write in the test (a gate in a fake store) so `creating` is checked while it is certainly true |
 | Carry gesture tuned without a device (45 % line, 24 dp gap, 0.3 size, 150 ms blend) | Feels off with a real thumb | Section 11, item 5; each is one constant in `SwipeDeck.kt` or a `SwiperConfig` value |
 | With the tray at the bottom, a carried photo released in the photo area past the threshold counts as **undo** (down = undo) | Surprise for users of the bottom tray | Ask the owner after a device try; the rule is in `SwipeDeck.kt` `onDragEnd` |
-| Collapsed tray and strip remembered only per screen (the starting tray style is a setting now) | Minor annoyance | Quick-settings sheet or a remembered state |
+| Collapsed tray and strip remembered only per screen (the starting tray style is a setting now) | Minor annoyance | A remembered state if the owner wants it |
 | Release APK file size is padded | Size changes go unnoticed | Track `classes.dex` (section 6) |
 | Grid tray: a folder can be reordered only within the page shown | Moving a folder to another page needs a remove and re-add | Ask the owner after a device try; flipping the page mid-drag ends the touch (the dragged tile leaves the screen) |
 | Long-press tile gesture (`tileGestures`) replaces `clickable` on folder tiles | No ripple on a tap; tuned without a device | Device check (section 11, item 5) |

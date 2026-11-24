@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="organizer_title">Swipe &amp; Organize</string>
+    <string name="organizer_settings">Swipe &amp; Organize settings</string>
     <string name="organizer_back">Back</string>
     <string name="organizer_new_session">New session</string>
     <string name="organizer_empty_title">No sessions yet</string>
@@ -164,7 +165,7 @@
     <string name="swiper_settings_flick">Flick speed</string>
     <string name="swiper_settings_flick_summary">A flick faster than this counts even when short</string>
     <string name="swiper_settings_haptics">Vibration</string>
-    <string name="swiper_settings_haptics_summary">A short tick when a swipe or folder drop is accepted</string>
+    <string name="swiper_settings_haptics_summary">A short tick when a swipe or folder drop is accepted, and when a carried photo reaches a folder</string>
     <string name="swiper_settings_details">Photo details</string>
     <string name="swiper_settings_details_summary">Name, size and date at the bottom of the photo</string>
     <string name="swiper_settings_tray_visible">Show folder tray</string>

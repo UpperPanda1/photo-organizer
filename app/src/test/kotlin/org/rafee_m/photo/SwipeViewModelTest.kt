@@ -63,7 +63,6 @@ class SwipeViewModelTest {
         stores.folders,
         AndroidMediaLibrary(ApplicationProvider.getApplicationContext()),
         id,
-        preloadCount = 2,
     )
 
     /**
@@ -80,7 +79,8 @@ class SwipeViewModelTest {
     fun actionsUpdateCountsCurrentItemAndPreload() {
         val vm = viewModel()
         assertEquals("1.jpg", vm.ready().current?.name)
-        assertEquals(listOf("2.jpg", "3.jpg", "4.jpg"), vm.ready().upcoming.map { it.name })
+        // Enough cards for the largest preload setting (the screen takes as many as the current setting asks).
+        assertEquals(listOf("2.jpg", "3.jpg", "4.jpg", "5.jpg"), vm.ready().upcoming.map { it.name })
 
         vm.keep()
         vm.delete()
@@ -208,6 +208,26 @@ class SwipeViewModelTest {
             withTimeout(TIMEOUT_MILLIS) { stores.folders.sessionFolders(id).first { it.size == 2 } }
             assertEquals(listOf("Cats", "Dogs"), stores.folders.sessionFolders(id).first().map { it.name })
             assertEquals(emptyList<String>(), stores.folders.sessionFolders(otherId).first().map { it.name })
+        }
+    }
+
+    @Test
+    fun changingTheUniversalFoldersLeavesAnOpenSessionsTrayAlone() {
+        val vm = viewModel()
+        vm.ready()
+        vm.addFolders(listOf("/sd/Cats", "/sd/Dogs"))
+        val tray = runBlocking { withTimeout(TIMEOUT_MILLIS) { vm.folders.first { it.size == 2 } } }
+
+        runBlocking {
+            stores.folders.setUniversalPaths(listOf("/sd/Birds", "/sd/Dogs")) // one new, one already in the tray
+            stores.folders.updateUniversal { ids -> ids.reversed() }
+            stores.folders.updateUniversal { ids -> ids.drop(1) } // Dogs is no longer universal
+        }
+
+        runBlocking {
+            assertEquals(listOf("/sd/Birds"), stores.folders.universalFolders().map { it.path }) // the writes landed
+            val after = withTimeout(TIMEOUT_MILLIS) { vm.folders.first() }
+            assertEquals(tray.map { it.id to it.path }, after.map { it.id to it.path })
         }
     }
 

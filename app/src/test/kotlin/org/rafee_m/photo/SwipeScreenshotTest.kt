@@ -121,6 +121,7 @@ class SwipeScreenshotTest {
                     },
                     strip = if (withChrome) StripUi(expanded = true, onToggleExpanded = {}, onJump = {}) else null,
                     onSort = if (withChrome) ({}) else null,
+                    onOpenSettings = if (withChrome) ({}) else null,
                 )
             }
         }
