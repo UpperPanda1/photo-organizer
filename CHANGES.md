@@ -82,6 +82,17 @@ The review found no bug (checked: `PickerSort.NAME_AZ` equals the library's `Fol
 - **Screenshots** (looked at): new `organizer_picker_thumbnails_light.png` (two real decoded photos, a file that cannot be decoded keeps its icon, folders keep theirs); `swiper_settings_light.png` and `swiper_settings_dark_hidden.png` re-recorded with the new switch at the end of New sessions.
 - **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 11s`); 392 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,379,788 bytes (+3,300; session total +44 from the 3,379,744 baseline).
 
+### Step 6 — Review of steps 2, 4 and 5 (Sonnet sub-agent): three risks fixed
+
+The review found no correctness bug (checked: the signal is cancelled only through the watcher, so `OperationCanceledException` cannot become a spurious empty image; the watcher and permit are always released; the two projection indexes never clash; `Video.Thumbnails.KIND`/`MINI_KIND` equal the image ones; bitmaps are recycled only when a new one was made; picker rows reset their state per path). Acted on:
+
+- **EXIF size rule too strict** (risk): a camera's usual 160 × 120 thumbnail failed a 48 dp picker tile on a 3× screen (144 px) and fell through to a full decode, the case it is meant to avoid. Now the thumbnail may be enlarged up to 1.25× as drawn — for a cropped tile (`Scale.FILL`) the larger factor, fitted the smaller. Tests: `aThumbnailInsideTheFileSlightlySmallerThanWantedIsUsed`, `forACroppedTileTheThumbnailsShortSideCounts` (both failed before); `…FarSmallerThanWantedIsNotUsed` stays (mutation: limit 3× fails both guards).
+- **Stale EXIF thumbnails** (risk): an editor that crops without rewriting the thumbnail would show the old picture. The thumbnail is now used only when its shape matches the photo's stored size (`TAG_IMAGE_WIDTH`/`LENGTH`) within 5 % (this also skips thumbnails padded with bars). Test: `aThumbnailInsideTheFileOfAnotherShapeThanThePhotoIsNotUsed` (failed before). Test thumbnails now have the photo's 3:2 shape.
+- **Only `IOException` caught** (risk): a MediaStore refusing access (`SecurityException`) or malformed EXIF (a runtime exception on Android 8–9) failed the thumbnail instead of decoding the file. Each source now passes to the next on a runtime exception; cancellation still propagates. Test: `aMediaStoreThatRefusesTheLookupFallsBackToTheFile` (failed before).
+- **Nit, fixed**: a request cancelled while the system source returned nothing no longer reads EXIF (`ensureActive` between the sources).
+- **Not changed, noted**: Android 8–9's stored thumbnail (about 512 × 384) has no size or staleness check (fine up to the review grid's size); the thumbnail cache key is the path only (as before this session); no test parses a real HEIC through a stream on Android 9.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 29s`); 396 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,380,180 bytes (+392; session total +436 over the 3,379,744 baseline).
+
 ---
 
 ## 2026-11-24 — Swiper and review: settings access, finished screen, image card, review batch editing

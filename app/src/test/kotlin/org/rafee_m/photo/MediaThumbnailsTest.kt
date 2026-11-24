@@ -23,6 +23,7 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
+import coil3.size.Scale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -73,8 +74,8 @@ class MediaThumbnailsTest {
     }
 
     /** A blue 1200 × 800 photo whose EXIF holds a red thumbnail of [width] × [height]. */
-    private fun photoWithThumbnail(width: Int, height: Int, orientation: Int = 1): File =
-        temp.newFile("camera.jpg").apply {
+    private fun photoWithThumbnail(width: Int, height: Int, orientation: Int = 1, name: String = "camera.jpg"): File =
+        temp.newFile(name).apply {
             val photo = jpegBytes(1200, 800, Color.BLUE)
             writeBytes(jpegWithThumbnail(photo, jpegBytes(width, height, Color.RED), orientation))
         }
@@ -84,25 +85,59 @@ class MediaThumbnailsTest {
 
     @Test
     fun aPhotoMediaStoreDoesNotKnowShowsTheThumbnailInsideTheFile() {
-        val bitmap = load(photoWithThumbnail(320, 240).path)
+        val bitmap = load(photoWithThumbnail(300, 200).path)
 
         assertEquals("red", bitmap.centreColour())
-        assertEquals(320, bitmap.width)
+        assertEquals(300, bitmap.width)
     }
 
     @Test
     fun theThumbnailInsideTheFileIsTurnedAsThePhotoIs() {
-        val bitmap = load(photoWithThumbnail(320, 240, orientation = ORIENTATION_ROTATE_90).path)
+        val bitmap = load(photoWithThumbnail(300, 200, orientation = ORIENTATION_ROTATE_90).path)
 
         assertEquals("red", bitmap.centreColour())
-        assertEquals(240 to 320, bitmap.width to bitmap.height)
+        assertEquals(200 to 300, bitmap.width to bitmap.height)
     }
 
     @Test
-    fun aThumbnailInsideTheFileSmallerThanWantedIsNotUsed() {
-        val bitmap = load(photoWithThumbnail(80, 60).path) // 60 px high for a 120 px thumbnail: would look blurred
+    fun aThumbnailInsideTheFileFarSmallerThanWantedIsNotUsed() {
+        val bitmap = load(photoWithThumbnail(60, 40).path) // twice enlarged for a 120 px thumbnail: blurred
 
         assertEquals("blue", bitmap.centreColour())
+    }
+
+    /** A camera's 160 × 120 thumbnail for a 48 dp tile on a 3× screen (144 px) is enlarged 1.2×: still used. */
+    @Test
+    fun aThumbnailInsideTheFileSlightlySmallerThanWantedIsUsed() {
+        val bitmap = load(photoWithThumbnail(105, 70).path) // fitted into 120 px: enlarged 1.14×
+
+        assertEquals("red", bitmap.centreColour())
+    }
+
+    @Test
+    fun forACroppedTileTheThumbnailsShortSideCounts() {
+        val enough = photoWithThumbnail(150, 100, name = "enough.jpg") // short side enlarged 1.2× to fill 120 px
+        val tooSmall = photoWithThumbnail(105, 70, name = "small.jpg") // 1.7×
+
+        assertEquals("red", load(enough.path, Scale.FILL).centreColour())
+        assertEquals("blue", load(tooSmall.path, Scale.FILL).centreColour())
+    }
+
+    /** An editor that cropped the photo without writing a new thumbnail leaves the old picture in the EXIF block. */
+    @Test
+    fun aThumbnailInsideTheFileOfAnotherShapeThanThePhotoIsNotUsed() {
+        val bitmap = load(photoWithThumbnail(320, 240).path) // 4:3 in a 3:2 photo
+
+        assertEquals("blue", bitmap.centreColour())
+    }
+
+    @Test
+    fun aMediaStoreThatRefusesTheLookupFallsBackToTheFile() {
+        val photo = jpeg("big.jpg", 1200, 800, Color.BLUE)
+        val provider = Robolectric.setupContentProvider(ThumbnailProvider::class.java, MediaStore.AUTHORITY)
+        provider.refuses = true
+
+        assertEquals("blue", load(photo.path).centreColour())
     }
 
     @Test
@@ -151,8 +186,8 @@ class MediaThumbnailsTest {
         assertFalse("nothing created under DCIM/.thumbnails", systemThumbnailFolder.exists())
     }
 
-    private fun load(path: String): Bitmap = runBlocking {
-        val request = ImageRequest.Builder(context).data(MediaThumbnail(path)).size(THUMB, THUMB).build()
+    private fun load(path: String, scale: Scale = Scale.FIT): Bitmap = runBlocking {
+        val request = ImageRequest.Builder(context).data(MediaThumbnail(path)).size(THUMB, THUMB).scale(scale).build()
         val result = loader.execute(request)
         assertTrue("loading failed: $result", result is SuccessResult)
         ((result as SuccessResult).image as BitmapImage).bitmap
@@ -248,6 +283,9 @@ class MediaThumbnailsTest {
         val queriedPaths: MutableList<String> = Collections.synchronizedList(mutableListOf())
         var openedUri: String? = null
 
+        /** Every lookup throws, as a MediaStore that refuses access does. */
+        var refuses = false
+
         /** Android 8–9: the thumbnail MediaStore has stored for [known], if any. */
         var storedThumbnail: File? = null
 
@@ -264,6 +302,7 @@ class MediaThumbnailsTest {
             selectionArgs: Array<out String>?,
             sortOrder: String?,
         ): Cursor {
+            if (refuses) throw SecurityException("no access")
             if ("thumbnails" in uri.toString()) return storedThumbnails(uri, projection)
             queriedPaths += selectionArgs.orEmpty()
             val cursor = MatrixCursor(projection)

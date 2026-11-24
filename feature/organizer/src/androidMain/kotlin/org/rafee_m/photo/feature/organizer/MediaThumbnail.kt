@@ -24,6 +24,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -62,7 +64,12 @@ private class MediaThumbnailFetcher(private val data: MediaThumbnail, private va
             options.size.height.pxOrElse { DEFAULT_SIZE_PX },
         )
         // Waiting here costs nothing: a request cancelled while waiting never starts.
-        val quick = ThumbnailPermits.withPermit { systemThumbnail(size) ?: embeddedThumbnail(data.path, size) }
+        val quick = ThumbnailPermits.withPermit {
+            orNull { systemThumbnail(size) } ?: run {
+                currentCoroutineContext().ensureActive() // no longer wanted: no second source
+                orNull { embeddedThumbnail(data.path, size, options.scale) }
+            }
+        }
         quick?.let { return ImageFetchResult(it.asImage(), isSampled = true, DataSource.DISK) }
         val extension = data.path.substringAfterLast('.', missingDelimiterValue = "").lowercase()
         return SourceFetchResult(
@@ -107,6 +114,18 @@ private class MediaThumbnailFetcher(private val data: MediaThumbnail, private va
     private companion object {
         const val DEFAULT_SIZE_PX = 512
     }
+}
+
+/**
+ * [block]'s result, or null when it fails with a runtime exception (MediaStore refusing access, malformed data): the
+ * next source is tried instead of failing the thumbnail. Cancellation still propagates.
+ */
+private inline fun <T> orNull(block: () -> T?): T? = try {
+    block()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: RuntimeException) {
+    null
 }
 
 /**

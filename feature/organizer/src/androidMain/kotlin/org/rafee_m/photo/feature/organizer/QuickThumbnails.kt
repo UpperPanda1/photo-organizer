@@ -10,9 +10,13 @@ import android.os.Build
 import android.os.CancellationSignal
 import android.provider.MediaStore
 import android.util.Size
+import coil3.size.Scale
 import java.io.FileInputStream
 import java.io.IOException
 import java.nio.ByteBuffer
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 /*
  * Small previews that cost a small read instead of decoding the whole photo, and never write anything: the app
@@ -49,25 +53,54 @@ internal fun storedThumbnail(
 
 /**
  * The thumbnail a camera puts inside a JPEG (or DNG; HEIC from Android 9) file's EXIF block, turned as the photo is;
- * null when there is none or it is smaller than [size] (it would look blurred). Reads only the start of the file.
+ * null when there is none, it would be enlarged more than [MAX_ENLARGEMENT] times to [size] as [scale] draws it
+ * (blurred), or its shape differs from the photo's (an editor cropped the photo and left the old thumbnail, or the
+ * camera padded it with bars). Reads only the start of the file.
  */
-internal fun embeddedThumbnail(path: String, size: Size): Bitmap? {
-    val (bytes, orientation) = exifThumbnail(path) ?: return null
+internal fun embeddedThumbnail(path: String, size: Size, scale: Scale): Bitmap? {
+    val exif = exifThumbnail(path) ?: return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    val turned = orientation in TurnedOrientations
-    val (width, height) = if (turned) bounds.outHeight to bounds.outWidth else bounds.outWidth to bounds.outHeight
-    val largeEnough = width >= size.width && height >= size.height
-    return if (largeEnough) BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.oriented(orientation) else null
+    BitmapFactory.decodeByteArray(exif.bytes, 0, exif.bytes.size, bounds)
+    val usable = bounds.outWidth > 0 && bounds.outHeight > 0 &&
+        exif.matchesPhoto(bounds.outWidth, bounds.outHeight) &&
+        exif.enlargement(bounds.outWidth, bounds.outHeight, size, scale) <= MAX_ENLARGEMENT
+    return if (usable) {
+        BitmapFactory.decodeByteArray(exif.bytes, 0, exif.bytes.size)?.oriented(exif.orientation)
+    } else {
+        null
+    }
+}
+
+/** An EXIF thumbnail's JPEG bytes, the photo's EXIF orientation and its pixel size as stored (0 when unknown). */
+private class ExifThumbnail(val bytes: ByteArray, val orientation: Int, val photoWidth: Int, val photoHeight: Int) {
+    /** The thumbnail ([width] × [height], as stored) has the photo's shape, or the photo's size is unknown. */
+    fun matchesPhoto(width: Int, height: Int): Boolean {
+        if (photoWidth <= 0 || photoHeight <= 0) return true
+        val photo = photoWidth / photoHeight.toFloat()
+        return abs(width / height.toFloat() - photo) <= photo * SHAPE_TOLERANCE
+    }
+
+    /**
+     * How many times the thumbnail ([width] × [height], as stored) is enlarged when turned and drawn at [size]:
+     * filling (cropped tiles) by the larger factor, fitting by the smaller.
+     */
+    fun enlargement(width: Int, height: Int, size: Size, scale: Scale): Float {
+        val turned = orientation in TurnedOrientations
+        val (shownWidth, shownHeight) = if (turned) height to width else width to height
+        val widthFactor = size.width / shownWidth.toFloat()
+        val heightFactor = size.height / shownHeight.toFloat()
+        return if (scale == Scale.FILL) max(widthFactor, heightFactor) else min(widthFactor, heightFactor)
+    }
 }
 
 /**
- * The EXIF thumbnail's JPEG bytes and the photo's EXIF orientation, or null when the file type has none here, the
- * file has none or cannot be read. From a stream, not the path: on Android 12+ the path (and file descriptor)
- * constructors first ask MediaStore whether the file must be transcoded (`FileUtils.convertToModernFd`), an extra call
- * per photo. The bytes are read at the place EXIF names, from the same open file.
+ * The EXIF thumbnail, or null when the file type has none here, the file has none, or it cannot be read (also a
+ * malformed EXIF block, which Android 8–9 may report with a runtime exception). From a stream, not the path: on
+ * Android 12+ the path (and file descriptor) constructors first ask MediaStore whether the file must be transcoded
+ * (`FileUtils.convertToModernFd`), an extra call per photo. The bytes are read at the place EXIF names, from the same
+ * open file.
  */
-private fun exifThumbnail(path: String): Pair<ByteArray, Int>? {
+private fun exifThumbnail(path: String): ExifThumbnail? {
     val extension = path.substringAfterLast('.', missingDelimiterValue = "").lowercase()
     val readable = extension in ExifThumbnailExtensions &&
         (extension !in HeifExtensions || Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
@@ -77,9 +110,18 @@ private fun exifThumbnail(path: String): Pair<ByteArray, Int>? {
             val exif = ExifInterface(stream)
             val range = exif.thumbnailRange?.takeIf { it[1] in 1..MAX_THUMBNAIL_BYTES }
             val bytes = range?.let { (offset, length) -> stream.readAt(offset, length.toInt()) }
-            bytes?.let { it to exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
+            bytes?.let {
+                ExifThumbnail(
+                    bytes = it,
+                    orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL),
+                    photoWidth = exif.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, 0),
+                    photoHeight = exif.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, 0),
+                )
+            }
         }
     } catch (_: IOException) {
+        null
+    } catch (_: RuntimeException) {
         null
     }
 }
@@ -133,6 +175,15 @@ private val TurnedOrientations = setOf(
     ExifInterface.ORIENTATION_ROTATE_270,
 )
 private const val FULL_TURN = 360
+
+/**
+ * How much an EXIF thumbnail may be enlarged: a camera's usual 160 × 120 one still serves a 48 dp tile on a 3× screen
+ * (144 px, 1.2×), not the 84 dp review grid (about 2×).
+ */
+private const val MAX_ENLARGEMENT = 1.25f
+
+/** How far (as a share of the photo's width-to-height ratio) the thumbnail's ratio may differ. */
+private const val SHAPE_TOLERANCE = 0.05f
 
 /** An EXIF block is at most 64 KB, so a real embedded thumbnail is smaller; anything larger is not trusted. */
 private const val MAX_THUMBNAIL_BYTES = 65_535L
