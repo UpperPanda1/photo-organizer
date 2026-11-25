@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -46,6 +48,8 @@ import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeState
 import org.rafee_m.photo.feature.organizer.swipe.TrayUi
+import org.rafee_m.photo.feature.organizer.swipe.VideoEngine
+import org.rafee_m.photo.feature.organizer.swipe.VideoState
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -105,6 +109,7 @@ class SwipeScreenshotTest {
         holdDragged: Offset? = null,
         longPressFolder: Long? = null,
         reorderToward: Pair<Long, Long>? = null,
+        video: VideoState? = null,
     ) {
         val withChrome = trayStyle != null
         composeRule.setContent {
@@ -121,6 +126,7 @@ class SwipeScreenshotTest {
                     },
                     strip = if (withChrome) StripUi(expanded = true, onToggleExpanded = {}, onJump = {}) else null,
                     onSort = if (withChrome) ({}) else null,
+                    video = video,
                 )
             }
         }
@@ -187,6 +193,53 @@ class SwipeScreenshotTest {
             canUndo = true,
         ),
     )
+
+    /** A video paused at 0:12 of 1:30 (no real decoder in tests): play button, seek bar, time, mute, full screen. */
+    private fun pausedVideo(id: Long, path: String) = VideoState { PausedEngine() }.apply { play(id, path) }
+
+    private class PausedEngine : VideoEngine {
+        override fun load(path: String, startMs: Long, listener: VideoEngine.Listener) = listener.onReady(90_000)
+
+        override fun play() = Unit
+
+        override fun pause() = Unit
+
+        override fun seekTo(ms: Long, exact: Boolean) = Unit
+
+        override fun setMuted(muted: Boolean) = Unit
+
+        override fun setScrubbing(on: Boolean) = Unit
+
+        override fun positionMs() = 12_000L
+
+        override fun stop() = Unit
+
+        override fun release() = Unit
+
+        @Composable
+        override fun Output(modifier: Modifier, keepScreenOn: Boolean) = Unit
+    }
+
+    @Test
+    fun videoControlsDark() {
+        val file = picture()
+        val item = SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.VIDEO)
+        capture("organizer_video_controls_dark", darkTheme = true, state(item), video = pausedVideo(1, file.path))
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun videoControlsSmallScreen() {
+        val file = picture()
+        val item = SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.VIDEO)
+        capture(
+            "organizer_video_controls_small",
+            darkTheme = false,
+            state(item),
+            trayStyle = TrayStyle.CHIPS,
+            video = pausedVideo(1, file.path),
+        )
+    }
 
     @Test
     fun swipeLight() {

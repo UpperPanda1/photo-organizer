@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,7 +79,8 @@ import org.rafee_m.photo.feature.organizer.resources.swipe_undo
 /**
  * The swipe screen: compact top bar with the counts, a one-line progress bar, the card deck taking all remaining
  * height, and one row of icon buttons doing the same as the four swipe directions. Stateless.
- * [onOutcome] receives every decision, whether from a swipe or a button.
+ * [onOutcome] receives every decision, whether from a swipe or a button. With [video], video cards can be played
+ * in place and full screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,52 +96,60 @@ fun SwipeScreen(
     onMove: (Long) -> Unit = {},
     strip: StripUi? = null,
     onSort: ((SortChoice) -> Unit)? = null,
+    video: VideoState? = null,
 ) {
     val state = (screen as? SwipeScreenState.Ready)?.state
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { if (state != null) TitleWithCounts(state) },
-                navigationIcon = {
-                    IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(Res.string.swipe_close)) }
-                },
-                actions = {
-                    if (state != null && onSort != null) SortAction(state.sort, onSort)
-                    if (state != null) {
-                        IconButton(
-                            onClick = onOpenReview,
-                            modifier = Modifier.testTag(OrganizerTestTags.REVIEW_BUTTON),
-                        ) {
-                            Icon(Icons.Rounded.Checklist, stringResource(Res.string.swipe_review))
+    val fullScreen = video?.fullScreen == true
+    Box(modifier) {
+        Scaffold(
+            // Hidden from TalkBack while the full-screen video covers it.
+            modifier = if (fullScreen) Modifier.clearAndSetSemantics {} else Modifier,
+            topBar = {
+                TopAppBar(
+                    title = { if (state != null) TitleWithCounts(state) },
+                    navigationIcon = {
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.Rounded.Close, stringResource(Res.string.swipe_close))
                         }
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            when {
-                screen is SwipeScreenState.Loading -> Centered { CircularProgressIndicator() }
-                screen is SwipeScreenState.Missing -> Centered { Text(stringResource(Res.string.swipe_missing)) }
-                state != null -> {
-                    LinearProgressIndicator(
-                        progress = { if (state.total == 0) 1f else 1f - state.undecided.toFloat() / state.total },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    )
-                    val current = state.current
-                    if (current == null) {
-                        Finished(onOpenReview)
-                    } else {
-                        if (strip != null) {
-                            PreviewStrip(state.strip, strip.expanded, config, strip.onToggleExpanded, strip.onJump)
+                    },
+                    actions = {
+                        if (state != null && onSort != null) SortAction(state.sort, onSort)
+                        if (state != null) {
+                            IconButton(
+                                onClick = onOpenReview,
+                                modifier = Modifier.testTag(OrganizerTestTags.REVIEW_BUTTON),
+                            ) {
+                                Icon(Icons.Rounded.Checklist, stringResource(Res.string.swipe_review))
+                            }
                         }
-                        TrayAndDeck(state, current, config, deck, tray, onOutcome, onMove)
-                        ActionRow(deck, state.canUndo, state.canSkip, onOutcome)
+                    },
+                )
+            },
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                when {
+                    screen is SwipeScreenState.Loading -> Centered { CircularProgressIndicator() }
+                    screen is SwipeScreenState.Missing -> Centered { Text(stringResource(Res.string.swipe_missing)) }
+                    state != null -> {
+                        LinearProgressIndicator(
+                            progress = { if (state.total == 0) 1f else 1f - state.undecided.toFloat() / state.total },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        )
+                        val current = state.current
+                        if (current == null) {
+                            Finished(onOpenReview)
+                        } else {
+                            if (strip != null) {
+                                PreviewStrip(state.strip, strip.expanded, config, strip.onToggleExpanded, strip.onJump)
+                            }
+                            TrayAndDeck(state, current, config, deck, tray, onOutcome, onMove, video)
+                            ActionRow(deck, state.canUndo, state.canSkip, onOutcome)
+                        }
                     }
                 }
             }
         }
+        if (fullScreen) FullScreenVideo(video)
     }
 }
 
@@ -154,6 +164,7 @@ private fun ColumnScope.TrayAndDeck(
     tray: TrayUi?,
     onOutcome: (SwipeOutcome) -> Unit,
     onMove: (Long) -> Unit,
+    video: VideoState?,
 ) {
     if (tray != null && config.trayPosition == TrayPosition.TOP) Tray(tray, config)
     SwipeDeck(
@@ -167,6 +178,7 @@ private fun ColumnScope.TrayAndDeck(
         modifier = Modifier.weight(1f).zIndex(1f),
         targets = tray?.targets,
         onMove = onMove,
+        video = video,
     )
     if (tray != null && config.trayPosition == TrayPosition.BOTTOM) Tray(tray, config)
 }

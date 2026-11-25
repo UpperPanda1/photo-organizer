@@ -103,6 +103,16 @@
     <string name="strip_collapse">Hide preview strip</string>
     <string name="strip_item">Item %1$s</string>
     <string name="swipe_sort">Order</string>
+    <string name="video_play">Play video</string>
+    <string name="video_pause">Pause video</string>
+    <string name="video_replay">Play again</string>
+    <string name="video_mute">Mute</string>
+    <string name="video_unmute">Unmute</string>
+    <string name="video_full_screen">Full screen</string>
+    <string name="video_exit_full_screen">Exit full screen</string>
+    <string name="video_position">Video position</string>
+    <string name="video_time">%1$s / %2$s</string>
+    <string name="video_failed">This video can’t be played on this phone.</string>
 
     <string name="review_title">Review</string>
     <string name="review_section_delete">To delete</string>

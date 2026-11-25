@@ -101,7 +101,7 @@ private val CardShape = RoundedCornerShape(28.dp)
  * Text and icons drawn over the photo itself, on a dark scrim. Deliberately not a theme role: it must stay light
  * in both light and dark theme (`inverseOnSurface` turns dark in dark theme and disappears).
  */
-private val OnPhoto = Color.White
+internal val OnPhoto = Color.White
 
 /**
  * Position of the top card. Lives outside composition: a drag only changes the graphics layer (no
@@ -138,6 +138,9 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
 
     /** Which way a card flies when it goes into a folder: towards the tray (-1 = up, +1 = down). */
     internal var towardTray = -1f
+
+    /** Called when the top card starts to move (drag, fly-off): a playing video pauses and shows its still frame. */
+    internal var onMotion: () -> Unit = {}
 
     /** True while a card is flying off; input is ignored until the next card is up. */
     internal var busy = false
@@ -176,7 +179,10 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
             SwipeOutcome.SKIP -> Offset(offset.value.x, -height * FLY_OFF_FACTOR)
             SwipeOutcome.UNDO, SwipeOutcome.NONE -> null
         }
-        if (target != null) busy = true
+        if (target != null) {
+            busy = true
+            onMotion()
+        }
         // A decision or a snap back shows the whole card again.
         carry(false)
         scope.launch {
@@ -193,6 +199,7 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
     fun playMove(onDone: () -> Unit) {
         if (busy) return
         busy = true
+        onMotion()
         scope.launch {
             if (carrying) {
                 dropping.animateTo(1f, tween(FLY_OFF_MILLIS))
@@ -239,11 +246,17 @@ fun SwipeDeck(
     canSkip: Boolean = true,
     targets: DropTargets? = null,
     onMove: (Long) -> Unit = {},
+    video: VideoState? = null,
 ) {
     val flingVelocityPx = with(LocalDensity.current) { config.flingVelocityDp.dp.toPx() }
     // Keyed on the whole item: skipping a reopened photo can leave the same photo on top, now undecided.
     LaunchedEffect(current) { deck.reset(current.id) }
-    SideEffect { deck.towardTray = if (config.trayPosition == TrayPosition.BOTTOM) 1f else -1f }
+    SideEffect {
+        deck.towardTray = if (config.trayPosition == TrayPosition.BOTTOM) 1f else -1f
+        deck.onMotion = { video?.hide() }
+    }
+    // A video plays only on its own card: a new top card (decision, undo, strip) stops it.
+    if (video != null) LaunchedEffect(video, current.id) { video.keepOnly(current.id) }
     Box(
         modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp).onGloballyPositioned {
             deck.width = it.size.width.toFloat().coerceAtLeast(1f)
@@ -255,9 +268,11 @@ fun SwipeDeck(
         listOfNotNull(next, current).forEach { item ->
             key(item.id) {
                 val isTop = item.id == current.id
+                val cardVideo = if (isTop) video else null
                 MediaCard(
                     item = item,
                     showDetails = isTop && config.showDetails,
+                    video = cardVideo,
                     modifier = if (isTop) {
                         Modifier.testTag(OrganizerTestTags.SWIPE_CARD)
                             .topCard(item.id, deck, config, canSkip, flingVelocityPx, onOutcome, targets, onMove)
@@ -271,7 +286,11 @@ fun SwipeDeck(
                         }
                     },
                 ) {
-                    if (isTop) DragHints(deck, item, config.swapDirections, aboveDetails = config.showDetails)
+                    if (isTop) {
+                        // The bottom hint also stays clear of a video's controls.
+                        val aboveDetails = config.showDetails || cardVideo != null && item.type == MediaType.VIDEO
+                        DragHints(deck, item, config.swapDirections, aboveDetails)
+                    }
                 }
             }
         }
@@ -300,6 +319,7 @@ private fun Modifier.topCard(
     var position = Offset.Zero
     detectDragGestures(
         onDragStart = {
+            deck.onMotion()
             tracker.resetTracking()
             position = deck.current
         },
@@ -405,12 +425,18 @@ private fun DeckState.outcomeOf(
     swapDirections = config.swapDirections,
 )
 
-/** One photo or video, fitted into a rounded card, with optional details at the bottom. */
+/**
+ * One photo or video, fitted into a rounded card, with optional details at the bottom. With [video], a video card
+ * can be played in place ([VideoLayer]): the video surface lies under the still frame, which turns transparent once
+ * the video shows a frame, so starting never flashes black. The controls are above [overlay] (the drag hints), so
+ * the hints never take their taps.
+ */
 @Composable
 internal fun MediaCard(
     item: SessionItem,
     showDetails: Boolean,
     modifier: Modifier = Modifier,
+    video: VideoState? = null,
     overlay: @Composable () -> Unit = {},
 ) {
     Surface(
@@ -420,14 +446,22 @@ internal fun MediaCard(
         modifier = modifier.fillMaxSize(),
     ) {
         Box(Modifier.fillMaxSize().clip(CardShape)) {
+            val playable = video != null && item.type == MediaType.VIDEO
+            val active = playable && video.id == item.id
+            if (active && video.surfaceShown && !video.fullScreen) {
+                video.engine?.Output(Modifier.fillMaxSize(), keepScreenOn = video.playing)
+            }
             // Coil decodes at this composable's size: a card-sized bitmap, not the full-resolution photo.
             AsyncImage(
                 model = imageModel(item.path),
                 contentDescription = item.name,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(
+                    // Read in the layer: the first video frame only redraws, it does not recompose the card.
+                    if (active) Modifier.graphicsLayer { alpha = if (video.showsVideoInCard) 0f else 1f } else Modifier,
+                ),
             )
-            if (item.type == MediaType.VIDEO) {
+            if (item.type == MediaType.VIDEO && !playable) {
                 Icon(
                     Icons.Rounded.PlayCircle,
                     contentDescription = null,
@@ -435,8 +469,9 @@ internal fun MediaCard(
                     modifier = Modifier.align(Alignment.Center).size(64.dp),
                 )
             }
-            if (showDetails) Details(item, Modifier.align(Alignment.BottomStart))
+            if (showDetails && !active) Details(item, Modifier.align(Alignment.BottomStart))
             overlay()
+            if (playable) VideoLayer(item, video)
         }
     }
 }

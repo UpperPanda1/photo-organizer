@@ -35,6 +35,11 @@ object OrganizerTestTags {
     const val FOLDER_PICKER_DONE = "organizer_folder_picker_done"
     const val STRIP_HANDLE = "organizer_strip_handle"
     const val SWIPE_SORT = "organizer_swipe_sort"
+    const val VIDEO_PLAY = "organizer_video_play"
+    const val VIDEO_SEEK = "organizer_video_seek"
+    const val VIDEO_MUTE = "organizer_video_mute"
+    const val VIDEO_FULL_SCREEN_BUTTON = "organizer_video_full_screen_button"
+    const val VIDEO_FULL_SCREEN = "organizer_video_full_screen"
 
     /** Drag hint icons on the top card, by the swipe direction they belong to. */
     const val HINT_RIGHT = "organizer_hint_right"

@@ -49,6 +49,7 @@ import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeViewModel
 import org.rafee_m.photo.feature.organizer.swipe.TrayUi
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+import org.rafee_m.photo.feature.organizer.swipe.rememberVideoState
 
 // Entry points for :app's navigation: each creates its screen's state holder and connects it to the
 // stateless screen. A state holder lives as long as its screen is on the back stack.
@@ -162,6 +163,8 @@ fun SwipeRoute(
     val adding = viewModel.folderBrowser.state.collectAsStateWithLifecycle().value.open
     var removing by remember { mutableStateOf<Pair<TargetFolder, Int>?>(null) }
     var stripExpanded by rememberSaveable { mutableStateOf(true) }
+    // The folder picker covers the screen: a playing video pauses.
+    val video = rememberVideoState(covered = adding)
     // One short tick when a carried photo enters a folder tile; nothing while it stays there. The effect runs once,
     // so it reads the haptics option through rememberUpdatedState to follow a change.
     val hapticsOn by rememberUpdatedState(config.haptics)
@@ -232,6 +235,7 @@ fun SwipeRoute(
                 null
             },
             onSort = viewModel::changeSort,
+            video = video,
         )
         FolderDialogs(
             viewModel,
