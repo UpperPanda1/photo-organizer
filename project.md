@@ -127,7 +127,7 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 | Swipe up / down | Skip / Undo |
 | Drag onto a folder tile | Keep + move to that folder |
 | Tap a folder tile | Same, without dragging (faster one-handed) |
-| Tap photo | Full-screen, pinch to zoom; videos play |
+| Tap photo | Full-screen, pinch to zoom; videos play **[Built 2026-11-25: play button on the card plays in place (tap = pause, seek bar, mute, full screen on the same player); a drag pauses it and shows the still frame]** |
 | Card buttons **[Built 2026-11-24]** | Top left: open in another app ("Open with", the file's MediaStore entry); top right: full screen. Each can be hidden (Settings → Image card) |
 
 **Drag-to-folder and swipe-up share a direction.** **[Built 2026-11-16]** Once the card is dragged 45 % of its height towards the tray (setting `carryThreshold`), the finger leaves the card area on the tray's side, or the finger is over the tray, the card becomes a small preview (0.3 of the card, 75 % opaque) beside the finger on the side away from the tray, with a gap, so the folder under the finger stays visible. Releasing **over a tile** assigns the folder (the preview fades into it); over the tray elsewhere does nothing; **anywhere else** the normal swipe rule applies (past the threshold upward = skip). A tile under the finger scales up, takes its accent colour, and gives one short haptic tick on entry (and a confirm tick on drop). No continuous vibration — it costs battery and feels noisy.
@@ -243,7 +243,7 @@ Settings
 | Preferences | DataStore | global settings — not added yet; arrives with the settings screen (all options already in `SwiperConfig`) |
 | DI | **[Built]** none: `PhotoApp` creates the few shared objects lazily and passes them in (`OrganizerDependencies`) | revisit if wiring grows |
 | Images | **[Built]** Coil 3.6: decode at display size, memory cache ≤ 20 %, no disk cache; previews from the system's thumbnails (`MediaThumbnail`: Android 10+ cache, 8–9 stored ones read only), else the EXIF thumbnail inside the file, else the file at preview size; at most 4 at once, cancelled when no longer wanted; nothing written by the app | thumbnails, video first frames |
-| Video | Media3 ExoPlayer | Android side only |
+| Video | **[Built]** Media3 ExoPlayer 1.11.1 on a `SurfaceView`, only MediaCodec renderers, file source and our containers' extractors; created on the first play tap, freed on `ON_STOP` | Android side only; brings Guava (trimmed by R8) |
 | Async | Coroutines + Flow | bounded parallelism |
 | Logging | Kermit | not added yet (nothing logs) |
 

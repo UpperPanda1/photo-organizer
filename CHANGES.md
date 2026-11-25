@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-25 — Video playback on the swipe card and full screen](#2026-11-25--video-playback-on-the-swipe-card-and-full-screen)
 - [2026-11-24 (second session) — Picker list order, picker thumbnails, image-loading review](#2026-11-24-second-session--picker-list-order-picker-thumbnails-image-loading-review)
 - [2026-11-24 — Swiper and review: settings access, finished screen, image card, review batch editing](#2026-11-24--swiper-and-review-settings-access-finished-screen-image-card-review-batch-editing)
 - [2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page](#2026-11-23--folder-picking-multi-select-picker-folder-step-rebuilt-universal-folders-page)
@@ -14,6 +15,52 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-25 — Video playback on the swipe card and full screen
+
+Owner's ask: play videos in the app (including HEVC/H.265 and MOV), with no lag and as little battery as possible; nothing loads until the play button is tapped; analyse the swiper first and let the owner choose. Then (task 2, next) folder-picker sorting.
+
+Owner's decisions (asked this session): **Media3 ExoPlayer on a SurfaceView** (over the platform `MediaPlayer`, whose formats vary by phone maker, and a `TextureView`, which costs a GPU copy per frame and washes out HDR); **inline on the card** plus a full-screen button with forward/backward scrubbing; minimal controls with a seek bar in both; sound on.
+
+Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL in 7m 4s`, 318 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 3,327,292 bytes. Container-local Maven mirror applied (owner-approved; nothing in the repository).
+
+### What the swiper had (checked in code)
+
+The card showed a video's first frame (Coil `VideoFrameDecoder`) and a decorative play icon; no player existed. The card's gesture (`detectDragGestures`, before the graphics layer) leaves taps alone, so a button inside the card does not conflict with swiping; cards sit under `key(item.id)`. A hardware video surface cannot follow the card's rotation and fading, so a moving card must show its still frame.
+
+### Built
+
+- **Engine** (`androidMain/.../swipe/ExoVideoEngine.kt`): Media3 1.11.1 `media3-exoplayer` only, built so R8 drops the rest: MediaCodec video and audio renderers only (decoder fallback on), file data source only, extractors for the containers `mediaTypeOf` counts as video (MP4/MOV/M4V/3GP, fragmented MP4, MKV/WebM, AVI). HEVC, AVC, VP9 and AV1 play where the phone has the decoder; Dolby Vision (iPhone HDR MOV) falls back to its HEVC layer (Media3's own rule). Buffers sized for local files (start after 0.5 s; read ahead 10–30 s in bursts, not the network default of 50 s). Audio focus (pauses for calls and other apps), pause on headphone unplug, no wake lock; the screen stays on only while a video plays (`keepScreenOn` on the SurfaceView). The video is drawn on a plain `SurfaceView` sized from `VideoSize` (as Media3's own Compose code does; rotation is already applied): `media3-ui-compose` was tried and dropped because its Compose BOM silently raised `material-ripple` 1.9.3 → 1.11.1 and the icons 1.7.6 → 1.7.8.
+- **Rules** (`swipe/VideoState.kt`, shared code, pure): nothing is created before the first play; one player for the screen, reused for each video (`stop` frees the decoder, the idle threads stay); freed on `ON_STOP` and when the screen leaves (playing again reopens where it was); a new top card (decision, undo, strip jump) stops the old video; any card motion (drag start, a button's fly-off, a folder tap: one `DeckState.onMotion` hook) pauses and hides the surface; scrubbing pauses, seeks to key frames while moving (Media3 scrubbing mode) and to the exact frame on release, then plays on if it was playing; full screen moves the same player to another surface (no re-opening; a paused video re-draws its frame by seeking to where it is).
+- **UI** (`swipe/VideoControls.kt`, `swipe/MediaCard.kt`): the play badge is now a button (TalkBack: "Play video"). Once played: the surface lies under the still frame, which turns transparent (graphics layer) when the first video frame is drawn, so starting never flashes black; a tap anywhere pauses/resumes (a drag still swipes); a bottom bar (play/pause, seek bar with time, mute, full screen) replaces the details; the seek bar's sideways drag never swipes the card (it consumes the movement first). Ended: a replay button. Unplayable: "This video can’t be played on this phone." over the still frame; swiping still works. Full screen: black, same bar with exit, Back returns to the card; the screen behind is hidden from TalkBack. The position is read four times a second only while playing; nothing runs while paused. The folder picker opening over the screen pauses the video.
+
+### Merged with the parallel session (remote branch, 20 commits)
+
+Pushed at the owner's request before the docs; the remote had the 2026-11-24 sessions (photo full-screen viewer, card buttons, settings button, `MediaCard` moved to its own file). Resolved: the video layer moved into the new `MediaCard.kt`; the card's corner full-screen button opens a **video** in the video player's full screen (and starts it) and a photo in the zoom viewer (that viewer showed only a video's frame, "playback is not built"); while a video's bar is shown the corner full-screen button is hidden (the bar has one). The merged screen has the settings button, card actions and video together.
+
+### Tests (simple, as asked for this session)
+
+- `VideoStateTest` (8, shared): nothing created before play; another video stops the first and reuses the engine; moving the card pauses and hides, play resumes without reloading; after release play reopens at the saved position; a new top card stops the video; ended restarts at 0; scrubbing pauses and resumes at the exact place; time format. Mutation check: `keepOnly` doing nothing fails `aNewTopCardStopsTheVideoOfAnother`.
+- `VideoCardTest` (3, Robolectric, fake engine): photos have no play button and nothing loads; tapping play loads the file, shows the seek bar, and the full-screen button opens full screen; swiping a playing video pauses it and still decides.
+- Screenshots: new `organizer_video_controls_dark` and `organizer_video_controls_small` (320 dp, with tray and card buttons); looked at. Existing golden images unchanged.
+
+### Verified
+
+`scripts/verify.sh` green on the merged code: `BUILD SUCCESSFUL in 2m 35s`; 409 tests, 0 failing; Android Lint 0 issues. Release `classes.dex` before the merge: 3,327,292 → 4,008,564 bytes (**+681,272**, +20 %: Media3's playback core, 534 classes, and the parts of Guava it uses, 98 classes; Guava comes with every Media3 player). After the merge: 4,061,700 bytes (includes the parallel session's work).
+
+### Not verified (no device here)
+
+Actual playback, HEVC/MOV/HDR on real decoders, start time, smoothness while scrubbing, battery draw, audio focus with a call, the SurfaceView's square corners against the card's rounded ones (only visible when a video fills the card's corner), and the hand-over between card and full screen. Rotation of the phone stops the video (the player is per screen, not kept across a configuration change). Added to `handoff.md` §11.
+
+### Noticed, not changed
+
+At 320 dp the swipe screen's top bar wraps the delete count onto a second line now that the settings button is there (from the 2026-11-24 session; seen in `organizer_video_controls_small`).
+
+### Next
+
+Task 2: sorting in the folder picker (target folders, universal folders), as efficient as the photo picker's; size sort only if Android gives folder sizes cheaply.
 
 ---
 

@@ -12,7 +12,7 @@ Standing instructions for every session in this repository.
 
 ## What this is
 
-Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply) — and milestone 5's settings (theme, palettes, pure black; every swiper option; universal folders), stored with DataStore, reachable from the session screens; full-screen zoom; review restart, per-group sort and batch selection. Next: device check, then the deduplicator (`handoff.md` §12).
+Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply) — and milestone 5's settings (theme, palettes, pure black; every swiper option; universal folders), stored with DataStore, reachable from the session screens; full-screen zoom; video playback on the card and full screen (Media3, `swipe/VideoState.kt`); review restart, per-group sort and batch selection. Next: device check, then the deduplicator (`handoff.md` §12).
 
 ## Commands
 

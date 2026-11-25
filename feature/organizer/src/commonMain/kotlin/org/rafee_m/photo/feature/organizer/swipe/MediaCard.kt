@@ -88,7 +88,11 @@ internal fun MediaCard(
             }
             overlay()
             if (playable) VideoLayer(item, video)
-            if (details != null && buttons != null) CardButtons(item, details, buttons)
+            if (details != null && buttons != null) {
+                // A playing video's own bar has the full-screen button: not a second one in the corner.
+                val shown = if (active) CardActions(onOpenElsewhere = buttons.onOpenElsewhere) else buttons
+                CardButtons(item, details, shown)
+            }
         }
     }
 }
