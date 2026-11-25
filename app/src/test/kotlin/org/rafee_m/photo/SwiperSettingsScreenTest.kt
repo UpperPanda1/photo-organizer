@@ -69,17 +69,20 @@ class SwiperSettingsScreenTest {
 
     @Test
     fun everyOptionIsOfferedUnderItsCategory() {
-        listOf("Gestures", "Photo card", "Folder tray", "Preview strip", "New sessions", "Performance").forEach {
+        listOf("Gestures", "Image card", "Folder tray", "Preview strip", "New sessions", "Performance").forEach {
             composeRule.onNodeWithText(it).performScrollTo()
                 .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         }
         listOf(
             SwiperSettingsTestTags.SWAP, SwiperSettingsTestTags.DISTANCE, SwiperSettingsTestTags.FLICK,
-            SwiperSettingsTestTags.HAPTICS, SwiperSettingsTestTags.DETAILS, SwiperSettingsTestTags.TRAY,
+            SwiperSettingsTestTags.HAPTICS, SwiperSettingsTestTags.FILE_NAME, SwiperSettingsTestTags.DATE,
+            SwiperSettingsTestTags.SIZE, SwiperSettingsTestTags.OPEN_BUTTON,
+            SwiperSettingsTestTags.FULL_SCREEN_BUTTON, SwiperSettingsTestTags.TRAY,
             SwiperSettingsTestTags.trayPosition(TrayPosition.BOTTOM), SwiperSettingsTestTags.trayStyle(TrayStyle.GRID),
             SwiperSettingsTestTags.gridRows(3), SwiperSettingsTestTags.PAGE_FLIP, SwiperSettingsTestTags.CARRY,
             SwiperSettingsTestTags.STRIP, SwiperSettingsTestTags.STRIP_SIZE, SwiperSettingsTestTags.STRIP_NUMBERS,
             SwiperSettingsTestTags.DEFAULT_SORT, SwiperSettingsTestTags.universalPlacement(UniversalPlacement.START),
+            SwiperSettingsTestTags.PICKER_THUMBNAILS,
             SwiperSettingsTestTags.PRELOAD, SwiperSettingsTestTags.RESET,
         ).forEach { composeRule.onNodeWithTag(it).performScrollTo() }
     }
@@ -88,22 +91,32 @@ class SwiperSettingsScreenTest {
     fun switchesAndChoicesChangeOnlyTheirOwnOption() {
         tap(SwiperSettingsTestTags.SWAP)
         tap(SwiperSettingsTestTags.HAPTICS)
-        tap(SwiperSettingsTestTags.DETAILS)
+        tap(SwiperSettingsTestTags.FILE_NAME)
+        tap(SwiperSettingsTestTags.DATE)
+        tap(SwiperSettingsTestTags.SIZE)
+        tap(SwiperSettingsTestTags.OPEN_BUTTON)
+        tap(SwiperSettingsTestTags.FULL_SCREEN_BUTTON)
         tap(SwiperSettingsTestTags.trayPosition(TrayPosition.BOTTOM))
         tap(SwiperSettingsTestTags.trayStyle(TrayStyle.GRID))
         tap(SwiperSettingsTestTags.gridRows(3))
         tap(SwiperSettingsTestTags.STRIP_NUMBERS)
         tap(SwiperSettingsTestTags.universalPlacement(UniversalPlacement.START))
+        tap(SwiperSettingsTestTags.PICKER_THUMBNAILS)
         assertEquals(
             SwiperConfig(
                 swapDirections = true,
                 haptics = false,
-                showDetails = false,
+                showFileName = false,
+                showDate = false,
+                showSize = false,
+                showOpenWithButton = false,
+                showFullScreenButton = false,
                 trayPosition = TrayPosition.BOTTOM,
                 trayStyle = TrayStyle.GRID,
                 gridRows = 3,
                 stripNumbers = false,
                 universalPlacement = UniversalPlacement.START,
+                pickerThumbnails = true,
             ),
             config,
         )
@@ -141,7 +154,7 @@ class SwiperSettingsScreenTest {
             .forEach { composeRule.onNodeWithTag(it).performScrollTo().assertIsNotEnabled() }
         composeRule.onNodeWithTag(SwiperSettingsTestTags.gridRows(1)).performScrollTo().assertIsNotEnabled()
         composeRule.onNodeWithTag(SwiperSettingsTestTags.STRIP_NUMBERS).performScrollTo().assertIsNotEnabled()
-        composeRule.onNodeWithTag(SwiperSettingsTestTags.DETAILS).performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithTag(SwiperSettingsTestTags.FILE_NAME).performScrollTo().assertIsEnabled()
     }
 
     @Test

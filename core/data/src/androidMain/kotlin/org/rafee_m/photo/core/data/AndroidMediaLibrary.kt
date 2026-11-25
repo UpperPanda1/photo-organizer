@@ -14,6 +14,9 @@ import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.core.session.sortedFor
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.attribute.BasicFileAttributes
 
 /**
  * Lists folders through the file system (cheap: one directory at a time) and builds sessions from the
@@ -46,14 +49,28 @@ class AndroidMediaLibrary(context: Context) : MediaLibrary {
         val children = File(folder).listFiles() ?: return@withContext emptyList()
         children.asSequence()
             .filter { !it.name.startsWith(".") }
-            .mapNotNull { file ->
-                when {
-                    file.isDirectory -> FolderEntry(file.absolutePath, file.name, type = null)
-                    else -> mediaTypeOf(file.name)?.let { FolderEntry(file.absolutePath, file.name, it, file.length()) }
-                }
-            }
+            .mapNotNull(::entryOf)
             .sortedWith(FolderEntryOrder)
             .toList()
+    }
+
+    /**
+     * A folder, or a photo/video file; null for anything else, or an entry gone or unreadable since it was listed.
+     * One `stat` gives the type, size and date together (`File.isDirectory`, `length` and `lastModified` are one each).
+     */
+    private fun entryOf(file: File): FolderEntry? {
+        val attributes = try {
+            Files.readAttributes(file.toPath(), BasicFileAttributes::class.java)
+        } catch (_: IOException) {
+            return null
+        }
+        val modified = attributes.lastModifiedTime().toMillis()
+        return when {
+            attributes.isDirectory -> FolderEntry(file.absolutePath, file.name, type = null, modifiedMillis = modified)
+            else -> mediaTypeOf(file.name)?.let { type ->
+                FolderEntry(file.absolutePath, file.name, type, attributes.size(), modified)
+            }
+        }
     }
 
     override suspend fun scan(setup: SessionSetup): List<SessionItem> = withContext(Dispatchers.IO) {

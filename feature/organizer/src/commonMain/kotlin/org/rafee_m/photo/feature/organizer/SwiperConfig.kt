@@ -28,8 +28,16 @@ enum class TrayPosition {
 data class SwiperConfig(
     /** Left = keep, right = delete instead of the reverse (left-handed use). */
     val swapDirections: Boolean = false,
-    /** Name, size and date at the bottom of the card. */
-    val showDetails: Boolean = true,
+    /** The file name at the bottom of the card. */
+    val showFileName: Boolean = true,
+    /** The date taken at the bottom of the card. */
+    val showDate: Boolean = true,
+    /** The file size at the bottom of the card. */
+    val showSize: Boolean = true,
+    /** A small button at the card's top left that opens the photo or video in another app. */
+    val showOpenWithButton: Boolean = true,
+    /** A small button at the card's top right that shows the photo full screen, to zoom in. */
+    val showFullScreenButton: Boolean = true,
     /** One short vibration when a swipe or a folder drop is accepted. */
     val haptics: Boolean = true,
     /** How far (fraction of the card's width or height) a card must be dragged to count as a swipe. */
@@ -61,6 +69,14 @@ data class SwiperConfig(
     val stripNumbers: Boolean = true,
     /** Where a new session's folder row gets the universal folders: after (default) or before the chosen ones. */
     val universalPlacement: UniversalPlacement = UniversalPlacement.END,
-    /** The order a new session starts with (the picker can still change it). */
+    /** The order a new session starts with; the swipe screen can change it later (the picker only orders its list). */
     val defaultSort: SortChoice = SortChoice.NEWEST,
-)
+    /**
+     * Small previews of photos and videos in the new-session picker, instead of their type icon. Off by default: they
+     * cost a small read (or, for a file without a system or EXIF thumbnail, a decode) per row shown, never a write.
+     */
+    val pickerThumbnails: Boolean = false,
+) {
+    /** Any of the file details is shown at the bottom of the card. */
+    val showsDetails: Boolean get() = showFileName || showDate || showSize
+}

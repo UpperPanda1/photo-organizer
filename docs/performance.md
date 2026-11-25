@@ -49,6 +49,19 @@ Costs added on purpose (rule 8: a whole-session pass per user action is acceptab
 
 **Lesson for testing**: the Compose test rule (v1 and v2) runs `LaunchedEffect`s before the next layout. Anything that must be right in the *first* frame after a change (hand-overs, resets, recycled items) needs the looper-stepping technique of `SwipeHandOverTest`, or a design that does not depend on effect timing at all (preferred, see rule 11).
 
+### 1.3 Image loading review, 2026-11-24
+
+Owner's ask: review the preview strip's and the swipe card's image loading. Each finding was shown by a test before any fix (`CHANGES.md`, 2026-11-24 second session).
+
+| # | Area | Finding | Evidence | Fix |
+|---|---|---|---|---|
+| N | Battery | A thumbnail no longer wanted (strip, review grid scrolled away) kept being made: the `CancellationSignal` was cancelled from `invokeOnCompletion`, which runs only when the job completes, and a job blocked in `loadThumbnail` completes only after it. | `MediaThumbnailsTest.aThumbnailNoLongerWantedStopsTheSystemsWork` failed | Signal cancelled by a child coroutine (`withCancellationSignal`), also for the MediaStore lookup |
+| O | Rule 4 | System thumbnails were made without a limit (12 at once in the test): a fetcher returning a bitmap bypasses Coil's 4-decoder lock, and Coil's IO pool allows 64. | `…atMostFourThumbnailsAreMadeAtOnce` failed (12) | A shared `Semaphore(4)` around the system thumbnail; a request cancelled while waiting never starts |
+| P | Old devices | Android 8–9 decode the whole photo or video for every thumbnail. | Temporary test: MediaStore never asked on API 28 | MediaStore's stored thumbnail read (never the platform's `getThumbnail`: it writes under `DCIM/.thumbnails` from the app's process), else the EXIF thumbnail (only when enlarged ≤ 1.25× as drawn and of the photo's shape: a camera's usual 160 × 120 one serves the 48 dp picker tile on screens up to about 3.3×, not the 84 dp review grid), else the file; the EXIF step also serves files MediaStore does not know on every version |
+| Q | Full screen | Black until the 2× decode finishes, although the card's image is in memory. | Temporary test: centre pixel black | Proposed; owner to decide |
+
+Checked and withdrawn: Coil 3.6 does not `stat` a card's file on the main thread (`addLastModifiedToFileCacheKey` is off by default; a mutation turning it on was caught). Checked and fine: card decode at card size with hardware bitmaps and Coil's 4-decoder lock; preloads hit the memory cache (exact at the deck's size vs inexact at the card's same size, 1 px tolerance); about five card bitmaps of 3–6 MB in a 25–51 MB cache.
+
 ## 2. Checked and found fine
 
 - **Swipe deck**: dragging, rotation, the card underneath growing, the hint icons and the carried preview change only the graphics layer (no recomposition per frame). The next card is composed under a stable key, so its image is ready; three more are preloaded into the memory cache at card size. (The 2026-11-15 note that a hand-over blink was "ruled out" was wrong: see finding G.)

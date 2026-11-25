@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import org.rafee_m.photo.core.session.SessionItem
 
 /**
  * The platform's video player. The swipe screen has at most one, created the first time a video is played and
@@ -134,6 +135,12 @@ class VideoState(private val newEngine: () -> VideoEngine) : VideoEngine.Listene
 
     fun pause() {
         engine?.pause()
+    }
+
+    /** The card's full-screen button on a video: plays it straight in full screen. */
+    fun playFullScreen(item: SessionItem) {
+        play(item.id, item.path)
+        showFullScreen(true)
     }
 
     /** Pauses or resumes the active video (a tap on it, or its play button). */

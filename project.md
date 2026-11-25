@@ -128,12 +128,15 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 | Drag onto a folder tile | Keep + move to that folder |
 | Tap a folder tile | Same, without dragging (faster one-handed) |
 | Tap photo | Full-screen, pinch to zoom; videos play |
+| Card buttons **[Built 2026-11-24]** | Top left: open in another app ("Open with", the file's MediaStore entry); top right: full screen. Each can be hidden (Settings → Image card) |
 
 **Drag-to-folder and swipe-up share a direction.** **[Built 2026-11-16]** Once the card is dragged 45 % of its height towards the tray (setting `carryThreshold`), the finger leaves the card area on the tray's side, or the finger is over the tray, the card becomes a small preview (0.3 of the card, 75 % opaque) beside the finger on the side away from the tray, with a gap, so the folder under the finger stays visible. Releasing **over a tile** assigns the folder (the preview fades into it); over the tray elsewhere does nothing; **anywhere else** the normal swipe rule applies (past the threshold upward = skip). A tile under the finger scales up, takes its accent colour, and gives one short haptic tick on entry (and a confirm tick on drop). No continuous vibration — it costs battery and feels noisy.
 
-**Drag hints [Built 2026-11-21]**: each hint icon sits on the side of the card its drag uncovers (right swipe: left edge; left: right edge; down: top; up: bottom, above the details) and fades in and grows with the drag.
+**Drag hints [Built 2026-11-21]**: each hint icon sits on the side of the card its drag uncovers (right swipe: left edge; left: right edge; down: top; up: bottom, above the details) and fades in and grows with the drag. Keep and delete sit at 70 % of the card's height from its bottom (owner, 2026-11-24).
 
 **Preview strip [Built 2026-11-21]**: thumbnails (52 dp, setting `stripThumbnailDp`) numbered with their place in the session (setting `stripNumbers`); a window of 25 around the current photo that keeps its size at the session's ends. Tapping any thumbnail but the current one shows it on the card. A decided one is *reopened*: its heart or trash shows faded at rest on its side (a pending move: the move icon in the middle) and a drag that way continues that hint's animation; right/left/folder change its decision, up makes it undecided again, down is still undo; afterwards the deck returns to the photo the user was on. A photo made undecided again goes to its place in the current order (random order: stays where it is).
+
+**After the last photo [Built 2026-11-24]**: the finished screen (Review and apply) keeps the preview strip (reopen any photo), the undo button and the undo swipe (down); the other actions are greyed.
 
 **Tray position [Built 2026-11-16]**: above the photo (default) or below it, above the buttons (setting `trayPosition`). Every carry rule mirrors: with the tray at the bottom the photo is carried down and its preview sits above-left of the finger.
 
@@ -169,16 +172,21 @@ Other folder behaviour:
 ### 4.5 Ordering and filtering
 - Sort by **name, date taken, date modified, size** — each ascending or descending — plus **random** (seed stored in the session so order survives a restart).
 - Filter: photos / videos / both; by source folder.
+- **[Decided 2026-11-24, built]** Picker thumbnails (Settings → Swipe & Organize → New sessions, off by default): photos and videos show a small preview, read from the system's thumbnails or the EXIF thumbnail (decoded from the file only when neither exists), kept in the memory cache only; the app writes no thumbnail to disk (owner's choice of option C over a disk cache, which would duplicate the system's cache and keep previews of deleted photos).
+- **[Decided 2026-11-24]** A new session starts in the order set in Settings (Starting order) and is re-sorted on the swipe screen. The picker's ⇅ menu orders only its own list (name, date changed, size; folders first), reset to name A–Z each time it opens: one order control per screen, each for what that screen shows.
 - Changing the sort mid-session re-orders only the undecided items.
 
 ### 4.6 Quick settings (global)
-The ⚙ icon opens a bottom sheet: sort, show/hide tray, tray style, show/hide preview strip, file-details overlay, haptics, swap directions. Values are stored once and apply to every session; the same options appear under Settings → Photo Organizer.
+**[Decided 2026-11-24, built]** No separate sheet: a ⚙ in the session list's top bar and in the swipe screen's top bar opens Settings → Swipe & Organize (one page to maintain). Opened from a session, the session stays open underneath and follows every change on return (including photos loaded ahead and the tray's starting layout). Values are stored once and apply to every session. Universal-folder changes affect new sessions only. (Was: a bottom sheet with a subset of the options.)
 
 ### 4.7 Review screen
 - Sections: **Delete**, **Move** (grouped per target folder), **Keep**, **Undecided**, each with count and total size.
 - Thumbnail grid; tap an item to change its decision.
 - One primary **Apply** button showing the effect ("Delete 3 · Move 25 · frees 14 MB"); secondary actions in an overflow menu instead of a row of large buttons.
 - Apply runs as one batch with progress; failures stay listed with a retry.
+- **Batch selection [Built 2026-11-24]**: long-press a photo to start selecting, tap to add or remove, a box per group selects all of it (also closed); photos from several groups at once get Keep, Delete, Move (folder menu) or Decide later from the top bar; Back ends selecting.
+- **Sorting per group [Built 2026-11-24]**: each group's header has its own order (session order, date taken, name, size, date changed; not random), kept while the review is open.
+- **Restart [Built 2026-11-24]** (top bar, asks first): every decision cleared, all photos in the session's order (a random order as it started), swiping again from the first photo; nothing on the device changes.
 
 ### 4.8 Deduplicator
 - Choose scope → scan with progress, cancellable and resumable.
@@ -188,7 +196,7 @@ The ⚙ icon opens a bottom sheet: sort, show/hide tray, tray style, show/hide p
 - Detection levels: **Exact** (default) → **Similar photos** (opt-in) → **Burst mode** (opt-in).
 
 ### 4.9 Settings
-**[Built 2026-11-22]** Main settings: Appearance (theme system/light/dark; colours = wallpaper (Android 12+) or one of five palettes, pre-generated with Google's Material colour utilities; pure black for OLED), Tools (one entry per tool's page), About. Swipe & Organize page: every swipe-screen and new-session option in six headed groups, reset; Universal folders page (only the universal folders: remove, drag to reorder, add with the folder picker). Stored in one DataStore file; only values that differ from their default are kept. Not built from the tree below: language (English only), target-folder management beyond universal folders (rename, colours, pinned count), deduplicator and storage options (features not built), quick-settings sheet (§4.6).
+**[Built 2026-11-22]** Main settings: Appearance (theme system/light/dark; colours = wallpaper (Android 12+) or one of five palettes, pre-generated with Google's Material colour utilities; pure black for OLED), Tools (one entry per tool's page), About. Swipe & Organize page: every swipe-screen and new-session option in six headed groups, reset; Universal folders page (only the universal folders: remove, drag to reorder, add with the folder picker). Stored in one DataStore file; only values that differ from their default are kept. Not built from the tree below: language (English only), target-folder management beyond universal folders (rename, colours, pinned count), deduplicator and storage options (features not built), the quick-settings sheet (§4.6, replaced by the ⚙ buttons 2026-11-24).
 
 ```
 Settings
@@ -234,7 +242,7 @@ Settings
 | Database | **[Decided]** Room 3 (`androidx.room3`, KMP) with Android's built-in SQLite | sessions and decisions now; folders, hash cache later. In `:core:data`. Compatibility checked 2026-11-15, see `CHANGES.md` |
 | Preferences | DataStore | global settings — not added yet; arrives with the settings screen (all options already in `SwiperConfig`) |
 | DI | **[Built]** none: `PhotoApp` creates the few shared objects lazily and passes them in (`OrganizerDependencies`) | revisit if wiring grows |
-| Images | **[Built]** Coil 3.6: decode at display size, memory cache ≤ 20 %, no disk cache; previews from the system's thumbnail cache (`MediaThumbnail`, Android 10+) | thumbnails, video first frames |
+| Images | **[Built]** Coil 3.6: decode at display size, memory cache ≤ 20 %, no disk cache; previews from the system's thumbnails (`MediaThumbnail`: Android 10+ cache, 8–9 stored ones read only), else the EXIF thumbnail inside the file, else the file at preview size; at most 4 at once, cancelled when no longer wanted; nothing written by the app | thumbnails, video first frames |
 | Video | Media3 ExoPlayer | Android side only |
 | Async | Coroutines + Flow | bounded parallelism |
 | Logging | Kermit | not added yet (nothing logs) |
@@ -267,6 +275,12 @@ Dependencies point inward only: feature → domain → model; data and platform 
 - Recycle bin: system media trash vs an app-managed folder — **[Verify]** which works silently with all-files access.
 - After every change, tell the media scanner so gallery apps stay correct.
 - Every apply step is recorded before and after, so an interrupted batch resumes safely.
+
+### 5.5.1 File formats [Checked 2026-11-24, from the code; not on a device]
+- Listed (`MediaFiles.kt`): jpg, jpeg, png, webp, heic, heif, gif, bmp, avif, dng; mp4, m4v, mkv, webm, 3gp, mov, avi. Sessions come from MediaStore, so the set a gallery app shows.
+- Full photos are decoded by Android's own decoders: HEIC/HEIF from Android 9, AVIF from Android 12; Android 8 has no HEIF decoder (the card says "Can't show this file", the photo can still be decided or opened elsewhere). DNG decoding is device-dependent (unverified).
+- Previews on Android 10+ are the system's cached thumbnails (also HEIC and videos); before that the file is decoded.
+- Videos (H.264, HEVC, …) show their first frame (Coil's video-frame decoder, the phone's codecs, at card size, off the main thread). Playback is not built (owner, 2026-11-24: hold off).
 
 ### 5.6 Performance and battery rules
 1. No background work unless the user starts it; long scans run as a visible, cancellable task.

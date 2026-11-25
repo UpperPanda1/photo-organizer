@@ -9,9 +9,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Numbers
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.TableRows
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.ViewCarousel
@@ -64,22 +69,28 @@ import org.rafee_m.photo.feature.organizer.resources.organizer_cancel
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_card
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_carry
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_carry_summary
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_date
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_default_sort
-import org.rafee_m.photo.feature.organizer.resources.swiper_settings_details
-import org.rafee_m.photo.feature.organizer.resources.swiper_settings_details_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_distance
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_distance_summary
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_file_name
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_flick
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_flick_summary
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_full_screen_button
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_full_screen_button_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_gestures
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_grid_rows
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_grid_rows_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_haptics
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_haptics_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_new_sessions
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_open_button
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_open_button_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_page_flip
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_page_flip_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_performance
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_picker_thumbnails
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_picker_thumbnails_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_preload
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_preload_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset
@@ -87,6 +98,7 @@ import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_body
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_confirm
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_title
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_size
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_strip
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_strip_numbers
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_strip_numbers_summary
@@ -153,17 +165,7 @@ fun SwiperSettingsScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
             Gestures(config, onChange)
-            SettingsHeading(stringResource(Res.string.swiper_settings_card))
-            SettingsGroup {
-                SettingsSwitch(
-                    title = stringResource(Res.string.swiper_settings_details),
-                    summary = stringResource(Res.string.swiper_settings_details_summary),
-                    icon = Icons.Rounded.Info,
-                    checked = config.showDetails,
-                    onCheckedChange = { on -> onChange { it.copy(showDetails = on) } },
-                    modifier = Modifier.testTag(SwiperSettingsTestTags.DETAILS),
-                )
-            }
+            ImageCard(config, onChange)
             Tray(config, onChange)
             Strip(config, onChange)
             NewSessions(config, universalFolders, onChange, onOpenUniversalFolders)
@@ -249,6 +251,51 @@ private fun Gestures(config: SwiperConfig, onChange: SwiperConfigChange) {
             checked = config.haptics,
             onCheckedChange = { on -> onChange { it.copy(haptics = on) } },
             modifier = Modifier.testTag(SwiperSettingsTestTags.HAPTICS),
+        )
+    }
+}
+
+/** What the photo card shows over the photo. */
+@Composable
+private fun ImageCard(config: SwiperConfig, onChange: SwiperConfigChange) {
+    SettingsHeading(stringResource(Res.string.swiper_settings_card))
+    SettingsGroup {
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_file_name),
+            icon = Icons.Rounded.Title,
+            checked = config.showFileName,
+            onCheckedChange = { on -> onChange { it.copy(showFileName = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.FILE_NAME),
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_date),
+            icon = Icons.Rounded.Event,
+            checked = config.showDate,
+            onCheckedChange = { on -> onChange { it.copy(showDate = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.DATE),
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_size),
+            icon = Icons.Rounded.Info,
+            checked = config.showSize,
+            onCheckedChange = { on -> onChange { it.copy(showSize = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.SIZE),
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_open_button),
+            summary = stringResource(Res.string.swiper_settings_open_button_summary),
+            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+            checked = config.showOpenWithButton,
+            onCheckedChange = { on -> onChange { it.copy(showOpenWithButton = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.OPEN_BUTTON),
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_full_screen_button),
+            summary = stringResource(Res.string.swiper_settings_full_screen_button_summary),
+            icon = Icons.Rounded.Fullscreen,
+            checked = config.showFullScreenButton,
+            onCheckedChange = { on -> onChange { it.copy(showFullScreenButton = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.FULL_SCREEN_BUTTON),
         )
     }
 }
@@ -415,6 +462,14 @@ private fun NewSessions(
             },
             onSelect = { placement -> onChange { it.copy(universalPlacement = placement) } },
             optionTag = SwiperSettingsTestTags::universalPlacement,
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_picker_thumbnails),
+            summary = stringResource(Res.string.swiper_settings_picker_thumbnails_summary),
+            icon = Icons.Rounded.Image,
+            checked = config.pickerThumbnails,
+            onCheckedChange = { on -> onChange { it.copy(pickerThumbnails = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.PICKER_THUMBNAILS),
         )
     }
 }

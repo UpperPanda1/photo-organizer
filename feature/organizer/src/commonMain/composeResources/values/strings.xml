@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="organizer_title">Swipe &amp; Organize</string>
+    <string name="organizer_settings">Swipe &amp; Organize settings</string>
     <string name="organizer_back">Back</string>
     <string name="organizer_new_session">New session</string>
     <string name="organizer_empty_title">No sessions yet</string>
@@ -29,7 +30,7 @@
     <string name="picker_selected_count">%1$s selected</string>
     <string name="picker_photos">Photos</string>
     <string name="picker_videos">Videos</string>
-    <string name="picker_sort">Order</string>
+    <string name="picker_sort">Sort the list</string>
     <string name="picker_start">Start</string>
     <string name="picker_next">Next</string>
     <string name="picker_back">Back</string>
@@ -121,11 +122,23 @@
     <string name="review_section_keep">Keep</string>
     <string name="review_section_undecided">Not decided</string>
     <string name="review_section_summary">%1$s · %2$s</string>
+    <string name="review_section_summary_sorted">%1$s · %2$s · %3$s</string>
     <string name="review_expand">Show</string>
     <string name="review_collapse">Hide</string>
     <string name="review_effect">Delete %1$s · Move %2$s · frees %3$s</string>
     <string name="review_nothing">Nothing to delete or move.</string>
     <string name="review_apply">Apply</string>
+    <string name="review_sort">Order of this group</string>
+    <string name="review_selected">%1$s selected</string>
+    <string name="review_selection_clear">End selecting</string>
+    <string name="review_select">Select</string>
+    <string name="review_select_group">Select the whole group</string>
+    <string name="review_move">Move to a folder</string>
+    <string name="review_sort_session">Session order</string>
+    <string name="review_restart">Restart session</string>
+    <string name="review_restart_title">Restart this session?</string>
+    <string name="review_restart_body">Every photo becomes undecided and sorting starts again from the first photo. Nothing on your device changes.</string>
+    <string name="review_restart_confirm">Restart</string>
     <string name="review_change_title">Change decision</string>
     <string name="review_keep">Keep</string>
     <string name="review_delete">Delete</string>
@@ -161,7 +174,7 @@
     <!-- Settings → Swipe & Organize -->
     <string name="swiper_settings_title">Swipe &amp; Organize</string>
     <string name="swiper_settings_gestures">Gestures</string>
-    <string name="swiper_settings_card">Photo card</string>
+    <string name="swiper_settings_card">Image card</string>
     <string name="swiper_settings_tray">Folder tray</string>
     <string name="swiper_settings_strip">Preview strip</string>
     <string name="swiper_settings_new_sessions">New sessions</string>
@@ -174,9 +187,20 @@
     <string name="swiper_settings_flick">Flick speed</string>
     <string name="swiper_settings_flick_summary">A flick faster than this counts even when short</string>
     <string name="swiper_settings_haptics">Vibration</string>
-    <string name="swiper_settings_haptics_summary">A short tick when a swipe or folder drop is accepted</string>
-    <string name="swiper_settings_details">Photo details</string>
-    <string name="swiper_settings_details_summary">Name, size and date at the bottom of the photo</string>
+    <string name="swiper_settings_haptics_summary">A short tick when a swipe or folder drop is accepted, and when a carried photo reaches a folder</string>
+    <string name="swiper_settings_file_name">File name</string>
+    <string name="swiper_settings_date">Date</string>
+    <string name="swiper_settings_size">Size</string>
+    <string name="swiper_settings_open_button">Open in another app</string>
+    <string name="swiper_settings_open_button_summary">A button at the top left of the card</string>
+    <string name="card_open_elsewhere">Open in another app</string>
+    <string name="card_full_screen">Full screen</string>
+    <string name="card_no_preview">Can’t show this file</string>
+    <string name="viewer_close">Close full screen</string>
+    <string name="swiper_settings_full_screen_button">Full screen</string>
+    <string name="swiper_settings_full_screen_button_summary">A button at the top right of the card, to zoom in</string>
+    <string name="card_open_chooser">Open with</string>
+    <string name="card_open_failed">This file can’t be opened in another app</string>
     <string name="swiper_settings_tray_visible">Show folder tray</string>
     <string name="swiper_settings_tray_visible_summary">Folders to drop photos into while swiping</string>
     <string name="swiper_settings_tray_position">Position</string>
@@ -198,6 +222,8 @@
     <string name="swiper_settings_strip_numbers">Position numbers</string>
     <string name="swiper_settings_strip_numbers_summary">Each thumbnail’s place in the session</string>
     <string name="swiper_settings_default_sort">Starting order</string>
+    <string name="swiper_settings_picker_thumbnails">Thumbnails when choosing photos</string>
+    <string name="swiper_settings_picker_thumbnails_summary">Small previews instead of icons; nothing is stored</string>
     <string name="swiper_settings_universal">Universal folders</string>
     <string name="swiper_settings_universal_none">None: new sessions get only the folders you pick</string>
     <string name="swiper_settings_universal_placement">Place in new sessions</string>

@@ -48,7 +48,15 @@ class SwiperSettingsStore(private val dataStore: DataStore<Preferences>) {
 }
 
 private val SwapDirections = booleanPreferencesKey("swiper_swap_directions")
-private val ShowDetails = booleanPreferencesKey("swiper_show_details")
+
+/** One switch for name, size and date in versions before 2026-11-24; read as the default of the three below. */
+private val LegacyShowDetails = booleanPreferencesKey("swiper_show_details")
+
+private val ShowFileName = booleanPreferencesKey("swiper_show_file_name")
+private val ShowDate = booleanPreferencesKey("swiper_show_date")
+private val ShowSize = booleanPreferencesKey("swiper_show_size")
+private val ShowOpenWithButton = booleanPreferencesKey("swiper_show_open_with_button")
+private val ShowFullScreenButton = booleanPreferencesKey("swiper_show_full_screen_button")
 private val Haptics = booleanPreferencesKey("swiper_haptics")
 private val SwipeThreshold = floatPreferencesKey("swiper_swipe_threshold")
 private val FlingVelocityDp = floatPreferencesKey("swiper_fling_velocity_dp")
@@ -62,6 +70,7 @@ private val PageFlipDelayMillis = longPreferencesKey("swiper_page_flip_delay_mil
 private val StripVisible = booleanPreferencesKey("swiper_strip_visible")
 private val StripThumbnailDp = intPreferencesKey("swiper_strip_thumbnail_dp")
 private val StripNumbers = booleanPreferencesKey("swiper_strip_numbers")
+private val PickerThumbnails = booleanPreferencesKey("swiper_picker_thumbnails")
 private val UniversalPlacementKey = stringPreferencesKey("swiper_universal_placement")
 private val DefaultSort = stringPreferencesKey("swiper_default_sort")
 
@@ -77,9 +86,15 @@ internal fun Preferences.toSwiperConfig(): SwiperConfig = try {
 
 private fun Preferences.readSwiperConfig(): SwiperConfig {
     val d = SwiperConfig()
+    // Someone who turned the old details switch off keeps all three details off until changed.
+    val details = this[LegacyShowDetails]
     return SwiperConfig(
         swapDirections = valueOr(SwapDirections, d.swapDirections),
-        showDetails = valueOr(ShowDetails, d.showDetails),
+        showFileName = valueOr(ShowFileName, details ?: d.showFileName),
+        showDate = valueOr(ShowDate, details ?: d.showDate),
+        showSize = valueOr(ShowSize, details ?: d.showSize),
+        showOpenWithButton = valueOr(ShowOpenWithButton, d.showOpenWithButton),
+        showFullScreenButton = valueOr(ShowFullScreenButton, d.showFullScreenButton),
         haptics = valueOr(Haptics, d.haptics),
         swipeThreshold = this[SwipeThreshold].within(SwiperLimits.swipeThreshold, d.swipeThreshold),
         flingVelocityDp = this[FlingVelocityDp].within(SwiperLimits.flingVelocityDp, d.flingVelocityDp),
@@ -96,6 +111,7 @@ private fun Preferences.readSwiperConfig(): SwiperConfig {
         stripNumbers = valueOr(StripNumbers, d.stripNumbers),
         universalPlacement = enumOr(UniversalPlacementKey, d.universalPlacement),
         defaultSort = enumOr(DefaultSort, d.defaultSort),
+        pickerThumbnails = valueOr(PickerThumbnails, d.pickerThumbnails),
     )
 }
 
@@ -106,7 +122,12 @@ private fun Preferences.readSwiperConfig(): SwiperConfig {
 internal fun MutablePreferences.putSwiperConfig(config: SwiperConfig) {
     val d = SwiperConfig()
     putOrRemove(SwapDirections, config.swapDirections, d.swapDirections)
-    putOrRemove(ShowDetails, config.showDetails, d.showDetails)
+    remove(LegacyShowDetails) // its value lives on in the three below
+    putOrRemove(ShowFileName, config.showFileName, d.showFileName)
+    putOrRemove(ShowDate, config.showDate, d.showDate)
+    putOrRemove(ShowSize, config.showSize, d.showSize)
+    putOrRemove(ShowOpenWithButton, config.showOpenWithButton, d.showOpenWithButton)
+    putOrRemove(ShowFullScreenButton, config.showFullScreenButton, d.showFullScreenButton)
     putOrRemove(Haptics, config.haptics, d.haptics)
     putOrRemove(SwipeThreshold, config.swipeThreshold, d.swipeThreshold)
     putOrRemove(FlingVelocityDp, config.flingVelocityDp, d.flingVelocityDp)
@@ -122,6 +143,7 @@ internal fun MutablePreferences.putSwiperConfig(config: SwiperConfig) {
     putOrRemove(StripNumbers, config.stripNumbers, d.stripNumbers)
     putOrRemove(UniversalPlacementKey, config.universalPlacement.name, d.universalPlacement.name)
     putOrRemove(DefaultSort, config.defaultSort.name, d.defaultSort.name)
+    putOrRemove(PickerThumbnails, config.pickerThumbnails, d.pickerThumbnails)
 }
 
 /** Removes every swiper option, so all of them read as their defaults again (a default is never stored). */

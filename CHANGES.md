@@ -4,6 +4,8 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-24 (second session) — Picker list order, picker thumbnails, image-loading review](#2026-11-24-second-session--picker-list-order-picker-thumbnails-image-loading-review)
+- [2026-11-24 — Swiper and review: settings access, finished screen, image card, review batch editing](#2026-11-24--swiper-and-review-settings-access-finished-screen-image-card-review-batch-editing)
 - [2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page](#2026-11-23--folder-picking-multi-select-picker-folder-step-rebuilt-universal-folders-page)
 - [2026-11-22 — Settings: appearance, swiper settings, universal folders](#2026-11-22--settings-appearance-swiper-settings-universal-folders)
 - [2026-11-21 — Swipe screen UI/UX: hint positions, strip, revisiting decisions, per-session folders](#2026-11-21--swipe-screen-uiux-hint-positions-strip-revisiting-decisions-per-session-folders)
@@ -14,6 +16,204 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-11-24 (second session) — Picker list order, picker thumbnails, image-loading review
+
+Owner's ask: (1) the picker's sort option should order the picker's folders and files: it set the session's order, which the swipe screen already changes, so it misled; (2) optional thumbnails in the picker, planned in depth (cache or memory, RAM sizes, disk writes) with pros and cons for the owner to choose; (2.1, 2.2) critical review of the preview strip's and the swipe card's image loading (speed, RAM or disk, best practice).
+
+Owner's decisions (asked this session): the picker's ⇅ orders only its list, reset to name A–Z each time; thumbnails by option C (system thumbnails and the memory cache only, **no disk writes by the app**, cheap fallbacks on Android 8–9 and for files MediaStore does not know, at most 4 at once, real cancellation; off by default); review findings tested first and reported before fixing (the cancellation, 4-worker and Android 8–9 fixes are part of option C).
+
+Baseline (commit `a0567ff`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL in 8m 13s`, 370 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 3,379,744 bytes. Container-local Maven mirror applied (a 429 seen; owner-approved; nothing in the repository).
+
+### Review findings, each tested before any fix
+
+Temporary tests (not committed while they fail) against the code at `a0567ff`:
+
+| # | Finding | Test result | Fix |
+|---|---|---|---|
+| F1 | A thumbnail scrolled away keeps being made: `invokeOnCompletion` runs only when the job *completes*, which a job blocked in `loadThumbnail` cannot do, so the `CancellationSignal` was cancelled after the work was done | Confirmed: the system's request was never cancelled | Option C, step 2 |
+| F2 | Thumbnails are made without a limit (the fetcher returns a bitmap, so Coil's 4-decoder lock never applies; Coil's IO pool allows 64): against `project.md` §5.6 rule 4 | Confirmed: 12 at once | Option C, step 2 |
+| F3 | Suspected: Coil keys a card's `File` with a `stat` on the main thread | **Withdrawn**: `addLastModifiedToFileCacheKey` is off by default in Coil 3.6 (it was on in Coil 2); a mutation (turning it on) made the test fail, so the test could see it | none |
+| F4 | Full screen is black until its 2× decode finishes, although the card's image is in the memory cache | Confirmed (centre pixel black; a positive control with the decode allowed to finish shows the photo) | Proposed: the card's image as placeholder; owner to decide |
+| F5 | On Android 8–9 every thumbnail decodes the whole photo or video, though the system has a thumbnail | Confirmed: MediaStore never asked | Option C |
+| F6 | The image memory cache (≤ 20 % of the app's heap limit) stays full while the app is in the background | Code fact (Coil's default does not trim) | Proposed: `trimMemoryCacheOnBackground`; owner to decide |
+
+Checked and found fine: card decoding at card size with hardware bitmaps and Coil's 4-decoder lock; preloads hit the memory cache (preload `EXACT` at the deck's size, card `INEXACT` at the same size, 1 px tolerance in `MemoryCacheService`); about five card bitmaps of 3–6 MB against a cache of 25–51 MB (20 % of a 128–256 MB heap class); the strip's 25-item window in a `LazyRow` (about 2.5 MB of thumbnails); no disk cache.
+
+### Step 1 — The picker's ⇅ orders its list; the session starts in the setting's order
+
+- **Changed**: the Order chip in the picker's bottom panel is gone; a ⇅ action in the top bar (inside a folder, like the swipe screen's) orders the open folder's list and every folder opened after: Name A–Z (default, each time the picker opens) / Z–A, Recently / Least recently changed, Largest / Smallest first (`PickerSort`). Folders stay first; folders have no size, so the size orders list them by name; ties by name. Date taken and random are not offered: the file system has no date taken, and a random list helps no one. A new session now starts in Settings → Starting order (`SwiperConfig.defaultSort`), re-sortable on the swipe screen as before. Content description "Sort the list".
+- **Listing**: `FolderEntry.modifiedMillis`; `AndroidMediaLibrary.list` reads each entry with one `Files.readAttributes` (type, size, date) instead of `isDirectory` + `length` (`docs/performance.md` §4 item 5); entries that vanished or cannot be read since the directory was listed are left out (before: listed as size 0).
+- **Cost**: the default order is what `list` already returns from its IO thread, so opening a folder adds no sorting; another order sorts the folder's list on the main thread once per change or folder opened (O(n log n); a user action, allowed by `docs/performance.md` §1.2).
+- **Tests** (written before the code; they did not compile without it, so each was then shown to catch its bug by a mutation): `PickerSortTest` (five tests, pure), `NewSessionViewModelTest.theOrderSortsTheOpenFolderAndEveryFolderOpenedAfter` (mutations: setSort not re-sorting; a newly opened folder ignoring the order — both fail it), `…theSessionStartsInTheOrderFromTheSettingsWhateverOrderTheListIsIn` (mutation: fixed order — fails), `AndroidMediaLibraryTest.listShowsFoldersThenMediaAndHidesEverythingElse` now checks dates (mutation: date 0 — fails), `OrganizerScreensTest.theListOrderIsInTheTopBarOfAnOpenFolderOnlyAndShowsTheCurrentChoice` (mutation: action at the roots too — fails). `nextScansWithTheChosenOptions…` now expects the default session order.
+- **Screenshot**: `organizer_picker_light.png` re-recorded and looked at: ⇅ beside "Select this folder", the bottom panel with Photos, Videos and Next only.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m`, warm cache); 377 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,373,016 bytes (−6,728). The first full run failed once on `ApplyTest.aFailedItemKeepsItsDecisionAndIsRetriedByApplyingAgain` (its 5 s wait for Room's thread timed out while lint, R8 and all tests ran in parallel); the class passed 3 of 3 runs alone and the next full run passed. Unrelated to this change (no apply code touched); logged in `handoff.md` §13, test left as it is.
+
+### Step 3 — Review of step 1 (Sonnet sub-agent): two risks fixed
+
+The review found no bug (checked: `PickerSort.NAME_AZ` equals the library's `FolderEntryOrder`; no race between `setSort` and a pending load, as `load` reads the order inside the atomic update; symlinks followed like `File.isDirectory`; Android reports missing or unreadable entries as `IOException`s). Two risks, both acted on:
+
+- **Top bar on a small phone**: at 320 dp with 1.5× text the ⇅ took the last room in the top bar and the folder's name disappeared (new screenshot `organizer_picker_small_large_font.png`, seen before the fix). The ⇅ moved to the end of the breadcrumb row, right above the list it orders (as the folder step puts its sort in the list's header); the top bar is again exactly as before this session. Still there and older than this session: "✓ Select this folder" leaves the name only "…" in that configuration; logged in `handoff.md` §13 for the owner.
+- **Skipping the default sort relied on an unenforced match**: `AndroidMediaLibraryTest.listIsAlreadyInThePickersDefaultOrder` lists a real directory with mixed-case names and asserts it is already in `PickerSort.DEFAULT` (mutation: a case-sensitive library order fails it).
+- Not changed: an entry gone since listing is now left out; this is noted in step 1.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 46s`); 381 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,374,096 bytes (+516); both screenshots looked at.
+
+### Step 2 — Thumbnails: cancelled when no longer wanted, at most four at once (findings F1, F2)
+
+- **Changed** (`MediaThumbnail.kt`): the `CancellationSignal` given to `loadThumbnail` (and now also to the MediaStore lookup, `mediaStoreEntry(…, signal)`) is cancelled by a child coroutine the moment the request is cancelled (`withCancellationSignal`); before, a completion handler cancelled it only after the blocking call had returned. A shared `Semaphore(4)` limits system thumbnails being made at once; a request cancelled while waiting never starts. Decoding files (Android 8–9, unknown files) was already limited by Coil's own lock.
+- **Effect**: flinging the strip, review grid (and the coming picker thumbnails) stops the system's work for thumbnails scrolled away, and never runs more than four. Not measured on a device.
+- **Tests** (both failed before the change, pass after): `MediaThumbnailsTest.aThumbnailNoLongerWantedStopsTheSystemsWork` (a fake MediaStore holds the thumbnail until its signal is cancelled; the loader runs on its real threads), `…atMostFourThumbnailsAreMadeAtOnce` (12 requests at once: before 12, now 4).
+- **Verified**: `scripts/verify.sh` (all tasks with `--continue`): tests 379, 0 failing; Android Lint 0 issues; screenshots match; release built, `classes.dex` 3,373,580 bytes (+564). detekt failed on one test line over 120 characters; wrapped, `./gradlew detekt` then clean.
+
+### Step 4 — Thumbnails without decoding whole photos on Android 8–9 and for files MediaStore does not know (finding F5)
+
+- **Changed**: a thumbnail now tries, in order, (1) the system's — Android 10+ `loadThumbnail` as before; **Android 8–9: the thumbnail MediaStore has stored**, read from its thumbnail table and decoded near the wanted size (`storedThumbnail`); (2) **the thumbnail cameras put inside JPEG/DNG (HEIC from Android 9) files** (`embeddedThumbnail`), only when it is at least the wanted size (a 160 × 120 one is not stretched over a grid tile); (3) the file decoded at the wanted size, as before. Both new sources only read: no file is written by the app, and nothing asks the system to make a thumbnail.
+- **Rejected, with evidence**: the platform's `MediaStore.Images.Thumbnails.getThumbnail` (Android 9 source: `MiniThumbFile` deletes old `.thumbdata` files, creates `DCIM/.thumbnails` and opens a data file read-write from the calling app's process; when no thumbnail is stored it decodes the whole photo in that process, `MediaStore.java` `InternalThumbnails.getThumbnail`). `ExifInterface(path)`: on Android 12+ it first asks MediaStore whether the file must be transcoded (`FileUtils.convertToModernFd`, seen in a test as an extra `openTypedAssetFile`); EXIF is read from a `FileInputStream` instead, and the thumbnail bytes at `getThumbnailRange` from the same open file (the stream mode's own `getThumbnailBytes` duplicates the descriptor, which works on devices but not in Robolectric).
+- **Orientation**: Android 9's `ThumbnailUtils` stores thumbnails as the camera wrote the pixels (no orientation code at all), so the photo's MediaStore `orientation` (read with the entry on 8–9 only) turns them; EXIF thumbnails are turned by the EXIF orientation (all eight values).
+- **Tests**: `MediaThumbnailsTest` — `aPhotoMediaStoreDoesNotKnowShowsTheThumbnailInsideTheFile`, `theThumbnailInsideTheFileIsTurnedAsThePhotoIs`, `onAndroid9TheSystemsStoredThumbnailIsReadAndNothingIsWritten` (failed before the change), `onAndroid9TheStoredThumbnailIsTurnedAsThePhotoIs`, and two guards that passed at once and were each shown to catch a mutation: `aThumbnailInsideTheFileSmallerThanWantedIsNotUsed` (size check removed → fails), `onAndroid9WithoutAStoredThumbnailNoneIsMadeAndTheFileIsDecoded` (platform `getThumbnail` used → fails: it asks for one to be made). Rotation removed → the Android 9 orientation test fails. JPEGs with an EXIF thumbnail are built by `JpegWithThumbnail.kt`.
+- **Not verified** (no device): how many photos on a real Android 8–9 phone have a stored thumbnail; EXIF thumbnail coverage of real camera files (Android 9's own `ThumbnailUtils` tries it first too, `createThumbnailFromEXIF`); decode times.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 25s`); 387 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,376,488 bytes (+2,908).
+
+### Step 5 — Thumbnails in the picker (setting, off by default)
+
+- **Added**: `SwiperConfig.pickerThumbnails` (stored as `swiper_picker_thumbnails`), a switch "Thumbnails when choosing photos — Small previews instead of icons; nothing is stored" at the end of Settings → Swipe & Organize → New sessions. With it on, photo and video rows of the picker show a 48 dp rounded preview (`thumbnailModel`: steps 2 and 4's sources, decoded at 48 dp, memory cache only); the type icon shows until the preview arrives and stays when there is none; folders keep their icon. `NewSessionRoute` passes the setting (read when the picker opens).
+- **Why this costs little**: rows are a `LazyColumn` (only rows on screen, plus one prefetched, ask for previews); a 48 dp preview is about 60–80 KB in the memory cache (≤ 20 % of the app's heap limit, trimmed by the system under pressure); a row scrolled away cancels its request (step 2), at most four are made at once; nothing is written to disk.
+- **Tests** (written first; they did not compile without the field, so each was shown to catch a mutation): `SwiperSettingsTest.everyOptionSurvivesBeingStored` (not stored → fails), `SwiperSettingsScreenTest` (the switch listed and storing only its option; a switch that does nothing → fails), `OrganizerScreensTest.photosAndVideosShowThumbnailsOnlyWhenTheSettingIsOnAndFoldersNever` / `…withoutTheSettingRowsShowOnlyTheirIcon` (folders given previews → fails), new `NewSessionRouteTest` (the route not passing the setting → fails). The thumbnail's tag is inside the clickable row, whose semantics merge: tests read the unmerged tree.
+- **Screenshots** (looked at): new `organizer_picker_thumbnails_light.png` (two real decoded photos, a file that cannot be decoded keeps its icon, folders keep theirs); `swiper_settings_light.png` and `swiper_settings_dark_hidden.png` re-recorded with the new switch at the end of New sessions.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 11s`); 392 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,379,788 bytes (+3,300; session total +44 from the 3,379,744 baseline).
+
+### Step 6 — Review of steps 2, 4 and 5 (Sonnet sub-agent): three risks fixed
+
+The review found no correctness bug (checked: the signal is cancelled only through the watcher, so `OperationCanceledException` cannot become a spurious empty image; the watcher and permit are always released; the two projection indexes never clash; `Video.Thumbnails.KIND`/`MINI_KIND` equal the image ones; bitmaps are recycled only when a new one was made; picker rows reset their state per path). Acted on:
+
+- **EXIF size rule too strict** (risk): a camera's usual 160 × 120 thumbnail failed a 48 dp picker tile on a 3× screen (144 px) and fell through to a full decode, the case it is meant to avoid. Now the thumbnail may be enlarged up to 1.25× as drawn — for a cropped tile (`Scale.FILL`) the larger factor, fitted the smaller. Tests: `aThumbnailInsideTheFileSlightlySmallerThanWantedIsUsed`, `forACroppedTileTheThumbnailsShortSideCounts` (both failed before); `…FarSmallerThanWantedIsNotUsed` stays (mutation: limit 3× fails both guards).
+- **Stale EXIF thumbnails** (risk): an editor that crops without rewriting the thumbnail would show the old picture. The thumbnail is now used only when its shape matches the photo's stored size (`TAG_IMAGE_WIDTH`/`LENGTH`) within 5 % (this also skips thumbnails padded with bars). Test: `aThumbnailInsideTheFileOfAnotherShapeThanThePhotoIsNotUsed` (failed before). Test thumbnails now have the photo's 3:2 shape.
+- **Only `IOException` caught** (risk): a MediaStore refusing access (`SecurityException`) or malformed EXIF (a runtime exception on Android 8–9) failed the thumbnail instead of decoding the file. Each source now passes to the next on a runtime exception; cancellation still propagates. Test: `aMediaStoreThatRefusesTheLookupFallsBackToTheFile` (failed before).
+- **Nit, fixed**: a request cancelled while the system source returned nothing no longer reads EXIF (`ensureActive` between the sources).
+- **Not changed, noted**: Android 8–9's stored thumbnail (about 512 × 384) has no size or staleness check (fine up to the review grid's size); the thumbnail cache key is the path only (as before this session); no test parses a real HEIC through a stream on Android 9.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 29s`); 396 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,380,180 bytes (+392; session total +436 over the 3,379,744 baseline).
+
+---
+
+## 2026-11-24 — Swiper and review: settings access, finished screen, image card, review batch editing
+
+Owner's ask: (1) swiper settings reachable from the session screens; (2) check the swiper settings and their grouping; (3) find missing swiper logic or UX; (4) review screen: batch selection across groups with Keep / Delete / Undecided / Move, sorting per group, a Restart button with confirmation; (5) undo and the strip still usable after every photo is decided; (6) check HEIF/HEIC and video/HEVC support and video preview; (7) open-in-another-app (top left) and full-screen (top right) buttons on the card, and an image-card settings group (buttons, file name, date, size); (8) keep and delete hints 20 % higher, at 70 % of the card's height from its bottom.
+
+Owner's decisions (asked this session): a settings button on the session list and on the swipe screen, both opening Swipe & Organize, the open session following changes live; universal-folder changes must not change a live session; review sorting is a menu per group; Restart clears every decision (order and folders kept); full screen is a viewer with pinch and double-tap zoom, videos showing their frame.
+
+Baseline (commit `531943c`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL in 7m 54s`, 318 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 3,327,292 bytes. Container-local Maven mirror applied pre-emptively (owner-approved; nothing in the repository).
+
+### Step 1 — Keep and delete hints at 70 % of the card's height
+
+- **Changed**: the keep and delete hint icons (also the faded resting hint of a reopened photo) are centred at 70 % of the card's height from its bottom instead of the middle (`SIDE_HINT_HEIGHT`, a small `Alignment` in `Hints.kt`); each icon now carries its own inset, so the fraction is of the card itself. Up, down and the move hint are unchanged.
+- **Test**: `SwipeTest.hintIconsSitOnTheSideTheDragUncovers` now asserts both side hints' centres at 70 % from the bottom; it failed before the change (line 139).
+- **Screenshots**: `organizer_hint_keep_light`, `organizer_reopened_keep_light` re-recorded; looked at (heart centre at 30 % from the card's top).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 9s`); 318 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,327,812 bytes (+520).
+
+### Step 2 — Undo and the strip after the last photo
+
+- **Built**: with every photo decided, the screen still shows the preview strip (the session's last 25 items, none current, scrolled to the end; tap one to reopen it), the action row with **Undo** enabled (delete, skip and keep greyed, in their usual places) and a swipe down on the finished panel undoes too (same rule and settings as on a card). The tray is hidden (nothing to move).
+- **Bug found by a new test and fixed**: the last card's fly-off offset stayed with the deck while finished, so undo drew that same photo off-screen for one frame before the deck's reset ran. `DeckState.clear()` now gives up the offset when the session finishes.
+- **Tests** (each failed first): `SwipeViewModelTest.aFinishedSessionKeepsItsStripAndUndo`, `SwipeTest.aFinishedSessionCanStillUndoAndReopenFromTheStrip`, `SwipeTest.aFinishedSessionWithNothingToUndoIgnoresASwipeDown`, `SwipeHandOverTest.undoAfterTheLastPhotoShowsItAtRestFromItsFirstFrame` (looper-stepped; mutation check: without `deck.clear()` it fails).
+- **Screenshot**: `organizer_swipe_finished_dark` re-recorded with the strip; looked at.
+- **Structure**: the finished panel and its undo swipe moved to `swipe/Finished.kt` (detekt's function limit per file).
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 23s`); 322 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,330,388 bytes (+2,576).
+
+### Step 3 — Swiper settings from the session list and from an open session
+
+- **Analysis (task 1)**: a separate quick-settings sheet would duplicate the settings page; the tray and strip already collapse in place and the order menu is in the top bar. Owner chose a ⚙ on the session list and on the swipe screen, both opening Swipe & Organize, the open session following changes on return.
+- **Built**: ⚙ in both top bars (`organizer_settings` text). Opened from a session it is pushed over it (the session's view model, undo and state stay).
+- **Live changes (bugs this would have exposed, fixed)**: (1) `preloadCount` was fixed when the session opened (a view-model constructor value); the view model now always looks `LOOKAHEAD` (4) cards ahead and the route preloads as many as the current setting asks. (2) The tray's starting layout was read once; a first fix keyed `rememberSaveable` on the setting, and the new navigation test showed it does not work: a screen restored from the back stack gets its saved value back without any key comparison. `rememberTrayStyle` now remembers the setting the handle's choice was made under, and a different setting wins.
+- **Universal folders (owner's check)**: an open session's tray is its own `session_folder` rows; universal changes (add, reorder, unstar, even of a folder in the tray) leave its folders and order unchanged. The tray star still shows whether a folder is universal now (a property of the folder, not of the session).
+- **Settings check (task 2)**: every option is read clamped and written only when it differs from its default (`SwiperSettingsTest`, unchanged and green). Groups were sound; fixed: the Vibration summary now also names the tick when a carried photo reaches a folder (the code did that, the text did not say so). The one-row "Photo card" group grows with the image-card options in step 4.
+- **Tests**: `AppNavigationTest.swiperSettingsOpenFromTheSessionListAndAnOpenSessionFollowsThem` (failed first: no ⚙; then failed on the keyed `rememberSaveable`), `AppNavigationTest.theTrayLayoutChosenWithItsHandleSurvivesASettingsVisitThatLeftTheLayoutAlone` and `SwipeViewModelTest.changingTheUniversalFoldersLeavesAnOpenSessionsTrayAlone` (both passed at once; mutation checks: ignoring the handle's choice, and copying universal folders into a session's tray, each make them fail); `SwipeViewModelTest.actionsUpdateCountsCurrentItemAndPreload` now expects four cards ahead (**changed test**: the view model no longer takes the preload setting).
+- **Screenshots**: session list (⚙), swipe screens with the ⚙ (`SwipeScreenshotTest` now passes it with the tray and strip), settings page (Vibration text) re-recorded; looked at: the top bar keeps the name and counts on a phone.
+- **Structure**: `rememberTrayStyle` lives in `swipe/TrayUi.kt` (detekt's function limit for `OrganizerRoutes.kt`).
+- **Flaky test seen once (not from this change)**: `NewSessionViewModelTest.backWhileTheSessionIsBeingCreatedIsIgnored` failed in one gate run: it reads `creating` after `start()`, and the database thread can finish first. Passed in 3 reruns and the next gate; recorded in `handoff.md` §13.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 55s`); 325 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,332,240 bytes (+1,852).
+
+### Step 4 — Image card settings: file name, date and size
+
+- **Built**: the settings group "Photo card" (one switch for all details) is now **Image card** with a switch each for **File name**, **Date** and **Size** (`SwiperConfig.showFileName`, `showDate`, `showSize`); the card shows the name on its own line, then size · date or whichever of the two is on, and no scrim when none is. The two card buttons (steps 5 and 6) join this group.
+- **Stored settings**: the old key `swiper_show_details` is read as the default of the three (someone who hid the details keeps them hidden) and removed on the next write.
+- **Tests** (failed to compile first): `SwiperSettingsTest.theSingleDetailsSwitchOfAnEarlierVersionStillHidesEachDetail` (mutation check: without the fallback it fails), `everythingChanged` with the three fields, `SwipeTest.theCardShowsOnlyTheDetailsChosenInTheSettings`, `SwipeTest.aCardWithNoDetailsChosenHasNoDetailsLine`; `SwiperSettingsScreenTest` uses the three switches (**changed tests**: the one details switch is gone).
+- **Screenshots**: `swiper_settings_light`, `swiper_settings_dark_hidden` re-recorded; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 36s`); 328 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,335,216 bytes (+2,976).
+
+### Step 5 — Open in another app from the card
+
+- **Built**: a small "open in another app" icon at the top card's top left (no fill; a faint shade at the card's top keeps the white icon readable on light photos). It opens an **Open with** chooser for the photo or video: `ACTION_VIEW` on the file's MediaStore `content://` entry with a read grant, so no own `FileProvider` (which would expose storage) and no new permission. A file MediaStore does not know, or no app for its type, shows a short message. Setting: Image card → Open in another app (`showOpenWithButton`, on).
+- **Refactor**: the MediaStore lookup by path moved out of `MediaThumbnail` into `mediaStoreEntry` (now also for Android 8–9 and with the MIME type); thumbnails use it unchanged (`MediaThumbnailsTest` green).
+- **Found while testing**: the message after the lookup could run on the lookup's thread in tests (the composition's dispatcher resumes on the caller's thread there); the chooser and message now run explicitly on the main thread.
+- **Tests**: `OpenElsewhereTest` (4: photo and video entries with type and grant, Android 9's external collection with `@Config(sdk = [28])`, an unknown file; failed to compile first); `SwipeTest.theOpenInAnotherAppButtonOpensTheTopPhoto`, `…CanBeTurnedOff`, `aSwipeThatStartsOnACardButtonStillSwipes` (a first version swiped only across the 48 dp button and failed for that reason; fixed to a real distance; mutation check: a button that consumes movement makes it fail); settings tests with the new switch.
+- **Screenshots**: swipe screens with the button (`SwipeScreenshotTest` passes `CardActions` with the tray and strip), settings page; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 39s`); 335 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,341,476 bytes (+6,260).
+
+### Step 6 — Full screen with zoom from the card
+
+- **Built**: a full-screen icon at the top card's top right opens the photo on black: pinch or double tap to zoom (double tap: 2.5× on the tapped point, again: back to fit; at most 5×), drag to move a zoomed photo (never past its edges), ✕ or Back closes and the session is exactly as it was. Videos show their frame and the video badge (playback not built). Setting: Image card → Full screen (`showFullScreenButton`, on).
+- **Performance** (skill checklist): the photo is decoded once at twice the screen (fit, inexact): a 12 MP portrait photo becomes about 2160 × 2880 (≈ 25 MB) instead of 48 MB, sharp up to 2× zoom; it skips the memory cache, so it never pushes out the deck's preloaded cards and is freed on close. Zoom and pan change only the graphics layer (state read in `graphicsLayer {}` and the gesture handlers, never in composition); nothing runs while idle (`FullScreenViewerTest.holdingAFingerOnThePhotoLetsTheScreenRest`). The zoom is reset with the photo (`remember(item.id)`), not in an effect. Not measured on a device: decode time of a large HEIC at this size.
+- **Rules**: pure `Zoom` (pinch about the centroid keeps the point under the fingers, clamped to the image's edges, double-tap target) with `ZoomTest` (6, written first; found a real defect: `coerceIn(-0f, 0f)` gives `-0.0`, which made equal zooms compare unequal).
+- **Structure**: the viewer is shown over the swipe route like the folder picker (`rememberFullScreen`, by id, kept on rotation, forgotten if another photo is on top after a restore). The outcome-to-action mapping moved into `SwipeViewModel.decide` (detekt's complexity limit for `SwipeRoute`).
+- **Tests**: `FullScreenViewerTest` (double tap in and out, pinch, close and Back, resting finger; failed to compile first; mutation check: an unscaled layer fails both zoom tests), `SwipeTest` full-screen button on and off, `AppNavigationTest.theFullScreenViewerOpensFromTheCardAndBackReturnsToTheSameCard`, settings tests with the new switch.
+- **Screenshots**: new `organizer_full_screen_dark`; swipe screens with both buttons; settings page; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 1m 13s`); 349 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,353,548 bytes (+12,072).
+
+### Step 7 — Restart a session from the review screen
+
+- **Built**: a Restart button in the review's top bar asks first ("Every photo becomes undecided and sorting starts again from the first photo. Nothing on your device changes."), then clears every decision (folder choices too), puts all photos in the session's current order with its stored seed (a random order comes back as it started), clears undo and returns to swiping at the first photo. Not while Apply runs.
+- **Rules**: `SessionEngine.restart(order, seed)`; `LiveSession.restart()` supplies the session's order and seed; saved like any change (changed items and the new order in one batch).
+- **Structure**: `ReviewScreen` was at detekt's complexity and function limits; the top bar became `ReviewTopBar` and the grid pieces moved to `review/ReviewGrid.kt` (also where the next two steps add sorting and selection).
+- **Tests** (failed to compile first): `SessionEngineTest.restartMakesEveryItemUndecidedInTheSessionsOrderFromTheFirst`, `…restartingAReopenedItemForgetsWhereTheDeckWouldReturn`, `ReviewTest.restartClearsEveryDecisionAndSwipingStartsAgainFromTheFirst` (through the store: saved), `ReviewTest.restartAsksFirstAndCancelChangesNothing`.
+- **Screenshots**: `organizer_review_light`, `organizer_apply_result_light` (top bar) re-recorded; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 52s`); 353 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,357,564 bytes (+4,016).
+
+### Review 1 (independent Sonnet agent, steps 1–6) and fixes
+
+- **Agent**: read-only review of `531943c..447b036`; no high-severity defect. Each finding checked against the code before acting.
+- **Fixed** (each with a test that failed first, or a mutation check):
+  1. "Open in another app" promised a message when no app can open the file, but `createChooser` always resolves (the system chooser shows its own "no apps" text): the docs now say so. A MediaStore lookup that throws (`SecurityException`, `IllegalArgumentException`) would have crashed the app inside the coroutine; it now shows the message (`OpenElsewhereTest.aMediaStoreThatRefusesTheLookupSaysSoInsteadOfCrashing`).
+  2. The chooser was started with `FLAG_ACTIVITY_NEW_TASK` from an activity: an extra Recents entry and odd Back. Only a non-activity context adds it now (assertion added to `aPhotoOpensInTheChosenAppThroughItsMediaStoreEntry`, failed first).
+  3. A handle choice replaced by a new tray-layout setting came back when the setting returned to its old value; a setting change now ends it for good (`AppNavigationTest.aReplacedHandleChoiceDoesNotComeBackWithTheOldSetting`, failed first).
+  4. The viewer's tests never loaded an image, so the photo's own shape never reached the pan limits: `FullScreenViewerTest.aLoadedPhotosOwnShapeLimitsPanning` decodes a real landscape photo (native graphics; passes on the code; mutation check: dropping the `onSuccess` wiring fails it).
+  5. The finished panel's undo swipe captured its callback without `rememberUpdatedState` (CLAUDE.md pitfall); it reads the latest one now. Harmless today (no test can see it), done to keep the rule.
+- **Docs only**: zoom beyond 2× enlarges the 2×-decoded photo; deliberate (3× would cost about 56 MB), now stated.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 54s`); 356 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,357,748 bytes (+184).
+
+### Step 8 — Sorting each review group on its own
+
+- **Built**: each review group's header has a sort button: **Session order** or any of the session's sort choices except random (which means nothing here). The group says its order next to its count ("3 · 6.0 MB · Largest first"), so it is clear while closed. Other groups keep theirs; the order holds while decisions change (a photo moved into a sorted group lands in its sorted place) for as long as the review is open.
+- **Rules**: `ReviewViewModel.sortSection(key, choice)`; `group` sorts a section only when it has its own order (O(n log n) for that section; the regroup on each change stays O(items) otherwise). `ReviewSection.key()` moved next to the model.
+- **Tests** (failed to compile first): `ReviewTest.eachSectionSortsOnItsOwnAndKeepsItsOrderThroughChanges` (real store), `ReviewTest.eachSectionHasItsOwnSortMenu`.
+- **Screenshots**: `organizer_review_light`, `organizer_apply_result_light` re-recorded (sort button per header); looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 59s`); 358 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,360,724 bytes (+2,976). (The libraries' start-up profile in the APK went from 8,854 to 7,156 bytes: it lists library classes R8 keeps, which shift with the code; still present.)
+
+### Step 9 — Batch selection on the review screen
+
+- **Built**: long-press a photo to start selecting; then taps add or remove (no single-photo dialog meanwhile); each group's header gets a box for the whole group (all / some / none; works while the group is closed, for large groups). The top bar becomes "N selected" with **Keep**, **Delete**, **Move** (a menu of the session's folders) and **Decide later**; any of them applies to every selected photo from every group and ends selecting; ✕ or Back ends it without a change. Selected thumbnails are outlined with a check; TalkBack reads "selected" and offers "Select" as the long-press action.
+- **Rules**: `SessionEngine.setDecisions(ids, …)` changes them in one pass; photos made undecided again are merged into the undecided ones in the current order together (O(items + k log k) instead of O(items) each). The selection is kept by id in the view model (survives regrouping, sorting and rotation; thousands of ids would not fit in saved state); applied photos leave it.
+- **Bug found and fixed (from step 8)**: the review route never passed `onSortSection` to the screen, so in the app the group sort menu did nothing; the view model and the screen were each tested, the connection was not. Fixed here, and `AppNavigationTest.reviewSortsAGroupAndAppliesABatchDecisionToTheSession` now goes through the real route (mutation check: without the line it fails).
+- **Tests**: `SessionEngineTest.aBatchDecisionChangesEachChosenItemAndForgetsUndo`, `…aBatchMadeUndecidedLandsWhereOneByOneWouldPutThem` (compares with `setDecision` one by one; it caught a bug in my first merge, which dropped the photos placed after the last undecided one), `…aBatchMadeUndecidedInRandomOrderStaysInPlace`; `ReviewTest.aBatchDecisionReachesTheSelectedPhotosOfEveryGroupAndEndsTheSelection` (real store), `…aLongPressStartsSelectingAndTapsThenAddOrRemove`, `…selectedPhotosCanBeMovedToAFolderOrLeftUndecided`, `…theGroupBoxSelectsAndUnselectsTheWholeGroupAndBackEndsSelecting`; all failed to compile first. `ReviewTest` now runs in an activity (for Back).
+- **Screenshot**: new `organizer_review_selecting_light`; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 3m 2s`); 367 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,377,652 bytes (+16,928).
+
+### Step 10 — Formats, video, and a card for files that cannot be shown
+
+- **HEIF/HEIC and video/HEVC (task 6), from the code**: every common photo and video extension is listed (`MediaFiles.kt`); sessions come from MediaStore. Full photos use Android's decoders: HEIC/HEIF from Android 9, AVIF from 12; Android 8 cannot decode HEIC at all. Previews on Android 10+ are system thumbnails (fine for HEIC and video). Videos, HEVC included, show their first frame through Coil's video-frame decoder (the phone's codecs, decoded at card size off the main thread: efficient). **Video playback does not exist**; held off as asked. Written down in `project.md` §5.5.1. Not verifiable here: real HEIC/HEVC/DNG files on a phone (no device; Robolectric has no HEIF decoder).
+- **Built (task 3)**: a photo that cannot be shown (deleted outside the app, damaged, HEIC on Android 8) used to leave a blank card; it now says "Can’t show this file" with its details, and can still be decided or opened in another app. `MediaCard` moved to `swipe/MediaCard.kt` (detekt's function limit).
+- **Swiper check (task 3), not built (suggestions for the owner)**: tap the photo to open full screen (`project.md` §4.3 says so; the button exists now, a tap would compete with drags); keep the screen on while swiping (already on the owner's later list); a video's length on the card (needs MediaStore's duration column in the session); the first-run gesture tutorial (§4.10). Everything else checked in steps 2–6 (finished screen, settings live, card buttons).
+- **Test**: `SwipeTest.aPhotoThatCannotBeShownSaysSoAndCanStillBeDecided` (failed first: no text). **Screenshot**: new `organizer_no_preview_light`; looked at.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 51s`); 369 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,379,452 bytes (+1,800).
+
+### Review 2 (independent Sonnet agent, steps 7–10) and fixes
+
+- **Agent**: read-only review of `c37c986..4659ddc`; no high-severity defect; checked clean: batch bookkeeping (totals, changed items, order, current photo), restart edge cases, selection by id through sorting and applying, `ReviewItem.index` after a group sort, Back and Apply while selecting.
+- **Fixed**:
+  1. With no other undecided photo left (e.g. re-sorted mid-way, everything decided, then "Decide later" on all), the batch left the photos in their mixed old places, while the docs promised the one-by-one result (which there even depends on the order of the calls). They are now sorted within their own places, like a re-sort (`SessionEngineTest.aBatchMadeUndecidedWithNoOtherUndecidedLeftIsSortedInItsOwnPlaces`, failed first).
+  2. Two doc comments had landed on the wrong functions (`LiveSession.changeSort`, `MediaCard`'s `Details`).
+  3. `ReviewViewModel.restart()` returns whether it restarted; the route goes back to swiping only then (it could not happen today: the Apply dialog is modal). Restart also clears the selection (`ReviewTest.restartClearsEveryDecision…` now asserts both; mutation check: without clearing it fails).
+- **Not changed**: selection cost for tens of thousands of photos (set copied per tap, headers count per change): logged in `handoff.md` §13, measure first. A video whose frame cannot be decoded now shows "Can't show this file" instead of the play badge: intended.
+- **Verified**: `scripts/verify.sh` green (`BUILD SUCCESSFUL in 2m 54s`); 370 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 3,379,744 bytes (+292; session total +52,452 from the 3,327,292 baseline).
 
 ## 2026-11-23 — Folder picking: multi-select picker, folder step rebuilt, universal folders page
 

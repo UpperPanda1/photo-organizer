@@ -39,6 +39,9 @@ import org.rafee_m.photo.feature.organizer.resources.failure_no_target_folder
 import org.rafee_m.photo.feature.organizer.resources.failure_not_allowed
 import org.rafee_m.photo.feature.organizer.resources.failure_unknown_folder
 import org.rafee_m.photo.feature.organizer.resources.organizer_cancel
+import org.rafee_m.photo.feature.organizer.resources.review_restart_body
+import org.rafee_m.photo.feature.organizer.resources.review_restart_confirm
+import org.rafee_m.photo.feature.organizer.resources.review_restart_title
 
 /** Asks before anything is deleted or moved; says that deletion is permanent. */
 @Composable
@@ -122,4 +125,20 @@ private fun FailureReason.label(): StringResource = when (this) {
     FailureReason.COPY_MISMATCH -> Res.string.failure_copy_mismatch
     FailureReason.NO_TARGET_FOLDER -> Res.string.failure_no_target_folder
     FailureReason.UNKNOWN_FOLDER -> Res.string.failure_unknown_folder
+}
+
+/** Asks before every decision of the session is cleared (Restart in the review's top bar). */
+@Composable
+internal fun ConfirmRestartDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.review_restart_title)) },
+        text = { Text(stringResource(Res.string.review_restart_body)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag(OrganizerTestTags.CONFIRM_RESTART)) {
+                Text(stringResource(Res.string.review_restart_confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.organizer_cancel)) } },
+    )
 }

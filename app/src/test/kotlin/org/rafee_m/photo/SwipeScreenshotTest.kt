@@ -41,7 +41,10 @@ import org.rafee_m.photo.feature.organizer.review.ReviewItem
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
 import org.rafee_m.photo.feature.organizer.review.ReviewScreenState
 import org.rafee_m.photo.feature.organizer.review.ReviewSection
+import org.rafee_m.photo.feature.organizer.review.ReviewSelection
 import org.rafee_m.photo.feature.organizer.review.ReviewState
+import org.rafee_m.photo.feature.organizer.swipe.CardActions
+import org.rafee_m.photo.feature.organizer.swipe.FullScreenViewer
 import org.rafee_m.photo.feature.organizer.swipe.StripItem
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
@@ -126,6 +129,8 @@ class SwipeScreenshotTest {
                     },
                     strip = if (withChrome) StripUi(expanded = true, onToggleExpanded = {}, onJump = {}) else null,
                     onSort = if (withChrome) ({}) else null,
+                    onOpenSettings = if (withChrome) ({}) else null,
+                    card = if (withChrome) CardActions(onOpenElsewhere = {}, onFullScreen = {}) else null,
                     video = video,
                 )
             }
@@ -249,6 +254,14 @@ class SwipeScreenshotTest {
     }
 
     /** Dragged right: the heart fades in at the card's left edge, the side the drag uncovers. */
+    /** A file the phone cannot show (missing here): the card says so; it can still be decided. */
+    @Test
+    fun noPreviewLight() = capture(
+        "organizer_no_preview_light",
+        darkTheme = false,
+        state(SessionItem(1, "/sd/missing.heic", "IMG_0001.heic", 3_100_000, 1_740_046_500_000, 0, MediaType.PHOTO)),
+    )
+
     @Test
     fun keepHintLight() =
         capture("organizer_hint_keep_light", darkTheme = false, state(sampleItem()), holdDragged = Offset(0.25f, 0f))
@@ -351,7 +364,13 @@ class SwipeScreenshotTest {
     }
 
     @Test
-    fun reviewLight() {
+    fun reviewLight() = review("organizer_review_light")
+
+    /** Selecting: two of the deletes and one move selected, the contextual bar, a box per group. */
+    @Test
+    fun reviewSelectingLight() = review("organizer_review_selecting_light", selected = setOf(0L, 1L, 3L))
+
+    private fun review(name: String, selected: Set<Long> = emptySet()) {
         val file = picture()
         fun entry(i: Int, decision: Decision, folder: Long? = null) = ReviewItem(
             i,
@@ -373,14 +392,38 @@ class SwipeScreenshotTest {
         )
         composeRule.setContent {
             PhotoTheme(darkTheme = false, dynamicColor = false) {
-                ReviewScreen(ReviewScreenState.Ready(state), onBack = {}, onChange = { _, _, _ -> })
+                ReviewScreen(
+                    ReviewScreenState.Ready(state),
+                    onBack = {},
+                    onChange = { _, _, _ -> },
+                    selection = ReviewSelection(selected, {}, { _, _ -> }, {}, { _, _ -> }),
+                )
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/organizer_review_light.png")
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test
-    fun finishedDark() =
-        capture("organizer_swipe_finished_dark", darkTheme = true, state(current = null, undecided = 0))
+    fun fullScreenViewerDark() {
+        val item = sampleItem()
+        composeRule.setContent {
+            PhotoTheme(darkTheme = true, dynamicColor = false) { FullScreenViewer(item, onClose = {}) }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/organizer_full_screen_dark.png")
+    }
+
+    @Test
+    fun finishedDark() {
+        // Every photo decided: the strip stays (to reopen any of them) and undo stays on; the tray is not shown.
+        val decisions = listOf(Decision.KEEP, Decision.DELETE, Decision.KEEP, Decision.MOVE, Decision.KEEP)
+        val sample = sampleItem()
+        val strip = decisions.mapIndexed { i, decision ->
+            val item = sample.copy(id = i + 10L, decision = decision, targetFolderId = if (i == 3) 1L else null)
+            StripItem(i, item, isCurrent = false)
+        }
+        val finished = state(current = null, undecided = 0).state.copy(strip = strip, canSkip = false)
+        capture("organizer_swipe_finished_dark", darkTheme = true, SwipeScreenState.Ready(finished), TrayStyle.CHIPS)
+    }
 }

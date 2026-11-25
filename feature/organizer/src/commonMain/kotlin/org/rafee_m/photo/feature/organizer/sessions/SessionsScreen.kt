@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -66,6 +67,7 @@ import org.rafee_m.photo.feature.organizer.resources.organizer_progress
 import org.rafee_m.photo.feature.organizer.resources.organizer_rename
 import org.rafee_m.photo.feature.organizer.resources.organizer_save
 import org.rafee_m.photo.feature.organizer.resources.organizer_session_menu
+import org.rafee_m.photo.feature.organizer.resources.organizer_settings
 import org.rafee_m.photo.feature.organizer.resources.organizer_title
 
 /** The app's signature shape (as on the home cards), at the size of a list card. */
@@ -82,6 +84,7 @@ fun SessionsScreen(
     onBack: () -> Unit,
     onNewSession: () -> Unit,
     onOpenSession: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
     onRename: (Long, String) -> Unit,
     onDelete: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -96,6 +99,14 @@ fun SessionsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.organizer_back))
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.testTag(OrganizerTestTags.SESSIONS_SETTINGS),
+                    ) {
+                        Icon(Icons.Rounded.Settings, stringResource(Res.string.organizer_settings))
                     }
                 },
             )

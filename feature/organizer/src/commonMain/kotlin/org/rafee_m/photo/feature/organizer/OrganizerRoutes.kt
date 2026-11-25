@@ -22,6 +22,7 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.flow.drop
+import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
 import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
@@ -34,6 +35,7 @@ import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionViewModel
 import org.rafee_m.photo.feature.organizer.picker.PickerStep
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
+import org.rafee_m.photo.feature.organizer.review.ReviewSelection
 import org.rafee_m.photo.feature.organizer.review.ReviewViewModel
 import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
 import org.rafee_m.photo.feature.organizer.sessions.SessionsViewModel
@@ -41,7 +43,9 @@ import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsScreen
 import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsViewModel
 import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersScreen
 import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersViewModel
+import org.rafee_m.photo.feature.organizer.swipe.CardActions
 import org.rafee_m.photo.feature.organizer.swipe.DeckState
+import org.rafee_m.photo.feature.organizer.swipe.FullScreenViewer
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
@@ -49,6 +53,8 @@ import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeViewModel
 import org.rafee_m.photo.feature.organizer.swipe.TrayUi
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
+import org.rafee_m.photo.feature.organizer.swipe.rememberFullScreen
+import org.rafee_m.photo.feature.organizer.swipe.rememberTrayStyle
 import org.rafee_m.photo.feature.organizer.swipe.rememberVideoState
 
 // Entry points for :app's navigation: each creates its screen's state holder and connects it to the
@@ -60,6 +66,7 @@ fun SessionsRoute(
     onBack: () -> Unit,
     onNewSession: () -> Unit,
     onOpenSession: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val viewModel = viewModel { SessionsViewModel(deps.store) }
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
@@ -68,6 +75,7 @@ fun SessionsRoute(
         onBack = onBack,
         onNewSession = onNewSession,
         onOpenSession = onOpenSession,
+        onOpenSettings = onOpenSettings,
         onRename = viewModel::rename,
         onDelete = viewModel::delete,
     )
@@ -75,7 +83,7 @@ fun SessionsRoute(
 
 /**
  * [hasAccess] and [onRequestAccess] come from the platform (all-files access on Android). [config] is read when the
- * screen opens (universal folders' place, the starting order).
+ * screen opens (universal folders' place, the starting order, thumbnails in the list).
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -100,6 +108,7 @@ fun NewSessionRoute(
             modifier = Modifier.hiddenWhile(adding),
             state = state,
             hasAccess = hasAccess,
+            showThumbnails = config.pickerThumbnails,
             actions = NewSessionActions(
                 onClose = onClose,
                 onUp = { viewModel.up() },
@@ -138,8 +147,8 @@ fun NewSessionRoute(
 }
 
 /**
- * [config] is the stored swiper options. Most apply at once when it changes; the number of cards preloaded and the
- * tray's starting style are read when the screen opens.
+ * [config] is the stored swiper options; every change applies at once, also when [onOpenSettings] changed it while
+ * the session stayed open (a new starting tray layout replaces the one chosen with the tray's handle).
  */
 @Composable
 fun SwipeRoute(
@@ -148,23 +157,23 @@ fun SwipeRoute(
     onClose: () -> Unit,
     onOpenReview: () -> Unit,
     config: SwiperConfig = SwiperConfig(),
+    onOpenSettings: (() -> Unit)? = null,
 ) {
-    val viewModel = viewModel {
-        SwipeViewModel(deps.liveSessions, deps.folders, deps.library, sessionId, config.preloadCount)
-    }
+    val viewModel = viewModel { SwipeViewModel(deps.liveSessions, deps.folders, deps.library, sessionId) }
     val screen by viewModel.state.collectAsStateWithLifecycle()
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     val deck = rememberDeckState()
     val haptics = LocalHapticFeedback.current
     val tick = { if (config.haptics) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
     val targets = remember { DropTargets() }
-    var trayStyle by rememberSaveable { mutableStateOf(config.trayStyle) }
+    val (trayStyle, toggleTrayStyle) = rememberTrayStyle(config.trayStyle)
     var trayExpanded by rememberSaveable { mutableStateOf(true) }
     val adding = viewModel.folderBrowser.state.collectAsStateWithLifecycle().value.open
     var removing by remember { mutableStateOf<Pair<TargetFolder, Int>?>(null) }
     var stripExpanded by rememberSaveable { mutableStateOf(true) }
     // The folder picker covers the screen: a playing video pauses.
     val video = rememberVideoState(covered = adding)
+    val fullScreen = rememberFullScreen(screen)
     // One short tick when a carried photo enters a folder tile; nothing while it stays there. The effect runs once,
     // so it reads the haptics option through rememberUpdatedState to follow a change.
     val hapticsOn by rememberUpdatedState(config.haptics)
@@ -173,22 +182,16 @@ fun SwipeRoute(
             if (hovered != null && hapticsOn) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
     }
-    PreloadUpcoming(screen, deck)
+    PreloadUpcoming(screen, deck, config.preloadCount)
     Box {
         SwipeScreen(
-            modifier = Modifier.hiddenWhile(adding),
+            modifier = Modifier.hiddenWhile(adding || fullScreen.item != null),
             screen = screen,
             config = config,
             deck = deck,
             onOutcome = { outcome ->
                 if (outcome != SwipeOutcome.NONE) tick()
-                when (outcome) {
-                    SwipeOutcome.KEEP -> viewModel.keep()
-                    SwipeOutcome.DELETE -> viewModel.delete()
-                    SwipeOutcome.SKIP -> viewModel.skip()
-                    SwipeOutcome.UNDO -> viewModel.undo()
-                    SwipeOutcome.NONE -> Unit
-                }
+                viewModel.decide(outcome)
             },
             onClose = onClose,
             onOpenReview = onOpenReview,
@@ -210,9 +213,7 @@ fun SwipeRoute(
                         viewModel.folderBrowser.start()
                     },
                     onToggleExpanded = { trayExpanded = !trayExpanded },
-                    onToggleStyle = {
-                        trayStyle = if (trayStyle == TrayStyle.CHIPS) TrayStyle.GRID else TrayStyle.CHIPS
-                    },
+                    onToggleStyle = toggleTrayStyle,
                     onRemove = { folder ->
                         // Ask only when photos would lose their move.
                         val pending = viewModel.pendingMovesTo(folder.id)
@@ -235,8 +236,17 @@ fun SwipeRoute(
                 null
             },
             onSort = viewModel::changeSort,
+            onOpenSettings = onOpenSettings,
+            card = CardActions(
+                onOpenElsewhere = rememberOpenElsewhere(),
+                // A video opens in the video player's full screen (and starts); a photo in the zoomable viewer.
+                onFullScreen = { item ->
+                    if (item.type == MediaType.VIDEO) video.playFullScreen(item) else fullScreen.open(item)
+                },
+            ),
             video = video,
         )
+        fullScreen.item?.let { FullScreenViewer(it, onClose = fullScreen.close) }
         FolderDialogs(
             viewModel,
             adding,
@@ -306,13 +316,13 @@ fun FolderPickerRoute(browser: FolderBrowser, onAdd: (List<String>) -> Unit) {
 private fun Modifier.hiddenWhile(covered: Boolean): Modifier = if (covered) clearAndSetSemantics {} else this
 
 /**
- * Decodes the cards after the one under the top card into the memory cache, at card size, so they appear at once.
+ * Decodes [count] cards after the one under the top card into the memory cache, at card size, so they appear at once.
  * The card directly under the top one loads itself (it is already on screen).
  */
 @Composable
-private fun PreloadUpcoming(screen: SwipeScreenState, deck: DeckState) {
+private fun PreloadUpcoming(screen: SwipeScreenState, deck: DeckState, count: Int) {
     val context = LocalPlatformContext.current
-    val ahead = (screen as? SwipeScreenState.Ready)?.state?.upcoming?.drop(1).orEmpty()
+    val ahead = (screen as? SwipeScreenState.Ready)?.state?.upcoming?.drop(1)?.take(count).orEmpty()
     LaunchedEffect(ahead.map { it.id }) {
         if (deck.width < 2f) return@LaunchedEffect // not measured yet; the next card change preloads
         val loader = SingletonImageLoader.get(context)
@@ -334,6 +344,7 @@ fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit
     }
     val screen by viewModel.state.collectAsStateWithLifecycle()
     val apply by viewModel.apply.collectAsStateWithLifecycle()
+    val selected by viewModel.selection.collectAsStateWithLifecycle()
     ReviewScreen(
         screen = screen,
         onBack = onBack,
@@ -342,6 +353,18 @@ fun ReviewRoute(deps: OrganizerDependencies, sessionId: Long, onBack: () -> Unit
         onConfirmApply = viewModel::startApply,
         onStopApply = viewModel::cancelApply,
         onCloseResult = viewModel::dismissApplyResult,
+        onRestart = {
+            // Swiping starts again, from the first photo; nothing to go back to if it did not restart.
+            if (viewModel.restart()) onBack()
+        },
+        onSortSection = viewModel::sortSection,
+        selection = ReviewSelection(
+            ids = selected,
+            onToggle = viewModel::toggleSelected,
+            onSetAll = viewModel::setSelected,
+            onClear = viewModel::clearSelection,
+            onDecide = viewModel::changeSelected,
+        ),
     )
 }
 

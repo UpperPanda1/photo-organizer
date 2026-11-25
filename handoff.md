@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-23, after the folder-picking session (multi-select folder picker, folder step rebuilt with universal and selected folders, universal folders page with drag handles).
+Everything a new session needs to start working. Last updated 2026-11-24, after the second session of that day (picker list order, picker thumbnails, image-loading review: see `CHANGES.md`), and before it the swiper-and-review session (settings from the session screens with live changes, undo after the last photo, image-card options and buttons, full-screen zoom, review restart / per-group sort / batch selection, files that cannot be shown).
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -83,25 +83,25 @@ Each line exists because of something that happened, or is the project's working
 
 ## 3. Where things stand
 
-**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) are copied into new sessions; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`. 2026-11-22: **settings** — main page (theme system/light/dark, wallpaper colours or five palettes, pure black for OLED; Tools; About), Swipe & Organize page (every swiper and new-session option in six groups, reset), Universal folders page; stored in one DataStore file (`core/data/.../SettingsFile.kt`); the theme applies from the first frame and, on Android 12+, also to the splash screen; the home cards' mirrored-corner shape is now on session cards and settings groups too. 2026-11-23: **folder picking** — target folders are chosen with a full-screen multi-select picker like the photo picker (folder step, swipe tray, universal settings); the folder step shows only Universal folders (unticked; Skip includes them all; changes stored with Save) and Selected (picked now: tick, star, remove, drag, sort), no longer the folders of earlier sessions; Settings → Universal folders lists only them with remove and drag handles.
+**Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) are copied into new sessions; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`. 2026-11-22: **settings** — main page (theme system/light/dark, wallpaper colours or five palettes, pure black for OLED; Tools; About), Swipe & Organize page (every swiper and new-session option in six groups, reset), Universal folders page; stored in one DataStore file (`core/data/.../SettingsFile.kt`); the theme applies from the first frame and, on Android 12+, also to the splash screen; the home cards' mirrored-corner shape is now on session cards and settings groups too. 2026-11-23: **folder picking** — target folders are chosen with a full-screen multi-select picker like the photo picker (folder step, swipe tray, universal settings); the folder step shows only Universal folders (unticked; Skip includes them all; changes stored with Save) and Selected (picked now: tick, star, remove, drag, sort), no longer the folders of earlier sessions; Settings → Universal folders lists only them with remove and drag handles. 2026-11-24: **⚙ on the session list and the swipe screen** opens Swipe & Organize (no separate quick-settings sheet), the open session follows every change live; keep/delete hints at 70 % height; after the last photo the strip, undo and undo swipe still work; **Image card** settings (file name, date, size, two buttons); **open in another app** (MediaStore entry, chooser) and **full screen** with pinch / double-tap zoom (2× decode, graphics layer); review **Restart**, **sort per group**, **batch selection** (Keep / Delete / Move / Decide later across groups); a card for files that cannot be shown. 2026-11-24 (second session): the picker's ⇅ (end of the breadcrumb) orders only its list (name, date changed, size), a session starts in Settings → Starting order; thumbnails everywhere come from the system (Android 8–9: stored ones, read only), else the EXIF thumbnail, else the file, at most four at once and cancelled when scrolled away, nothing written by the app; optional picker thumbnails (Settings → New sessions, off by default).
 
-**Not built:** quick-settings sheet on the swipe screen, folder library (rename, colours), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
+**Not built:** video playback (owner: hold off), folder library (rename, colours), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-11-23, end of the folder-picking session):
+**Numbers to compare against** (2026-11-24, end of the second session: picker order and thumbnails):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 318, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 396, 0 failing | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 3,327,292 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 3,380,180 bytes | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
 **Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
 
-**Branch:** `claude/busy-carson-mpjwll` (2026-11-22 and 2026-11-23 sessions, from `main` at `93d6975`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+**Branch:** `claude/busy-carson-mpjwll` (2026-11-22, 2026-11-23 and 2026-11-24 sessions, from `main` at `93d6975`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
 ## 4. Documents and what each is for
 
@@ -212,6 +212,18 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
 6a. **Strip and hints** (2026-11-21): hint icons appear on the side the drag uncovers; strip thumbnails are larger and numbered; on the last photo the strip scrolls back; tapping a decided thumbnail shows that photo with its faded heart/trash, a swipe changes it and the deck returns to where you were; up makes it undecided again.
    - **Carrying** (2026-11-16): drag a photo up slowly; at about 45 % it becomes a small, see-through preview below-left of the thumb. Is the folder under the thumb always visible? Is the gap big enough for a thumb, and the 45 % line comfortable? Releasing in the photo area after that skips, on the tray off a folder does nothing, on a folder moves (the preview fades out).
    - **Tray at the bottom**: set `trayPosition = TrayPosition.BOTTOM` in `SwipeRoute`'s default config for a test build (no settings screen yet) and repeat downwards.
+6c. **2026-11-24, second session:**
+   - Picker ⇅ (end of the breadcrumb): each order lists as expected on a large folder; any lag choosing an order in a folder of thousands?
+   - Settings → New sessions → Thumbnails when choosing photos: fling a folder of thousands of photos (Android 10+, and an Android 8–9 phone if available); previews appear quickly, scrolling stays smooth, nothing new appears in the phone's storage (the app writes nothing; on Android 10+ the system may cache thumbnails it did not have, as for a gallery app).
+   - Strip and review grid flinging: thumbnails scrolled away stop being made (battery; only measurable with a profiler).
+6b. **2026-11-24 session:**
+   - ⚙ from the session list and from a session; change "Photos loaded ahead", tray layout, strip, card details there and come back: the session shows them at once, same photo, undo still there.
+   - Keep/delete hint at 70 % height: comfortable with a thumb?
+   - Decide the last photo: strip, undo button and a swipe down on "All sorted" bring it back; no flash of the card.
+   - Open in another app: the chooser lists viewers/editors, the picked app opens the photo (HEIC, a video, a file on the SD card); Back returns to the session. No extra Recents entry.
+   - Full screen: pinch, double tap, drag at the edges; a large HEIC opens quickly (decode time not measured); zoom past 2× looks acceptably sharp?
+   - A HEIC photo on Android 8 (no platform decoder) shows "Can't show this file"; HEVC videos show their first frame.
+   - Review: Restart (asks, then swiping from the first photo), a group's sort menu, long-press selection across groups, the group box on a closed group with hundreds of photos (speed), Keep / Delete / Move / Decide later on the selection, Back ends selecting.
 6. **Persistence:** kill the app mid-session; reopening resumes at the same photo with decisions kept.
 7. **Review and apply:** decisions grouped correctly; thumbnails sharp enough at grid size (including videos and SD-card files); Apply moves and deletes the right files; gallery app shows the result; a move to an SD card works.
 8. **Performance:** cold start (right after install and again a day later); a folder with thousands of photos: picker listing time, scan time, swipe smoothness, review-grid scrolling, memory. Compare with `docs/performance.md` §3.
@@ -227,7 +239,7 @@ In order. The reason for each position is in brackets.
 3. **CI/CD**: owner adds the `TEST_SIGNING_KEYSTORE` secret if wanted (`docs/ci.md`); decide the release signing key before release APKs on GitHub Releases. [Owner decisions; small work once decided.]
 4. **Milestone 5, the rest** (settings built 2026-11-22): [Owner decisions first.]
    - Device check of the settings: theme at a cold start (no flash; splash follows the phone's mode, known issue below), palettes and pure black on a real OLED screen, slider feel, universal folders reaching a new session.
-   - **Next feature: the quick-settings sheet** on the swipe screen (`project.md` §4.6, owner's order 2026-11-22). It changes options while a screen is open, so `preloadCount` and the starting tray style must follow live changes (`SUMMARY.md` §9.16); reuse the shared rows in `:core:designsystem/component/`.
+   - ~~Quick-settings sheet~~: replaced 2026-11-24 by ⚙ buttons on the session list and swipe screen opening Swipe & Organize; the open session follows changes live.
    - **Then the deduplicator** (milestones 6–7, item 7 below).
    - Identity: proposal 2 (signature shape) done 2026-11-22; proposals 1 (home cards show state), 3 (large collapsing top bars), 4 (type hierarchy), 5 (card-to-screen motion) open, see `CHANGES.md` 2026-11-22.
    - Later (owner, 2026-11-22): settings "keep the screen on while swiping" and "confirm before Apply".
@@ -238,9 +250,9 @@ In order. The reason for each position is in brackets.
    - Target folders: rename and colour in the library (removing from a session and reordering are built on the swipe screen, 2026-11-21).
    - **Universal folders** (2026-11-21, data built): choose them and their order (`FolderStore.setUniversal`), and whether they go at the start or end of a new session's row (`SwiperConfig.universalPlacement`). Until then no folder is universal and the "w/o universal" buttons change nothing.
    - New strip options: `stripThumbnailDp`, `stripNumbers`.
-   - Quick-settings sheet on the swipe screen (`project.md` §4.6).
+   - (Quick-settings sheet: replaced by the ⚙ buttons, 2026-11-24.)
 5. **Recycle bin**, if the owner wants it back (decision in `project.md` §2).
-6. **Organizer polish:** full-screen zoom and video playback (`project.md` §4.3), folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders.
+6. **Organizer polish:** video playback (`project.md` §4.3, owner: hold off; full-screen zoom built 2026-11-24); suggestions from 2026-11-24 not built: tap the photo for full screen, keep the screen on while swiping, a video's length on the card, folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders.
 7. **Milestones 6–7, deduplicator:** exact duplicates with a hash cache, then similar photos and burst mode (`project.md` §3.4, §4.8). Hashing from system thumbnails can reuse the `MediaThumbnail` lookup.
 8. **Milestone 8, release:** accessibility pass, final application id, F-Droid submission.
 
@@ -257,9 +269,13 @@ In order. The reason for each position is in brackets.
 | `classes.dex` +131 KB from DataStore (with okio and its protobuf reader) | Larger download; no measured runtime cost | Chosen over `SharedPreferences` (main-thread first read, Android-only): `CHANGES.md` 2026-11-22 step 2 |
 | Tests use the deprecated `createComposeRule` | Compiler warnings; future removal | Migrate to the `v2` API in one sweep (its dispatcher queues work, so some tests need explicit waits) |
 | One Robolectric native-graphics abort (SIGABRT) seen once | Rare CI flake | Re-run before investigating |
+| Review selection copies the selected-id set per tap and each group header counts its selected photos per change | Possible lag selecting in a session of tens of thousands | Measure first (device); then per-thumbnail derived state |
+| `NewSessionViewModelTest.backWhileTheSessionIsBeingCreatedIsIgnored` races the database thread (asserts `creating` after `start()`) | Rare failure (seen once, 2026-11-24) | Hold the session write in the test (a gate in a fake store) so `creating` is checked while it is certainly true |
+| Picker top bar on 320 dp with 1.5× text: "✓ Select this folder" leaves the folder's name only "…" (screenshot `organizer_picker_small_large_font.png`; the breadcrumb below still shows it) | Hard to see which folder is open on small phones with large text | Owner to decide: a shorter label ("Select") or an icon there |
+| `ApplyTest.aFailedItemKeepsItsDecisionAndIsRetriedByApplyingAgain` timed out once (5 s wait for Room's thread) during a full `scripts/verify.sh`, 2026-11-24; passed 3 of 3 alone | Rare flake under CPU load, like the `NewSessionViewModelTest` race | Re-run first; if it recurs, make the wait event-driven (a gate in a fake store) rather than raising the timeout |
 | Carry gesture tuned without a device (45 % line, 24 dp gap, 0.3 size, 150 ms blend) | Feels off with a real thumb | Section 11, item 5; each is one constant in `SwipeDeck.kt` or a `SwiperConfig` value |
 | With the tray at the bottom, a carried photo released in the photo area past the threshold counts as **undo** (down = undo) | Surprise for users of the bottom tray | Ask the owner after a device try; the rule is in `SwipeDeck.kt` `onDragEnd` |
-| Collapsed tray and strip remembered only per screen (the starting tray style is a setting now) | Minor annoyance | Quick-settings sheet or a remembered state |
+| Collapsed tray and strip remembered only per screen (the starting tray style is a setting now) | Minor annoyance | A remembered state if the owner wants it |
 | Release APK file size is padded | Size changes go unnoticed | Track `classes.dex` (section 6) |
 | Grid tray: a folder can be reordered only within the page shown | Moving a folder to another page needs a remove and re-add | Ask the owner after a device try; flipping the page mid-drag ends the touch (the dragged tile leaves the screen) |
 | Long-press tile gesture (`tileGestures`) replaces `clickable` on folder tiles | No ripple on a tap; tuned without a device | Device check (section 11, item 5) |

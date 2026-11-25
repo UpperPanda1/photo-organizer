@@ -19,7 +19,11 @@ class SwiperSettingsTest {
     /** Every option changed from its default, each to a value inside its limits. */
     private val everythingChanged = SwiperConfig(
         swapDirections = true,
-        showDetails = false,
+        showFileName = false,
+        showDate = false,
+        showSize = false,
+        showOpenWithButton = false,
+        showFullScreenButton = false,
         haptics = false,
         swipeThreshold = 0.4f,
         flingVelocityDp = 1800f,
@@ -35,6 +39,7 @@ class SwiperSettingsTest {
         stripNumbers = false,
         universalPlacement = UniversalPlacement.START,
         defaultSort = SortChoice.LARGEST,
+        pickerThumbnails = true,
     )
 
     @Test
@@ -106,6 +111,19 @@ class SwiperSettingsTest {
         assertEquals(listOf("swiper_haptics"), preferences.asMap().keys.map { it.name })
         preferences.putSwiperConfig(SwiperConfig())
         assertTrue(preferences.asMap().isEmpty(), "setting an option back to its default removes it")
+    }
+
+    @Test
+    fun theSingleDetailsSwitchOfAnEarlierVersionStillHidesEachDetail() {
+        val preferences = mutablePreferencesOf(booleanPreferencesKey("swiper_show_details") to false)
+        val config = preferences.toSwiperConfig()
+        assertEquals(Triple(false, false, false), Triple(config.showFileName, config.showDate, config.showSize))
+
+        // Written back: stored under the new keys, the old one gone.
+        preferences.putSwiperConfig(config.copy(showSize = true))
+        val stored = preferences.asMap().keys.map { it.name }.toSet()
+        assertEquals(setOf("swiper_show_file_name", "swiper_show_date"), stored)
+        assertEquals(config.copy(showSize = true), preferences.toSwiperConfig())
     }
 
     @Test

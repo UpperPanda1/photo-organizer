@@ -41,7 +41,8 @@ data class NewSessionState(
     /** Chosen folders and files, in the order they were ticked. */
     val selected: List<FolderEntry> = emptyList(),
     val mediaTypes: Set<MediaType> = MediaType.entries.toSet(),
-    val sort: SortChoice = SortChoice.NEWEST,
+    /** The order of the list of the open folder (not of the session). */
+    val sort: PickerSort = PickerSort.DEFAULT,
     val creating: Boolean = false,
     val foundNothing: Boolean = false,
     /** The folder step: universal folders (unsaved changes included) and the folders picked for this session. */
@@ -71,9 +72,10 @@ class NewSessionViewModel(
     private val store: SessionStore,
     private val folders: FolderStore,
     private val universalPlacement: UniversalPlacement,
-    defaultSort: SortChoice = SortChoice.NEWEST,
+    /** The order the session starts in (Settings); the swipe screen can change it later. */
+    private val sessionSort: SortChoice = SortChoice.NEWEST,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(NewSessionState(sort = defaultSort))
+    private val mutableState = MutableStateFlow(NewSessionState())
     val state: StateFlow<NewSessionState> = mutableState.asStateFlow()
     private var listing: Job? = null
 
@@ -157,7 +159,8 @@ class NewSessionViewModel(
         it.copy(mediaTypes = if (included) it.mediaTypes + type else it.mediaTypes - type, foundNothing = false)
     }
 
-    fun setSort(choice: SortChoice) = mutableState.update { it.copy(sort = choice) }
+    /** Sorts the open folder's list now (on the main thread, once per change) and every folder opened after. */
+    fun setSort(sort: PickerSort) = mutableState.update { it.copy(sort = sort, entries = sort.sorted(it.entries)) }
 
     /** Scans the selection; then the folder step, or "found nothing" when there is no media in it. */
     fun next() {
@@ -169,7 +172,7 @@ class NewSessionViewModel(
                 name = sessionName(current.selected),
                 sources = current.selected.map { it.path },
                 mediaTypes = current.mediaTypes,
-                sort = current.sort.order,
+                sort = sessionSort.order,
                 seed = Random.nextLong(),
             )
             val items = library.scan(setup)
@@ -243,8 +246,12 @@ class NewSessionViewModel(
             it.copy(folder = folder, loading = true, entries = if (folder == it.folder) it.entries else emptyList())
         }
         listing = viewModelScope.launch {
-            val entries = library.list(folder)
-            mutableState.update { it.copy(entries = entries, loading = false) }
+            val listed = library.list(folder)
+            // The library lists in the default order, sorted on its own thread; any other order is sorted here.
+            mutableState.update {
+                val entries = if (it.sort == PickerSort.DEFAULT) listed else it.sort.sorted(listed)
+                it.copy(entries = entries, loading = false)
+            }
         }
     }
 
