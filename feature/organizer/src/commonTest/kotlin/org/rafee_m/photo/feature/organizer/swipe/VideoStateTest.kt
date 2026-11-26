@@ -112,6 +112,33 @@ class VideoStateTest {
     }
 
     @Test
+    fun replayAfterTheAppWasAwayAtTheEndStartsFromTheBeginning() {
+        video.play(1, "a.mp4")
+        video.onReady(9_000)
+        video.onEnded()
+        engines.single().position = 9_000
+        video.release()
+        video.play(1, "a.mp4")
+        assertEquals(listOf("load a.mp4 0"), engines[1].calls)
+        assertFalse(video.ended)
+    }
+
+    @Test
+    fun aSeekWhileTheEngineIsFreedIsWhereTheVideoReopens() {
+        video.play(1, "a.mp4")
+        video.onReady(9_000)
+        engines.single().position = 1_000
+        video.release()
+        video.startScrub()
+        video.scrubTo(5_000)
+        video.endScrub(6_000)
+        assertEquals(6_000L, video.shownPositionMs)
+        video.play(1, "a.mp4")
+        assertEquals(listOf("load a.mp4 6000"), engines[1].calls)
+        assertEquals(6_000L, video.shownPositionMs)
+    }
+
+    @Test
     fun scrubbingPausesAndThenResumesAtTheExactPlace() {
         video.play(1, "a.mp4")
         video.onPlayingChanged(true)

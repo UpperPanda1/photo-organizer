@@ -124,6 +124,8 @@ class VideoState(private val newEngine: () -> VideoEngine) : VideoEngine.Listene
             ended = false
             engine.play()
         } else {
+            // Reopened after the engine was freed at the end: from the beginning, not straight into the end again.
+            if (ended) resumeAt = 0L
             ended = false
             frameShown = false
             engine.setMuted(muted)
@@ -174,17 +176,21 @@ class VideoState(private val newEngine: () -> VideoEngine) : VideoEngine.Listene
     fun scrubTo(ms: Long) {
         ended = false
         shownPositionMs = ms
-        engine?.seekTo(ms, exact = false)
+        seekOrRemember(ms, exact = false)
     }
 
     /** The seek bar is let go at [ms]: the exact frame, then playing again if it was. */
     fun endScrub(ms: Long) {
         shownPositionMs = ms
-        val engine = engine ?: return
-        engine.setScrubbing(false)
-        engine.seekTo(ms, exact = true)
-        if (resumeAfterScrub) engine.play()
+        engine?.setScrubbing(false)
+        seekOrRemember(ms, exact = true)
+        if (resumeAfterScrub) engine?.play()
         resumeAfterScrub = false
+    }
+
+    /** Seeks the open video; with none open (engine freed, or failed), the next play opens it at [ms]. */
+    private fun seekOrRemember(ms: Long, exact: Boolean) {
+        if (loaded) engine?.seekTo(ms, exact) else resumeAt = ms
     }
 
     fun positionMs(): Long = engine?.takeIf { loaded }?.positionMs() ?: resumeAt
