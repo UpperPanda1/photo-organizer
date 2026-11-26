@@ -74,6 +74,8 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **Route wiring is code too**: a ViewModel test plus a screen test can both pass while the `*Route` never connects them (2026-11-24: the review's sort menu did nothing in the app). A new screen callback gets one test through the real route (`AppNavigationTest`).
 - **`rememberSaveable(key)` does not reset on restore**: a screen coming back from the back stack gets its saved value without comparing keys. To follow a setting that can change meanwhile, remember what the value was based on (see `rememberTrayStyle`).
 - **Media3 classes in plain host tests**: `TrackGroup` and others call Android (`TextUtils`) and fail with "Method … not mocked" in a module's `androidHostTest`. Test them in `app/src/test` with Robolectric (`UnplayableVideoTest`; Media3 is a test dependency there).
+- **Libraries add permissions**: manifest merging copies a library's `<uses-permission>` into the app (Media3: network state, wake lock). Read the merged manifest after adding a dependency; `PermissionsTest` fails on anything not allowed.
+- **Decoding in Robolectric needs `@GraphicsMode(NATIVE)`**: in the default mode every image request fails, so a test about decoding or the memory cache measures nothing.
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 
 ## Cloud container notes (not part of the repo)

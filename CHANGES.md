@@ -40,6 +40,34 @@ Not needed: the player is built with `setWakeMode(C.WAKE_MODE_NONE)` (Media3's `
 2. **A move could delete the only copy of a photo** (found in review). When the target folder already has a file of the same name with the same content, the move only deletes the original (`AndroidFileOperations.moveInto`). If that file *is* the original under another spelling of its path, the content check compares the file with itself and the only copy is deleted. Android's shared storage ignores letter case, so MediaStore's path `…/dcim/a.jpg` (as the app that saved it wrote it) and the picked target `…/DCIM` are one folder that `canonicalPath` does not recognise (it resolves links, not case). Now a file that `Files.isSameFile` (same device and inode) reports as the original counts as already in place and nothing is deleted. Test: `FileOperationsTest.theSameFileReachedByAnotherPathIsNeverDeleted` (a link in the target folder reaches the file the same way on the test's case-sensitive disk); failed before (`FileNotFoundException`: the photo was gone). Not verified on a device: that the phone's storage reports one inode for both spellings (FUSE on Android 11+, sdcardfs before).
 3. **Removing a folder from the tray froze the screen in large sessions** (found in review). `SessionEngine.undecideMovesTo` (main thread, from the tray's long-press remove) placed each photo set to move into the folder separately: one `indexOfFirst` and one `placeInOrder` of O(items) each, O(items × moves) in all, although the review's one-pass `setDecisions` (O(items + moves log moves), same result) already existed. Now it uses that. Test: `SessionEngineTest.removingAFolderWithThousandsOfMovesTakesOnePass` (40,000 photos, 20,000 moves, by date): **19.5 s before** on the build machine, **0.06 s after** (the limit is 1 s; the gap is far too wide to flake); order, counts and current photo checked too. The two existing folder-removal tests pass unchanged.
 
+### Checked and fine (code read, and tests where named)
+
+- **Swipe rules** (`SessionEngine`): decide, skip (wrap-round to earlier skips), undo (also of a reopened photo that moved), reopen from the strip and return, re-sort only undecided, restart, remove after apply, batched change hand-over; every action O(1) on a forward pass. The deck's invariants (`swipe-deck` skill) hold in the code: offset per card owner, input ignored during a fly-off, gesture before the graphics layer, no frames while a photo is held.
+- **Saving**: one batched write at most 1.5 s after the first change of a run, on Room's thread; a failed save stays queued; leaving the screen or the app saves at once. The session list's aggregate query stops 5 s after its screen leaves (`WhileSubscribed`), so swiping does not re-run it.
+- **Large folders**: a new session is built from MediaStore (no file opened; `%`, `_` and `\` in folder names escaped), sorted and inserted off the main thread in one transaction; the scanned list is kept out of UI state; items are read in order through the `(sessionId, position)` index. Files MediaStore does not index (e.g. under `.nomedia`) are not part of a session, as decided on 2026-11-14.
+- **Image loading**: cards decode at card size; the strip, review grid and picker use system thumbnails (at most 4 at once, cancelled when scrolled away, nothing written); no disk cache. **Preloading works**: a temporary decode-counting test (Robolectric with native graphics, a 64 MB cache like a phone's, landscape and portrait 4000×3000 photos on a 411×891 dp screen) showed the card reusing the preloaded bitmap with no second decode. Not kept as a test: it copied the private `PreloadUpcoming` request instead of running it. (Without `@GraphicsMode(NATIVE)` every decode fails in Robolectric, so such a test silently measures nothing; the first run "found" a double decode that way.)
+- **Settings**: each of the 23 `SwiperConfig` options is read by the screen it describes (none is stored but ignored); the theme options were covered by earlier sessions' tests.
+- **Apply**: work snapshotted, results committed every 50 photos, cancel-safe, failures kept with their decision, media index told in `finally`; a cross-volume move is copied, hashed and compared before the original goes.
+
+### Found, not changed (for the owner)
+
+- **Spec items for the swiper not built** (`project.md` §4.3–4.4, §4.10): tapping the photo does not open full screen (the corner button does); the folder overflow paths (C: drop overlay, D: "More…" list) are not built, so many folders mean scrolling the chip row or paging the grid; excluded folders; RAW+JPEG and motion-photo pairs treated as one item (deleting a JPEG leaves its `.dng`); first-run gesture tutorial; recycle bin (postponed by the owner). Nothing here breaks the swiper; the recycle bin is the one safety net the spec calls important.
+- **Unguarded failures in the picker**: `NewSessionViewModel.next()` (MediaStore scan) and `start()` (database write) do not catch exceptions; a failure (database full, storage access revoked meanwhile) ends the app instead of showing a message. Rare; a small change with a fake library that throws.
+- **Review regrouping** O(items) on the main thread per change: already a known issue; still to measure on a device first.
+- `NewSessionViewModelTest.backWhileTheSessionIsBeingCreatedIsIgnored` failed again in one full gate run (second time; passed 3 of 3 alone). Fix as planned in `handoff.md` §13 (needs the store behind an interface or a gate).
+
+### Verified
+
+`scripts/verify.sh` green before each commit: step 1 `BUILD SUCCESSFUL in 1m 49s` (428 tests), step 2 `in 49s` (429; the first run failed only the known `NewSessionViewModelTest` race, which passed 3 of 3 alone, then the whole gate again), step 3 `in 54s` (430 tests, 0 failing; an earlier run of it was cut off by the session's time limit while packaging, so the gate was run again). Android Lint 0 issues throughout. Release `classes.dex` 4,064,060 → 4,064,192 → 4,064,132 bytes. The release APK's permissions read with `aapt2 dump permissions`: `MANAGE_EXTERNAL_STORAGE`, `READ_`/`WRITE_EXTERNAL_STORAGE` (max SDK 29) and AndroidX Core's own signature permission only. No screen changed, so no screenshot was re-recorded.
+
+### Not verified (no device here)
+
+That a phone's storage reports one inode for both spellings of a folder (the guard of step 2 relies on it; on a case-sensitive disk the guard is never needed); the removal time on a phone (the test machine's 19.5 s is only a lower bound for a slower phone); video playback without the two permissions on a device (Robolectric's video tests pass; the network check's `catch` was read in the bytecode).
+
+### Next
+
+Device check (`handoff.md` §11), then the deduplicator. Owner to decide: a recycle bin or other safety net before Apply, tap-to-open full screen, the folder overflow (C/D) for many folders, catching picker failures.
+
 ---
 
 ## 2026-11-26 (third task) — Stronger text hierarchy
