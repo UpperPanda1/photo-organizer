@@ -3,6 +3,7 @@ package org.rafee_m.photo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -38,16 +39,23 @@ class VideoCardTest {
     private val outcomes = mutableListOf<SwipeOutcome>()
 
     private inner class FakeEngine : VideoEngine {
+        private var listener: VideoEngine.Listener? = null
+
         override fun load(path: String, startMs: Long, listener: VideoEngine.Listener) {
+            this.listener = listener
             calls += "load $path"
             listener.onReady(60_000)
             listener.onPlayingChanged(true)
         }
 
-        override fun play() = Unit
+        override fun play() {
+            calls += "play"
+            listener?.onPlayingChanged(true)
+        }
 
         override fun pause() {
             calls += "pause"
+            listener?.onPlayingChanged(false)
         }
 
         override fun seekTo(ms: Long, exact: Boolean) = Unit
@@ -114,6 +122,24 @@ class VideoCardTest {
         composeRule.onNodeWithTag(OrganizerTestTags.VIDEO_SEEK).assertIsDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.VIDEO_FULL_SCREEN_BUTTON).performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.VIDEO_FULL_SCREEN).assertIsDisplayed()
+    }
+
+    /** Owner's choice (2026-11-26): a card let go without a decision stays paused until play is tapped. */
+    @Test
+    fun aCardLetGoWithoutADecisionStaysPausedAndPlayResumesWithoutReloading() {
+        show(item(1, MediaType.VIDEO))
+        composeRule.onNodeWithTag(OrganizerTestTags.VIDEO_PLAY).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).performTouchInput {
+            down(center)
+            moveBy(Offset(60f, 0f))
+            up()
+        }
+        composeRule.waitForIdle()
+        assertTrue(outcomes.isEmpty())
+        assertEquals(listOf("load /sd/1.mov", "pause"), calls)
+        composeRule.onNodeWithTag(OrganizerTestTags.VIDEO_PLAY).performClick()
+        assertEquals(listOf("load /sd/1.mov", "pause", "play"), calls)
+        composeRule.onNodeWithTag(OrganizerTestTags.VIDEO_PLAY).assertDoesNotExist() // playing: no centre button
     }
 
     @Test

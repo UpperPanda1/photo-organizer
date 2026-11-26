@@ -8,11 +8,9 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -44,7 +42,6 @@ import coil3.size.Precision
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.imageModel
@@ -59,11 +56,11 @@ private const val DECODE_FACTOR = 2
 private const val DOUBLE_TAP_MILLIS = 250
 
 /**
- * One photo (or a video's frame) on black, fitted to the screen: pinch or double tap to zoom (up to [MAX_ZOOM]),
- * drag to move a zoomed photo; Back or the close button leaves. The zoom lives on the graphics layer only (no
- * recomposition while fingers move, nothing running while idle, `project.md` §5.6 rule 7). The photo is decoded once
- * at [DECODE_FACTOR] times the screen and kept out of the memory cache, so it never pushes out the deck's preloaded
- * cards and is freed when the viewer closes.
+ * One photo on black, fitted to the screen: pinch or double tap to zoom (up to [MAX_ZOOM]), drag to move a zoomed
+ * photo; Back or the close button leaves. A video opens in the player's own full screen ([FullScreenVideo]) instead.
+ * The zoom lives on the graphics layer only (no recomposition while fingers move, nothing running while idle,
+ * `project.md` §5.6 rule 7). The photo is decoded once at [DECODE_FACTOR] times the screen and kept out of the memory
+ * cache, so it never pushes out the deck's preloaded cards and is freed when the viewer closes.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -120,15 +117,6 @@ fun FullScreenViewer(item: SessionItem, onClose: () -> Unit, modifier: Modifier 
                     translationY = zoom.offset.y
                 },
         )
-        if (item.type == MediaType.VIDEO) {
-            // Playback is not built: the frame and the video badge, as on the card.
-            Icon(
-                Icons.Rounded.PlayCircle,
-                contentDescription = null,
-                tint = OnPhoto,
-                modifier = Modifier.align(Alignment.Center).size(72.dp),
-            )
-        }
         IconButton(
             onClick = onClose,
             modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)

@@ -222,6 +222,30 @@ class AppNavigationTest {
         composeRule.onNodeWithContentDescription("2.jpg").assertExists()
     }
 
+    /** On a video, the card's full-screen button opens the video player's full screen, not the photo viewer. */
+    @Test
+    fun theCardsFullScreenButtonOpensAVideoInThePlayer() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Clips", listOf("/sd/Clips")),
+                listOf(SessionItem(0, "/sd/Clips/1.mp4", "1.mp4", 1, 1, 1, MediaType.VIDEO)),
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("1 left of 1")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_FULL_SCREEN).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.VIDEO_FULL_SCREEN).assertExists()
+        composeRule.onNodeWithTag(OrganizerTestTags.FULL_SCREEN_VIEWER).assertDoesNotExist()
+        pressSystemBack()
+
+        composeRule.onNodeWithTag(OrganizerTestTags.VIDEO_FULL_SCREEN).assertDoesNotExist()
+        composeRule.onNodeWithText("1 left").assertIsDisplayed() // back on the card, still undecided
+    }
+
     /** The review route connects sorting a group and a batch decision to the session (not just the screen). */
     @Test
     fun reviewSortsAGroupAndAppliesABatchDecisionToTheSession() {
