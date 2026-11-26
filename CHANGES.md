@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-26 (fourth task) — Quality review: permissions, a move that could delete, folder removal](#2026-11-26-fourth-task--quality-review-permissions-a-move-that-could-delete-folder-removal)
 - [2026-11-26 (third task) — Stronger text hierarchy](#2026-11-26-third-task--stronger-text-hierarchy)
 - [2026-11-26 (second task) — Swipe distance and flick speed: what they do, easier flick, up/down option](#2026-11-26-second-task--swipe-distance-and-flick-speed-what-they-do-easier-flick-updown-option)
 - [2026-11-26 — Video playback review: three fixes, merge check, what the app writes](#2026-11-26--video-playback-review-three-fixes-merge-check-what-the-app-writes)
@@ -18,6 +19,24 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-26 (fourth task) — Quality review: permissions, a move that could delete, folder removal
+
+Owner's ask: review the app critically as a developer (swiper logic and UI logic, settings really implemented, performance and battery, image loading and large folders, anything critical missing), and why network and wake-lock permissions appeared in the last session.
+
+Baseline: the gate on `ca06d01` (clean tree): `BUILD SUCCESSFUL in 6m 4s`, 427 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 4,064,060 bytes. Container-local Maven mirror applied (a 429 seen; owner-approved, nothing in the repository).
+
+### Why the APK asked for network state and wake lock
+
+Nobody added them: **Media3's own manifests** declare them (`media3-common`: `ACCESS_NETWORK_STATE`; `media3-exoplayer`: `ACCESS_NETWORK_STATE`, `WAKE_LOCK`), and manifest merging copied them into the app on 2026-11-25 with video playback. Seen in the merged release manifest; the source manifest never had them, so the video review did not notice. Neither is `INTERNET` (the app still cannot go online), but both are listed on the app's F-Droid page, whose text says storage access only.
+
+Not needed: the player is built with `setWakeMode(C.WAKE_MODE_NONE)` (Media3's `WakeLockManager` takes a lock only for another mode) and plays local files; the only network call in the shipped Media3 classes, `NetworkTypeObserver`'s `getActiveNetworkInfo()`, is inside a `catch (SecurityException)` (checked in the 1.11.1 bytecode) and then reports "unknown network", which only the bandwidth estimate for streaming reads. `AndroidX Core`'s `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` stays: a signature permission only this app can hold, no prompt.
+
+### Changed
+
+1. Both permissions removed with `tools:node="remove"` (`AndroidManifest.xml`). Test: `PermissionsTest` (new): the installed app requests nothing beyond its storage permissions. Failed before (`[ACCESS_NETWORK_STATE, WAKE_LOCK]`); mutation (`remove` → `merge`) fails it again.
 
 ---
 
