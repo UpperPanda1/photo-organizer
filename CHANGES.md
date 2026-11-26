@@ -37,6 +37,7 @@ Not needed: the player is built with `setWakeMode(C.WAKE_MODE_NONE)` (Media3's `
 ### Changed
 
 1. Both permissions removed with `tools:node="remove"` (`AndroidManifest.xml`). Test: `PermissionsTest` (new): the installed app requests nothing beyond its storage permissions. Failed before (`[ACCESS_NETWORK_STATE, WAKE_LOCK]`); mutation (`remove` → `merge`) fails it again.
+2. **A move could delete the only copy of a photo** (found in review). When the target folder already has a file of the same name with the same content, the move only deletes the original (`AndroidFileOperations.moveInto`). If that file *is* the original under another spelling of its path, the content check compares the file with itself and the only copy is deleted. Android's shared storage ignores letter case, so MediaStore's path `…/dcim/a.jpg` (as the app that saved it wrote it) and the picked target `…/DCIM` are one folder that `canonicalPath` does not recognise (it resolves links, not case). Now a file that `Files.isSameFile` (same device and inode) reports as the original counts as already in place and nothing is deleted. Test: `FileOperationsTest.theSameFileReachedByAnotherPathIsNeverDeleted` (a link in the target folder reaches the file the same way on the test's case-sensitive disk); failed before (`FileNotFoundException`: the photo was gone). Not verified on a device: that the phone's storage reports one inode for both spellings (FUSE on Android 11+, sdcardfs before).
 
 ---
 
