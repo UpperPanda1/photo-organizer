@@ -123,6 +123,15 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
     /** Which way a card flies when it goes into a folder: towards the tray (-1 = up, +1 = down). */
     internal var towardTray = -1f
 
+    /** The swipe distance (`SwiperConfig.swipeThreshold`), where the drag hints reach full strength. */
+    internal var swipeThreshold = SwiperConfig().swipeThreshold
+
+    /** `SwiperConfig.sameDistanceUpDown`: up and down measured against the card's width. */
+    internal var sameDistanceUpDown = SwiperConfig().sameDistanceUpDown
+
+    /** The length up and down that [swipeThreshold] is a share of (see [upDownSpan]). */
+    internal val upDownSpan: Float get() = upDownSpan(width, height, sameDistanceUpDown)
+
     /** Called when the top card starts to move (drag, fly-off): a playing video pauses and shows its still frame. */
     internal var onMotion: () -> Unit = {}
 
@@ -244,6 +253,8 @@ fun SwipeDeck(
     LaunchedEffect(current) { deck.reset(current.id) }
     SideEffect {
         deck.towardTray = if (config.trayPosition == TrayPosition.BOTTOM) 1f else -1f
+        deck.swipeThreshold = config.swipeThreshold
+        deck.sameDistanceUpDown = config.sameDistanceUpDown
         deck.onMotion = { video?.hide() }
     }
     // A video plays only on its own card: a new top card (decision, undo, strip) stops it.
@@ -411,7 +422,7 @@ private fun DeckState.outcomeOf(
     vx = velocity.x,
     vy = velocity.y,
     width = width,
-    height = height,
+    height = upDownSpan(width, height, config.sameDistanceUpDown),
     threshold = config.swipeThreshold,
     flingVelocity = flingVelocityPx,
     swapDirections = config.swapDirections,
@@ -482,7 +493,7 @@ private fun BoxScope.HintIcon(
             .then(if (direction != null) Modifier.testTag(direction.testTag) else Modifier)
             .graphicsLayer {
                 val (x, y) = deck.offsetOf(id)
-                val strength = hintAlpha(direction, x, y, deck.width, deck.height, resting)
+                val strength = hintAlpha(direction, x, y, deck.width, deck.upDownSpan, deck.swipeThreshold, resting)
                 // Hidden while carried: the drop target, not a swipe, is what letting go means then.
                 alpha = strength * (1 - deck.carryOf(id))
                 scaleX = HINT_MIN_SCALE + (1 - HINT_MIN_SCALE) * strength

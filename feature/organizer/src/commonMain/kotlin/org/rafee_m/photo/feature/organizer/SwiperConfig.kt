@@ -42,8 +42,13 @@ data class SwiperConfig(
     val haptics: Boolean = true,
     /** How far (fraction of the card's width or height) a card must be dragged to count as a swipe. */
     val swipeThreshold: Float = 0.3f,
+    /**
+     * Up and down count at the same distance as sideways ([swipeThreshold] of the card's width) instead of a share of
+     * its height, which is longer on a tall card.
+     */
+    val sameDistanceUpDown: Boolean = false,
     /** A quicker flick than this (dp per second) counts as a swipe even when short. */
-    val flingVelocityDp: Float = 1200f,
+    val flingVelocityDp: Float = 400f,
     /** Cards decoded ahead of time beyond the one under the top card. More = smoother, more memory. */
     val preloadCount: Int = 3,
     /** Show the target-folder tray at all. */

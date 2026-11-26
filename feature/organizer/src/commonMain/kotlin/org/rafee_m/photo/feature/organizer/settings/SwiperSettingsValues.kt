@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 // Slider steps and value labels of Settings → Swipe & Organize. Each default in SwiperConfig sits on a step.
 
 internal const val PERCENT_STEP = 0.05f
-internal const val FLICK_STEP = 300f
+internal const val FLICK_STEP = 200f
 internal const val MILLIS_STEP = 100L
 internal const val SIZE_STEP = 4
 internal const val PERCENT = 100

@@ -9,6 +9,7 @@ import org.rafee_m.photo.feature.organizer.TrayStyle
 object SwiperSettingsTestTags {
     const val SWAP = "swiper_settings_swap"
     const val DISTANCE = "swiper_settings_distance"
+    const val SAME_DISTANCE_UP_DOWN = "swiper_settings_same_distance_up_down"
     const val FLICK = "swiper_settings_flick"
     const val HAPTICS = "swiper_settings_haptics"
     const val FILE_NAME = "swiper_settings_file_name"

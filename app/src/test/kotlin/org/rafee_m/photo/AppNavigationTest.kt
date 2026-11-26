@@ -1,5 +1,6 @@
 package org.rafee_m.photo
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -30,6 +31,7 @@ import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsTestTags
 import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersTestTags
 import org.rafee_m.photo.feature.settings.SettingsTestTags
 import org.rafee_m.photo.feature.settings.ThemeMode
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
 /** Drives the real [MainActivity], so theme, navigation and manifest are exercised together. */
@@ -220,6 +222,55 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(OrganizerTestTags.FULL_SCREEN_VIEWER).assertDoesNotExist()
         composeRule.onNodeWithText("2 left").assertIsDisplayed() // still in the session, on the same photo
         composeRule.onNodeWithContentDescription("2.jpg").assertExists()
+    }
+
+    /**
+     * A gesture option changed in Settings while a session is open applies to that session on return: with "Same
+     * distance up and down" on, a slow drag down by 35 % of the card's width undoes; before, it sprang back.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun aChangedSwipeDistanceOptionAppliesToTheOpenSession() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.swiperSettings.update { it.copy(stripVisible = false, trayVisible = false) }
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        waitForText("2 left")
+        val card = composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).fetchSemanticsNode().size
+        assertTrue("30 % of the height is more than 35 % of the width", card.height * 0.3f > card.width * 0.35f + 12)
+        fun slowDragDown() {
+            val distance = card.width * 0.35f + 12 // plus the touch slop the card trails by
+            composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).performTouchInput {
+                down(center)
+                repeat(40) { moveBy(Offset(0f, distance / 40), delayMillis = 50) }
+                up()
+            }
+            composeRule.waitForIdle()
+        }
+        slowDragDown()
+        composeRule.onNodeWithText("2 left").assertIsDisplayed() // sprang back
+
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_SETTINGS).performClick()
+        waitForTag(SwiperSettingsTestTags.SAME_DISTANCE_UP_DOWN)
+        composeRule.onNodeWithTag(SwiperSettingsTestTags.SAME_DISTANCE_UP_DOWN).performScrollTo().performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            app.swiperConfigState.value?.sameDistanceUpDown == true
+        }
+        pressSystemBack()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+
+        slowDragDown()
+        waitForText("3 left") // the keep was undone
     }
 
     /** On a video, the card's full-screen button opens the video player's full screen, not the photo viewer. */

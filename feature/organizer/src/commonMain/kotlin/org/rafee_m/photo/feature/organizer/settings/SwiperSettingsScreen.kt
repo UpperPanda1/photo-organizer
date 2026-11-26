@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Height
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
@@ -98,6 +99,9 @@ import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_body
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_confirm
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_summary
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_reset_title
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_same_distance
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_same_distance_off
+import org.rafee_m.photo.feature.organizer.resources.swiper_settings_same_distance_on
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_size
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_strip
 import org.rafee_m.photo.feature.organizer.resources.swiper_settings_strip_numbers
@@ -232,6 +236,20 @@ private fun Gestures(config: SwiperConfig, onChange: SwiperConfigChange) {
             valueText = { percent(it) },
             onValueChange = { v -> onChange { it.copy(swipeThreshold = v.toPercentStep()) } },
             modifier = Modifier.testTag(SwiperSettingsTestTags.DISTANCE),
+        )
+        SettingsSwitch(
+            title = stringResource(Res.string.swiper_settings_same_distance),
+            summary = stringResource(
+                if (config.sameDistanceUpDown) {
+                    Res.string.swiper_settings_same_distance_on
+                } else {
+                    Res.string.swiper_settings_same_distance_off
+                },
+            ),
+            icon = Icons.Rounded.Height,
+            checked = config.sameDistanceUpDown,
+            onCheckedChange = { on -> onChange { it.copy(sameDistanceUpDown = on) } },
+            modifier = Modifier.testTag(SwiperSettingsTestTags.SAME_DISTANCE_UP_DOWN),
         )
         SettingsSlider(
             title = stringResource(Res.string.swiper_settings_flick),

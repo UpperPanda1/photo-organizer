@@ -184,6 +184,9 @@
     <string name="swiper_settings_swap_off">Swipe right to keep, left to delete</string>
     <string name="swiper_settings_distance">Swipe distance</string>
     <string name="swiper_settings_distance_summary">How far a photo must be dragged to count</string>
+    <string name="swiper_settings_same_distance">Same distance up and down</string>
+    <string name="swiper_settings_same_distance_on">Up and down count as far as sideways</string>
+    <string name="swiper_settings_same_distance_off">Up and down count at a share of the photo’s height</string>
     <string name="swiper_settings_flick">Flick speed</string>
     <string name="swiper_settings_flick_summary">A flick faster than this counts even when short</string>
     <string name="swiper_settings_haptics">Vibration</string>

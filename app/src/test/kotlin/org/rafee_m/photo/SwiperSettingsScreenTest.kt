@@ -74,7 +74,8 @@ class SwiperSettingsScreenTest {
                 .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         }
         listOf(
-            SwiperSettingsTestTags.SWAP, SwiperSettingsTestTags.DISTANCE, SwiperSettingsTestTags.FLICK,
+            SwiperSettingsTestTags.SWAP, SwiperSettingsTestTags.DISTANCE, SwiperSettingsTestTags.SAME_DISTANCE_UP_DOWN,
+            SwiperSettingsTestTags.FLICK,
             SwiperSettingsTestTags.HAPTICS, SwiperSettingsTestTags.FILE_NAME, SwiperSettingsTestTags.DATE,
             SwiperSettingsTestTags.SIZE, SwiperSettingsTestTags.OPEN_BUTTON,
             SwiperSettingsTestTags.FULL_SCREEN_BUTTON, SwiperSettingsTestTags.TRAY,
@@ -90,6 +91,7 @@ class SwiperSettingsScreenTest {
     @Test
     fun switchesAndChoicesChangeOnlyTheirOwnOption() {
         tap(SwiperSettingsTestTags.SWAP)
+        tap(SwiperSettingsTestTags.SAME_DISTANCE_UP_DOWN)
         tap(SwiperSettingsTestTags.HAPTICS)
         tap(SwiperSettingsTestTags.FILE_NAME)
         tap(SwiperSettingsTestTags.DATE)
@@ -105,6 +107,7 @@ class SwiperSettingsScreenTest {
         assertEquals(
             SwiperConfig(
                 swapDirections = true,
+                sameDistanceUpDown = true,
                 haptics = false,
                 showFileName = false,
                 showDate = false,
@@ -125,13 +128,13 @@ class SwiperSettingsScreenTest {
     @Test
     fun slidersStoreTheirValueWithinItsLimits() {
         slide(SwiperSettingsTestTags.DISTANCE, 0.4f)
-        slide(SwiperSettingsTestTags.FLICK, 1800f)
+        slide(SwiperSettingsTestTags.FLICK, 1000f)
         slide(SwiperSettingsTestTags.PAGE_FLIP, 900f)
         slide(SwiperSettingsTestTags.CARRY, 0.6f)
         slide(SwiperSettingsTestTags.STRIP_SIZE, 64f)
         slide(SwiperSettingsTestTags.PRELOAD, 1f)
         assertEquals(0.4f, config.swipeThreshold, 0.001f)
-        assertEquals(1800f, config.flingVelocityDp, 0.5f)
+        assertEquals(1000f, config.flingVelocityDp, 0.5f)
         assertEquals(900L, config.pageFlipDelayMillis)
         assertEquals(0.6f, config.carryThreshold, 0.001f)
         assertEquals(64, config.stripThumbnailDp)

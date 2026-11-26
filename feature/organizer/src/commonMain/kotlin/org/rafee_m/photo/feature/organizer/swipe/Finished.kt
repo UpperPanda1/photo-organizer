@@ -100,7 +100,7 @@ private fun Modifier.undoSwipe(
                     vx = velocity.x,
                     vy = velocity.y,
                     width = size.width.toFloat(),
-                    height = size.height.toFloat(),
+                    height = upDownSpan(size.width.toFloat(), size.height.toFloat(), config.sameDistanceUpDown),
                     threshold = config.swipeThreshold,
                     flingVelocity = flingVelocityPx,
                 )

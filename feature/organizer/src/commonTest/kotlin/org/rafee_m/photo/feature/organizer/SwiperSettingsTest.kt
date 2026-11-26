@@ -26,7 +26,8 @@ class SwiperSettingsTest {
         showFullScreenButton = false,
         haptics = false,
         swipeThreshold = 0.4f,
-        flingVelocityDp = 1800f,
+        sameDistanceUpDown = true,
+        flingVelocityDp = 1000f,
         preloadCount = 1,
         trayVisible = false,
         trayPosition = TrayPosition.BOTTOM,
@@ -78,6 +79,15 @@ class SwiperSettingsTest {
         assertEquals(SwiperLimits.gridRows.first, config.gridRows)
         assertEquals(SwiperLimits.pageFlipDelayMillis.first, config.pageFlipDelayMillis)
         assertEquals(SwiperLimits.stripThumbnailDp.last, config.stripThumbnailDp)
+    }
+
+    /** Owner, 2026-11-26: a short, easy flick counts (about SD Maid's feel); 1200 dp/s before. */
+    @Test
+    fun aFlickCountsFrom400DpPerSecondAndOlderStoredValuesStayInTheNewRange() {
+        assertEquals(400f, SwiperConfig().flingVelocityDp)
+        assertEquals(200f..1600f, SwiperLimits.flingVelocityDp)
+        val stored = mutablePreferencesOf(floatPreferencesKey("swiper_fling_velocity_dp") to 2400f)
+        assertEquals(1600f, stored.toSwiperConfig().flingVelocityDp)
     }
 
     @Test

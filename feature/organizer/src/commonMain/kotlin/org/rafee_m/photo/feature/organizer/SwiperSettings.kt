@@ -18,7 +18,7 @@ import org.rafee_m.photo.core.data.recoverReadErrors
 /** The range each adjustable swiper option may take; the settings screen's sliders use the same limits. */
 object SwiperLimits {
     val swipeThreshold = 0.15f..0.5f
-    val flingVelocityDp = 600f..2400f
+    val flingVelocityDp = 200f..1600f
     val carryThreshold = 0.25f..0.7f
 
     /** At most 3, as `project.md` §5.6 rule 5 requires (preload only the next 2-3 cards). */
@@ -60,6 +60,7 @@ private val ShowFullScreenButton = booleanPreferencesKey("swiper_show_full_scree
 private val Haptics = booleanPreferencesKey("swiper_haptics")
 private val SwipeThreshold = floatPreferencesKey("swiper_swipe_threshold")
 private val FlingVelocityDp = floatPreferencesKey("swiper_fling_velocity_dp")
+private val SameDistanceUpDown = booleanPreferencesKey("swiper_same_distance_up_down")
 private val PreloadCount = intPreferencesKey("swiper_preload_count")
 private val TrayVisible = booleanPreferencesKey("swiper_tray_visible")
 private val TrayPositionKey = stringPreferencesKey("swiper_tray_position")
@@ -98,6 +99,7 @@ private fun Preferences.readSwiperConfig(): SwiperConfig {
         haptics = valueOr(Haptics, d.haptics),
         swipeThreshold = this[SwipeThreshold].within(SwiperLimits.swipeThreshold, d.swipeThreshold),
         flingVelocityDp = this[FlingVelocityDp].within(SwiperLimits.flingVelocityDp, d.flingVelocityDp),
+        sameDistanceUpDown = valueOr(SameDistanceUpDown, d.sameDistanceUpDown),
         preloadCount = valueOr(PreloadCount, d.preloadCount).coerceIn(SwiperLimits.preloadCount),
         trayVisible = valueOr(TrayVisible, d.trayVisible),
         trayPosition = enumOr(TrayPositionKey, d.trayPosition),
@@ -131,6 +133,7 @@ internal fun MutablePreferences.putSwiperConfig(config: SwiperConfig) {
     putOrRemove(Haptics, config.haptics, d.haptics)
     putOrRemove(SwipeThreshold, config.swipeThreshold, d.swipeThreshold)
     putOrRemove(FlingVelocityDp, config.flingVelocityDp, d.flingVelocityDp)
+    putOrRemove(SameDistanceUpDown, config.sameDistanceUpDown, d.sameDistanceUpDown)
     putOrRemove(PreloadCount, config.preloadCount, d.preloadCount)
     putOrRemove(TrayVisible, config.trayVisible, d.trayVisible)
     putOrRemove(TrayPositionKey, config.trayPosition.name, d.trayPosition.name)

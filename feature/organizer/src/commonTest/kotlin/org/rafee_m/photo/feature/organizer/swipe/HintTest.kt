@@ -7,9 +7,25 @@ import kotlin.test.assertNull
 
 /** How strongly each drag hint shows, including the resting hint of a reopened (already decided) photo. */
 class HintTest {
-    // A 1000 × 2000 card; hints reach full strength at a third of the card (HINT_GAIN 3).
-    private fun alpha(direction: HintDirection?, dx: Float = 0f, dy: Float = 0f, resting: Float = 0f) =
-        hintAlpha(direction, dx = dx, dy = dy, width = 1000f, height = 2000f, resting = resting)
+    // A 1000 × 2000 card; with the swipe distance at a third, hints reach full strength at a third of the card.
+    private fun alpha(
+        direction: HintDirection?,
+        dx: Float = 0f,
+        dy: Float = 0f,
+        resting: Float = 0f,
+        threshold: Float = 1f / 3,
+    ) = hintAlpha(direction, dx = dx, dy = dy, width = 1000f, height = 2000f, threshold = threshold, resting = resting)
+
+    @Test
+    fun aHintIsFullExactlyWhereTheSwipeStartsToCount() {
+        // Swipe distance 15 %: full at 150 px sideways (300 px up), half-way at half of that.
+        assertEquals(1f, alpha(HintDirection.RIGHT, dx = 150f, threshold = 0.15f), 0.001f)
+        assertEquals(0.5f, alpha(HintDirection.RIGHT, dx = 75f, threshold = 0.15f), 0.001f)
+        assertEquals(1f, alpha(HintDirection.UP, dy = -300f, threshold = 0.15f), 0.001f)
+        // Swipe distance 50 %: not yet full at a third, full at half.
+        assertEquals(0.667f, alpha(HintDirection.LEFT, dx = -333f, threshold = 0.5f), 0.001f)
+        assertEquals(1f, alpha(HintDirection.LEFT, dx = -500f, threshold = 0.5f), 0.001f)
+    }
 
     @Test
     fun anUndecidedPhotoShowsOnlyTheHintOfTheWayItIsDragged() {
