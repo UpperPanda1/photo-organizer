@@ -19,6 +19,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.FileDataSource
@@ -75,6 +76,11 @@ internal class ExoVideoEngine(context: Context) : VideoEngine {
                         Player.STATE_ENDED -> listener?.onEnded()
                         else -> Unit
                     }
+                }
+
+                override fun onTracksChanged(tracks: Tracks) {
+                    // Without this the sound would play over the still frame, as if the video were frozen.
+                    if (hasUnplayableVideo(tracks)) listener?.onError()
                 }
 
                 override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -151,6 +157,17 @@ internal class ExoVideoEngine(context: Context) : VideoEngine {
         }
     }
 }
+
+/**
+ * The file has a picture this phone has no decoder for (e.g. AV1 or 10-bit HEVC on an older phone, Dolby Vision
+ * without a fallback layer). The player would then play only the sound and report no error. A picture beyond the
+ * decoder's stated limits is still tried, as Media3 does: it often plays, and a real failure is reported as an error.
+ */
+fun hasUnplayableVideo(tracks: Tracks): Boolean =
+    tracks.containsType(C.TRACK_TYPE_VIDEO) && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, ALLOW_EXCEEDS_CAPABILITIES)
+
+/** A picture beyond the decoder's stated limits counts as supported (it is tried). */
+private const val ALLOW_EXCEEDS_CAPABILITIES = true
 
 @OptIn(UnstableApi::class)
 private fun renderers(context: Context) = RenderersFactory { handler, videoListener, audioListener, _, _ ->

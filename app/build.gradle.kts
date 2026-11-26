@@ -106,6 +106,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    // Media3's track classes, for the video player's rules (UnplayableVideoTest).
+    testImplementation(libs.androidx.media3.exoplayer)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.roborazzi)
