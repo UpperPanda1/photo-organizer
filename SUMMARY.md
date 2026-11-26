@@ -168,7 +168,8 @@ Package `org.rafee_m.photo.core.designsystem`.
 | File | Role |
 |---|---|
 | `core/designsystem/build.gradle.kts` | Applies `photo.kmp.compose`, sets the namespace, enables host tests (`commonTest`). |
-| `src/commonMain/.../theme/PhotoTheme.kt` | `PhotoTheme(darkTheme, dynamicColor, palette, pureBlack) { ... }` — wrap any UI in this. Picks wallpaper colours when available and switched on, otherwise the chosen palette; pure black for OLED in the dark theme. |
+| `src/commonMain/.../theme/PhotoTheme.kt` | `PhotoTheme(darkTheme, dynamicColor, palette, pureBlack) { ... }` — wrap any UI in this. Picks wallpaper colours when available and switched on, otherwise the chosen palette; pure black for OLED in the dark theme; the app's type (`PhotoTypography`). |
+| `src/commonMain/.../theme/PhotoTypography.kt` | `PhotoTypography`: the system font at Material 3's sizes in three voices: headings (`titleLarge`, `headlineSmall`: semibold, tracked in), names (`titleMedium`: semibold), numbers in small labels (`label*`, `bodySmall`: tabular figures). Everything else Material's default. |
 | `src/commonMain/.../theme/ThemePalette.kt` | `ThemePalette` (green, blue, purple, rose, amber; stored by name) and `colorScheme(dark)`; `photoColorScheme` (the pure rule: wallpaper or palette, then pure black: black background and surface, raised surfaces darkened by half so cards still stand out, accents unchanged). Unit-tested in `commonTest/.../PhotoColorSchemeTest.kt`. |
 | `src/commonMain/.../theme/SignatureShape.kt` | `mirroredShape(large, small)`: the app's signature shape (large corners top-start and bottom-end). Home cards (40/12, the deduplicator card turned round), session cards (28/8), settings groups (24/8). |
 | `src/commonMain/.../theme/PresetColors.kt` | **Generated** light and dark schemes of the blue, purple, rose and amber palettes (`scripts/generate-palettes.mjs`). Never edit by hand. |
@@ -336,6 +337,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `SwiperSettingsScreenTest.kt` | Swipe & Organize page: six headed categories with every option; each switch and choice changes only its option; sliders store values on their steps; starting order from the dialog; options of a hidden tray or strip disabled; reset asks first. |
 | `HomeScreenScreenshotTest.kt` | Pixel comparison of the home screen in light, dark, and small-screen + 1.5× font. |
 | `app/src/test/screenshots/*.png` | The reference ("golden") images. |
+| `core/designsystem/src/commonTest/.../PhotoTypographyTest.kt` | The three voices (weights, letter spacing, tabular figures) and that every other role is Material's default. |
 | `core/designsystem/src/commonTest/.../PhotoColorSchemeTest.kt` | Palette chosen without wallpaper colours, wallpaper wins, green = the original palette, every palette distinct with a light and a dark scheme, pure black (black background, raised surfaces still in steps and visible, accents unchanged; also on wallpaper colours; not in light). |
 | `core/session/src/commonTest/.../SessionEngineTest.kt` | Decide/skip/undo, counters and sizes, undo limit, saved cursor correction, preload order incl. wrap-round, review edits, re-sorting only undecided items, change hand-over for batched saving. |
 | `core/session/src/commonTest/.../SortOrderTest.kt` | Every sort field in both directions, tie-breaking, repeatable random order. |
@@ -432,7 +434,7 @@ The Kotlin package (`org.rafee_m.photo`) and module namespaces are independent o
 - **Pure black (OLED)**: `ThemePalette.kt` → `withPureBlack` (which roles turn black, `PURE_BLACK_CONTAINER_DARKEN` for raised surfaces).
 - **Theme settings** (light/dark/system, wallpaper colours, palette, pure black): stored in `AppSettings` (`:feature:settings`), applied in `MainActivity.kt`. Defaults: `AppSettings()`.
 - **Launcher icon colours**: `app/src/main/res/values/colors.xml`.
-- Typography and shapes currently use Material defaults; to customise, pass `typography =` / `shapes =` to `MaterialTheme` inside `PhotoTheme.kt`.
+- **Type**: `theme/PhotoTypography.kt` (three voices; screens only pick a `MaterialTheme.typography` role, never a weight or size of their own). A new emphasis goes there, sparingly: one heading per screen. Then update `PhotoTypographyTest` and the screenshots ([9.10](#910-update-screenshots)). Shapes use Material defaults plus `mirroredShape` (`SignatureShape.kt`).
 
 ### 9.4 Home screen cards
 

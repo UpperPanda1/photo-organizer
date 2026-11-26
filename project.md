@@ -42,6 +42,7 @@ An Android app that makes it fast to clear out and organize a photo library.
 | Media types | **[Decided]** Photos and videos, with a filter. |
 | Apply timing | **[Decided]** All deletes and moves are staged and applied at Review. |
 | Language / framework | **[Decided]** Kotlin Multiplatform, Material You. |
+| Typography | **[Decided 2026-11-26, built]** The phone's own font at Material 3's sizes, three voices: headings semibold and slightly tracked in (one per screen), names semibold, numbers in small labels tabular; body text Material's default. No bundled typeface (`PhotoTypography.kt`). |
 | Licence | GPL-3.0 (already in the repo; same as SD Maid SE, so reading and adapting their approach is licence-compatible). |
 | App id | **[Decided]** Not final. `org.rafee_m.photo` until the owner picks one — must be settled before F-Droid submission. |
 | Language | **[Decided]** English only for now. |

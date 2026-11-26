@@ -49,7 +49,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - Base package `org.rafee_m.photo`; module package = base + module path (`...feature.home`).
 - All versions and the app identity live in `gradle/libs.versions.toml`.
 - Shared-module strings: `composeResources/values/strings.xml`; never hard-code user-visible text.
-- Colours come from `MaterialTheme.colorScheme` roles, never literal colours in screens.
+- Colours come from `MaterialTheme.colorScheme` roles, never literal colours in screens; text styles from `MaterialTheme.typography` roles (`PhotoTypography`), never a weight or size set in a screen.
 - Each interactive element a test needs gets a tag in a `<Feature>TestTags` object.
 - Constants for Compose values are `PascalCase` (`BigCorner`); other constants `UPPER_SNAKE`.
 - English only for now.

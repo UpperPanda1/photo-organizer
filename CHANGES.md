@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-26 (third task) — Stronger text hierarchy](#2026-11-26-third-task--stronger-text-hierarchy)
 - [2026-11-26 (second task) — Swipe distance and flick speed: what they do, easier flick, up/down option](#2026-11-26-second-task--swipe-distance-and-flick-speed-what-they-do-easier-flick-updown-option)
 - [2026-11-26 — Video playback review: three fixes, merge check, what the app writes](#2026-11-26--video-playback-review-three-fixes-merge-check-what-the-app-writes)
 - [2026-11-25 — Video playback on the swipe card and full screen](#2026-11-25--video-playback-on-the-swipe-card-and-full-screen)
@@ -17,6 +18,42 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-26 (third task) — Stronger text hierarchy
+
+Owner's ask: plan the "stronger type hierarchy" identity proposal (2026-11-22, proposal 4) with the system font and Material 3: clean, modern, its own, not overused; show it first. Then (after seeing before/after screenshots): apply, verify, push.
+
+Baseline: the gate on `2ec6932` (pushed, CI green): 423 tests, 0 failing, Android Lint 0, release `classes.dex` 4,063,200 bytes.
+
+### What the app had
+
+`PhotoTheme` passed no typography: every style was Material 3's default (10 roles in use, `bodyMedium` most). Material 3 1.4.0 has "emphasized" styles, but only inside the library (`…Emphasized$material3`, not public), so the emphasis is defined here.
+
+### Decision (owner, after the before/after sheet)
+
+Three voices, one place (`PhotoTypography.kt`), no screen code changed:
+- **Headings** (`titleLarge`: every top bar's title, "All sorted", the access and empty-state titles; `headlineSmall`: home card titles): semibold, letter spacing −0.15 / −0.25 sp. At most one per screen.
+- **Names** (`titleMedium`: session names, the swipe screen's session name): semibold.
+- **Numbers** (`labelLarge`/`Medium`/`Small`, `bodySmall`): tabular figures (`tnum`), so changing counts and times never shift.
+- Body text, buttons' sizes and every other role: Material's defaults. No bundled typeface (the phone's own font; a free-licensed font file would be acceptable to F-Droid but adds size and loses the system look).
+
+### Tests
+
+`PhotoTypographyTest` (4): the three voices and every other role equal to Material's default; did not compile before `PhotoTypography` existed. Wiring into `PhotoTheme` is guarded by the golden images (removing it restores the old images).
+
+### Verified
+
+`scripts/verify.sh` green: `BUILD SUCCESSFUL in 2m 15s`; 427 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 4,064,060 bytes (+860). 23 golden images re-recorded and every one looked at, old beside new: only the headings changed; no new line breaks or clipping, including the 320 dp, 1.5× text images (`home_small_large_font`, `organizer_picker_small_large_font`, `organizer_picker_folders_small_large_font`, `settings_small_large_font`); dark and pure-black fine. The swipe screen's images are unchanged: the renderer draws weight 600 like 500 (`titleMedium` names), so that part is visible only on a phone.
+
+### Not verified (no device here)
+
+Weight 600 on Android 8–11 (Roboto there has fixed weights: shows as Medium or Bold), on Android 12+ (variable Roboto: true semibold), and with a maker's system font. `handoff.md` §11.
+
+### Next
+
+Device check, then the deduplicator. Identity proposals 1, 3, 5 remain open.
 
 ---
 
