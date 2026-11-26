@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-26 — Video playback review: three fixes, merge check, what the app writes](#2026-11-26--video-playback-review-three-fixes-merge-check-what-the-app-writes)
 - [2026-11-25 — Video playback on the swipe card and full screen](#2026-11-25--video-playback-on-the-swipe-card-and-full-screen)
 - [2026-11-24 (second session) — Picker list order, picker thumbnails, image-loading review](#2026-11-24-second-session--picker-list-order-picker-thumbnails-image-loading-review)
 - [2026-11-24 — Swiper and review: settings access, finished screen, image card, review batch editing](#2026-11-24--swiper-and-review-settings-access-finished-screen-image-card-review-batch-editing)
@@ -15,6 +16,64 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-26 — Video playback review: three fixes, merge check, what the app writes
+
+Owner's ask: review the 2026-11-25 video playback critically (bugs, formats, battery, UI/UX, and the merge with the parallel session done before pushing), then list what the app writes to disk and every open task or decision in the docs, and bring the docs up to date. Ask before pushing.
+
+Baseline (commit `e5571d7`, clean tree, `scripts/verify.sh`): `BUILD SUCCESSFUL in 7m 16s`, 409 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 4,061,700 bytes. Container-local Maven mirror applied (a 429 seen; owner-approved, nothing in the repository).
+
+### Owner's decisions (asked this session)
+
+- **MPEG-TS / MPEG-PS (camcorder `.mts`/`.m2ts`, `.mpg`/`.vob`): not added for now.** Such files can be in a session (a folder's videos come from MediaStore, which lists them) but the player has no extractor for them: the card shows "This video can’t be played on this phone." over the still frame, and swiping works. Adding Media3's `TsExtractor` and `PsExtractor` to `mediaSources()` in `ExoVideoEngine.kt` is the change if wanted later (an estimated 60–100 KB of `classes.dex`, not measured).
+- **A card let go without a decision keeps its video paused** (tap play to go on), as built. Now covered by a test.
+
+### Fixed
+
+1. **Replay after leaving the app at the end** (`VideoState.play`): the engine is freed on `ON_STOP` with the position saved; at the end of a video that is the end, so "Play again" reopened the file at its end and it ended at once, every time. An ended video now reopens from the start.
+2. **A seek while the engine is freed** (back from the background, controls still shown, the seek bar dragged before play): the bar moved but play reopened at the old place. A seek with no open video is now where the next play opens it (`seekOrRemember`); the same applies after an error.
+3. **A picture the phone cannot decode** (e.g. AV1 or 10-bit HEVC on older phones, Dolby Vision without a fallback layer): Media3 then plays only the sound and reports no error, so the card showed the still frame with the sound running and the seek bar moving. `ExoVideoEngine` now checks the tracks (`hasUnplayableVideo`, the check Media3's own demo app uses) and reports it as an error: "This video can’t be played on this phone." A picture beyond the decoder's stated limits is still tried, as Media3 does.
+
+### Merge with the parallel session (commit `94b368d`): checked
+
+- From the remote parent (`32609df`) to the merge, the diff is only the video work (17 files): nothing of the parallel session was lost. From the video commit (`a62a003`) to the merge, the video files are unchanged; the other differences are the parallel session's work.
+- The conflicts were resolved as described in the 2026-11-25 entry (video layer moved into `MediaCard.kt`, the corner full-screen button opens a video in the player, hidden while the video's bar shows). The routing had a test through the real route only for photos: **added** `AppNavigationTest.theCardsFullScreenButtonOpensAVideoInThePlayer`.
+- **Left over from the merge, removed:** `FullScreenViewer` still drew a play badge over a video's frame with the comment "Playback is not built"; videos never reach it any more.
+
+### Battery and smoothness: reviewed, no change needed
+
+- Nothing of Media3 is loaded before the first play tap (the factory is a remembered lambda; `ExoVideoEngine` is constructed on first play).
+- A new top card stops the video (`player.stop()` frees the decoders); the player's threads stay idle until `ON_STOP` or leaving the screen, which release everything. A dragged or flying card pauses the video and removes the surface.
+- Media3 1.11.1 is the latest release (release notes read 2026-11-26) and has dynamic scheduling **on by default** since 1.11.0 (the playback loop runs when the renderers need it, not on a fixed interval): nothing to add.
+- The video is drawn on a `SurfaceView` (the display hardware composites it, no GPU copy per frame); the UI over it redraws only for the seek bar, four times a second while playing, nothing while paused. No wake lock; screen kept on only while playing.
+
+### Tests
+
+- `VideoStateTest` +2: `replayAfterTheAppWasAwayAtTheEndStartsFromTheBeginning`, `aSeekWhileTheEngineIsFreedIsWhereTheVideoReopens`; both seen to fail before the fix (reopened at 9000 and 1000 ms).
+- `UnplayableVideoTest` (new, 4, in `:app` because Media3's track classes need Android: Robolectric): no decoder → unplayable even with sound; supported and over-the-limits → playable; no picture or no tracks yet → not reported. Did not compile before the function existed; mutation check (limits not allowed, the "has a video track" check dropped) fails 2 of 4.
+- `AppNavigationTest` +1 (above); mutation check: routing videos to the photo viewer fails it.
+- `VideoCardTest` +1: `aCardLetGoWithoutADecisionStaysPausedAndPlayResumesWithoutReloading` (the fake player now reports play/pause like the real one). Passed at once (existing behaviour); mutation check: no pause on drag start fails it (the swipe-right test did not, the fly-off pauses too).
+
+### What the app writes to disk (checked in code)
+
+- **App-private storage:** the Room database `photo.db` (+ `-wal`/`-shm`): sessions, items, decisions, folders; written 1.5 s after a pause in swiping, when the app goes to the background and when a session screen closes, never per swipe. The settings file `settings.preferences_pb` (DataStore), only when a setting changes. AndroidX `profileinstaller` (a library dependency) writes the start-up profile once after install or update. No disk cache (Coil's is off), no thumbnail files, no logs, nothing from the video player (it only reads the file).
+- **Shared storage, only when Apply is confirmed in Review:** permanent deletes; moves (rename on the same volume; across volumes a hidden `.<name>.part` copy in the target folder, checked by size and hash, renamed, then the original deleted); a target folder is created then if it does not exist (a "new folder" picked earlier exists only in the app until then); MediaStore is told about moved and deleted files (`MediaScannerConnection.scanFile`), which updates the system's media index.
+- **Written by the system, not the app:** on Android 10+ the system may create thumbnails it did not have yet when the app asks for one (as for any gallery).
+- **Noticed:** if the app is killed during a cross-volume move, the hidden `.part` file stays in the target folder (the original is untouched). Added to `handoff.md` §13.
+
+### Verified
+
+`scripts/verify.sh` green: `BUILD SUCCESSFUL in 1m 59s`; 417 tests, 0 failing; Android Lint 0 issues in every category; release `classes.dex` 4,061,844 bytes (+144). Screenshots unchanged (`verifyRoborazziDebug` passed; nothing re-recorded). The first run after the changes failed detekt (import order, an inline comment, a long line); fixed, then green.
+
+### Not verified (no device here)
+
+Everything in `handoff.md` §11 video item, plus: the unplayable-picture message on a phone without the decoder (the listener wiring is checked by reading, not by a test: Robolectric does not decode video), and replay / seek after returning from the background.
+
+### Next
+
+Device check (`handoff.md` §11), then the deduplicator.
 
 ---
 

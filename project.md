@@ -1,6 +1,6 @@
 # Photo Organizer — Project Plan
 
-> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); milestone 5 settings built except the quick-settings sheet; performance review done (`docs/performance.md`)** · Last updated 2026-11-22 · See `CHANGES.md` for progress.
+> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); milestone 5 settings built (the quick-settings sheet replaced by ⚙ buttons); full-screen zoom and video playback built; performance review done (`docs/performance.md`)** · Last updated 2026-11-26 · See `CHANGES.md` for progress.
 >
 > Legend: **[Decided]** = chosen by the project owner · **[Proposed]** = my recommendation, open to change · **[Verify]** = must be confirmed by a spike or doc check before we rely on it.
 
@@ -243,7 +243,7 @@ Settings
 | Preferences | DataStore | global settings — not added yet; arrives with the settings screen (all options already in `SwiperConfig`) |
 | DI | **[Built]** none: `PhotoApp` creates the few shared objects lazily and passes them in (`OrganizerDependencies`) | revisit if wiring grows |
 | Images | **[Built]** Coil 3.6: decode at display size, memory cache ≤ 20 %, no disk cache; previews from the system's thumbnails (`MediaThumbnail`: Android 10+ cache, 8–9 stored ones read only), else the EXIF thumbnail inside the file, else the file at preview size; at most 4 at once, cancelled when no longer wanted; nothing written by the app | thumbnails, video first frames |
-| Video | **[Built]** Media3 ExoPlayer 1.11.1 on a `SurfaceView`, only MediaCodec renderers, file source and our containers' extractors; created on the first play tap, freed on `ON_STOP` | Android side only; brings Guava (trimmed by R8) |
+| Video | **[Built]** Media3 ExoPlayer 1.11.1 on a `SurfaceView`, only MediaCodec renderers, file source and our containers' extractors; created on the first play tap, freed on `ON_STOP`; a picture with no decoder on the phone says it can’t be played. **[Decided 2026-11-26]** No MPEG-TS / MPEG-PS extractors for now (`.mts`/`.m2ts` camcorder files, `.mpg`/`.vob`: "can’t be played"); add `TsExtractor` / `PsExtractor` if wanted | Android side only; brings Guava (trimmed by R8) |
 | Async | Coroutines + Flow | bounded parallelism |
 | Logging | Kermit | not added yet (nothing logs) |
 
@@ -280,7 +280,7 @@ Dependencies point inward only: feature → domain → model; data and platform 
 - Listed (`MediaFiles.kt`): jpg, jpeg, png, webp, heic, heif, gif, bmp, avif, dng; mp4, m4v, mkv, webm, 3gp, mov, avi. Sessions come from MediaStore, so the set a gallery app shows.
 - Full photos are decoded by Android's own decoders: HEIC/HEIF from Android 9, AVIF from Android 12; Android 8 has no HEIF decoder (the card says "Can't show this file", the photo can still be decided or opened elsewhere). DNG decoding is device-dependent (unverified).
 - Previews on Android 10+ are the system's cached thumbnails (also HEIC and videos); before that the file is decoded.
-- Videos (H.264, HEVC, …) show their first frame (Coil's video-frame decoder, the phone's codecs, at card size, off the main thread). Playback is not built (owner, 2026-11-24: hold off).
+- Videos (H.264, HEVC, …) show their first frame (Coil's video-frame decoder, the phone's codecs, at card size, off the main thread). Playing them: see the Video row in §5.2 (built 2026-11-25, `CHANGES.md`).
 
 ### 5.6 Performance and battery rules
 1. No background work unless the user starts it; long scans run as a visible, cancellable task.

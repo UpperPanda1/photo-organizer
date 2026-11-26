@@ -73,6 +73,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **Robolectric `waitUntil` before an activity exists** sleeps on the main thread without running its queue, so anything posted to `Dispatchers.Main` never arrives: run `ShadowLooper.idleMainLooper()` inside the condition (see `ThemeSettingsTest`).
 - **Route wiring is code too**: a ViewModel test plus a screen test can both pass while the `*Route` never connects them (2026-11-24: the review's sort menu did nothing in the app). A new screen callback gets one test through the real route (`AppNavigationTest`).
 - **`rememberSaveable(key)` does not reset on restore**: a screen coming back from the back stack gets its saved value without comparing keys. To follow a setting that can change meanwhile, remember what the value was based on (see `rememberTrayStyle`).
+- **Media3 classes in plain host tests**: `TrackGroup` and others call Android (`TextUtils`) and fail with "Method … not mocked" in a module's `androidHostTest`. Test them in `app/src/test` with Robolectric (`UnplayableVideoTest`; Media3 is a test dependency there).
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 
 ## Cloud container notes (not part of the repo)
