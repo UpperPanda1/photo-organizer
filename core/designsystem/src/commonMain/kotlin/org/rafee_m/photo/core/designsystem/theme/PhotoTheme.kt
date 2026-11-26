@@ -25,7 +25,7 @@ fun PhotoTheme(
     val dynamicScheme = if (dynamicColor) dynamicColorScheme(darkTheme) else null
     // Cheap (at most one copy of the scheme), and the theme recomposes only when a theme setting changes.
     val colorScheme = photoColorScheme(darkTheme, dynamicScheme, palette, pureBlack)
-    MaterialTheme(colorScheme = colorScheme, content = content)
+    MaterialTheme(colorScheme = colorScheme, typography = PhotoTypography, content = content)
 }
 
 /** The platform's wallpaper-based colour scheme, or null when the platform does not provide one. */
