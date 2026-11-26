@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-26, after the video playback review (three fixes, merge check, what the app writes: see `CHANGES.md`); before it the 2026-11-25 session (video playback on the card and full screen) and the two 2026-11-24 sessions (picker order and thumbnails; swiper and review).
+Everything a new session needs to start working. Last updated 2026-11-26, after the swipe distance and flick speed session, and before it the video playback review (three fixes, merge check, what the app writes: see `CHANGES.md`); before it the 2026-11-25 session (video playback on the card and full screen) and the two 2026-11-24 sessions (picker order and thumbnails; swiper and review).
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -87,14 +87,14 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-11-26, end of the video playback review):
+**Numbers to compare against** (2026-11-26, end of the swipe distance session):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 417, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 423, 0 failing | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 4,061,844 bytes (+681 KB on 2026-11-25: Media3 and the parts of Guava it uses) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 4,063,200 bytes (+681 KB on 2026-11-25: Media3 and the parts of Guava it uses) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
@@ -219,6 +219,7 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
 6b. **2026-11-24 session:**
    - ⚙ from the session list and from a session; change "Photos loaded ahead", tray layout, strip, card details there and come back: the session shows them at once, same photo, undo still there.
    - Keep/delete hint at 70 % height: comfortable with a thumb?
+   - **Swipe feel (2026-11-26)**: a short, easy flick sideways and up counts at the new 400 dp/s flick speed (SD Maid-like); a slow drag let go early still springs back; no accidental decisions while just looking (is 400 too easy? the slider goes to 200 and 1600); the hint is full exactly when letting go decides, at 15 % and at 50 % swipe distance; "Same distance up and down" makes skip and undo as short as sideways.
    - Decide the last photo: strip, undo button and a swipe down on "All sorted" bring it back; no flash of the card.
    - Open in another app: the chooser lists viewers/editors, the picked app opens the photo (HEIC, a video, a file on the SD card); Back returns to the session. No extra Recents entry.
    - Full screen: pinch, double tap, drag at the edges; a large HEIC opens quickly (decode time not measured); zoom past 2× looks acceptably sharp?

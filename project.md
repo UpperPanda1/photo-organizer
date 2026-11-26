@@ -125,6 +125,7 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 |---|---|
 | Swipe right / left | Keep / Delete (swappable for left-handed use) |
 | Swipe up / down | Skip / Undo |
+| How far / how fast **[Built; changed 2026-11-26]** | A swipe counts past the swipe distance (default 30 %, 15–50 %) of the card's width sideways and of its height up and down (or of its width too: "Same distance up and down", off by default), or as a flick faster than the flick speed (default 400 dp/s, 200–1600; owner: an easy flick like SD Maid's) in the direction moved. The drag hints are full exactly at the swipe distance. Changes apply to an open session. |
 | Drag onto a folder tile | Keep + move to that folder |
 | Tap a folder tile | Same, without dragging (faster one-handed) |
 | Tap photo | Full-screen, pinch to zoom; videos play **[Built 2026-11-25: play button on the card plays in place (tap = pause, seek bar, mute, full screen on the same player); a drag pauses it and shows the still frame]** |

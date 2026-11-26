@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-26 (second task) — Swipe distance and flick speed: what they do, easier flick, up/down option](#2026-11-26-second-task--swipe-distance-and-flick-speed-what-they-do-easier-flick-updown-option)
 - [2026-11-26 — Video playback review: three fixes, merge check, what the app writes](#2026-11-26--video-playback-review-three-fixes-merge-check-what-the-app-writes)
 - [2026-11-25 — Video playback on the swipe card and full screen](#2026-11-25--video-playback-on-the-swipe-card-and-full-screen)
 - [2026-11-24 (second session) — Picker list order, picker thumbnails, image-loading review](#2026-11-24-second-session--picker-list-order-picker-thumbnails-image-loading-review)
@@ -16,6 +17,58 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-26 (second task) — Swipe distance and flick speed: what they do, easier flick, up/down option
+
+Owner's ask: can the distance a photo must be swiped be set? (In SD Maid a small, easy swipe counts; here it feels longer.) What exactly do "Swipe distance" and "Flick speed" do, and do they apply to an open session?
+
+Baseline: the gate on the same code at the end of the first task (`398118a`, pushed, CI green): 417 tests, 0 failing, Android Lint 0, release `classes.dex` 4,061,844 bytes.
+
+### What the two settings do (checked in code, then tested)
+
+- One pure rule decides every release of the card (`swipeOutcome`): the **larger movement picks the axis**; along it the swipe counts if the card moved past **Swipe distance** (`swipeThreshold`, default 30 %, 15–50 %) of the card's **width** sideways or of its **height** up and down, **or** if the finger was moving faster than **Flick speed** (`flingVelocityDp`) at release *in the direction the card moved* (a flick back towards the middle never counts). Anything else springs back. The card trails the finger by the touch slop (about 8 dp), so the finger moves that much further.
+- The same rule decides the undo swipe on the "All sorted" screen.
+- **Live:** the swipe route reads the stored options as a flow; the card's gesture handler is keyed on the options, the flick speed is converted to pixels per composition. A change in Settings applies to the open session as soon as it is back on screen (now tested through the real app). Observation: with Compose Multiplatform 1.12.2 the running handler also saw a changed swipe distance with the options removed from its keys (checked with a temporary print), so that key cannot be mutation-tested here; it stays, as the documented way.
+
+### Why an easy swipe did not count (compared with checked sources)
+
+- **Flick speed was the main reason.** Ours needed 1200 dp/s (slider 600–2400). SD Maid SE's swiper (`app-tool-swiper`, `SwiperSwipeDecision.kt`, read 2026-11-26) counts a flick above 1000 **pixels** per second (about 330–380 dp/s on a typical phone) and a drag past 40 % of the card's width; AndroidX `ItemTouchHelper` counts a flick from 120 dp/s (`item_touch_helper_swipe_escape_velocity`) and a drag past 50 %. A short, casual flick is a few hundred dp/s, so ours mostly needed the full 30 % drag.
+- Up and down are measured against the card's height (about 1.6× its width on a phone), so skip and undo needed the longest drags.
+- **Bug:** the drag hints reached full strength at a fixed third of the card (`HINT_GAIN = 3`) whatever the swipe distance: at 15 % the hint was still faint when letting go already decided; at 50 % it looked complete long before.
+
+### Owner's decisions (asked this session)
+
+- Flick speed **400 dp/s by default, slider 200–1600** in steps of 200 (was 1200, 600–2400, steps of 300). Only values that differ from the default are stored, so everyone who never moved the slider gets 400; a stored value outside the new range reads as the nearest limit (2400 → 1600).
+- Up/down stay measured against the card's **height** by default; new setting **"Same distance up and down"** (`sameDistanceUpDown`, Gestures, off) measures them against the width too, so every direction counts at the same finger distance. It applies to the deck, its hints and the "All sorted" undo swipe.
+
+### Changed
+
+1. `hintAlpha` takes the swipe distance: a hint is full exactly where letting go decides (`DeckState.swipeThreshold`, set like `towardTray`; read in the graphics layer, no recomposition).
+2. Flick speed default and range (`SwiperConfig`, `SwiperLimits`, `FLICK_STEP`).
+3. `sameDistanceUpDown`: `SwiperConfig`, stored (`swiper_same_distance_up_down`), switch under Swipe distance, `upDownSpan()` used by the deck's rule, its hints and `Finished`.
+
+### Tests
+
+- `HintTest` +1 (full at 15 % and 50 %; did not compile before `threshold` existed).
+- `SwiperSettingsTest` +1 (default 400, range 200–1600, stored 2400 reads 1600; failed before the change); round-trip includes the new option (mutation: not read back → fails).
+- `SwipeDistanceTest` (new, 3, phone-sized screen, real slow drags and a quick flick): sideways at the set share of the width, also after a change on the open screen; up/down by height, then by width with the option; a 60 dp flick at about 600 dp/s counts at 400 and not at 1600. Mutations: the rule ignoring the option fails the second; the old 1200 default fails the third.
+- `AppNavigationTest` +1: in the real app, the option switched on in ⚙ Settings during a session makes a slow 35 %-of-width drag down undo on return (before: springs back). Mutation: the rule ignoring the option fails it.
+- `SwiperSettingsScreenTest`: the new switch listed and stored; flick slider to 1000.
+- A first version of `SwipeDistanceTest` failed for a test reason: its fake screen kept the same top photo after a decision, which leaves the deck busy (the deck invariant "a fly-off ends with another top card"); the fake now advances like the real screen.
+
+### Verified
+
+`scripts/verify.sh` green: `BUILD SUCCESSFUL in 2m 1s`; 423 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 4,063,200 bytes (+1,356). Screenshots re-recorded and looked at: `organizer_hint_keep_light`, `organizer_hint_skip_light` (hint slightly stronger at the same drag: full at 30 % instead of 33 %), `swiper_settings_light`, `swiper_settings_dark_hidden` (new row; flick 400 dp/s). The first gate run failed detekt (import order, a long line); fixed.
+
+### Not verified (no device here)
+
+How 400 dp/s feels with a real thumb (too easy, accidental decisions?), and the swipe distance in dp on real screens. Added to `handoff.md` §11.
+
+### Next
+
+Device check, then the deduplicator.
 
 ---
 
