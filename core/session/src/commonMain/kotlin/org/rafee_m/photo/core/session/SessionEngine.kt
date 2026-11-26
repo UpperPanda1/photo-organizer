@@ -224,11 +224,13 @@ class SessionEngine(
 
     /**
      * Makes every item set to move into [folderId] undecided again (the folder was removed from the session), each
-     * in its place in the order; the current item stays current. Returns how many there were. O(items × moved).
+     * in its place in the order; the current item stays current. Returns how many there were. One pass, like
+     * [setDecisions]: O(items + moved log moved).
      */
     fun undecideMovesTo(folderId: Long): Int {
-        val ids = items.filter { it.decision == Decision.MOVE && it.targetFolderId == folderId }.map { it.id }
-        ids.forEach { id -> setDecision(items.indexOfFirst { it.id == id }, Decision.UNDECIDED) }
+        val ids = items.filter { it.decision == Decision.MOVE && it.targetFolderId == folderId }
+            .mapTo(HashSet()) { it.id }
+        if (ids.isNotEmpty()) setDecisions(ids, Decision.UNDECIDED)
         return ids.size
     }
 

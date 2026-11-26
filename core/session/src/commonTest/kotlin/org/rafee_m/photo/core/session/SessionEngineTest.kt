@@ -6,6 +6,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 class SessionEngineTest {
     private fun item(id: Long, decision: Decision = Decision.UNDECIDED, size: Long = id * 10) = SessionItem(
@@ -472,6 +474,28 @@ class SessionEngineTest {
         assertFalse(engine.canUndo)
         assertEquals(setOf(1L, 3L), engine.drainChanges().items.map { it.id }.toSet())
         assertEquals(0, engine.undecideMovesTo(FOLDER))
+    }
+
+    /**
+     * Removing a folder from the tray runs on the main thread: in a large session with thousands of photos set to move
+     * into it, one placement of O(items) per photo froze the screen for seconds. Done in one pass now.
+     */
+    @Test
+    fun removingAFolderWithThousandsOfMovesTakesOnePass() {
+        val count = 40_000L
+        // Every second photo set to move into the folder; the others undecided, all in date order.
+        val items = (1L..count).map { item(it, if (it % 2 == 0L) Decision.MOVE else Decision.UNDECIDED) }
+        val engine = SessionEngine(items, order = SortOrder(SortField.DATE_TAKEN, ascending = true))
+
+        val started = TimeSource.Monotonic.markNow()
+        assertEquals((count / 2).toInt(), engine.undecideMovesTo(FOLDER))
+        val took = started.elapsedNow()
+
+        assertEquals((1L..count).toList(), engine.ids(), "each photo back in its place by date")
+        assertEquals(count.toInt(), engine.totals.count(Decision.UNDECIDED))
+        assertEquals(1L, engine.current?.id)
+        // The one-pass version takes milliseconds; one placement per photo took many seconds here.
+        assertTrue(took < 1.seconds, "took $took")
     }
 
     @Test
