@@ -74,6 +74,7 @@ Read from a checkout of `d4rken-org/sdmaid-se` on 2026-11-14 (`app-tool-swiper`,
 | | Recycle bin; no item or session limits |
 
 ### 3.3 Deduplicator — how it works
+**[Updated 2026-11-26]** Full analysis of SD Maid SE and ImageToolbox, the comparison and the implementation plan: [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md).
 Three detectors ("sleuths"), then an "arbiter" that ranks which copy to keep.
 1. **Checksum**: group files by size, then SHA-256 the **whole** of every file in a size group.
 2. **Perceptual hash** (off by default): decode each image to ~256 px, fix EXIF rotation, 64×64 DCT → 121-bit hash, drop near-uniform images, then greedy grouping at ≥ 95 % similarity by comparing every remaining image against a pivot.
@@ -88,7 +89,7 @@ It is correct and well tested, but leaves performance on the table. Observations
 | No stored hashes between scans (none found in the module) | Every scan re-reads everything | **Hash cache** in the database keyed by path + size + modified time; rescans only touch new/changed files |
 | Full-file hash for every same-size file | Reads whole videos that differ in the first kilobytes | **Three stages**: size → hash of small samples (start, middle, end) → full hash only for files still tied |
 | Decodes a ~256 px bitmap per image | Decoding dominates time and battery | Hash from the **system thumbnail / embedded EXIF thumbnail** where available **[Verify quality]** |
-| Pairwise greedy grouping, 121-bit hashes | Quadratic; result depends on traversal order | **64-bit hash in a `Long`**, XOR + bit count per comparison; order-independent clustering; index (BK-tree) only if libraries exceed ~50k items |
+| Pairwise greedy grouping, 121-bit hashes | Quadratic; result depends on traversal order | **64-bit hash in a `Long`**, XOR + bit count per comparison; best-first (order-independent) clustering; **multi-index hashing** for the search (2026-11-26 simulation: 34× fewer comparisons than pairwise at 20,000 photos; a BK-tree saved only half) |
 | Similar-image detection only finds near-identical | Misses nothing by design, but offers no "burst" grouping | Optional **burst mode**: only compare photos taken within a short time window — cheaper and matches how duplicates really arise |
 
 Honest caveats: SHA-256 is hardware-accelerated on modern phones, so switching hash function is unlikely to matter — storage reads are the bottleneck. We keep SHA-256 unless a benchmark says otherwise **[Verify]**. Similar-video detection is deferred (exact video duplicates are covered by stage 1).
@@ -194,7 +195,8 @@ Other folder behaviour:
 - Choose scope → scan with progress, cancellable and resumable.
 - Results as groups; the suggested keeper is marked. Keeper rules, in user-orderable priority: highest resolution, largest file, oldest, preferred folder.
 - Never selects every copy in a group for deletion.
-- Deletes go through the same recycle bin and apply pipeline as the swiper.
+- Deletes go through the same apply pipeline as the swiper (recycle bin postponed: owner decision needed, plan §9).
+- **[Planned 2026-11-26]** Design, UI flow and steps: [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md) §6–§8.
 - Detection levels: **Exact** (default) → **Similar photos** (opt-in) → **Burst mode** (opt-in).
 
 ### 4.9 Settings

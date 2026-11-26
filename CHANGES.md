@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-26 (fifth task) — Deduplicator plan: two reference apps analysed](#2026-11-26-fifth-task--deduplicator-plan-two-reference-apps-analysed)
 - [2026-11-26 (fourth task) — Quality review: permissions, a move that could delete, folder removal](#2026-11-26-fourth-task--quality-review-permissions-a-move-that-could-delete-folder-removal)
 - [2026-11-26 (third task) — Stronger text hierarchy](#2026-11-26-third-task--stronger-text-hierarchy)
 - [2026-11-26 (second task) — Swipe distance and flick speed: what they do, easier flick, up/down option](#2026-11-26-second-task--swipe-distance-and-flick-speed-what-they-do-easier-flick-updown-option)
@@ -19,6 +20,41 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-26 (fifth task) — Deduplicator plan: two reference apps analysed
+
+Owner's ask: is it okay to start planning the deduplicator? On a new branch from the session branch: study how ImageToolbox and SD Maid SE find duplicates (structure, UI flow, features, algorithms), compare results, speed and battery, research methods both miss, and write an in-depth plan that helps future sessions.
+
+Answer to "okay to start": yes for planning (no device needed); building waits for the device check of the image pipeline, which the plan builds on (`handoff.md` §12).
+
+Branch `claude/deduplicator-plan`, from `claude/busy-carson-mpjwll` at `7693745`. No code changed.
+
+### Done
+
+- Read `d4rken-org/sdmaid-se` `fa8356b` (`app-tool-deduplicator`, GPL-3.0) and `T8RIN/ImageToolbox` `ec43447` (`feature/duplicate-finder`, Apache-2.0): shallow clones in the scratchpad, nothing built or run. Both licences are compatible with ours (GPL-3.0); the plan writes our own code.
+- Researched methods both miss (sources in the plan §11): hash cache, a sample-hash stage (fclones), PDQ (match ≤ 31, quality cut-off 49), median-threshold pHash, multi-index hashing, mirror matching, burst grouping, sharpness for the keeper; embeddings rejected for now (model binary or download, against our rules).
+- **Simulated grouping cost** (comparison counts, 20,000 random 64-bit hashes, 10 % planted copies, radius 6): both apps' greedy grouping about 1.75 × 10⁸ comparisons (87 % of all pairs), a BK-tree 1.04 × 10⁸, multi-index hashing 5.1 × 10⁶ (34× fewer than the apps). Random hashes favour the index; to be measured on real hashes (plan step 10).
+- Wrote [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md): summary table, both apps in detail, head-to-head, missed methods, our design (pipeline, clustering, keeper rules, cache table, modules, battery budget), UI flow, 16 steps with their tests, owner decisions, risks.
+- `project.md` §3.3, §3.4 (BK-tree replaced by multi-index, with the simulation), §4.8; `handoff.md` §12 item 7; `SUMMARY.md` (`docs/plans/`).
+
+### Corrections found
+
+- `project.md` §3.4 proposed a BK-tree index past 50,000 items; the simulation shows it saves only half the comparisons at 64 bits. Changed to multi-index hashing.
+- SD Maid's defaults skip files under 512 KB (most WhatsApp copies) and its keeper rules have no resolution criterion; both noted so we do not copy them.
+
+### Verified
+
+`scripts/verify.sh` green on the branch (docs only). Every claim about the two apps comes from their code at the commits named; the one not checked (ImageToolbox's loader applying EXIF rotation) is marked unverified in the plan.
+
+### Not verified
+
+Hash quality on real photos and on system thumbnails, thresholds, the multi-index gain on real hashes, scan speed and battery on a phone: plan §10, decided by step 1 (spike) and the device check.
+
+### Next
+
+Owner: the five decisions in plan §9. Then step 1 (hash spike).
 
 ---
 

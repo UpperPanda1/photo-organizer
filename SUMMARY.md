@@ -397,7 +397,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | `CHANGES.md` | What changed in each working session, newest first. |
 | `CLAUDE.md` | Standing instructions for Claude sessions: commands, rules, pitfalls. |
 | `handoff.md` | Start here in a new session: current state, start-of-session prompt, where things are, build and F-Droid notes, device checklist, upcoming to-do. |
-| `docs/plans/` | One implementation plan per milestone. |
+| `docs/plans/` | One implementation plan per milestone. `2026-11-26-deduplicator-plan.md`: how SD Maid SE and ImageToolbox find duplicates, comparison, methods both miss, our design, UI flow, steps for milestones 6–7, owner decisions. |
 | `docs/resign-commits.md` | How to re-sign cloud-made commits with your GPG key. |
 | `docs/performance.md` | Performance review: findings with evidence, what was checked and found fine, what needs a device, next steps, rules for future work. |
 | `docs/ci.md` | What CI runs and when, which APK to install (benchmark, not debug), the optional shared test signing key, what is not set up yet. |
