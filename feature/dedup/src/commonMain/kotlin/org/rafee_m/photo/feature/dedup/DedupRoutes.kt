@@ -1,14 +1,27 @@
 package org.rafee_m.photo.feature.dedup
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.Flow
 import org.rafee_m.photo.core.data.HashCache
+import org.rafee_m.photo.feature.dedup.results.Compare
 import org.rafee_m.photo.feature.dedup.results.ResultsActions
 import org.rafee_m.photo.feature.dedup.results.ResultsScreen
+import org.rafee_m.photo.feature.dedup.results.ResultsState
 import org.rafee_m.photo.feature.dedup.results.ResultsViewModel
+import org.rafee_m.photo.feature.dedup.results.SetDetail
+import org.rafee_m.photo.feature.dedup.results.SetDetailActions
 import org.rafee_m.photo.feature.dedup.sessions.DedupSessionsScreen
 import org.rafee_m.photo.feature.dedup.sessions.DedupSessionsViewModel
 import org.rafee_m.photo.feature.dedup.settings.DedupSettingsScreen
@@ -58,9 +71,11 @@ fun DedupSessionsRoute(
 }
 
 /**
- * One session's scan and results. [config] is the stored options: a change of what to search scans again, any other
- * change regroups at once (also when made in the settings opened from here).
+ * One session's scan and results, with a set's detail and the comparison of two photos shown over them (one state
+ * holder for all three: the scan is never repeated to open a set). [config] is the stored options: a change of what
+ * to search scans again, any other change regroups at once (also when made in the settings opened from here).
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun DedupResultsRoute(
     deps: DedupDependencies,
@@ -72,18 +87,85 @@ fun DedupResultsRoute(
     val viewModel = viewModel { ResultsViewModel(deps, sessionId, config) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val name by viewModel.name.collectAsStateWithLifecycle()
-    ResultsScreen(
-        name = name,
-        state = state,
-        actions = ResultsActions(
-            onBack = onBack,
-            onOpenSettings = onOpenSettings,
-            onRescan = viewModel::rescan,
-            onStop = viewModel::stop,
-            onFilter = viewModel::setFilter,
-            onLevel = viewModel::setLevel,
-            onMarkAllSuggestions = viewModel::acceptAllSuggestions,
-            onOpenSet = {},
-        ),
-    )
+    var openSet by rememberSaveable { mutableStateOf<String?>(null) }
+    var comparing by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    val sets = (state as? ResultsState.Ready)?.results?.sets.orEmpty()
+    val position = sets.indexOfFirst { it.key == openSet }
+    val ready = state is ResultsState.Ready
+    // A set that left the results (dismissed, its photos deleted) closes its detail; while a scan is still running
+    // (also after the app was restarted) the set may come back, so it stays.
+    LaunchedEffect(openSet, position, ready) {
+        if (openSet != null && position < 0 && ready) {
+            openSet = null
+            comparing = null
+        }
+    }
+    BackHandler(
+        enabled = openSet != null && position >= 0
+    ) { if (comparing != null) comparing = null else openSet = null }
+    Box {
+        ResultsScreen(
+            name = name,
+            state = state,
+            modifier = Modifier.hiddenWhile(openSet != null),
+            actions = ResultsActions(
+                onBack = onBack,
+                onOpenSettings = onOpenSettings,
+                onRescan = viewModel::rescan,
+                onStop = viewModel::stop,
+                onFilter = viewModel::setFilter,
+                onLevel = viewModel::setLevel,
+                onMarkAllSuggestions = viewModel::acceptAllSuggestions,
+                onOpenSet = { openSet = it },
+            ),
+        )
+        val set = sets.getOrNull(position)
+        if (set != null) {
+            SetDetail(
+                set = set,
+                position = position,
+                count = sets.size,
+                modifier = Modifier.hiddenWhile(comparing != null),
+                actions = SetDetailActions(
+                    onClose = { openSet = null },
+                    onPrevious = { openSet = sets.getOrNull(position - 1)?.key ?: openSet },
+                    onNext = { openSet = sets.getOrNull(position + 1)?.key ?: openSet },
+                    onKeep = viewModel::setKeep,
+                    onAccept = { viewModel.acceptSuggestions(set.key) },
+                    onNotDuplicates = {
+                        openSet = sets.getOrNull(position + 1)?.key
+                        viewModel.dismiss(set.key)
+                    },
+                    onCompare = { a, b -> comparing = listOf(a, b) },
+                ),
+            )
+            val pair = comparing?.mapNotNull { path -> set.members.firstOrNull { it.file.path == path } }
+            if (pair != null && pair.size == 2) {
+                val (a, b) = pair
+                Compare(
+                    a = a,
+                    b = b,
+                    onClose = { comparing = null },
+                    onKeepA = {
+                        viewModel.setKeep(a.file.path, true)
+                        viewModel.setKeep(b.file.path, false)
+                        comparing = null
+                    },
+                    onKeepBoth = {
+                        viewModel.setKeep(a.file.path, true)
+                        viewModel.setKeep(b.file.path, true)
+                        comparing = null
+                    },
+                    onKeepB = {
+                        viewModel.setKeep(b.file.path, true)
+                        viewModel.setKeep(a.file.path, false)
+                        comparing = null
+                    },
+                )
+            }
+        }
+    }
 }
+
+/** A screen under an overlay: kept (with its state) but out of reach of TalkBack while covered. */
+private fun Modifier.hiddenWhile(covered: Boolean): Modifier = if (covered) clearAndSetSemantics {} else this

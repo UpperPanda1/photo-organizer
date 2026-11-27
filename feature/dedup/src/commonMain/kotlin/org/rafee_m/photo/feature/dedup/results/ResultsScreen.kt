@@ -369,7 +369,7 @@ private fun SummaryBar(results: Results, actions: ResultsActions) {
     }
 }
 
-private val SetKind.title: StringResource
+internal val SetKind.title: StringResource
     get() = when (this) {
         SetKind.EXACT -> Res.string.dedup_kind_exact
         SetKind.SIMILAR -> Res.string.dedup_kind_similar

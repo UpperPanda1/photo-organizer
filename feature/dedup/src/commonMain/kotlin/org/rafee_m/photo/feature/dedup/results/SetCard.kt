@@ -203,7 +203,7 @@ private fun DeleteBadge(dashed: Boolean, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun setTitle(set: SetUi): String {
+internal fun setTitle(set: SetUi): String {
     val keeper = set.keeper.file
     return if (set.kind == SetKind.EXACT) {
         keeper.name

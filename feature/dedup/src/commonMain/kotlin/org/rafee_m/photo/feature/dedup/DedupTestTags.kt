@@ -21,6 +21,25 @@ object DedupTestTags {
     const val NO_DUPLICATES = "dedup_no_duplicates"
     const val RESULTS_LIST = "dedup_results_list"
 
+    const val DETAIL = "dedup_detail"
+    const val DETAIL_LIST = "dedup_detail_list"
+    const val DETAIL_PREVIOUS = "dedup_detail_previous"
+    const val DETAIL_NEXT = "dedup_detail_next"
+    const val COMPARE = "dedup_compare"
+    const val NOT_DUPLICATES = "dedup_not_duplicates"
+    const val ACCEPT = "dedup_accept"
+    const val DONE_NEXT = "dedup_done_next"
+    const val COMPARE_SCREEN = "dedup_compare_screen"
+    const val KEEP_A = "dedup_keep_a"
+    const val KEEP_BOTH = "dedup_keep_both"
+    const val KEEP_B = "dedup_keep_b"
+
+    fun keep(path: String) = "dedup_keep_$path"
+
+    fun delete(path: String) = "dedup_delete_$path"
+
+    fun row(path: String) = "dedup_row_$path"
+
     fun filter(kind: SetKind) = "dedup_filter_${kind.name}"
 
     fun section(kind: SetKind) = "dedup_section_${kind.name}"

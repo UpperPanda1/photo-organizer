@@ -11,9 +11,13 @@ import org.rafee_m.photo.core.data.ScanProgress
 import org.rafee_m.photo.core.data.ScanStep
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
 import org.rafee_m.photo.feature.dedup.DedupConfig
+import org.rafee_m.photo.feature.dedup.results.Compare
+import org.rafee_m.photo.feature.dedup.results.MarkState
 import org.rafee_m.photo.feature.dedup.results.ResultsActions
 import org.rafee_m.photo.feature.dedup.results.ResultsScreen
 import org.rafee_m.photo.feature.dedup.results.ResultsState
+import org.rafee_m.photo.feature.dedup.results.SetDetail
+import org.rafee_m.photo.feature.dedup.results.SetDetailActions
 import org.rafee_m.photo.feature.dedup.sessions.DedupSessionsScreen
 import org.rafee_m.photo.feature.dedup.settings.DedupSettingsScreen
 import org.robolectric.annotation.Config
@@ -84,5 +88,37 @@ class DedupScreenshotTest {
             onRename = { _, _ -> },
             onDelete = {},
         )
+    }
+
+    /** A similar set with each state (kept, suggested "Delete?", marked), at paths as on a phone. */
+    private val mixed = DedupSamples.similar.copy(
+        members = listOf(
+            DedupSamples.member("/storage/emulated/0/DCIM/Camera/IMG_2.jpg", MarkState.KEEP, keeper = true),
+            DedupSamples.member(
+                "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent/IMG-2.jpg",
+                MarkState.SUGGESTED,
+                size = 400_000,
+                taken = null,
+            ),
+            DedupSamples.member(
+                "/storage/emulated/0/Download/IMG-2.jpg",
+                MarkState.DELETE,
+                size = 200_000,
+                taken = null
+            ),
+        ),
+    )
+
+    private val noDetailActions = SetDetailActions({}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> })
+
+    @Test
+    fun detailLight() = capture("dedup_detail_light") { SetDetail(mixed, 0, 9, noDetailActions) }
+
+    @Test
+    fun detailDark() = capture("dedup_detail_dark", dark = true) { SetDetail(mixed, 0, 9, noDetailActions) }
+
+    @Test
+    fun compareLight() = capture("dedup_compare_light") {
+        Compare(mixed.members[0], mixed.members[1], {}, {}, {}, {})
     }
 }

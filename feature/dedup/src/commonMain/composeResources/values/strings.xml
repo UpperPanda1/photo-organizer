@@ -144,4 +144,30 @@
         <item quantity="other">%1$d suggestions open</item>
     </plurals>
     <string name="dedup_bar_summary">Marked %1$d · frees %2$s · %3$s</string>
+    <!-- Set detail and compare -->
+    <string name="dedup_set_of">%1$s · set %2$d of %3$d</string>
+    <string name="dedup_previous_set">Previous set</string>
+    <string name="dedup_next_set">Next set</string>
+    <string name="dedup_compare">Compare</string>
+    <string name="dedup_keep">Keep</string>
+    <string name="dedup_delete">Delete</string>
+    <string name="dedup_delete_suggested">Delete?</string>
+    <string name="dedup_dimensions">%1$d × %2$d</string>
+    <string name="dedup_badge_keeper">Suggested keep</string>
+    <string name="dedup_badge_pixels">Most pixels</string>
+    <string name="dedup_badge_original">Camera original</string>
+    <string name="dedup_badge_no_camera">No camera data</string>
+    <string name="dedup_badge_identical">Identical copy</string>
+    <string name="dedup_badge_edited">Edited copy</string>
+    <string name="dedup_badge_sharpest">Sharpest</string>
+    <string name="dedup_one_stays">Dashed = only suggested: nothing is deleted unless you accept it. One photo always stays.</string>
+    <string name="dedup_not_duplicates">Not duplicates</string>
+    <string name="dedup_accept">Accept suggestions</string>
+    <string name="dedup_done_next">Done · next set</string>
+    <string name="dedup_done">Done</string>
+    <string name="dedup_compare_hint">Zoom one, both follow</string>
+    <string name="dedup_keep_a">Keep A</string>
+    <string name="dedup_keep_both">Keep both</string>
+    <string name="dedup_keep_b">Keep B</string>
+    <string name="dedup_close">Close</string>
 </resources>
