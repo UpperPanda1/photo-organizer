@@ -51,6 +51,9 @@ object DedupParameters {
     /** A photo with fewer keypoints than this has too little texture for ORB to judge. */
     const val ORB_MIN_KEYPOINTS = 50
 
+    /** Raise when the fingerprint changes: every cached fingerprint is computed again (digests stay). */
+    const val FINGERPRINT_VERSION = 1
+
     /** Files read or decoded at once (`project.md` §5.6 rule 4). */
     const val WORKERS = 4
 

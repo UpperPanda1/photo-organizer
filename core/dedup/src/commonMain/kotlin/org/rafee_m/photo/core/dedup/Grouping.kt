@@ -128,11 +128,15 @@ object Grouping {
             return a == null || b == null || close(a, b) || (analysis.rotations && close(a, 1 / b))
         }
 
+        /**
+         * The shape as shown: from the decode (EXIF turn applied) when there is one — MediaStore's width and height
+         * can be the stored, unturned ones — else from the listing.
+         */
         private fun ratio(unit: Int): Double? {
             val file = members[unit][0].file
             val print = analysis.fingerprints[unit]
-            val known = file.width > 0 && file.height > 0
-            val (w, h) = if (known) file.width to file.height else (print?.width ?: 0) to (print?.height ?: 0)
+            val decoded = print != null && print.width > 0 && print.height > 0
+            val (w, h) = if (decoded) print!!.width to print.height else file.width to file.height
             return if (w > 0 && h > 0) w.toDouble() / h else null
         }
 

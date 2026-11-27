@@ -1,8 +1,9 @@
 package org.rafee_m.photo.core.dedup
 
 /**
- * One photo or video as the listing found it (no file is opened to learn any of this). [width] and [height] are as
- * shown, already turned by [orientation]; 0 when unknown. [dateTaken] is the camera's capture time in milliseconds,
+ * One photo or video as the listing found it (no file is opened to learn any of this). [width] and [height] are
+ * what the listing reports (used for the pixel count, which turning does not change; the shape comes from the
+ * decode); 0 when unknown. [dateTaken] is the camera's capture time in milliseconds,
  * null when the file has none (messenger copies, downloads, screenshots): never a substitute such as the date
  * changed, which copies made together share.
  */

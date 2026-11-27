@@ -12,10 +12,13 @@ class GroupingTest {
         scene: List<Triple<Int, Int, Int>> = emptyList(),
         units: List<IntArray> = files.indices.map { intArrayOf(it) },
         hash: (Int) -> Long = { it.toLong() },
+        shape: (Int) -> Pair<Int, Int> = { 400 to 300 },
     ) = DedupAnalysis(
         files = files,
         units = units,
-        fingerprints = units.indices.map { Fingerprint(hash(it), null, 1_000.0, 50.0, 400, 300) },
+        fingerprints = units.indices.map {
+            Fingerprint(hash(it), null, 1_000.0, 50.0, shape(it).first, shape(it).second)
+        },
         pairs = FoundPairs(similar = pairs(similar), scene = pairs(scene)),
         rotations = false,
         unreadable = emptyList(),
@@ -63,10 +66,27 @@ class GroupingTest {
     @Test
     fun photosOfAnotherShapeAreNotSimilarByHash() {
         val square = file("/DCIM/sq.jpg", width = 3000, height = 3000)
-        assertEquals(
+        val similar = listOf(Triple(0, 1, 2))
+        val shapes = analysis(listOf(a, square), similar) { if (it == 1) 300 to 300 else 400 to 300 }
+
+        assertEquals(emptyList(), Grouping.group(shapes, GroupingOptions()))
+    }
+
+    @Test
+    fun theShapeComesFromTheDecodeSoAnUnturnedListingDoesNotHideAPortraitCopy() {
+        // The listing reports the original's stored (landscape) size; both decode as portrait.
+        val original = file("/DCIM/Camera/p.jpg", width = 4000, height = 3000)
+        val copy = file("/WhatsApp/p.jpg", width = 1200, height = 1600)
+        val portrait = DedupAnalysis(
+            listOf(original, copy),
+            listOf(intArrayOf(0), intArrayOf(1)),
+            List(2) { Fingerprint(it.toLong(), null, 1_000.0, 50.0, 375, 500) },
+            FoundPairs(similar = pairs(listOf(Triple(0, 1, 2)))),
+            false,
             emptyList(),
-            Grouping.group(analysis(listOf(a, square), similar = listOf(Triple(0, 1, 2))), GroupingOptions())
         )
+
+        assertEquals(1, Grouping.group(portrait, GroupingOptions()).size)
     }
 
     @Test
