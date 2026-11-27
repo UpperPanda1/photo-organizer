@@ -26,14 +26,21 @@ object DedupParameters {
     /** Two photos taken at the same moment (edited copies) match this far apart, or when ORB confirms. */
     const val EDITED_RADIUS = 24
 
-    /** Photos of one folder taken within the time span are the same scene this close, without ORB. */
-    const val SCENE_HASH_RADIUS = 16
+    /**
+     * Photos of one folder taken within the time span are the same scene this close, without ORB. Kept tight: pages
+     * of a document photographed in a row share their layout and hash close; ORB tells them apart (a step aside
+     * moves the hash 22–34 bits on generated scenes, so ORB decides those anyway).
+     */
+    const val SCENE_HASH_RADIUS = 12
 
     /** A burst: photos this close in time ... */
     const val BURST_GAP_MILLIS = 3_000L
 
-    /** ... are the same scene this close, without ORB (ORB cannot judge low-texture bursts). */
+    /** ... are the same scene this close when ORB cannot judge them (too little texture). */
     const val BURST_RADIUS = 20
+
+    /** An ORB verdict meaning "could not judge": a photo had too few keypoints. */
+    const val VERDICT_UNJUDGED = -1
 
     /** Each photo is compared with at most this many photos taken after it within the span (bounded work). */
     const val SCENE_NEIGHBOURS = 8
