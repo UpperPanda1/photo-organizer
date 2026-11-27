@@ -223,6 +223,46 @@ class ResultsViewModelTest {
     }
 
     @Test
+    fun leavingPausesAScanAndComingBackContinuesIt() = runBlocking {
+        library()
+        val gate = CompletableDeferred<Unit>()
+        files.gate = gate
+        val vm = open(session())
+        vm.waitFor { it is ResultsState.Scanning && files.decodes > 0 }
+
+        vm.pause()
+        vm.waitFor { it is ResultsState.Stopped }
+        gate.complete(Unit)
+        val listings = files.listings
+
+        vm.resume()
+        assertEquals(setOf(SetKind.EXACT, SetKind.SIMILAR), vm.ready().counts.keys)
+        assertEquals(listings + 1, files.listings)
+        vm.resume() // nothing was paused: nothing runs again
+        ShadowLooper.idleMainLooper()
+        assertEquals(listings + 1, files.listings)
+    }
+
+    @Test
+    fun aStoppedScanIsNotReplacedByTheLastResultsWhenAnOptionChanges() = runBlocking {
+        library()
+        val vm = open(session())
+        vm.ready()
+        files.gate = CompletableDeferred()
+        vm.rescan()
+        vm.waitFor { it is ResultsState.Scanning }
+        vm.stop()
+        vm.waitFor { it is ResultsState.Stopped }
+
+        config.value = config.value.copy(markExactCopies = false) // regroups only
+        ShadowLooper.idleMainLooper()
+        delay(200)
+        ShadowLooper.idleMainLooper()
+
+        assertEquals(ResultsState.Stopped, vm.state.value)
+    }
+
+    @Test
     fun notDuplicatesRemovesTheSetForGood() = runBlocking {
         library()
         val vm = open(session())

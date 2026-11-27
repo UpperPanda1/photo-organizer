@@ -1,5 +1,6 @@
 package org.rafee_m.photo
 
+import kotlinx.coroutines.CompletableDeferred
 import org.rafee_m.photo.core.data.FailureReason
 import org.rafee_m.photo.core.data.FileOperations
 import org.rafee_m.photo.core.data.FileResult
@@ -10,7 +11,14 @@ internal class FakeFileOperations(private val files: FakeDedupFiles) : FileOpera
     val deleted = mutableListOf<String>()
     val announced = mutableListOf<String>()
 
+    /** When set, a delete waits for it before it happens (to act while one is in progress). */
+    @Volatile var gate: CompletableDeferred<Unit>? = null
+
+    @Volatile var started = 0
+
     override suspend fun delete(path: String): FileResult {
+        started++
+        gate?.await()
         if (path in refused) return FileResult.Failed(FailureReason.NOT_ALLOWED)
         deleted += path
         files.deleted += path

@@ -51,15 +51,17 @@ data class DedupConfig(
 
     val markDefaults: MarkDefaults get() = MarkDefaults(markExactCopies, markSuggestions)
 
-    fun grouping(level: SimilarityLevel, dismissed: Set<DismissedPair>) = GroupingOptions(
-        level = level,
-        similar = findSimilar,
-        edited = findEdited,
-        scene = findScene,
-        screenshots = screenshots,
-        keeper = KeeperPolicy(preferCameraFolder, firstRule),
-        dismissed = dismissed,
-    )
+    fun grouping(level: SimilarityLevel, dismissed: Set<DismissedPair>, excluded: Set<String> = emptySet()) =
+        GroupingOptions(
+            level = level,
+            similar = findSimilar,
+            edited = findEdited,
+            scene = findScene,
+            screenshots = screenshots,
+            keeper = KeeperPolicy(preferCameraFolder, firstRule),
+            dismissed = dismissed,
+            excluded = excluded,
+        )
 
     private companion object {
         const val MILLIS_PER_SECOND = 1_000L

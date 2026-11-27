@@ -11,6 +11,8 @@ data class GroupingOptions(
     val screenshots: ScreenshotRule = ScreenshotRule.STRICT,
     val keeper: KeeperPolicy = KeeperPolicy(),
     val dismissed: Set<DismissedPair> = emptySet(),
+    /** Files deleted since the analysis: left out before sets are formed, so they shape no set. */
+    val excluded: Set<String> = emptySet(),
 )
 
 /**
@@ -65,7 +67,7 @@ object Grouping {
         }
         if (options.edited) {
             analysis.edited.forEach { u, v, d ->
-                if (!context.dismissed(u, v)) {
+                if (context.usable(u, v)) {
                     similarPairs.add(u, v, d)
                     editedKeys += DedupEngine.key(u, v)
                 }
@@ -73,10 +75,10 @@ object Grouping {
         }
         val similar = context.sets(SetKind.SIMILAR, similarPairs, inSet, editedKeys)
         val scenePairs = PairList()
-        if (options.scene) analysis.scene.forEach { u, v, d -> if (!context.dismissed(u, v)) scenePairs.add(u, v, d) }
+        if (options.scene) analysis.scene.forEach { u, v, d -> if (context.usable(u, v)) scenePairs.add(u, v, d) }
         val scene = context.sets(SetKind.SCENE, scenePairs, inSet, emptySet())
         val exact = analysis.units.indices
-            .filter { !inSet[it] && analysis.units[it].size > 1 }
+            .filter { !inSet[it] && context.size(it) > 1 }
             .map { context.exactSet(it) }
         return exact + similar + scene
     }
@@ -88,18 +90,25 @@ object Grouping {
     private class Context(val analysis: DedupAnalysis, val options: GroupingOptions) {
         private val comparator = KeeperRules.comparator(options.keeper)
 
-        /** Each unit's files, best first (the first is the unit's representative). */
+        /** Each unit's files still there, best first (the first is the unit's representative). */
         private val members: List<List<Candidate>> = analysis.units.indices.map { unit ->
             val sharpness = analysis.fingerprints[unit]?.sharpness
-            analysis.unitFiles(unit).map { Candidate(it, sharpness) }.sortedWith(comparator)
+            analysis.unitFiles(unit).filterNot { it.path in options.excluded }
+                .map { Candidate(it, sharpness) }.sortedWith(comparator)
         }
 
-        /** Units best first, by their representatives. */
+        /** Units with a file still there, best first, by their representatives. */
         private val rank: IntArray = analysis.units.indices
+            .filter { members[it].isNotEmpty() }
             .sortedWith { a, b -> comparator.compare(members[a][0], members[b][0]) }
             .toIntArray()
 
-        fun dismissed(u: Int, v: Int): Boolean {
+        fun size(unit: Int): Int = members[unit].size
+
+        /** Both units still have a file, and the user did not say they are not duplicates. */
+        fun usable(u: Int, v: Int): Boolean = size(u) > 0 && size(v) > 0 && !dismissed(u, v)
+
+        private fun dismissed(u: Int, v: Int): Boolean {
             val a = analysis.fingerprints[u]
             val b = analysis.fingerprints[v]
             return options.dismissed.isNotEmpty() && a != null && b != null &&
@@ -108,6 +117,7 @@ object Grouping {
         }
 
         fun similarAccepted(u: Int, v: Int, d: Int): Boolean {
+            if (!usable(u, v)) return false
             val a = members[u][0].file
             val b = members[v][0].file
             val screenshot = a.isScreenshot || b.isScreenshot
@@ -117,7 +127,7 @@ object Grouping {
                     minOf(options.level.radius, DedupParameters.SCREENSHOT_STRICT_RADIUS)
                 else -> -1
             }
-            return d <= radius && sameShape(u, v) && !dismissed(u, v)
+            return d <= radius && sameShape(u, v)
         }
 
         /** Width-to-height ratios within the tolerance (either way round when turned copies are searched). */

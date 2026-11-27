@@ -3,6 +3,7 @@ package org.rafee_m.photo
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -173,10 +174,46 @@ class ResultsDeleteTest {
         screen.retryDelete()
         val second = screen.finished()
 
-        assertEquals(1, second.deleted)
+        assertEquals("the retry adds its delete to the first run's", 2, second.deleted)
         assertEquals(listOf(similarCopy, exactCopy), operations.deleted)
         screen.closeDeleteResult()
         assertEquals(DeleteState.Idle, screen.delete.value)
+    }
+
+    @Test
+    fun stopDuringADeleteStillRecordsThatDeleteAndStopsBeforeTheNext() = runBlocking {
+        val screen = open()
+        val gate = CompletableDeferred<Unit>()
+        operations.gate = gate
+        screen.confirmBoth()
+        pass(5)
+        withTimeout(TIMEOUT) { while (operations.started == 0) delay(10) }
+
+        screen.stopDelete()
+        gate.complete(Unit)
+        val result = screen.finished()
+
+        assertEquals(1, operations.deleted.size)
+        assertEquals("the delete that had started is counted", 1, result.deleted)
+        assertTrue(result.stopped)
+        assertEquals("and its set left the results", 1, screen.ready().sets.size)
+    }
+
+    @Test
+    fun aRetryAddsToTheEarlierOutcome() = runBlocking {
+        val screen = open()
+        operations.refused += exactCopy
+        screen.confirmBoth()
+        files.change(similarCopy)
+        pass(5)
+        assertEquals(0, screen.finished().deleted)
+
+        operations.refused.clear()
+        screen.retryDelete()
+        val after = screen.finished()
+
+        assertEquals(1, after.deleted)
+        assertEquals(listOf(NotDeleted(similarCopy, NotDeletedReason.CHANGED)), after.notDeleted)
     }
 
     private companion object {

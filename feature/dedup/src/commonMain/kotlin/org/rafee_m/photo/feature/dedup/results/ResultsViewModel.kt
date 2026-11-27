@@ -6,7 +6,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -97,8 +99,12 @@ class ResultsViewModel(
         val current = session ?: return
         val config = options ?: return
         undoDelete() // the waiting banner leaves with the results it belongs to
+        paused = false
         scanning?.cancel()
         grouping?.cancel()
+        // The last scan's results are not shown again (by a regroup or a choice) while this one runs or after it stops.
+        scan = null
+        sets = emptyList()
         scanning = viewModelScope.launch {
             val me = coroutineContext[Job]
             val scope = DedupScope(current.sources, current.mediaTypes, config.includeHidden, config.minSizeBytes)
@@ -107,6 +113,7 @@ class ResultsViewModel(
                     mutableState.value = ResultsState.Scanning(progress)
                 }
                 scan = result
+                removed.clear() // a fresh listing: files deleted before it are simply not in it
                 regroupNow()
             } catch (cancelled: CancellationException) {
                 // Only this scan's own stop shows "stopped": a scan replaced by a new one says nothing.
@@ -122,6 +129,29 @@ class ResultsViewModel(
     /** Stops the scan between files; what was read is saved. */
     fun stop() {
         scanning?.cancel()
+    }
+
+    /** A scan stopped because the screen left the foreground; [resume] continues it. */
+    private var paused = false
+
+    /**
+     * The screen left the foreground (another app, or a screen over this one): work happens only while it is shown
+     * (`project.md` §5.6). A running scan stops (what was read is saved) and a delete still waiting for Undo is
+     * cancelled, so nothing is deleted unseen. A delete already running goes on: the user saw it start.
+     */
+    fun pause() {
+        if (scanning?.isActive == true) {
+            paused = true
+            scanning?.cancel()
+        }
+        undoDelete()
+    }
+
+    /** The screen is shown again: a scan stopped by [pause] continues (from the saved results). */
+    fun resume() {
+        if (!paused) return
+        paused = false
+        rescan()
     }
 
     fun setLevel(next: SimilarityLevel) {
@@ -221,7 +251,7 @@ class ResultsViewModel(
         val finished = mutableDelete.value as? DeleteState.Finished ?: return
         val refused = finished.notDeleted.filter { it.reason == NotDeletedReason.REFUSED }.map { it.path }.toSet()
         if (refused.isEmpty()) return
-        deleting = viewModelScope.launch { deleteNow(refused) }
+        deleting = viewModelScope.launch { deleteNow(refused, earlier = finished) }
     }
 
     fun closeDeleteResult() {
@@ -232,7 +262,7 @@ class ResultsViewModel(
      * Deletes the [confirmed] photos that are still marked (one kept during the wait stays; one marked during it was
      * not confirmed), each checked just before against its set's kept photos.
      */
-    private suspend fun deleteNow(confirmed: Set<String>) {
+    private suspend fun deleteNow(confirmed: Set<String>, earlier: DeleteState.Finished? = null) {
         val victims = sets.flatMap { set ->
             val marks = marks(set)
             marks.deletedFiles.filter { it.path in confirmed }.map { Victim(it, marks.keptFiles) }
@@ -243,7 +273,9 @@ class ResultsViewModel(
         mutableDelete.value = DeleteState.Running(0, victims.size)
         try {
             victims.forEachIndexed { index, victim ->
-                val reason = deps.deleteChecked(victim)
+                currentCoroutineContext().ensureActive() // Stop acts between photos
+                // A delete that has started is seen through and recorded, whatever happens meanwhile.
+                val reason = withContext(NonCancellable) { deps.deleteChecked(victim) }
                 if (reason == null) gone += victim.file else notDeleted += NotDeleted(victim.file.path, reason)
                 mutableDelete.value = DeleteState.Running(index + 1, victims.size)
             }
@@ -256,10 +288,12 @@ class ResultsViewModel(
                     deps.fileOperations.announce(paths)
                     removedFiles(paths)
                 }
+                // A retry adds to the earlier outcome: what was deleted then, and what stayed for other reasons.
+                val kept = earlier?.notDeleted.orEmpty().filter { it.reason != NotDeletedReason.REFUSED }
                 mutableDelete.value = DeleteState.Finished(
-                    deleted = gone.size,
-                    freedBytes = gone.sumOf { it.sizeBytes },
-                    notDeleted = notDeleted,
+                    deleted = (earlier?.deleted ?: 0) + gone.size,
+                    freedBytes = (earlier?.freedBytes ?: 0) + gone.sumOf { it.sizeBytes },
+                    notDeleted = kept + notDeleted,
                     stopped = !finished,
                 )
             }
@@ -289,9 +323,10 @@ class ResultsViewModel(
         val analysis = scan?.analysis ?: return
         val config = options ?: return
         val before = chosen
+        val deleted = removed.toSet() // copied here: the main thread may add to it meanwhile
         // Grouping and building every set as shown are the heavy part: both off the main thread.
         val (grouped, built) = withContext(Dispatchers.Default) {
-            val grouped = Grouping.group(analysis, config.grouping(level ?: config.level, dismissed)).withoutRemoved()
+            val grouped = Grouping.group(analysis, config.grouping(level ?: config.level, dismissed, deleted))
             grouped to SetUiCache().apply { grouped.forEach { get(it, before, config) } }
         }
         sets = grouped
@@ -300,21 +335,6 @@ class ResultsViewModel(
         if (chosen !== before) shown.forget((chosen.keys + before.keys).filter { chosen[it] != before[it] })
         publish()
         saveSummary()
-    }
-
-    /** Files deleted meanwhile leave their sets; a set with one member left is no longer a set. */
-    private fun List<DuplicateSet>.withoutRemoved(): List<DuplicateSet> = if (removed.isEmpty()) {
-        this
-    } else {
-        mapNotNull { set ->
-            val left = set.members.filterNot { it.file.path in removed }
-            when {
-                left.size < 2 -> null
-                left.size == set.members.size -> set
-                // The keeper is never deleted, so it is still first.
-                else -> DuplicateSet(set.kind, left, set.hashes)
-            }
-        }
     }
 
     private fun publish() {

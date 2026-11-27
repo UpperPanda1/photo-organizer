@@ -11,6 +11,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.Flow
@@ -105,11 +106,20 @@ fun DedupResultsRoute(
     BackHandler(
         enabled = openSet != null && position >= 0
     ) { if (comparing != null) comparing = null else openSet = null }
+    // Work only while this screen is shown: leaving it, or the app, pauses a scan and cancels a waiting delete.
+    LifecycleStartEffect(viewModel) {
+        viewModel.resume()
+        onStopOrDispose { viewModel.pause() }
+    }
+    val set = sets.getOrNull(position)
+    val pair = comparing
+        ?.mapNotNull { path -> set?.members?.firstOrNull { it.file.path == path } }
+        ?.takeIf { it.size == 2 }
     Box {
         ResultsScreen(
             name = name,
             state = state,
-            modifier = Modifier.hiddenWhile(openSet != null),
+            modifier = Modifier.hiddenWhile(set != null), // only while a set is really shown over it
             actions = ResultsActions(
                 onBack = onBack,
                 onOpenSettings = onOpenSettings,
@@ -134,13 +144,12 @@ fun DedupResultsRoute(
                 onClose = viewModel::closeDeleteResult,
             ),
         )
-        val set = sets.getOrNull(position)
         if (set != null) {
             SetDetail(
                 set = set,
                 position = position,
                 count = sets.size,
-                modifier = Modifier.hiddenWhile(comparing != null),
+                modifier = Modifier.hiddenWhile(pair != null),
                 actions = SetDetailActions(
                     onClose = { openSet = null },
                     onPrevious = { openSet = sets.getOrNull(position - 1)?.key ?: openSet },
@@ -154,8 +163,7 @@ fun DedupResultsRoute(
                     onCompare = { a, b -> comparing = listOf(a, b) },
                 ),
             )
-            val pair = comparing?.mapNotNull { path -> set.members.firstOrNull { it.file.path == path } }
-            if (pair != null && pair.size == 2) {
+            if (pair != null) {
                 val (a, b) = pair
                 Compare(
                     a = a,

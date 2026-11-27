@@ -40,6 +40,31 @@ class GroupingTest {
     private val b = file("/WhatsApp/b.jpg", width = 1600, height = 1200)
 
     @Test
+    fun aDeletedCentreDoesNotLeaveTwoUnrelatedPhotosInOneSet() {
+        // b and c are each like a, not like each other: once a is deleted they are no set.
+        val c = file("/Download/c.jpg", width = 1600, height = 1200)
+        val analysis = analysis(listOf(a, b, c), similar = listOf(Triple(0, 1, 2), Triple(0, 2, 3)))
+        assertEquals(
+            setOf(a.path, b.path, c.path),
+            Grouping.group(analysis, GroupingOptions()).paths().single().toSet()
+        )
+
+        assertEquals(emptyList(), Grouping.group(analysis, GroupingOptions(excluded = setOf(a.path))))
+    }
+
+    @Test
+    fun anExactGroupLeftWithOneFileIsNoSetAndOneLeftWithTwoKeepsItsRoles() {
+        val copy = file("/Download/a.jpg", width = 4000, height = 3000)
+        val other = file("/WhatsApp/a.jpg", width = 4000, height = 3000)
+        val analysis = analysis(listOf(a, copy, other), units = listOf(intArrayOf(0, 1, 2)))
+
+        val left = Grouping.group(analysis, GroupingOptions(excluded = setOf(a.path))).single()
+        assertEquals(listOf(MemberRole.KEEPER, MemberRole.COPY), left.members.map { it.role })
+        assertEquals(setOf(copy.path, other.path), left.members.map { it.file.path }.toSet())
+        assertEquals(emptyList(), Grouping.group(analysis, GroupingOptions(excluded = setOf(a.path, copy.path))))
+    }
+
+    @Test
     fun theLevelDecidesWhichPairsFormSets() {
         val analysis = analysis(listOf(a, b), similar = listOf(Triple(0, 1, 10)))
 

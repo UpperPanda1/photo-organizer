@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -160,6 +161,26 @@ class DedupResultsRouteTest {
         composeRule.waitForIdle()
 
         assertEquals(emptyList<String>(), operations.deleted)
+    }
+
+    @Test
+    fun aDeleteWaitingWhenTheAppGoesToTheBackgroundIsCancelled() {
+        openTheSet()
+        showRow(copy)
+        composeRule.onNodeWithTag(DedupTestTags.delete(copy)).performClick()
+        composeRule.onNodeWithTag(DedupTestTags.DONE_NEXT).performClick()
+        composeRule.onNodeWithTag(DedupTestTags.DELETE_MARKED).performClick()
+        composeRule.onNodeWithTag(DedupTestTags.CONFIRM_DELETE).performClick()
+        composeRule.onNodeWithTag(DedupTestTags.WAITING).assertExists()
+
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED) // Home
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        composeRule.waitForIdle()
+
+        assertEquals(emptyList<String>(), operations.deleted)
+        composeRule.onNodeWithTag(DedupTestTags.WAITING).assertDoesNotExist()
+        composeRule.onNodeWithTag(DedupTestTags.DELETE_MARKED).assertExists()
     }
 
     private companion object {
