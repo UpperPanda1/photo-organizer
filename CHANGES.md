@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-27 (second task) — Deduplicator built](#2026-11-27-second-task--deduplicator-built)
 - [2026-11-27 — Deduplicator plan reviewed: hash source, pair list, safety, UI flow](#2026-11-27--deduplicator-plan-reviewed-hash-source-pair-list-safety-ui-flow)
 - [2026-11-26 (fifth task) — Deduplicator plan: two reference apps analysed](#2026-11-26-fifth-task--deduplicator-plan-two-reference-apps-analysed)
 - [2026-11-26 (fourth task) — Quality review: permissions, a move that could delete, folder removal](#2026-11-26-fourth-task--quality-review-permissions-a-move-that-could-delete-folder-removal)
@@ -23,6 +24,14 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-11-27 (second task) — Deduplicator built
+
+Owner's decisions: permanent delete with a 5-second Undo after the confirmation; scans only while the screen is open; picked scope; no similar videos; one "Same scene" kind; the ORB detail check; several sessions like Swipe & Organize; a full settings page; screens as the mockup. Asked: plan every screen and the scanning logic step by step, build in organized commits, verify critically, then an adversarial review by a separate reviewer.
+
+### Done
+
+- Implementation plan [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md): decisions, modules, tables, every parameter, each screen's logic, 16 commits.
 
 ## 2026-11-27 — Deduplicator plan reviewed: hash source, pair list, safety, UI flow
 

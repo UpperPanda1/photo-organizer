@@ -402,7 +402,7 @@ Defaults proposed if no answer: 1 → generated variants plus any photos the own
 - 7 → **suggestions**: similar and same-scene sets start suggested; the user goes through them and chooses what to keep. Photos in a set sorted best quality first (§13.4 on why not by file size alone).
 - 8 → **rotated and mirrored copies: an option, off by default**, switchable in the settings.
 - New: a **comprehensive settings page** whose every option works (§13.5 lists them; step 15).
-- Still open: 1–5, and §13.3's two proposals (Bursts folded into "Same scene"; the detail-matching check).
+- Answered later the same day: 1 → the owner tests with their photos later; 2 → **permanent delete**, with a **5-second countdown and Undo** after the confirmation (recycle bin later); 3 → **scans only while the screen is open**, no notification; 4 → picked selection; 5 → no similar videos; §13.3 → **"Same scene"** replaces Bursts and the **ORB detail check** is built, efficiently; **several deduplicator sessions** like Swipe & Organize. Build order: [`2026-11-27-deduplicator-implementation.md`](2026-11-27-deduplicator-implementation.md).
 
 ---
 
