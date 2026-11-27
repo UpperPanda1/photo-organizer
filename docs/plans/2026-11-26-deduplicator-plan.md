@@ -1,6 +1,6 @@
 # Deduplicator — analysis of two reference apps and implementation plan
 
-**Status:** plan only, nothing built (2026-11-26, branch `claude/deduplicator-plan`); **reviewed 2026-11-27** (§12: the hash source, the index, burst dates, edited copies, rotations, safety at Apply and the UI flow changed; §5–§10 updated to match). Milestones 6 (exact) and 7 (similar + burst) of [`project.md`](../../project.md) §9; spec §3.3–3.4, §4.8, performance rules §5.6.
+**Status:** plan only, nothing built (2026-11-26, branch `claude/deduplicator-plan`); **reviewed 2026-11-27** (§12; owner's answers and the similar-photo method with its test in §9 and §13; §12: the hash source, the index, burst dates, edited copies, rotations, safety at Apply and the UI flow changed; §5–§10 updated to match). Milestones 6 (exact) and 7 (similar + burst) of [`project.md`](../../project.md) §9; spec §3.3–3.4, §4.8, performance rules §5.6.
 
 **Read this first if you are a new session:** §1 is the answer in one page; §2–§3 explain how the two reference apps work (read only if you change an algorithm); §6 is the design we build; §7 the screens; §8 is the step list, one step per commit; §9 lists what the owner must decide before step 1; §12 says what the 2026-11-27 review changed and why.
 
@@ -18,6 +18,7 @@
 - [10. Risks, what is not verified, spikes](#10-risks-what-is-not-verified-spikes)
 - [11. Sources](#11-sources)
 - [12. Review 2026-11-27](#12-review-2026-11-27)
+- [13. Similar photos: method, test, screens, settings](#13-similar-photos-method-test-screens-settings)
 
 ---
 
@@ -370,6 +371,7 @@ One step = one commit, each through `scripts/verify.sh`. Tests first for every p
 | 10 | `PairSearch`: all pairs within the largest radius, chunked over ≤ 4 workers, cancellable; time on 20,000 and 50,000 hashes recorded; a 4 × 16-bit multi-index behind the same interface **only if** that is over 1 s on the benchmark APK | Property test: the pair list equals a naive double loop on random and clustered hashes (and the index's, if built) |
 | 11 | Best-first clustering per radius from the pair list, aspect gate from MediaStore sizes (orientation-independent with rotations on), screenshot radius, same-capture-time candidates, merge with exact groups | Deterministic for any input order; every member within radius of its keeper; exact copies not repeated in similar sets; an edited copy with the same date taken is found beyond the similar radius; a crop passes, a different photo of the same second in another folder at distance > burst radius does not |
 | 12 | Burst mode: time windows on the raw date taken, looser radius, sharpness (Laplacian variance on the hash source) | Window edges; sharpest chosen; a burst never merged with a photo minutes later; files without a date taken (copied in the same second) never form a burst |
+| 12a | (If §13.3 is approved) detail check: ORB keypoints + RANSAC in `:core:dedup`, run on candidate pairs only, verdicts cached per pair; "Same scene" replaces "Bursts" in the UI | Known pairs: crops, tilts, view changes confirmed; unrelated photos rejected; a cached verdict is not recomputed (fake counts 0); time per pair on the benchmark APK recorded |
 | 13 | Similar and burst in the UI: chips, four named sensitivity steps regrouping without rescanning, marked vs suggested, "Mark all suggestions", folder view, metadata in the detail | Screen tests; a step change does not touch the reader (fake counts 0); the Delete button counts only marked photos |
 | 14 | "Not duplicates": `not_duplicate` table (migration 4 → 5), button on similar and burst sets, pairs removed before clustering | Migration test; a dismissed pair is gone after a rescan and after a move |
 | 15 | Deduplicator settings page in its module (defaults, keeper order with drag, preferred folders, minimum size, burst window, rotated and mirrored copies, hidden folders if §9.6) | Settings round-trip like `SwiperSettingsTest` |
@@ -394,6 +396,13 @@ Before step 1:
 8. **Rotated and mirrored copies** (2026-11-27): an option, off by default (recommended), on by default, or left out.
 
 Defaults proposed if no answer: 1 → generated variants plus any photos the owner adds later; 2 → (d) with (c) until a recycle bin exists; 3 → (a); 4 → picked selection with an "All photos" shortcut; 5 → leave out; 6 → the option, off by default; 7 → suggested; 8 → an option, off.
+
+**Owner's answers, 2026-11-27:**
+- 6 → **include hidden folders, all WhatsApp folders included**: the option exists and is **on** by default.
+- 7 → **suggestions**: similar and same-scene sets start suggested; the user goes through them and chooses what to keep. Photos in a set sorted best quality first (§13.4 on why not by file size alone).
+- 8 → **rotated and mirrored copies: an option, off by default**, switchable in the settings.
+- New: a **comprehensive settings page** whose every option works (§13.5 lists them; step 15).
+- Still open: 1–5, and §13.3's two proposals (Bursts folded into "Same scene"; the detail-matching check).
 
 ---
 
@@ -450,3 +459,87 @@ Owner's ask: critically check the plan's UX flow, accuracy, battery use and meth
 | R12 | Smaller UX points: a raw 0–16 slider means nothing to users; a stopped scan seemed lost although the cache keeps it; no "not duplicates". | ImageToolbox UI; our cache design | §7: four named steps, "Progress is saved", Not duplicates (§8 step 14). |
 
 Kept as planned after the check: the size → sample → full SHA-256 stages; 64-bit median pHash as the first choice with PDQ in the spike; best-first clustering; the quality gate; the keeper rules (one rule added); burst windows; embeddings and similar video left out; scans only while the screen is open.
+
+---
+
+## 13. Similar photos: method, test, screens, settings
+
+Added 2026-11-27 after the owner asked which exact algorithm finds similar photos, whether it is the most accurate and efficient, and how it handles compressed copies and the same scene from a slightly different angle.
+
+### 13.1 Which method finds which kind of "similar"
+
+| Kind | Example | Method | Cost |
+|---|---|---|---|
+| Same picture, other file | WhatsApp copy, re-saved JPEG, resized, brightened | **pHash-64** (32 × 32 grey → DCT → 63 low frequencies → median → 64 bits) within a tight radius | One small decode per photo, once (cache); comparing = XOR + bit count |
+| Edited copy | Cropped, filtered, re-exported | Same real capture time (§5) + a looser radius, or the detail check below | Sorting by date: no I/O |
+| Turned or mirrored copy | Rotated in an editor, flipped selfie | The 7 other orientations of the same DCT (§5), option, off by default | CPU only |
+| Same scene, another shot | A burst, a retake a little to the side | Candidates by time (same folder, within the scene span) or by a hash distance between the tight and loose radii; **confirmed by matching details** (§13.3) | Only for candidate pairs; each verdict cached |
+
+### 13.2 Test (scratchpad, Python; not in the repository)
+
+13 photos from scikit-image's sample set (graphics and near-blank images removed, as the quality gate would; one sample is a real stereo pair, the same motorcycle seen from two positions), each turned into 8 variants; 78 unrelated pairs. Distances in bits of 64; "detail matches" = ORB keypoints (1,000 per photo at 512 px) agreeing on one geometric transform (RANSAC homography inliers).
+
+| Variant | pHash max (median) | dHash max (median) | Detail matches min (median) |
+|---|---|---|---|
+| JPEG quality 30 | 6 (0) | 2 (0) | 9 (723) |
+| Resized to 25 % + JPEG 70 (messenger copy) | 2 (0) | 3 (0) | 4 (247) |
+| Brightness +15 % | 4 (0) | 5 (1) | 8 (898) |
+| Crop 5 % | 20 (6) | 9 (5) | 9 (529) |
+| Crop 15 % | 24 (18) | 22 (16) | 0 (438) |
+| Tilted 3° | 18 (14) | 20 (10) | 7 (345) |
+| View change (perspective ≈ 6 %) | 18 (11) | 15 (7) | 0 (402) |
+| Mirrored | 34 (32) | 42 (29) | 1 (4) |
+| Real stereo pair (other angle) | 4 | 12 | 227 |
+| **Unrelated photos** | **min 22** (5th percentile 26) | **min 11** (5th pct 23) | **max 7** (95th pct 7) |
+
+Conclusions:
+- Compressed, resized and brightened copies are trivially found by pHash (≤ 6 bits against ≥ 22 for unrelated photos): file size and compression do not matter to it. A tight radius around 8 is safe.
+- pHash keeps twice dHash's safety margin (unrelated pairs from 22 bits against 11): pHash stays the choice. PDQ is still to compare in step 1.
+- Crops, tilts and angle changes land at 11–24 bits, overlapping the unrelated photos' 22: **no hash radius finds them without false matches.** Detail matching separates them clearly (hundreds of matches against at most 7), except on low-texture photos (grass, brick: 0 matches after a strong crop) and mirrors (not mirror-invariant; the orientation option covers those).
+- Mirrors need the orientation variants (32 bits apart otherwise).
+- Speed on a desktop CPU: pHash 0.75 ms per photo from decoded pixels (NumPy; decoding is the real cost); one detail check 19 ms per pair (OpenCV, C++). Phone figures not measured.
+- Limits: 13 photos, synthetic variants, one real angle pair. Step 1 repeats this on the owner's photos before any radius is fixed.
+
+### 13.3 Proposals for the owner
+
+1. **"Same scene" replaces "Bursts"**: one kind for every "different shot of the same moment" — bursts (seconds apart) and retakes (up to the scene span, default 1 min), same folder. Simpler for users than two kinds that overlap.
+2. **Detail check** (ORB: FAST corners + rotated BRIEF descriptors + RANSAC homography; all three free of patents) written in Kotlin in `:core:dedup`, no library (OpenCV would bring native binaries and several MB per ABI). Runs only on candidate pairs: same-scene candidates and pairs between the tight and loose radii. Its verdict is stored per pair (`pair_verdict` table, keyed like `not_duplicate`), so a rescan never repeats it. Low-texture photos with too few points are accepted only within a burst gap (≤ 3 s) at the loose radius. New step **12a**; a quality step for the plan, not a feature the user switches ("Same scene needs: Confirmed" in the settings shows it).
+
+Rejected again: learned embeddings (best for "same scene", but a model file in the repository or a download, against our F-Droid rules).
+
+### 13.4 Order inside a set: quality, not file size alone
+
+File size misleads: re-saving a compressed JPEG at quality 100 makes it larger, not better; a HEIC is about half the size of an equal JPEG; a PNG screenshot of a photo is huge. "Best quality first" ranks by: more pixels → sharper → camera original (has a date taken) → less compressed (bytes per pixel, same format only) → larger file. The sort menu also offers Largest file, Newest, Oldest.
+
+### 13.5 Settings page (step 15), each option tested through the real route
+
+| Group | Option | Default |
+|---|---|---|
+| Where to look | Start with: pick each time / all photos | Pick each time |
+| | Hidden folders (WhatsApp `Sent` and other `.nomedia` folders) | **On** (owner) |
+| | Videos (exact copies) | On |
+| | Smallest file checked | Any size (SD Maid's 512 KB skips messenger copies) |
+| | Never check (excluded folders) | None |
+| What to find | Exact copies | Always |
+| | Similar photos | On |
+| | Edited copies (same capture time) | On |
+| | Same scene | On |
+| | Rotated and mirrored copies | **Off** (owner) |
+| | Screenshots: strict / normal / skip | Strict |
+| How alike | Similar starts at: Identical / Close / Similar / Loose | Close |
+| | Same-scene time span | 1 min |
+| Which copy to keep | Order of rules (drag): preferred folder, more pixels, sharper, camera original, larger file, older | as listed |
+| | Preferred folders | DCIM/Camera |
+| Results | Sort sets by: space freed / date / size of set | Space freed |
+| | Sort photos in a set: best quality / largest / newest / oldest | Best quality |
+| | Mark exact copies for deletion | On |
+| | Mark similar suggestions too | **Off** (owner: suggestions) |
+| Saved scan data | Size and count; Clear | — |
+| — | Reset (all of the above) | — |
+
+### 13.6 Screens (mockup shown to the owner 2026-11-27)
+
+1. **Results**: kind chips (All · Exact · Similar · Same scene); one section per kind like the review screen's groups (round icon, count and size, sort, collapse); "How alike" four-step control in the Similar section; each set a card with its thumbnails — ★ Keep, filled trash = marked, dashed trash = suggested — and a line of why ("3 identical files · Camera (kept), WhatsApp, Download"); bottom bar "Marked 62 · frees 182 MB · 23 suggestions open", **Mark all suggestions**, **Delete 62**.
+2. **Choosing in a set**: big preview (pinch, swipe through the set), Compare button; photos best quality first, each with resolution, size, format, folder, date, badges ("Most pixels", "Camera original", "Same picture, smaller", "Edited copy") and a **Keep / Delete** pair (dashed "Delete?" while only suggested); bottom: Not duplicates, Accept suggestions, Done · next set. The last Keep cannot be turned off.
+3. **Compare two**: both photos one above the other, zoom one and both follow; differences in words ("A is sharper · B 1.2 s later"); Keep A / Keep both / Keep B.
+4. **Settings**: §13.5, in the Swipe & Organize page's style.

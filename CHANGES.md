@@ -53,9 +53,19 @@ Branch `claude/deduplicator-plan` at `8235c4f` (HEAD equal to the remote). No co
 - Every figure about phones: decode time per photo, battery, `datetaken` precision, the WhatsApp `Sent` folder (user reports only), screenshot false matches (a hypothesis). All are in the plan's §10 with the step that measures them.
 - Simulation counts are on synthetic hashes; real photo hashes may cluster more.
 
+### Owner's answers and the similar-photo method (same day, second request)
+
+Owner's answers: include hidden folders, all WhatsApp folders included (on by default); similar sets only suggested, the user chooses, photos sorted by quality; rotated and mirrored copies an option, off by default; a comprehensive settings page whose options all work. Asked: which exact similar-photo method, is it the most accurate and efficient, how are compressed copies and other angles handled, and a mockup of the results screen.
+
+- **Test** (plan §13.2): 13 sample photos (scikit-image, one real stereo pair) × 8 variants, 78 unrelated pairs. Compressed, resized and brightened copies: pHash ≤ 6 bits, unrelated photos ≥ 22. Crops, tilts and angle changes: 11–24 bits, overlapping unrelated photos, so no hash radius finds them safely; ORB detail matching separated them (hundreds of matches against at most 7), except low-texture photos and mirrors. dHash's margin was half pHash's (unrelated from 11 bits). Two artefacts found and removed while running it: `data.cat()` is the same photo as `data.chelsea()`, and `data.horse()` is a mask that loaded as near-black (quality gate rejects it).
+- **Plan** §9 (answers), §13 (method per kind of similarity, the test, two proposals for the owner — "Same scene" replacing "Bursts", and an ORB detail check on candidate pairs in Kotlin, step 12a —, quality order instead of file size, the settings list with defaults, the four screens).
+- **Mockup** of the results, set, compare and settings screens in the app's Material 3 look (a design canvas shared with the owner; not in the repository).
+
+Verified: the test's numbers come from the scratchpad scripts run this session; `scripts/verify.sh` green after the doc change. Not verified: any phone timing; ORB's speed in Kotlin on a phone.
+
 ### Next
 
-Owner decisions in the plan §9, then step 1 (the hash spike), after the device check of the image pipeline (`handoff.md` §12 item 1).
+Owner decisions still open in the plan §9 (1–5) and §13.3, then step 1 (the hash spike), after the device check of the image pipeline (`handoff.md` §12 item 1).
 
 ## 2026-11-26 (fifth task) — Deduplicator plan: two reference apps analysed
 
