@@ -3,6 +3,7 @@ package org.rafee_m.photo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -123,8 +124,19 @@ class ResultsViewModelTest {
         assertEquals(listOf(MarkState.KEEP, MarkState.DELETE), after.members.map { it.state })
         assertEquals(false, after.keeper.canDelete)
 
-        // A refused choice is not stored either: it would act later, once the other photo is kept.
-        assertEquals(mapOf(copy to false), stores.dedup.marks(id))
+        // A refused choice is not stored either: it would act later, once the other photo is kept. Writes land
+        // asynchronously but in call order: once a later choice (the barrier) is stored, every earlier one is.
+        val barrier = vm.ready().sets.single { it.kind == SetKind.EXACT }.members.last().file.path
+        vm.setKeep(barrier, keep = false)
+        val stored = withTimeout(TIMEOUT) {
+            var marks = stores.dedup.marks(id)
+            while (barrier !in marks) {
+                delay(10)
+                marks = stores.dedup.marks(id)
+            }
+            marks
+        }
+        assertEquals(mapOf(copy to false, barrier to false), stored)
         val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
         assertEquals(listOf(MarkState.KEEP, MarkState.DELETE), reopened.members.map { it.state })
     }
@@ -219,7 +231,7 @@ class ResultsViewModelTest {
         vm.dismiss(similar.key)
         vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.counts?.get(SetKind.SIMILAR) == null }
 
-        stores.dedup.dismissed() // the write has landed once read back
+        withTimeout(TIMEOUT) { while (stores.dedup.dismissed().isEmpty()) delay(10) } // the write lands asynchronously
         assertEquals(null, open(session()).ready().counts[SetKind.SIMILAR])
     }
 

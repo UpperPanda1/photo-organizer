@@ -60,6 +60,9 @@ class ResultsViewModel(
     /** Sets as last grouped (before the filter and the order). */
     private var sets: List<DuplicateSet> = emptyList()
 
+    /** [sets] as shown, reused while unchanged: a tap rebuilds only the set it changed. Main thread only. */
+    private var shown = SetUiCache()
+
     /** Files deleted while this screen was open: gone from every set at once. */
     private val removed = HashSet<String>()
 
@@ -271,6 +274,7 @@ class ResultsViewModel(
     private fun choose(changes: Map<String, Boolean>) {
         if (changes.isEmpty()) return
         chosen = chosen + changes
+        shown.forget(changes.keys)
         write { deps.store.setMarks(sessionId, changes) }
         publish()
     }
@@ -284,10 +288,16 @@ class ResultsViewModel(
     private suspend fun regroupNow() {
         val analysis = scan?.analysis ?: return
         val config = options ?: return
-        val grouped = withContext(Dispatchers.Default) {
-            Grouping.group(analysis, config.grouping(level ?: config.level, dismissed)).withoutRemoved()
+        val before = chosen
+        // Grouping and building every set as shown are the heavy part: both off the main thread.
+        val (grouped, built) = withContext(Dispatchers.Default) {
+            val grouped = Grouping.group(analysis, config.grouping(level ?: config.level, dismissed)).withoutRemoved()
+            grouped to SetUiCache().apply { grouped.forEach { get(it, before, config) } }
         }
         sets = grouped
+        shown = built
+        // Choices made meanwhile: their sets are built again.
+        if (chosen !== before) shown.forget((chosen.keys + before.keys).filter { chosen[it] != before[it] })
         publish()
         saveSummary()
     }
@@ -319,6 +329,7 @@ class ResultsViewModel(
                 config = config,
                 level = level ?: config.level,
                 filter = filter,
+                cache = shown,
             ),
         )
     }

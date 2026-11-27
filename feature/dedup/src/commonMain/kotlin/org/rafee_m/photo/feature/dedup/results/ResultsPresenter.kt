@@ -4,6 +4,7 @@ import org.rafee_m.photo.core.data.ScanResult
 import org.rafee_m.photo.core.dedup.Candidate
 import org.rafee_m.photo.core.dedup.DuplicateSet
 import org.rafee_m.photo.core.dedup.KeeperRules
+import org.rafee_m.photo.core.dedup.MarkDefaults
 import org.rafee_m.photo.core.dedup.MemberRole
 import org.rafee_m.photo.core.dedup.SetKind
 import org.rafee_m.photo.core.dedup.SetMarks
@@ -27,22 +28,70 @@ internal fun present(
     config: DedupConfig,
     level: SimilarityLevel,
     filter: SetKind?,
+    cache: SetUiCache = SetUiCache(),
 ): Results {
-    val all = sets.map { set -> setUi(set, SetMarks(set, chosen, config.markDefaults), chosen, config.sortInSet) }
-    val marked = all.flatMap { set -> set.members.filter { it.state == MarkState.DELETE } }
+    val all = sets.map { set -> cache.get(set, chosen, config) }
     return Results(
         name = name,
         checked = result.listed,
         unreadable = result.analysis.unreadable.size,
-        sets = all.filter { filter == null || it.kind == filter }.sortedWith(setOrder(config.sortSets)),
+        sets = cache.ordered(sets, all, config.sortSets).filter { filter == null || it.kind == filter },
         counts = all.groupingBy { it.kind }.eachCount(),
         filter = filter,
         level = level,
         similarOn = config.findSimilar || config.findEdited,
-        markedCount = marked.size,
-        markedBytes = marked.sumOf { it.file.sizeBytes },
+        markedCount = all.sumOf { set -> set.members.count { it.state == MarkState.DELETE } },
+        markedBytes = all.sumOf { it.markedBytes },
         openSuggestions = all.sumOf { it.openSuggestions },
     )
+}
+
+/**
+ * Sets as shown, reused while their set (the same grouping), the choices of its photos and the options they depend
+ * on are unchanged: a tap rebuilds the one set it changed, not every set (`project.md` §5.6; 20,000 photos: about
+ * 20 ms per tap on the build machine before). Not thread-safe: one owner at a time.
+ */
+internal class SetUiCache {
+    private val built = HashMap<String, Pair<DuplicateSet, SetUi>>()
+
+    /** Path → key of the set it was built in. */
+    private val setOf = HashMap<String, String>()
+    private var basis: Pair<MarkDefaults, PhotoSort>? = null
+
+    fun get(set: DuplicateSet, chosen: Map<String, Boolean>, config: DedupConfig): SetUi {
+        val wanted = config.markDefaults to config.sortInSet
+        if (wanted != basis) {
+            built.clear()
+            basis = wanted
+        }
+        built[set.key]?.let { (cached, ui) -> if (cached === set) return ui }
+        set.members.forEach { setOf[it.file.path] = set.key }
+        return setUi(set, SetMarks(set, chosen, config.markDefaults), chosen, config.sortInSet)
+            .also { built[set.key] = set to it }
+    }
+
+    private var orderedFor: List<DuplicateSet>? = null
+    private var orderedBy: SetSort? = null
+    private var order = IntArray(0)
+
+    /**
+     * [all] (built from [sets], in that order) in the chosen order. A set's place depends on the set alone (space it
+     * can free, its keeper's date, its size), never on choices: the order is kept while the grouping and the sort are.
+     */
+    fun ordered(sets: List<DuplicateSet>, all: List<SetUi>, sort: SetSort): List<SetUi> {
+        if (orderedFor !== sets || orderedBy != sort) {
+            val comparator = setOrder(sort)
+            order = all.indices.sortedWith { a, b -> comparator.compare(all[a], all[b]) }.toIntArray()
+            orderedFor = sets
+            orderedBy = sort
+        }
+        return order.map { all[it] }
+    }
+
+    /** The choices of [paths] changed: their sets are built again when next shown. */
+    fun forget(paths: Collection<String>) {
+        paths.forEach { path -> setOf[path]?.let(built::remove) }
+    }
 }
 
 private fun setUi(set: DuplicateSet, marks: SetMarks, chosen: Map<String, Boolean>, order: PhotoSort): SetUi {
