@@ -1,0 +1,217 @@
+package org.rafee_m.photo
+
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.AndroidFileOperations
+import org.rafee_m.photo.core.data.DedupScanner
+import org.rafee_m.photo.core.data.openStores
+import org.rafee_m.photo.core.dedup.SetKind
+import org.rafee_m.photo.core.dedup.SimilarityLevel
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.feature.dedup.DedupConfig
+import org.rafee_m.photo.feature.dedup.DedupDependencies
+import org.rafee_m.photo.feature.dedup.SetSort
+import org.rafee_m.photo.feature.dedup.results.MarkState
+import org.rafee_m.photo.feature.dedup.results.Results
+import org.rafee_m.photo.feature.dedup.results.ResultsState
+import org.rafee_m.photo.feature.dedup.results.ResultsViewModel
+import org.robolectric.shadows.ShadowLooper
+
+/** A session's results through the real scanner and engine, over [FakeDedupFiles] and the real database. */
+@RunWith(AndroidJUnit4::class)
+class ResultsViewModelTest {
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val stores = openStores(context, inMemory = true)
+    private val files = FakeDedupFiles()
+    private val deps = DedupDependencies(
+        stores.dedup,
+        DedupScanner(files, stores.hashes),
+        files,
+        AndroidFileOperations(context),
+    )
+    private val config = MutableStateFlow(DedupConfig())
+    private val photo = FakeDedupFiles.picture(seed = 1)
+
+    private suspend fun session() = stores.dedup.create("Camera", listOf("/sd"), setOf(MediaType.PHOTO))
+
+    private suspend fun open(id: Long) = ResultsViewModel(deps, id, config)
+
+    /** Runs the main thread until the screen shows results. */
+    private suspend fun ResultsViewModel.ready(): Results = withTimeout(TIMEOUT) {
+        var found: Results? = null
+        while (found == null) {
+            ShadowLooper.idleMainLooper()
+            found = (state.value as? ResultsState.Ready)?.results
+            if (found == null) kotlinx.coroutines.delay(10)
+        }
+        found
+    }
+
+    private suspend fun ResultsViewModel.waitFor(check: (ResultsState) -> Boolean): ResultsState = withTimeout(
+        TIMEOUT
+    ) {
+        while (!check(state.value)) {
+            ShadowLooper.idleMainLooper()
+            kotlinx.coroutines.delay(10)
+        }
+        state.value
+    }
+
+    private fun library() {
+        files.photo("/sd/DCIM/Camera/a.jpg", photo, content = "same bytes")
+        files.photo("/sd/Download/a.jpg", photo, content = "same bytes")
+        files.photo("/sd/DCIM/Camera/b.jpg", FakeDedupFiles.picture(seed = 2))
+        files.photo("/sd/WhatsApp/b.jpg", FakeDedupFiles.shrunk(FakeDedupFiles.picture(seed = 2), 200))
+        files.photo("/sd/DCIM/Camera/c.jpg", FakeDedupFiles.picture(seed = 3))
+    }
+
+    @Test
+    fun openingScansAndShowsAnExactSetMarkedAndASimilarSetSuggested() = runBlocking {
+        library()
+        val results = open(session()).ready()
+
+        assertEquals(mapOf(SetKind.EXACT to 1, SetKind.SIMILAR to 1), results.counts)
+        val exact = results.sets.single { it.kind == SetKind.EXACT }
+        assertEquals(listOf(MarkState.KEEP, MarkState.DELETE), exact.members.map { it.state })
+        assertEquals("/sd/DCIM/Camera/a.jpg", exact.keeper.file.path)
+        val similar = results.sets.single { it.kind == SetKind.SIMILAR }
+        assertEquals(listOf(MarkState.KEEP, MarkState.SUGGESTED), similar.members.map { it.state })
+        assertEquals(1, results.markedCount)
+        assertEquals(1, results.openSuggestions)
+        assertEquals(5, results.checked)
+    }
+
+    @Test
+    fun aLevelChangeRegroupsWithoutReadingAFile() = runBlocking {
+        library()
+        val vm = open(session())
+        vm.ready()
+        val decodes = files.decodes
+        val listings = files.listings
+
+        vm.setLevel(SimilarityLevel.IDENTICAL)
+        ShadowLooper.idleMainLooper()
+        vm.setLevel(SimilarityLevel.LOOSE)
+        // Regrouping runs off the main thread: wait for the new level's results, not the ones on screen.
+        vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.level == SimilarityLevel.LOOSE }
+
+        assertEquals(decodes, files.decodes)
+        assertEquals(listings, files.listings)
+    }
+
+    @Test
+    fun theLastKeptPhotoCannotBeMarkedAndChoicesSurviveReopening() = runBlocking {
+        library()
+        val id = session()
+        val vm = open(id)
+        val similar = vm.ready().sets.single { it.kind == SetKind.SIMILAR }
+        val (keeper, copy) = similar.members.map { it.file.path }
+
+        vm.setKeep(copy, keep = false)
+        vm.setKeep(keeper, keep = false) // refused: the last kept one
+        val after = vm.ready().sets.single { it.kind == SetKind.SIMILAR }
+        assertEquals(listOf(MarkState.KEEP, MarkState.DELETE), after.members.map { it.state })
+        assertEquals(false, after.keeper.canDelete)
+
+        // A refused choice is not stored either: it would act later, once the other photo is kept.
+        assertEquals(mapOf(copy to false), stores.dedup.marks(id))
+        val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
+        assertEquals(listOf(MarkState.KEEP, MarkState.DELETE), reopened.members.map { it.state })
+    }
+
+    @Test
+    fun markAllSuggestionsActsOnTheKindShown() = runBlocking {
+        library()
+        val vm = open(session())
+        vm.ready()
+
+        vm.setFilter(SetKind.EXACT)
+        vm.acceptAllSuggestions()
+        assertEquals("exact sets have no suggestions", 1, vm.ready().openSuggestions)
+
+        vm.setFilter(null)
+        vm.acceptAllSuggestions()
+        val results = vm.ready()
+        assertEquals(0, results.openSuggestions)
+        assertEquals(2, results.markedCount)
+    }
+
+    @Test
+    fun stopKeepsTheScreenStoppedAndContinueFinishes() = runBlocking {
+        library()
+        files.gate = CompletableDeferred()
+        val vm = open(session())
+        vm.waitFor { it is ResultsState.Scanning }
+
+        vm.stop()
+        vm.waitFor { it == ResultsState.Stopped }
+        files.gate = null
+        vm.rescan()
+
+        assertEquals(1, vm.ready().counts[SetKind.EXACT])
+    }
+
+    @Test
+    fun onlyAChangeOfWhatIsSearchedScansAgain() = runBlocking {
+        library()
+        val vm = open(session())
+        vm.ready()
+        val listings = files.listings
+
+        config.value = config.value.copy(markExactCopies = false, sortSets = SetSort.SIZE)
+        val regrouped = vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.markedCount == 0 }
+        assertEquals(listings, files.listings)
+        assertTrue(regrouped is ResultsState.Ready)
+
+        config.value = config.value.copy(findSimilar = false)
+        vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.counts?.containsKey(SetKind.SIMILAR) == false }
+        assertEquals(listings + 1, files.listings)
+    }
+
+    @Test
+    fun notDuplicatesRemovesTheSetForGood() = runBlocking {
+        library()
+        val vm = open(session())
+        val similar = vm.ready().sets.single { it.kind == SetKind.SIMILAR }
+
+        vm.dismiss(similar.key)
+        vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.counts?.get(SetKind.SIMILAR) == null }
+
+        stores.dedup.dismissed() // the write has landed once read back
+        assertEquals(null, open(session()).ready().counts[SetKind.SIMILAR])
+    }
+
+    @Test
+    fun theSessionListGetsTheScansSummary() = runBlocking {
+        library()
+        val id = session()
+        open(id).ready()
+
+        val info = withTimeout(TIMEOUT) {
+            stores.dedup.sessions.first { list -> list.single().scannedAt != null }.single()
+        }
+        assertEquals(2, info.setCount)
+        assertTrue(info.freeableBytes > 0)
+    }
+
+    @Test
+    fun aMissingSessionAndARefusedListingAreShown() = runBlocking {
+        assertEquals(ResultsState.Missing, open(999).waitFor { it == ResultsState.Missing })
+
+        files.failListing = true
+        assertEquals(ResultsState.Failed, open(session()).waitFor { it == ResultsState.Failed })
+    }
+
+    private companion object {
+        const val TIMEOUT = 20_000L
+    }
+}

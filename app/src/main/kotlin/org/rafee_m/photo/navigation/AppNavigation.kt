@@ -7,9 +7,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -18,11 +21,14 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import kotlinx.coroutines.launch
 import org.rafee_m.photo.PhotoApp
-import org.rafee_m.photo.R
+import org.rafee_m.photo.feature.dedup.DedupResultsRoute
+import org.rafee_m.photo.feature.dedup.DedupSessionsRoute
 import org.rafee_m.photo.feature.dedup.DedupSettingsRoute
 import org.rafee_m.photo.feature.home.HomeScreen
 import org.rafee_m.photo.feature.organizer.NewSessionRoute
+import org.rafee_m.photo.feature.organizer.PickSourcesRoute
 import org.rafee_m.photo.feature.organizer.ReviewRoute
 import org.rafee_m.photo.feature.organizer.SessionsRoute
 import org.rafee_m.photo.feature.organizer.SwipeRoute
@@ -105,9 +111,44 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             entry<Destination.Review> { review ->
                 ReviewRoute(deps = app.organizer, sessionId = review.sessionId, onBack = goBack)
             }
-            // Placeholders: replace each with the real screen as its milestone lands.
             entry<Destination.Deduplicator> {
-                PlaceholderScreen(stringResource(R.string.placeholder_deduplicator_title), onBack = goBack)
+                DedupSessionsRoute(
+                    deps = app.dedup,
+                    onBack = goBack,
+                    onNewScan = { backStack.open(Destination.DedupPick) },
+                    onOpenSession = { id -> backStack.open(Destination.DedupResults(id)) },
+                    onOpenSettings = { backStack.open(Destination.DedupSettings) },
+                )
+            }
+            entry<Destination.DedupPick> {
+                val access = rememberStorageAccess()
+                val scope = rememberCoroutineScope()
+                var creating by remember { mutableStateOf(false) }
+                PickSourcesRoute(
+                    deps = app.organizer,
+                    hasAccess = access.granted,
+                    onRequestAccess = access.request,
+                    onClose = goBack,
+                    onPicked = { picked ->
+                        if (!creating) {
+                            creating = true
+                            scope.launch {
+                                val id = app.dedup.store.create(picked.name, picked.sources, picked.mediaTypes)
+                                // The picker is done once the session exists: its results replace it on the stack.
+                                backStack.replaceTop(Destination.DedupResults(id))
+                            }
+                        }
+                    },
+                )
+            }
+            entry<Destination.DedupResults> { results ->
+                DedupResultsRoute(
+                    deps = app.dedup,
+                    sessionId = results.sessionId,
+                    config = app.dedupSettings.config,
+                    onBack = goBack,
+                    onOpenSettings = { backStack.open(Destination.DedupSettings) },
+                )
             }
             entry<Destination.Settings> {
                 val loaded by app.appSettingsState.collectAsStateWithLifecycle()

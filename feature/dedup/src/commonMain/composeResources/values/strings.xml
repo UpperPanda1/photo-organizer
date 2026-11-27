@@ -66,4 +66,82 @@
     <string name="dedup_settings_reset_summary">Every option on this page</string>
     <string name="dedup_settings_reset_body">Every Find Duplicates option goes back to its default.</string>
     <string name="dedup_settings_reset_confirm">Reset</string>
+    <!-- Sessions -->
+    <string name="dedup_title">Find Duplicates</string>
+    <string name="dedup_settings">Settings</string>
+    <string name="dedup_new_scan">New scan</string>
+    <string name="dedup_empty_title">No scans yet</string>
+    <string name="dedup_empty_body">Pick folders to check. Exact copies, similar photos and shots of the same scene are grouped; you choose what to delete.</string>
+    <string name="dedup_not_scanned">Not scanned yet</string>
+    <string name="dedup_session_none">No duplicates found</string>
+    <string name="dedup_more_sources">%1$s +%2$d more</string>
+    <string name="dedup_session_menu">More</string>
+    <string name="dedup_rename">Rename</string>
+    <string name="dedup_name">Name</string>
+    <string name="dedup_save">Save</string>
+    <string name="dedup_delete_session">Delete</string>
+    <string name="dedup_delete_session_title">Delete this session?</string>
+    <string name="dedup_delete_session_body">Its choices are forgotten. No photo is deleted.</string>
+    <!-- Results: scanning -->
+    <string name="dedup_rescan">Scan again</string>
+    <string name="dedup_step_listing">Listing photos</string>
+    <string name="dedup_step_samples">Comparing sizes</string>
+    <string name="dedup_step_contents">Checking identical files</string>
+    <string name="dedup_step_fingerprints">Looking at photos</string>
+    <string name="dedup_step_comparing">Finding similar photos</string>
+    <string name="dedup_step_scene">Matching shots of the same scene</string>
+    <string name="dedup_progress">%1$d of %2$d</string>
+    <string name="dedup_reused">Using %1$d saved results</string>
+    <string name="dedup_stop">Stop</string>
+    <string name="dedup_progress_saved">Progress is saved</string>
+    <string name="dedup_stopped_title">Scan stopped</string>
+    <string name="dedup_stopped_body">What was read is saved: continuing reads only what is left.</string>
+    <string name="dedup_continue">Continue</string>
+    <string name="dedup_failed_title">These folders could not be read</string>
+    <string name="dedup_failed_body">Check that the app may access storage and that the folders are still there.</string>
+    <string name="dedup_retry">Try again</string>
+    <string name="dedup_missing">This session no longer exists.</string>
+    <!-- Results: sets -->
+    <string name="dedup_filter_all">All %1$d</string>
+    <string name="dedup_filter_exact">Exact %1$d</string>
+    <string name="dedup_filter_similar">Similar %1$d</string>
+    <string name="dedup_filter_scene">Same scene %1$d</string>
+    <string name="dedup_kind_exact">Exact copies</string>
+    <string name="dedup_kind_similar">Similar photos</string>
+    <string name="dedup_kind_scene">Same scene</string>
+    <string name="dedup_how_alike">How alike</string>
+    <string name="dedup_collapse">Collapse</string>
+    <string name="dedup_expand">Expand</string>
+    <string name="dedup_up_to">up to %1$s</string>
+    <string name="dedup_reason_exact">%1$d identical files · %2$s</string>
+    <string name="dedup_reason_similar">%1$d photos · %2$d suggested</string>
+    <string name="dedup_reason_similar_edited">%1$d photos, an edited copy among them · %2$d suggested</string>
+    <string name="dedup_reason_scene">%1$d photos taken within %2$s</string>
+    <string name="dedup_keep_badge">Keep</string>
+    <string name="dedup_more_photos">+%1$d</string>
+    <string name="dedup_none_title">No duplicates found</string>
+    <string name="dedup_mark_all">Mark all suggestions</string>
+    <!-- Counts: plural forms. -->
+    <plurals name="dedup_sets">
+        <item quantity="one">%1$d set</item>
+        <item quantity="other">%1$d sets</item>
+    </plurals>
+    <string name="dedup_sets_up_to">%1$s · up to %2$s</string>
+    <plurals name="dedup_checked">
+        <item quantity="one">%1$d photo or video checked</item>
+        <item quantity="other">%1$d photos and videos checked</item>
+    </plurals>
+    <plurals name="dedup_none_body">
+        <item quantity="one">%1$d photo or video was checked.</item>
+        <item quantity="other">%1$d photos and videos were checked.</item>
+    </plurals>
+    <plurals name="dedup_unreadable">
+        <item quantity="one">%1$d photo could not be read and was checked for exact copies only.</item>
+        <item quantity="other">%1$d photos could not be read and were checked for exact copies only.</item>
+    </plurals>
+    <plurals name="dedup_suggestions_open">
+        <item quantity="one">%1$d suggestion open</item>
+        <item quantity="other">%1$d suggestions open</item>
+    </plurals>
+    <string name="dedup_bar_summary">Marked %1$d · frees %2$s · %3$s</string>
 </resources>

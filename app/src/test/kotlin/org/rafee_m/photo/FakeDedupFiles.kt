@@ -1,0 +1,87 @@
+package org.rafee_m.photo
+
+import kotlinx.coroutines.CompletableDeferred
+import org.rafee_m.photo.core.data.DedupFiles
+import org.rafee_m.photo.core.data.DedupScope
+import org.rafee_m.photo.core.dedup.FileState
+import org.rafee_m.photo.core.dedup.GreyImage
+import org.rafee_m.photo.core.dedup.MediaFile
+import java.util.Random
+
+/**
+ * A file system for the deduplicator's screens: listed files, their bytes (as strings, for digests) and pictures,
+ * every read counted. [gate], when set, holds each decode until completed (to watch a scan in progress).
+ */
+internal class FakeDedupFiles : DedupFiles {
+    val files = mutableListOf<MediaFile>()
+    private val contents = HashMap<String, String>()
+    private val pictures = HashMap<String, GreyImage>()
+    val deleted = HashSet<String>()
+
+    @Volatile var listings = 0
+
+    @Volatile var decodes = 0
+
+    @Volatile var failListing = false
+
+    @Volatile var gate: CompletableDeferred<Unit>? = null
+
+    fun photo(path: String, picture: GreyImage, content: String = "bytes:$path", taken: Long? = null): MediaFile {
+        val file = MediaFile(path, content.length.toLong(), MODIFIED, taken, picture.width * 8, picture.height * 8)
+        files += file
+        contents[path] = content
+        pictures[path] = picture
+        return file
+    }
+
+    override suspend fun list(scope: DedupScope): List<MediaFile> {
+        listings++
+        check(!failListing) { "storage refused" }
+        return files.filter { it.path !in deleted }
+    }
+
+    override suspend fun sampleDigest(path: String) = contents[path]?.let { "s:${it.hashCode()}:${it.length}" }
+
+    override suspend fun fullDigest(path: String) = contents[path]
+
+    override suspend fun decodeGrey(path: String): GreyImage? {
+        decodes++
+        gate?.await()
+        return pictures[path]
+    }
+
+    override fun state(path: String): FileState? =
+        files.firstOrNull { it.path == path && it.path !in deleted }?.let { FileState(it.sizeBytes, it.modifiedMillis) }
+
+    override fun sameFile(a: String, b: String) = a == b
+
+    companion object {
+        const val MODIFIED = 1_700_000_000_000L
+
+        /** A textured picture (shapes on a lit background) from [seed]. */
+        fun picture(seed: Int, width: Int = 512, height: Int = 384): GreyImage {
+            val random = Random(seed.toLong())
+            val gx = random.nextFloat() * 160 - 80
+            val gy = random.nextFloat() * 160 - 80
+            val base = 80 + random.nextFloat() * 80
+            val values = FloatArray(width * height) { i -> base + gx * (i % width) / width + gy * (i / width) / height }
+            repeat(40) {
+                val cx = random.nextInt(width)
+                val cy = random.nextInt(height)
+                val r = 10 + random.nextInt(width / 6)
+                val tone = random.nextInt(256).toFloat()
+                for (y in maxOf(0, cy - r) until minOf(height, cy + r)) {
+                    for (x in maxOf(0, cx - r) until minOf(width, cx + r)) values[y * width + x] = tone
+                }
+            }
+            return GreyImage(width, height, ByteArray(values.size) { values[it].toInt().coerceIn(0, 255).toByte() })
+        }
+
+        /** The same picture shrunk, as a messenger would send it. */
+        fun shrunk(picture: GreyImage, width: Int): GreyImage {
+            val height = picture.height * width / picture.width
+            val values = picture.resampled(width, height)
+            return GreyImage(width, height, ByteArray(values.size) { values[it].toInt().coerceIn(0, 255).toByte() })
+        }
+    }
+}

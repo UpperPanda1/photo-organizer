@@ -1,0 +1,242 @@
+package org.rafee_m.photo.feature.dedup.results
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.rafee_m.photo.core.data.DedupScope
+import org.rafee_m.photo.core.data.DedupSessionInfo
+import org.rafee_m.photo.core.data.ScanResult
+import org.rafee_m.photo.core.dedup.DismissedPair
+import org.rafee_m.photo.core.dedup.DuplicateSet
+import org.rafee_m.photo.core.dedup.Grouping
+import org.rafee_m.photo.core.dedup.SetKind
+import org.rafee_m.photo.core.dedup.SetMarks
+import org.rafee_m.photo.core.dedup.SimilarityLevel
+import org.rafee_m.photo.feature.dedup.DedupConfig
+import org.rafee_m.photo.feature.dedup.DedupDependencies
+
+/**
+ * One deduplicator session's results. Scans when opened (fast where results are saved), when asked, and when an
+ * option that changes what is searched changes; every other choice (level, keeper rules, orders, marks) regroups the
+ * last scan without reading a file. The scan runs only while this screen is open (`project.md` §5.6 rule 1).
+ */
+@Suppress("TooManyFunctions") // One function per user action on the screen.
+class ResultsViewModel(
+    private val deps: DedupDependencies,
+    private val sessionId: Long,
+    config: Flow<DedupConfig>,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow<ResultsState>(ResultsState.Loading)
+    val state: StateFlow<ResultsState> = mutableState.asStateFlow()
+
+    private val mutableName = MutableStateFlow("")
+
+    /** The session's name, shown from the first frame of the scan. */
+    val name: StateFlow<String> = mutableName.asStateFlow()
+
+    private var session: DedupSessionInfo? = null
+    private var options: DedupConfig? = null
+    private var scan: ScanResult? = null
+    private var scanning: Job? = null
+    private var grouping: Job? = null
+
+    /** The user's choices: path → keep. */
+    private var chosen: Map<String, Boolean> = emptyMap()
+    private var dismissed: Set<DismissedPair> = emptySet()
+    private var level: SimilarityLevel? = null
+    private var filter: SetKind? = null
+
+    /** Sets as last grouped (before the filter and the order). */
+    private var sets: List<DuplicateSet> = emptyList()
+
+    /** Files deleted while this screen was open: gone from every set at once. */
+    private val removed = HashSet<String>()
+
+    init {
+        viewModelScope.launch {
+            val found = deps.store.session(sessionId)
+            if (found == null) {
+                mutableState.value = ResultsState.Missing
+                return@launch
+            }
+            session = found
+            mutableName.value = found.name
+            chosen = deps.store.marks(sessionId)
+            dismissed = deps.store.dismissed()
+            config.collect { next ->
+                val previous = options
+                options = next
+                if (level == null) level = next.level
+                if (previous == null || previous.searchChanged(next)) rescan() else regroup()
+            }
+        }
+    }
+
+    /** Scans again (after Stop, or to pick up new photos). */
+    fun rescan() {
+        val current = session ?: return
+        val config = options ?: return
+        scanning?.cancel()
+        grouping?.cancel()
+        scanning = viewModelScope.launch {
+            val me = coroutineContext[Job]
+            val scope = DedupScope(current.sources, current.mediaTypes, config.includeHidden, config.minSizeBytes)
+            try {
+                val result = deps.scanner.scan(scope, config.analysis) { progress ->
+                    mutableState.value = ResultsState.Scanning(progress)
+                }
+                scan = result
+                regroupNow()
+            } catch (cancelled: CancellationException) {
+                // Only this scan's own stop shows "stopped": a scan replaced by a new one says nothing.
+                if (scanning === me) mutableState.value = ResultsState.Stopped
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                // A listing refused (no storage access) or storage removed: say so, keep the screen.
+                mutableState.value = ResultsState.Failed
+            }
+        }
+    }
+
+    /** Stops the scan between files; what was read is saved. */
+    fun stop() {
+        scanning?.cancel()
+    }
+
+    fun setLevel(next: SimilarityLevel) {
+        if (next == level) return
+        level = next
+        regroup()
+    }
+
+    fun setFilter(kind: SetKind?) {
+        filter = kind
+        publish()
+    }
+
+    /** Keep ([keep] true) or delete [path]; refused when it is the last kept member of its set. */
+    fun setKeep(path: String, keep: Boolean) {
+        val set = sets.firstOrNull { s -> s.members.any { it.file.path == path } } ?: return
+        if (!keep && !marks(set).canDelete(path)) return
+        choose(mapOf(path to keep))
+    }
+
+    /** Accepts every open suggestion of the set with [key]. */
+    fun acceptSuggestions(key: String) {
+        val set = sets.firstOrNull { it.key == key } ?: return
+        choose(openSuggestions(set).associateWith { false })
+    }
+
+    /** Accepts every open suggestion of every set shown (the kind filter applies). */
+    fun acceptAllSuggestions() {
+        val shown = sets.filter { filter == null || it.kind == filter }
+        choose(shown.flatMap { openSuggestions(it) }.associateWith { false })
+    }
+
+    /** "Not duplicates": the set's photos are never grouped together again, in any session. */
+    fun dismiss(key: String) {
+        val set = sets.firstOrNull { it.key == key } ?: return
+        val hashed = set.members.mapNotNull { m -> set.hashes[m.file.path]?.let { m.file.sizeBytes to it } }.distinct()
+        val pairs = hashed.indices.flatMap { i ->
+            (i + 1 until hashed.size).map { j ->
+                DismissedPair.of(hashed[i].first, hashed[i].second, hashed[j].first, hashed[j].second)
+            }
+        }
+        if (pairs.isEmpty()) return
+        dismissed = dismissed + pairs
+        write { deps.store.dismiss(pairs) }
+        regroup()
+    }
+
+    private fun openSuggestions(set: DuplicateSet): List<String> {
+        val marks = marks(set)
+        return set.members.map { it.file.path }.filter { marks.isOpenSuggestion(it, chosen) }
+    }
+
+    private fun choose(changes: Map<String, Boolean>) {
+        if (changes.isEmpty()) return
+        chosen = chosen + changes
+        write { deps.store.setMarks(sessionId, changes) }
+        publish()
+    }
+
+    private fun regroup() {
+        if (scan == null) return
+        grouping?.cancel()
+        grouping = viewModelScope.launch { regroupNow() }
+    }
+
+    private suspend fun regroupNow() {
+        val analysis = scan?.analysis ?: return
+        val config = options ?: return
+        val grouped = withContext(Dispatchers.Default) {
+            Grouping.group(analysis, config.grouping(level ?: config.level, dismissed)).withoutRemoved()
+        }
+        sets = grouped
+        publish()
+        saveSummary()
+    }
+
+    /** Files deleted meanwhile leave their sets; a set with one member left is no longer a set. */
+    private fun List<DuplicateSet>.withoutRemoved(): List<DuplicateSet> = if (removed.isEmpty()) {
+        this
+    } else {
+        mapNotNull { set ->
+            val left = set.members.filterNot { it.file.path in removed }
+            when {
+                left.size < 2 -> null
+                left.size == set.members.size -> set
+                // The keeper is never deleted, so it is still first.
+                else -> DuplicateSet(set.kind, left, set.hashes)
+            }
+        }
+    }
+
+    private fun publish() {
+        val config = options ?: return
+        val result = scan ?: return
+        mutableState.value = ResultsState.Ready(
+            present(
+                name = session?.name.orEmpty(),
+                result = result,
+                sets = sets,
+                chosen = chosen,
+                config = config,
+                level = level ?: config.level,
+                filter = filter,
+            ),
+        )
+    }
+
+    /** The session list shows how many sets and how much they could free. */
+    private fun saveSummary() {
+        val possible = sets.sumOf { set -> set.members.drop(1).sumOf { it.file.sizeBytes } }
+        write { deps.store.saveSummary(sessionId, sets.size, possible) }
+    }
+
+    private fun marks(set: DuplicateSet) = SetMarks(set, chosen, (options ?: DedupConfig()).markDefaults)
+
+    /** Writes are not cancelled by leaving the screen. */
+    private fun write(block: suspend () -> Unit) {
+        viewModelScope.launch { withContext(NonCancellable) { block() } }
+    }
+
+    internal fun removedFiles(paths: Collection<String>) {
+        removed += paths
+        chosen = chosen - paths.toSet()
+        regroup()
+    }
+}
+
+/** Options that change what a scan reads or finds (anything else only regroups). */
+private fun DedupConfig.searchChanged(next: DedupConfig): Boolean =
+    analysis != next.analysis || includeHidden != next.includeHidden || minSizeBytes != next.minSizeBytes

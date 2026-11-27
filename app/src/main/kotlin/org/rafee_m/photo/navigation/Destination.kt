@@ -28,8 +28,17 @@ sealed interface Destination : NavKey {
     @Serializable
     data class Review(val sessionId: Long) : Destination
 
+    /** Find Duplicates' session list. */
     @Serializable
     data object Deduplicator : Destination
+
+    /** The picker choosing what a new Find Duplicates session checks. */
+    @Serializable
+    data object DedupPick : Destination
+
+    /** One Find Duplicates session: its scan and results. */
+    @Serializable
+    data class DedupResults(val sessionId: Long) : Destination
 
     /** The app's settings. */
     @Serializable

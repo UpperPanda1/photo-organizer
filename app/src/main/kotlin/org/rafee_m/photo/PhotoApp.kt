@@ -17,8 +17,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import okio.Path.Companion.toOkioPath
+import org.rafee_m.photo.core.data.AndroidDedupFiles
 import org.rafee_m.photo.core.data.AndroidFileOperations
 import org.rafee_m.photo.core.data.AndroidMediaLibrary
+import org.rafee_m.photo.core.data.DedupScanner
 import org.rafee_m.photo.core.data.HashCache
 import org.rafee_m.photo.core.data.LiveSessions
 import org.rafee_m.photo.core.data.SETTINGS_FILE_NAME
@@ -26,6 +28,7 @@ import org.rafee_m.photo.core.data.openSettingsDataStore
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.media.addMediaThumbnails
 import org.rafee_m.photo.feature.dedup.DedupConfig
+import org.rafee_m.photo.feature.dedup.DedupDependencies
 import org.rafee_m.photo.feature.dedup.DedupSettingsStore
 import org.rafee_m.photo.feature.organizer.OrganizerDependencies
 import org.rafee_m.photo.feature.organizer.SwiperConfig
@@ -102,6 +105,17 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
 
     /** Saved scan results (opens the database). */
     val hashes: HashCache get() = stores.hashes
+
+    /** Find Duplicates' objects; created when the tool is first opened (opens the database). */
+    val dedup: DedupDependencies by lazy {
+        val files = AndroidDedupFiles(this)
+        DedupDependencies(
+            store = stores.dedup,
+            scanner = DedupScanner(files, stores.hashes),
+            files = files,
+            fileOperations = AndroidFileOperations(this),
+        )
+    }
 
     /** Whether [organizer] has been created yet (tests check that start-up does not create it). */
     internal val organizerCreated: Boolean get() = organizerLazy.isInitialized()
