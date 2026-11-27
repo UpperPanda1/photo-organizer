@@ -20,6 +20,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [4.6 `:feature:organizer` — organizer screens](#46-featureorganizer--organizer-screens)
   - [4.7 `:feature:settings` — settings](#47-featuresettings--settings)
   - [4.8 `:core:media` — showing photos and videos](#48-coremedia--showing-photos-and-videos)
+  - [4.9 `:core:dedup` — finding duplicates](#49-corededup--finding-duplicates)
 - [5. Tests](#5-tests)
 - [6. Quality tooling and CI](#6-quality-tooling-and-ci)
 - [7. Scripts](#7-scripts)
@@ -73,6 +74,7 @@ photo-organizer/
 ├── core/
 │   ├── data/                 Saved sessions: Room database (schemas/ = exported schema per version)
 │   ├── designsystem/         Theme (colours) shared by every screen
+│   ├── dedup/                Finding duplicates: exact stages, hashes, pairs, sets, ORB (pure Kotlin)
 │   ├── media/                Showing media: thumbnails, image models, size/date formatting, zoom math
 │   └── session/              Swipe-session rules: decisions, undo, sorting (no UI, no Android)
 ├── feature/
@@ -327,6 +329,20 @@ Package `org.rafee_m.photo.core.media`. Applies `photo.kmp.compose`; exposes Coi
 | `Zoom.kt` | Pure zoom rules (`Zoom`: scale and offset from the centre; pinch about the centroid, clamped to the image's edges, double-tap target; `lerp`, `fittedSize`). Unit-tested in `commonTest/.../ZoomTest.kt`. |
 | `Formatting.kt` | `formatSize` ("2.0 MB", decimal units). |
 | `src/androidHostTest/.../FormatDateTest.kt` | The reused date formatter follows a change of locale. |
+
+### 4.9 `:core:dedup` — finding duplicates
+
+Package `org.rafee_m.photo.core.dedup`. Applies `photo.kmp.library` (pure Kotlin, no Android, no I/O: files are read through interfaces `:core:data` implements). Exposes coroutines. Built from 2026-11-27 (`docs/plans/2026-11-27-deduplicator-implementation.md`).
+
+| File | Purpose |
+|---|---|
+| `MediaFile.kt` | One listed photo or video: path, size, date changed, the **real** date taken (null when missing, never substituted), size as shown, orientation, video flag, MediaStore generation; folder, screenshot and camera-folder tests. |
+| `DedupParameters.kt` | Every threshold in one place (sample size, decode side, quality gate, aspect tolerance, screenshot, edited-copy, same-scene and burst radii, ORB limits, 4 workers, the four level radii); `SimilarityLevel`, `ScreenshotRule`. Provisional until the owner's photo test. |
+| `ExactStages.kt` | Byte-identical groups: equal size (no I/O) → digest of both 16 KiB ends → full digest, each stage only on files still tied; files ≤ 32 KiB are covered by their sample; `DigestSource` interface; progress per stage. |
+| `GreyImage.kt` | 8-bit grey picture; area-average resampling (`resampled`, `scaledToFit`) that commutes with mirroring and turning when shrinking by whole factors. |
+| `PerceptualHash.kt` | `Fingerprint` (hash, 7 orientation variants or null, quality, sharpness, size) and `PerceptualHash`: 32 × 32 → DCT → 8 × 8 without DC → median bits; the 8 orientations as sign flips and a transpose of the same block; quality = variance of the 63 frequencies (blank below `MIN_QUALITY`); sharpness = variance of the Laplacian at 256 px. |
+| `Bounded.kt`, `Counter.kt` | `mapBounded` (at most N at once, in order, cancellable) and a thread-safe progress counter. |
+| Tests (`commonTest`) | `ExactStagesTest` (bytes read per stage, small files, unreadable, empty, progress), `PerceptualHashTest` (copies ≤ Close, unrelated > Loose, the 7 variants equal the turned pictures' hashes, blank gate, sharpness, sizes); `TestImages` generates textured scenes and their variants (no binaries); `Fakes`. |
 
 ## 5. Tests
 
