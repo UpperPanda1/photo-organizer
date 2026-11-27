@@ -543,3 +543,52 @@ File size misleads: re-saving a compressed JPEG at quality 100 makes it larger, 
 2. **Choosing in a set**: big preview (pinch, swipe through the set), Compare button; photos best quality first, each with resolution, size, format, folder, date, badges ("Most pixels", "Camera original", "Same picture, smaller", "Edited copy") and a **Keep / Delete** pair (dashed "Delete?" while only suggested); bottom: Not duplicates, Accept suggestions, Done · next set. The last Keep cannot be turned off.
 3. **Compare two**: both photos one above the other, zoom one and both follow; differences in words ("A is sharper · B 1.2 s later"); Keep A / Keep both / Keep B.
 4. **Settings**: §13.5, in the Swipe & Organize page's style.
+
+### 13.7 Eleven methods compared (2026-11-27, owner asked whether others were tested)
+
+Same 13 photos and 7 variants (mirrors left to the orientation option), 78 unrelated pairs. Each method's threshold is set just safe enough that **no unrelated pair matches**; the table gives the share of real copies still found at that threshold. "Copies" = compressed, messenger-resized, brightened; "angles" = crops, tilt, view change.
+
+| Method | Copies | Angles and crops | Stereo pair | ms per photo (desktop) |
+|---|---|---|---|---|
+| **pHash-64, median (ours)** | **100 %** | **96 %** | yes | 1.4 |
+| aHash-64 | 100 % | 96 % | yes | 2.0 |
+| PDQ-like 256 bits (our approximation: no Jarosz filter) | 100 % | 81 % | yes | 1.4 |
+| pHash-121, mean (SD Maid) | 100 % | 77 % | yes | 1.5 |
+| wHash-64 (wavelet) | 100 % | 73 % | yes | 19 |
+| crop-resistant hash (segments) | 77 % | 71 % | no | 258 |
+| dHash-64 (ImageToolbox) | 100 % | 62 % | no | 1.1 |
+| 15 × 15 block colours (dupeGuru) | 67 % | 54 % | no | 0.6 |
+| colour hash | 0 % | 0 % | no | 12 |
+| **ORB detail matching** | **97 %** | **94 %** | yes | 43 per photo + per pair |
+| SIFT detail matching | 92 % | 92 % | yes | 83 per photo + per pair |
+
+Reading it:
+- pHash is the best fingerprint tested, as fast as the fastest. aHash ties on these 13 very different photos, but compares only brightness against the mean and is known to confuse look-alike photos (dark scenes, skies) more; not chosen.
+- With only 78 unrelated pairs, the safe threshold for a fingerprint is generous. A real library holds thousands of look-alike photos (many beach shots), so the safe radius is smaller and the "angles" column falls. That is why angles need the detail check: ORB's evidence (many details agreeing on one geometric change) does not weaken with library size the way a distance threshold does.
+- ORB beat SIFT here (SIFT matched two unrelated textures 17 times, so its threshold had to be higher) and is 2× faster, binary (compared like our hashes) and patent-free. AKAZE was not tested (not in OpenCV 5's main package).
+- Not tested: real PDQ, learned embeddings (excluded by our F-Droid rules). Not "proven best": a small, mostly synthetic test; step 1 repeats it on the owner's photos.
+
+### 13.8 What the saved fingerprints cost, and deleted photos
+
+Measured: a SQLite table with the planned `file_hash` columns and 20,000 rows (realistic paths, WhatsApp's long ones included; 5 % with SHA-256s) takes **4.73 MB, 237 bytes per photo**; with the rotation option ≈ 5.9 MB. No pictures or thumbnails are stored. 20,000 photos of about 3 MB are about 60 GB, so the cache is under 0.01 % of them.
+
+A photo deleted, moved or changed:
+- **Deleted by our app**: its row goes at once (Apply).
+- **Moved by our app**: the row's path is renamed, nothing recomputed.
+- **Deleted or moved by another app**: no longer in MediaStore's listing, so its row is removed at the end of the next scan.
+- **Edited elsewhere**: size, date, orientation or generation differ, so the row is recomputed.
+- Settings → Saved scan data shows the size and has **Clear**. Uninstalling removes it with the app's database.
+
+### 13.9 How sets are formed and named (no machine learning)
+
+No image recognition is used: the app does not know a photo shows a beach or a receipt. The mockup's first version had such names; they were removed. A set is named from data the app has: the keeper's date taken and folder ("14 Mar 2025, 18:02 · Camera"), or its file name for exact copies.
+
+Sets form automatically, the user never chooses which photos to compare:
+1. Exact: files with the same size, then the same sample, then the same SHA-256 form a set.
+2. Similar and same scene: every photo in the scope is compared with every other through the pair list (§6.3); pairs within the chosen "How alike" step, or confirmed by the detail check, connect photos.
+3. Best-first clustering: the best photo still free (keeper rules) becomes a keeper and takes every photo paired with it; repeat. **Each photo is in at most one set**; an exact copy that is not a keeper is left out of similar sets (no photo appears twice).
+4. Results list every set, sorted by space freed; the user opens any, and "Done · next set" walks through them. Inside a set, Compare starts with the suggested keeper against the photo tapped, and any two can be chosen.
+
+### 13.10 Owner's question answered: "Is pHash + ORB the best possible?"
+
+The best of the eleven tested under our rules (no model files, low battery): pHash for every photo, ORB only for likely pairs. Learned embeddings would likely find "same scene" best but are excluded; real PDQ and the owner's own photos are step 1's job before any threshold is fixed.

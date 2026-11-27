@@ -63,6 +63,15 @@ Owner's answers: include hidden folders, all WhatsApp folders included (on by de
 
 Verified: the test's numbers come from the scratchpad scripts run this session; `scripts/verify.sh` green after the doc change. Not verified: any phone timing; ORB's speed in Kotlin on a phone.
 
+### Eleven methods, cache size, set naming (same day, third request)
+
+Owner asked whether other methods were tested, whether saved fingerprints grow storage, what happens to deleted photos, whether "Beach" / "Receipt" meant machine learning, and how sets are chosen.
+
+- **Eleven methods compared** (plan §13.7): aHash, dHash, pHash-64, wHash, pHash-121 (SD Maid), a PDQ-like 256-bit hash, colour hash, 15 × 15 block colours (dupeGuru), crop-resistant hash, ORB, SIFT; threshold set so no unrelated pair matches. pHash-64 found 100 % of copies and 96 % of crops/angles, the best fingerprint; ORB 97 % / 94 %, better than SIFT. Earlier only three had been tested; said so.
+- **Cache size measured** (§13.8): 20,000 rows in SQLite with the planned columns = 4.73 MB (237 bytes per photo). Deleted and moved photos: how each case removes or renames its row.
+- **No machine learning** (§13.9): the mockup's "Beach" and "Receipt" were invented names; replaced by date taken and folder in the mockup. How sets form, one set per photo, how the user walks through them.
+- Mockup: set names and the saved-data size (2.4 → 4.3 MB) corrected.
+
 ### Next
 
 Owner decisions still open in the plan §9 (1–5) and §13.3, then step 1 (the hash spike), after the device check of the image pipeline (`handoff.md` §12 item 1).
