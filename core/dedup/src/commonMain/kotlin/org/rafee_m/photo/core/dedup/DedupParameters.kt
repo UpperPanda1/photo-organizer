@@ -27,6 +27,13 @@ object DedupParameters {
     const val EDITED_RADIUS = 24
 
     /**
+     * More files than this sharing one capture time are no edit history (an import that stamped one time on a
+     * batch): they are not compared as edited copies, which would be all against all. Their exact and similar copies
+     * are still found.
+     */
+    const val EDITED_MAX_PER_MOMENT = 8
+
+    /**
      * Photos of one folder taken within the time span are the same scene this close, without ORB. Kept tight: pages
      * of a document photographed in a row share their layout and hash close; ORB tells them apart (a step aside
      * moves the hash 22–34 bits on generated scenes, so ORB decides those anyway).

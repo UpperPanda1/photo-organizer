@@ -161,6 +161,7 @@ object DedupEngine {
         }
         val pairs = HashSet<Long>()
         for ((time, taken) in byTime) {
+            if (taken.size > DedupParameters.EDITED_MAX_PER_MOMENT) continue
             val wholeSecond = time % MILLIS_PER_SECOND == 0L
             forEachPair(taken) { (u, a), (v, b) ->
                 if (u != v && (a.folder != b.folder || !wholeSecond)) pairs += key(u, v)

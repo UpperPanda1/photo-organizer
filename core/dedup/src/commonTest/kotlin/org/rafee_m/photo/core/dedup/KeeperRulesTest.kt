@@ -1,9 +1,44 @@
 package org.rafee_m.photo.core.dedup
 
+import kotlin.math.pow
+import kotlin.math.sign
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class KeeperRulesTest {
+    /**
+     * A sort may throw ("Comparison method violates its general contract") when an order is not consistent, so every
+     * order is checked on all triples: photos of one size with sharpness 1 % apart (inside a 2 % tie of each
+     * neighbour), mixed formats, sizes and dates, and unknown sharpness.
+     */
+    @Test
+    fun everyOrderIsConsistentSoSortingCannotFail() {
+        val candidates = List(36) { i ->
+            val format = listOf("jpg", "png", "heic")[i % 3]
+            val path = "/d/${i.toString().padStart(2, '0')}.$format"
+            val sharpness = if (i % 11 == 10) null else 100.0 * 1.01.pow(i / 2)
+            val size = 3_000_000L + (i * 7_919 % 13) * 10_000
+            Candidate(file(path, size = size, dateTaken = (i % 4) * 1_000L), sharpness)
+        }
+        assertConsistent("quality", KeeperRules.quality, candidates)
+        KeeperRule.entries.forEach { rule ->
+            assertConsistent(rule.name, KeeperRules.comparator(KeeperPolicy(first = rule)), candidates)
+        }
+    }
+
+    /** Symmetric, and a ≤ b ≤ c gives a ≤ c, on every triple. */
+    private fun assertConsistent(name: String, order: Comparator<Candidate>, candidates: List<Candidate>) {
+        for (a in candidates) for (b in candidates) {
+            val ab = order.compare(a, b).sign
+            assertEquals(-ab, order.compare(b, a).sign, "$name: ${a.file.path} vs ${b.file.path} not symmetric")
+            if (ab > 0) continue
+            candidates.filter { order.compare(b, it) <= 0 }.forEach { c ->
+                assertTrue(order.compare(a, c) <= 0, "$name: ${a.file.path} ≤ ${b.file.path} ≤ ${c.file.path}")
+            }
+        }
+    }
+
     private fun best(policy: KeeperPolicy, vararg candidates: Candidate) =
         candidates.sortedWith(KeeperRules.comparator(policy)).first().file.path
 

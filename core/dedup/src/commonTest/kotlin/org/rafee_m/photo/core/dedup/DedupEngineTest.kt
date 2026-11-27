@@ -222,6 +222,22 @@ class DedupEngineTest {
     }
 
     @Test
+    fun manyFilesSharingOneCaptureTimeAreNoEditHistoryAndCostNoKeypoints() = runTest {
+        // An import stamped one time on a batch: as edited copies they would be compared all against all.
+        val library = Library().apply {
+            repeat(12) { i ->
+                val folder = if (i % 2 == 0) "/Import/A" else "/Import/B"
+                photo("$folder/$i.jpg", TestImages.scene(seed = 100 + i), dateTaken = t0 + 123)
+            }
+        }
+        val reader = library.reader()
+
+        DedupEngine.analyze(library.files, reader, AnalysisOptions(similar = false, scene = false))
+
+        assertEquals(0, reader.featuresMade)
+    }
+
+    @Test
     fun twoShotsOfOneSecondInOneFolderAreTheSameSceneNotEditedCopies() = runTest {
         // Whole-second capture times are shared by a burst's shots; 22 bits apart is within the edited radius.
         val library = Library().apply {
