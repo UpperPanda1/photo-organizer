@@ -1,8 +1,8 @@
 # Deduplicator — analysis of two reference apps and implementation plan
 
-**Status:** plan only, nothing built (2026-11-26, branch `claude/deduplicator-plan`). Milestones 6 (exact) and 7 (similar + burst) of [`project.md`](../../project.md) §9; spec §3.3–3.4, §4.8, performance rules §5.6.
+**Status:** plan only, nothing built (2026-11-26, branch `claude/deduplicator-plan`); **reviewed 2026-11-27** (§12: the hash source, the index, burst dates, edited copies, rotations, safety at Apply and the UI flow changed; §5–§10 updated to match). Milestones 6 (exact) and 7 (similar + burst) of [`project.md`](../../project.md) §9; spec §3.3–3.4, §4.8, performance rules §5.6.
 
-**Read this first if you are a new session:** §1 is the answer in one page; §2–§3 explain how the two reference apps work (read only if you change an algorithm); §6 is the design we build; §8 is the step list, one step per commit; §9 lists what the owner must decide before step 1.
+**Read this first if you are a new session:** §1 is the answer in one page; §2–§3 explain how the two reference apps work (read only if you change an algorithm); §6 is the design we build; §7 the screens; §8 is the step list, one step per commit; §9 lists what the owner must decide before step 1; §12 says what the 2026-11-27 review changed and why.
 
 ## Contents
 
@@ -17,6 +17,7 @@
 - [9. Decisions for the owner](#9-decisions-for-the-owner)
 - [10. Risks, what is not verified, spikes](#10-risks-what-is-not-verified-spikes)
 - [11. Sources](#11-sources)
+- [12. Review 2026-11-27](#12-review-2026-11-27)
 
 ---
 
@@ -30,8 +31,8 @@
 | Battery | Neither is good on a repeat scan (no cache). SD Maid's similar-video detection (audio decode + frame extraction) is the most expensive feature of either app. |
 | Best scenario | ImageToolbox: "are these 30 photos I picked duplicates?" — small, user-picked sets, quick tuning with the slider. SD Maid: "clean my whole storage" — large trees, any file type, keeper rules, folder view. |
 | What we take | SD Maid: size → hash staging, keep-one protection, ordered keeper rules, near-blank filter, EXIF rotation, cluster view. ImageToolbox: one-number sensitivity with **live regrouping without rescanning**, keep strategies including **best quality (pixels)**, aspect-ratio gate, per-file error list. |
-| What both miss | A **hash cache** (rescans touch only new files), a **partial-content hash** stage before full hashing, an **index** for similar search (34× fewer comparisons than their pairwise loops at 20,000 photos, simulated), **burst grouping** by time, a **sharpness** score for choosing the keeper, consistent **hash sources**, mirrored copies. |
-| Our plan | A pure-Kotlin `:core:dedup` module (hashes, index, clustering, keeper rules) and a `:feature:dedup` screen; scan from MediaStore like the organizer; exact = size → 2 × 16 KiB sample hash → full SHA-256; similar = 64-bit pHash from one fixed image source, quality gate, multi-index search, best-first clustering; burst = time window + looser threshold + sharpness keeper; results reviewed and applied through the existing `FileOperations`, never all copies. 16 steps, §8. |
+| What both miss | A **hash cache** (rescans touch only new files), a **partial-content hash** stage before full hashing, a **pair list** computed once so the sensitivity can change instantly at any setting, **burst grouping** by time, **edited copies** found by their identical capture time (dupeGuru's EXIF-timestamp idea), **rotated and mirrored** copies from the same DCT (all 8 orientations, no extra decode), a **sharpness** score for choosing the keeper, a consistent **hash source**, free metadata from MediaStore (size in pixels, rotation, duration, change counter), "**not duplicates**" remembered between scans, a re-check of every file just before deleting. |
+| Our plan | A pure-Kotlin `:core:dedup` module (hashes, pair search, clustering, keeper rules) and a `:feature:dedup` screen; scan from MediaStore like the organizer; exact = size → 2 × 16 KiB sample hash → full SHA-256; similar = 64-bit pHash from **our own decode of the file** (never a system or EXIF thumbnail, §12 R1), quality gate, all pairs within the largest offered radius found once, best-first clustering per chosen radius, plus same-capture-time candidates; burst = time window on the **real** date taken + looser threshold + sharpness keeper; exact sets pre-marked, similar and burst sets only suggested; every file re-checked at Apply; applied through the existing `FileOperations`, never all copies. 17 steps, §8. |
 
 ---
 
@@ -193,6 +194,17 @@ Comparison counts are a property of each algorithm, so they can be measured with
 
 A comparison is a few nanoseconds, so 1.7 × 10⁸ is well under a second on a phone at 20,000 photos; at 100,000 it is 25× more (quadratic). Random hashes are the friendliest case for the multi-index table (real photo hashes cluster, so blocks collide more): **measure on real hashes before relying on the 34×** (step 10).
 
+**2026-11-27 re-run (§12 R2):** the 7-block table above is the simple pigeonhole form (r + 1 blocks), which must be rebuilt for every radius and degrades as the radius grows. Same 20,000 hashes, other seed, "share of all pairs" compared:
+
+| Radius | Pigeonhole, r + 1 blocks | 4 blocks of 16 bits, each probed within ⌊r/4⌋ bits (Norouzi's form) | Pairs found |
+|---|---|---|---|
+| 6 | 1.36 % | 0.10 % (68 probes per query) | 2,091 |
+| 8 (the planned default) | 6.82 % | 0.83 % (548 probes) | 2,103 |
+| 12 | — | 4.19 % (2,788 probes) | 2,151 |
+| 16 (the slider's end) | — (17 blocks of 3–4 bits: useless) | 14.5 % (10,068 probes: as costly as all pairs) | 9,886 |
+
+A "clustered" set (hashes drawn around 400 look-alike centres) gave the same shares at radius 6. Conclusion: an index pays off only at small radii; at the largest radius the plain all-pairs loop is as cheap and far simpler. §6.3 now finds all pairs once at the largest radius and lets the slider filter them.
+
 ---
 
 ## 5. Methods both apps miss
@@ -201,17 +213,20 @@ A comparison is a few nanoseconds, so 1.7 × 10⁸ is well under a second on a p
 |---|---|---|---|
 | **Hash cache** keyed by path + size + date changed (+ algorithm version) | A rescan reads only new or changed files | Czkawka keeps one cache per hash type; our own `project.md` §3.4 | **Yes, step 4.** The biggest battery saving available. |
 | **Sample hash stage**: hash a small block at the start and end before the full hash | Files of equal size that differ are told apart after 32 KiB instead of their whole length | fclones (size → prefix → suffix → full), yadf | **Yes, steps 2–3.** Photos of equal size almost always differ in their first block (EXIF, quantisation tables). |
-| **Multi-index hashing** (Norouzi et al.) | Exact radius search in Hamming space without all pairs | MIH paper: often > 100× faster than a linear scan on 64-bit codes; mih-rs: 19–94× | **Yes, step 10**, with the brute force kept as the test oracle. |
+| **Multi-index hashing** (Norouzi et al.) | Exact radius search in Hamming space without all pairs | MIH paper: often > 100× faster than a linear scan on 64-bit codes; mih-rs: 19–94× | **Only if measured necessary** (2026-11-27, §4.3 re-run): the gain vanishes at radius 16. v1 finds all pairs once with a chunked all-pairs loop (≤ 4 workers); the 4 × 16-bit form is step 10's fallback for libraries where that loop takes over a second. |
 | **BK-tree** | Radius search, any metric | Good only for small radii; slower than linear at radius 32 (Go benchmark) | No: the simulation shows little gain at 64 bits. |
 | **PDQ** (Meta) | 256-bit DCT hash from 64×64 with a **median** threshold and a **quality score** (0–100); recommended match ≤ 31 bits, discard quality ≤ 49; BSD licence | ThreatExchange README; arXiv 1912.07745 | **Evaluate in the spike** (step 1). 4 `Long`s per hash, more robust than 64-bit pHash; its quality score is a principled near-blank filter. Our first choice stays 64-bit pHash (fits a `Long`, simple index) unless the spike shows PDQ clearly better on real photos. |
 | **pHash with median threshold** (classic pHash) | Bits balanced 50/50, more stable distances than SD Maid's mean threshold | Literature on pHash; PDQ uses median for this reason | **Yes** (step 9). |
-| **Mirror check from the same DCT** | Mirrored copies (selfies, flipped edits) found for free: a horizontal mirror flips the sign of odd-column DCT coefficients | DCT symmetry; Czkawka added flip/rotation matching | **Yes, optional** (step 9): store one extra `Long`. |
-| **Burst grouping by time** | Bursts and near-identical shots taken seconds apart, compared with a looser threshold only among themselves (cheap, few false matches) | siegu (time window + pHash); digiKam (time + name); EXIF sub-seconds and maker-note sequence numbers are unreliable across cameras | **Yes, milestone 7** (step 12), using MediaStore's `datetaken` (milliseconds) plus same folder. |
+| **Rotations and mirrors from the same DCT** | Mirrored copies (selfies, flipped edits) and copies an editor rotated in its pixels: a left-right mirror multiplies column k of the DCT by (−1)ᵏ, an up-down flip row k, 180° both, 90° is the transpose of the mirrored block, so all 8 orientations come from one decode | DCT symmetry, checked numerically 2026-11-27 (32 × 32, all four identities exact); Czkawka added flip/rotation matching | **Yes, an option, off by default** (step 9): 8 queries per photo raise false matches. With the median threshold the variants are computed at hash time from the coefficients (store 8 `Long`s); with a sign threshold they would be bit permutations of one `Long`: the spike compares the two. |
+| **Same capture time** (dupeGuru's "EXIF timestamp" scan) | Edited copies (crop, filter, re-export) keep the original's `DateTimeOriginal` while their pixels move too far for a hash radius | dupeGuru Picture mode offers Contents and EXIF Timestamp scans | **Yes** (step 11): photos with a *real* date taken equal to the millisecond (to the second when the milliseconds are 0) become candidates in any folder, accepted at the burst radius with the aspect gate relaxed (crops). Sorting by date: no I/O. |
+| **MediaStore's own columns** | Width, height, orientation (Android 10+), duration, MIME type and, on Android 11+, `GENERATION_MODIFIED` (a counter that rises on every change, more reliable than the date) come with the listing | Android `MediaStore.MediaColumns` reference | **Yes** (steps 4, 5, 11): aspect gate and "more pixels" without opening a file; the generation number in the cache key. |
+| **"Not duplicates" remembered** | A false match dismissed once never returns on a rescan | SD Maid's exclusions (paths); ours per pair | **Yes** (step 14). |
+| **Burst grouping by time** | Bursts and near-identical shots taken seconds apart, compared with a looser threshold only among themselves (cheap, few false matches) | siegu (time window + pHash); digiKam (time + name); EXIF sub-seconds and maker-note sequence numbers are unreliable across cameras | **Yes, milestone 7** (step 12), using MediaStore's `datetaken` (milliseconds) plus same folder — the **raw** column only: `AndroidMediaLibrary.scan` replaces a missing date taken with the date changed (seconds), and files copied or restored together share that second (§12 R4). |
 | **Sharpness score** (variance of the Laplacian) for the keeper | Picks the sharpest frame of a burst | Standard focus measure; reliable *within* a group of the same scene, not as an absolute threshold | **Yes** for burst and similar groups (step 12). |
 | **Aspect-ratio gate** (from ImageToolbox) | Avoids matching a crop to its original by accident | ImageToolbox | **Yes**, in similar mode. |
-| **One hash source per scan** | Two copies hash alike regardless of which has an EXIF thumbnail | Our own thumbnail pipeline (`MediaThumbnail.kt`) mixes three sources; EXIF thumbnails can be letter-boxed | **Yes** (step 9): never hash EXIF thumbnails; record the source in the cache. |
+| **One hash source per scan** | Two copies hash alike regardless of which has an EXIF thumbnail | Our own thumbnail pipeline (`MediaThumbnail.kt`) mixes three sources; EXIF thumbnails can be letter-boxed. **2026-11-27:** Android's own thumbnails are no fixed source either: `ThumbnailUtils.createImageThumbnail` (AOSP, Android 10 and 14) decodes the EXIF thumbnail whenever the file has one, at any size, and MediaProvider asks for half the screen's short edge (differs per phone) | **Yes** (step 9): hash **our own decode of the file** (`ImageDecoder` on Android 9+, which applies EXIF rotation itself; `BitmapFactory` + `ExifInterface` on 8), never an EXIF or system thumbnail; record the source in the cache. |
 | **Learned embeddings** (CLIP/MobileNet-type) | Finds "same scene, different shot" better than any hash | Benchmark study arXiv 2206.00282: SimCLR features and dHash both strong | **No** for now: needs a model file in the repository (our no-binaries rule) or a download (no `INTERNET`); F-Droid's policy does not address model files. Revisit only if the owner wants it. |
-| **Video: vPDQ / frame hashes** | Similar videos | ThreatExchange vPDQ; SD Maid's media sleuth | **Later**: exact video duplicates are covered by the checksum; similar video is the most battery-hungry feature. |
+| **Video: vPDQ / frame hashes** | Similar videos | ThreatExchange vPDQ; SD Maid's media sleuth | **Later**: exact video duplicates are covered by the checksum; similar video is the most battery-hungry feature. If wanted, a cheap first form: equal duration (MediaStore, ±0.5 s with overlapping buckets, not SD Maid's hard 5 s edges) + aspect gate + pHash of one frame at 50 % — no audio decode. |
 
 ---
 
@@ -219,7 +234,7 @@ A comparison is a few nanoseconds, so 1.7 × 10⁸ is well under a second on a p
 
 ### 6.1 Scope
 
-- **Input:** like a session: folders and files picked with the existing picker (`NewSessionScreen` sources step), or "all photos and videos". Items come from **MediaStore** (`AndroidMediaLibrary.scan`, already returns path, size, dates, type), so no file is opened to list them; the same `.nomedia` rule as the organizer.
+- **Input:** like a session: folders and files picked with the existing picker (`NewSessionScreen` sources step), or "all photos and videos". Items come from **MediaStore** (`AndroidMediaLibrary.scan`, already returns path, size, dates, type; the dedup listing adds width, height, orientation, duration, MIME type, the raw date taken and, on Android 11+, the generation number), so no file is opened to list them; the same `.nomedia` rule as the organizer by default. **Hidden folders** (owner decision §9.6): WhatsApp keeps the copies a user *sent* in a `Sent` folder hidden from galleries, so MediaStore never lists them, yet they are among the most common duplicates; an option "Include hidden folders" would walk only the picked folders with the file system (the picker's `list` already does, one `stat` per file) and read width and height from the decode.
 - **Exact** (milestone 6): photos and videos, any size.
 - **Similar** and **burst** (milestone 7): photos only.
 - **Output:** groups with a proposed keeper; the user reviews and applies; deletes go through `FileOperations.delete` and `announce`, exactly like the organizer's Apply (`project.md` §4.8).
@@ -234,25 +249,33 @@ MediaStore listing (scope)
        3. full SHA-256                          ← only sample-hash ties
        → exact groups
   └─ similar (photos, not already in an exact group as a non-keeper)
-       4. hash source: one fixed source per scan (system thumbnail at 256 px on Android 10+, else the file
-          decoded at ≥ 256 px with EXIF rotation; never the EXIF thumbnail)
+       4. hash source: the file itself, decoded by us at ≥ 256 px on its short side (power-of-two sample,
+          so a JPEG is decoded at 1/8 scale by the codec) with EXIF rotation applied; never an EXIF or a
+          system thumbnail (both vary between copies of one photo, §12 R1)
        5. pHash-64: 32×32 grey → DCT → 8×8 low frequencies without DC → median threshold → Long
-          (+ mirrored Long, + quality = AC variance)
+          (+ the 7 other orientations if that option is on, + quality = AC variance, + sharpness)
        6. quality gate: near-blank images skipped
-       7. multi-index search, radius = sensitivity (default from the spike, about 8 of 64), aspect gate 8 %
-       8. best-first clustering (below)
+       7. pairs: all pairs within the LARGEST offered radius, found once (chunked all-pairs loop, ≤ 4 workers;
+          an index only if measured necessary, step 10); aspect gate 8 % from MediaStore's width/height
+          (orientation-independent when rotations are on); stricter radius for screenshots (§12 R6)
+       8. extra candidates: same real capture time in any folder (edited copies), accepted at the burst radius
+       9. per chosen sensitivity: keep pairs ≤ radius → best-first clustering (below); a slider move redoes
+          only this step (no hash comparisons, no I/O)
   └─ burst (photos)
-       9. sort by date taken; windows of photos ≤ N s apart in the same folder (default 3 s)
-      10. inside a window only: pHash distance ≤ looser radius (about 16); sharpness score for the keeper
-  └─ cache: every hash written to the cache table; the next scan reuses rows whose path, size and date
-     changed are unchanged
+      10. sort by the RAW date taken (files without one take no part); windows of photos ≤ N s apart in
+          the same folder (default 3 s)
+      11. inside a window only: pHash distance ≤ looser radius (about 16); sharpness for the keeper
+  └─ cache: every hash written to the cache table; the next scan reuses rows whose path, size, date changed,
+     orientation and (Android 11+) generation number are unchanged and whose MediaStore version is the same
 ```
 
 All I/O on `Dispatchers.IO`, at most **4** files at once (rule 4), cancellable between files, progress per phase. Nothing runs unless the user starts it (rule 1).
 
 ### 6.3 Clustering
 
-Pairs within the radius define a graph. Plain connected components chain (A~B, B~C, A≁C); both reference apps avoid that greedily but in an arbitrary order. Ours: **best-first star clustering**: take the best remaining photo (by the keeper rules), make it the keeper, add every remaining photo within the radius of it (one index query), repeat. Deterministic, order-independent of file paths, and every member is within the radius of the photo it is compared against on screen.
+Pairs within the radius define a graph. Plain connected components chain (A~B, B~C, A≁C); both reference apps avoid that greedily but in an arbitrary order. Ours: **best-first star clustering**: take the best remaining photo (by the keeper rules), make it the keeper, add every remaining photo paired with it, repeat. Deterministic, order-independent of file paths, and every member is within the radius of the photo it is compared against on screen.
+
+The pair list (two indices and a distance per pair) is computed once per scan at the largest radius the slider offers and kept in memory: at 20,000 photos the §4.3 re-run found about 10,000 pairs at radius 16 (random hashes; real libraries have more, a few MB at most). Moving the slider filters the list and re-clusters: milliseconds, no hash compared again. Pairs the user marked "not duplicates" are removed from it before clustering.
 
 ### 6.4 Keeper rules
 
@@ -260,19 +283,23 @@ An ordered list like SD Maid's, with ImageToolbox's quality criterion added and 
 
 1. Exact over similar (cluster level).
 2. Preferred folders (user list, e.g. `DCIM/Camera`).
-3. **More pixels** (similar/burst groups).
-4. **Sharper** (burst groups).
-5. Larger file.
-6. Shallower folder; primary storage over SD card.
-7. Older date (the original usually came first).
+3. **More pixels** (similar/burst groups; from MediaStore, no I/O).
+4. **Has a real date taken** (similar groups): the camera original keeps its EXIF, a messenger copy usually loses it.
+5. **Sharper** (burst groups).
+6. Larger file.
+7. Shallower folder; primary storage over SD card.
+8. Older date (the original usually came first).
 
 Never more than every copy but one is proposed for deletion; deleting a whole group needs an explicit action and its own confirmation.
+
+**Marked or only suggested** (§12 R7): an exact copy is byte for byte the keeper, so deleting it loses only a location; exact sets start with the copies **marked**. A similar or burst photo is a different picture, so those sets start **suggested** (trash outline, not counted in the Delete button) until the user accepts a set or taps "Mark all suggestions".
 
 ### 6.5 Data
 
 | Table (Room, database version 4) | Columns | Notes |
 |---|---|---|
-| `file_hash` | `path` (key), `size`, `modified`, `sampleSha256`, `fullSha256`, `phash`, `phashMirror`, `quality`, `width`, `height`, `sharpness`, `source`, `algorithmVersion` | A row is valid while size and date changed match; `algorithmVersion` invalidates all similar hashes when the algorithm changes. Migration 3 → 4 with its exported schema (CLAUDE.md pitfall). Cleaned of paths that no longer exist at the end of a scan. |
+| `file_hash` | `path` (key), `size`, `modified`, `orientation`, `generation` (null before Android 11), `mediaStoreVersion`, `sampleSha256`, `fullSha256`, `phash`, `phashVariants` (blob of 7 `Long`s, null unless the option was on), `quality`, `width`, `height`, `sharpness`, `source`, `algorithmVersion` | A row is valid while size, date changed, orientation and generation match (the generation catches an editor that restores the old date; a changed MediaStore version resets generations, so they are then ignored); `algorithmVersion` invalidates all similar hashes when the algorithm changes. Migration 3 → 4 with its exported schema (CLAUDE.md pitfall). Cleaned of paths that no longer exist at the end of a scan. A move by our own Apply renames the row's path instead of dropping it. |
+| `not_duplicate` | `sizeA`, `phashA`, `sizeB`, `phashB` (ordered pair, key) | "Not duplicates" on a similar or burst set. Keyed by size + pHash (similar photos have no full SHA-256: it is computed only for size ties), so a dismissed pair stays dismissed after a move or rename. |
 
 Results of the last scan are kept in memory and recomputed from the cache in a second (no table for them in v1): reopening the tool after the process died re-runs the scan, which reads nothing new.
 
@@ -280,8 +307,8 @@ Results of the last scan are kept in memory and recomputed from the cache in a s
 
 | Module | Contents | Why |
 |---|---|---|
-| `:core:dedup` (new, `photo.kmp.library`, pure Kotlin) | `PHash64`, `QualityGate`, `MultiIndex`, `Clustering`, `KeeperRules`, `ExactStages` (logic with a fake reader), models | Most of the logic and most tests, like `:core:session` |
-| `:core:data` | `file_hash` table and DAO, `HashCache`, Android readers (sample/full hash, image source) | Owns the database and file access already |
+| `:core:dedup` (new, `photo.kmp.library`, pure Kotlin) | `PHash64` (+ orientations), `QualityGate`, `PairSearch` (all pairs ≤ radius; an index behind the same interface only if step 10 needs one), `Clustering`, `KeeperRules`, `ExactStages` (logic with a fake reader), `ApplyCheck` (§12 R8), models | Most of the logic and most tests, like `:core:session` |
+| `:core:data` | `file_hash` and `not_duplicate` tables and DAOs, `HashCache`, Android readers (sample/full hash, image source = our own decode), the dedup listing (extra MediaStore columns) | Owns the database and file access already. The organizer's `MediaThumbnail` (in `:feature:organizer`) is **not** reused for hashing: it is a display pipeline and a feature module (§12 R1) |
 | `:feature:dedup` (new, `photo.kmp.compose`) | Scope and options, scan progress, results, group detail, its settings page, ViewModels, `*Route`s | One feature module per tool; features never depend on each other |
 
 Created with the `add-module` skill, each only when its first user exists (step 2 / step 6).
@@ -291,10 +318,10 @@ Created with the `add-module` skill, each only when its first user exists (step 
 | Rule (`project.md` §5.6) | How |
 |---|---|
 | 1 No background work | Scan only while the user waits on the screen; cancel on leaving (owner decision §9 for a foreground service) |
-| 2 System index first | MediaStore listing; system thumbnails as the hash source |
+| 2 System index first | MediaStore listing, including width, height, orientation, duration and generation (no file opened for them); system thumbnails only for *showing* results — not for hashing (§12 R1: they are no fixed source) |
 | 3 Cache | `file_hash` table |
 | 4 ≤ 4 workers | One semaphore for all hashing and decoding |
-| 5 Decode at display size | Hash source 256 px; result thumbnails via `thumbnailModel` |
+| 5 Decode at display size | Hash source ≥ 256 px with a power-of-two sample (a JPEG at 1/8 scale); decoded once per photo ever (cache); result thumbnails via `thumbnailModel` |
 | 6 Batched writes | Cache rows written in transactions of a few hundred |
 | 7 Graphics layer | Result screens are lists of thumbnails, no per-frame state |
 
@@ -305,12 +332,13 @@ Created with the `add-module` skill, each only when its first user exists (step 
 Same visual language as the organizer (home card shape, top bars, Material 3 roles, stateless screens with `*TestTags`).
 
 1. **Home card** "Deduplicator": "Scan" first; after a scan "42 sets · 310 MB" (spec §4.1).
-2. **Start screen:** scope (the picker's folder step reused: folders and files, or "All photos and videos"), detection (Exact · Similar · Burst, chips; exact always on), "Videos too" (exact only), Start.
-3. **Scanning:** phase ("Comparing sizes", "Checking 1,204 files", "Finding similar photos"), a determinate bar per phase, files done / total, Cancel. A rescan says "Using 18,300 saved results" so the user sees why it is fast.
-4. **Results:** a summary ("Exact 31 sets · Similar 9 · Bursts 6 · frees 310 MB"); a list of sets, each a row of thumbnails with the keeper first (star badge) and the others marked with a trash badge; a sensitivity slider for similar sets that **regroups at once** from the cache (ImageToolbox's best idea); a group toggle by folder (SD Maid's directory view).
-5. **Set detail:** large previews side by side or in a pager with pinch zoom (reuse `FullScreenViewer`), per photo: resolution, size, date, folder, sharpness for bursts; tap a photo to keep it instead, long-press to keep both.
-6. **Apply:** one button "Delete 120 · frees 310 MB", confirmation that names the counts, progress, failures listed with retry (the organizer's `ApplyState` pattern). No recycle bin exists (owner, `project.md` §2): the confirmation says deletion is permanent.
-7. Empty states: "No duplicates found" with what was scanned; errors (unreadable files) in a sheet like ImageToolbox's.
+2. **Start screen:** scope (the picker's folder step reused: folders and files, or "All photos and videos"), what to look for (Exact copies · Similar photos · Bursts, chips; exact always on), "Videos too" (exact only), "Include hidden folders" if the owner wants it (§9.6), Start. One line under the chips says what each finds ("Similar: resized, re-sent and edited copies").
+3. **Scanning:** phase ("Comparing sizes", "Checking 1,204 files", "Finding similar photos"), a determinate bar per phase, files done / total, Cancel. A rescan says "Using 18,300 saved results" so the user sees why it is fast. Leaving or Cancel says "Progress is saved": the cache keeps every file finished, so the next scan continues where this one stopped.
+4. **Results:** a summary ("Exact 31 sets · Similar 9 · Bursts 6 · frees 310 MB"); filter chips by kind; sort by space freed (default) or date; a list of sets, each a row of thumbnails with the keeper first (star badge) and the others with a trash badge — filled when marked, outlined when only suggested (§6.4); a "Similar" **sensitivity control with four named steps** (Nearly identical · Close · Similar · Loose; radii from the spike) instead of a raw 0–16 number, regrouping at once from the pair list (ImageToolbox's best idea, made instant at every step); a group toggle by folder (SD Maid's directory view); "Mark all suggestions" for similar and burst sets.
+5. **Set detail:** large previews in a pager with pinch zoom (reuse `FullScreenViewer`), per photo: resolution, size, date, folder, "no camera data" where the date taken is missing, sharpness for bursts; each photo has a visible **Keep / Delete toggle** (no hidden gestures: long-press already means "select" in the review screen) and a menu item "Keep this one instead"; the last kept photo's toggle is disabled with the reason ("one copy always stays"); **Not duplicates** on similar and burst sets (remembered, §6.5).
+6. **Apply:** one button "Delete 120 · frees 310 MB" (counts only marked photos), confirmation that names the counts per kind, progress, failures listed with retry (the organizer's `ApplyState` pattern). Every file is re-checked just before it is deleted (§12 R8); files changed since the scan are skipped and listed ("changed since the scan: scan again"). No recycle bin exists (owner, `project.md` §2): the confirmation says deletion is permanent, and for similar and burst photos it says they are not identical copies.
+7. Empty states: "No duplicates found" with what was scanned; errors (unreadable files) in a sheet like ImageToolbox's; HEIC photos on Android 8 counted as "checked for exact copies only".
+8. **Later, our own idea:** "Sort in the swiper" on a burst or similar set opens it as an organizer session (decide photo by photo with the gestures the app is built around). `:app` builds the session from the paths; the features stay independent.
 
 Each screen is designed with the `ui-consistency` skills (finding-patterns → planning → implementing → verifying) and Roborazzi screenshots, as the organizer's were.
 
@@ -324,28 +352,29 @@ One step = one commit, each through `scripts/verify.sh`. Tests first for every p
 
 | # | Step | Tests / proof |
 |---|---|---|
-| 1 | **Spike** (no app code): a JVM harness in the scratchpad compares pHash-64 (median), SD Maid's pHash-121, dHash-64 and PDQ-256 on the owner's sample photos and generated variants (resize to 1600 px, JPEG 70, WhatsApp-like copy, crop 5 %, mirror, brightness ±10 %) and unrelated photos: distance distributions, false matches at each radius, time per image. Result and the chosen hash and radius recorded in `docs/performance.md` and here. | Numbers, not code |
+| 1 | **Spike** (no app code): a JVM harness in the scratchpad compares pHash-64 (median and sign thresholds), SD Maid's pHash-121, dHash-64 and PDQ-256 on the owner's sample photos and generated variants (resize to 1600 px, JPEG 70, WhatsApp-like copy without EXIF, crop 5 %, mirror, rotated pixels, brightness ±10 %, a filter) and unrelated photos: distance distributions, false matches at each radius, time per image. Also: the hash of a 160 × 120 letter-boxed EXIF thumbnail against the full decode (shows R1's size), screenshots of the same app against each other (R6), same-capture-time candidates on the samples (R5). Result: the chosen hash, the four named sensitivity radii, the burst radius and the screenshot radius, recorded in `docs/performance.md` and here. | Numbers, not code |
 | 2 | `:core:dedup` module (`add-module`); `ExactStages`: size groups → sample hash → full hash over a `ContentReader` interface | Fake reader counts bytes read: unique sizes read 0 bytes; equal-size files differing at the start read 32 KiB each; identical files read fully once |
 | 3 | Android reader in `:core:data` (sample: first + last 16 KiB; full SHA-256 streaming 64 KiB buffers), errors per file | Real temp files: equal-size different files, identical files, a file shorter than 32 KiB, unreadable file |
-| 4 | `HashCache`: `file_hash` table, DAO, migration 3 → 4, exported schema | `DatabaseMigrationTest` 3 → 4; cache hit / invalidation on size or date change / version change |
-| 5 | `DedupScanner` (exact): MediaStore scope → stages with the cache, ≤ 4 at once, cancel, progress phases | Second scan of an unchanged set reads 0 bytes; cancel stops between files; progress reaches the end |
+| 4 | `HashCache`: `file_hash` table (with orientation, generation, MediaStore version), DAO, migration 3 → 4, exported schema; path renamed on our own moves | `DatabaseMigrationTest` 3 → 4; cache hit / invalidation on size, date, orientation or generation change / algorithm version change; generations ignored after a MediaStore version change |
+| 5 | Dedup listing (MediaStore with width, height, orientation, duration, MIME type, raw date taken, generation) and `DedupScanner` (exact): scope → stages with the cache, ≤ 4 at once, cancel, progress phases | Second scan of an unchanged set reads 0 bytes; cancel stops between files and the next scan skips what was finished; progress reaches the end; a missing date taken stays missing (fake MediaStore) |
 | 6 | `:feature:dedup` module; start screen and scanning screen, `DedupRoute`, navigation from the home card (replaces the placeholder) | Screen tests + `AppNavigationTest` through the real route; screenshots looked at |
-| 7 | Results list + set detail (exact sets), keeper rules (exact subset), keep-another, never-all guard | `KeeperRules` unit tests; screen tests; guard test (a set can never have every copy marked) |
-| 8 | Apply: delete through `FileOperations`, progress, failures, retry, media index, results updated | Like `ApplyTest`: deleted files gone, keeper kept, failure kept and retried |
+| 7 | Results list + set detail (exact sets), keeper rules (exact subset), Keep / Delete toggles, "Keep this one instead", never-all guard | `KeeperRules` unit tests; screen tests; guard test (a set can never have every copy marked, whatever is tapped) |
+| 8 | Apply: `ApplyCheck` (R8) then delete through `FileOperations`, progress, failures, retry, media index, results updated | Like `ApplyTest`: deleted files gone, keeper kept, failure kept and retried; a file changed after the scan is skipped and listed; a keeper that is gone or changed stops its set; two paths of one file (`isSameFile`, the 2026-11-26 case-spelling bug) never delete it |
 | — | Docs, `handoff.md` device checklist for exact mode; benchmark APK size and `classes.dex` | — |
 
 **Milestone 7 — similar photos and bursts**
 
 | # | Step | Tests / proof |
 |---|---|---|
-| 9 | `PHash64` (+ mirror, quality) in `:core:dedup`; image source in `:core:data` (system thumbnail 256 px / decoded file with EXIF rotation; source recorded) | Known vectors: identical → 0; resized and recompressed variants (generated in the test) ≤ radius; unrelated > radius; mirror detected; near-blank rejected; EXIF thumbnail never used (fake MediaStore, as `MediaThumbnailsTest`) |
-| 10 | `MultiIndex` radius search | Property test: same pairs as brute force on random and clustered hashes; timing on 20,000 real-like hashes recorded |
-| 11 | Best-first clustering, aspect gate, merge with exact groups | Deterministic for any input order; every member within radius of its keeper; exact copies not repeated in similar sets |
-| 12 | Burst mode: time windows, looser radius, sharpness (Laplacian variance on the hash source) | Window edges; sharpest chosen; a burst never merged with a photo minutes later |
-| 13 | Similar and burst in the UI: chips, sensitivity slider regrouping without rescanning, folder view, metadata in the detail | Screen tests; regrouping does not touch the reader (fake counts 0) |
-| 14 | Deduplicator settings page in its module (defaults, keeper order with drag, preferred folders, minimum size, burst window) | Settings round-trip like `SwiperSettingsTest` |
-| 15 | Home card summary of the last scan | Screen test, screenshot |
-| 16 | Performance pass (`performance` skill), docs, device checklist | `docs/performance.md` |
+| 9 | `PHash64` (+ 7 orientations, quality, sharpness) in `:core:dedup`; image source in `:core:data` (our own decode: `ImageDecoder` on 9+, `BitmapFactory` + `ExifInterface` on 8; ≥ 256 px, power-of-two sample; source recorded) | Known vectors: identical → 0; resized and recompressed variants (generated in the test) ≤ radius; unrelated > radius; each orientation variant equals the hash of the turned image; near-blank rejected; a file with an EXIF thumbnail of another picture hashes as its pixels (the thumbnail is never read) |
+| 10 | `PairSearch`: all pairs within the largest radius, chunked over ≤ 4 workers, cancellable; time on 20,000 and 50,000 hashes recorded; a 4 × 16-bit multi-index behind the same interface **only if** that is over 1 s on the benchmark APK | Property test: the pair list equals a naive double loop on random and clustered hashes (and the index's, if built) |
+| 11 | Best-first clustering per radius from the pair list, aspect gate from MediaStore sizes (orientation-independent with rotations on), screenshot radius, same-capture-time candidates, merge with exact groups | Deterministic for any input order; every member within radius of its keeper; exact copies not repeated in similar sets; an edited copy with the same date taken is found beyond the similar radius; a crop passes, a different photo of the same second in another folder at distance > burst radius does not |
+| 12 | Burst mode: time windows on the raw date taken, looser radius, sharpness (Laplacian variance on the hash source) | Window edges; sharpest chosen; a burst never merged with a photo minutes later; files without a date taken (copied in the same second) never form a burst |
+| 13 | Similar and burst in the UI: chips, four named sensitivity steps regrouping without rescanning, marked vs suggested, "Mark all suggestions", folder view, metadata in the detail | Screen tests; a step change does not touch the reader (fake counts 0); the Delete button counts only marked photos |
+| 14 | "Not duplicates": `not_duplicate` table (migration 4 → 5), button on similar and burst sets, pairs removed before clustering | Migration test; a dismissed pair is gone after a rescan and after a move |
+| 15 | Deduplicator settings page in its module (defaults, keeper order with drag, preferred folders, minimum size, burst window, rotated and mirrored copies, hidden folders if §9.6) | Settings round-trip like `SwiperSettingsTest` |
+| 16 | Home card summary of the last scan | Screen test, screenshot |
+| 17 | Performance pass (`performance` skill), docs, device checklist (decode time per photo at 1/8 scale, a first scan of 5,000 photos, battery over it, a rescan) | `docs/performance.md` |
 
 Rough size: milestone 6 is comparable to the organizer's review + apply; milestone 7 to the swipe screen's tray work.
 
@@ -356,12 +385,15 @@ Rough size: milestone 6 is comparable to the organizer's review + apply; milesto
 Before step 1:
 
 1. **Sample photos for the spike**: 50–200 photos with real duplicates (WhatsApp copies, edits, bursts, screenshots), or permission to generate variants of a few free test images only. Real photos give the trustworthy threshold.
-2. **Deleting without a recycle bin**: the deduplicator deletes many files at once. Options: (a) permanent delete with a clear confirmation (as the organizer); (b) build the recycle bin first (spec §4.10 calls it "the only safety net"); (c) "move to a folder" instead of delete for this tool.
+2. **Deleting without a recycle bin**: the deduplicator deletes many files at once. Options: (a) permanent delete with a clear confirmation (as the organizer); (b) build the recycle bin first (spec §4.10 calls it "the only safety net"); (c) "move to a folder" instead of delete for this tool; (d) **(a) for exact copies, (b) or (c) for similar and burst photos** — added 2026-11-27: deleting an exact copy loses nothing but its location (the keeper is the same bytes, re-checked at Apply), deleting a similar photo loses a different picture.
 3. **Long scans**: (a) only while the screen is open (no new permission; resumable through the cache); (b) a foreground service with a notification (needs `FOREGROUND_SERVICE` permissions and a listing change).
 4. **Scope default**: all photos and videos, or a picked selection first.
-5. **Similar videos**: leave out (recommended; exact video duplicates are found), or plan it later.
+5. **Similar videos**: leave out (recommended; exact video duplicates are found), or plan it later (cheap form in §5).
+6. **Hidden folders** (2026-11-27): include folders with `.nomedia` (WhatsApp's `Sent` copies) through an option that walks the picked folders, or keep the organizer's rule (MediaStore only).
+7. **Similar sets marked or suggested** (2026-11-27): start similar and burst sets only suggested (recommended, §6.4), or marked like exact sets (ImageToolbox's "select all except best").
+8. **Rotated and mirrored copies** (2026-11-27): an option, off by default (recommended), on by default, or left out.
 
-Defaults proposed if no answer: 1 → generated variants plus any photos the owner adds later; 2 → (a); 3 → (a); 4 → picked selection with an "All photos" shortcut; 5 → leave out.
+Defaults proposed if no answer: 1 → generated variants plus any photos the owner adds later; 2 → (d) with (c) until a recycle bin exists; 3 → (a); 4 → picked selection with an "All photos" shortcut; 5 → leave out; 6 → the option, off by default; 7 → suggested; 8 → an option, off.
 
 ---
 
@@ -369,11 +401,15 @@ Defaults proposed if no answer: 1 → generated variants plus any photos the own
 
 | Item | Status | What to do |
 |---|---|---|
-| Thumbnail-based hash quality (system thumbnails may be cropped or scaled differently per device) | **Not verified** (`project.md` spike b) | Step 1 off device; on a device in the step 16 check |
-| Thresholds (radius 8 of 64, burst 16, window 3 s) | Proposed from the literature and the reference apps | Step 1 decides |
-| Multi-index gain on real hashes | Simulated on random hashes only (34×) | Step 10 measures |
-| SHA-256 speed on a phone | Hardware-accelerated on ARMv8; storage reads dominate (`project.md` §3.4) | Measure in step 16 |
+| Thumbnail-based hash quality (`project.md` spike b) | **Answered 2026-11-27 from AOSP source**: system thumbnails come from the EXIF thumbnail when one exists and their size depends on the screen, so they are not used for hashing (§12 R1) | — |
+| Cost of our own decode (whole file read and entropy-decoded even at 1/8 scale) | **Not measured**: the price of R1, paid once per photo thanks to the cache | Step 1 times it on the JVM; step 17 on a device |
+| Thresholds (radius 8 of 64, burst 16, window 3 s, screenshot radius) | Proposed from the literature and the reference apps | Step 1 decides |
+| Screenshots of one app matching each other (shared layout dominates the low frequencies) | Hypothesis, not measured | Step 1 measures; stricter radius or leave screenshots out of Similar |
+| All-pairs time at the largest radius | 2 × 10⁸ comparisons at 20,000 photos, 1.25 × 10⁹ at 50,000 (counted, not timed) | Step 10 times it; index only if needed |
+| SHA-256 speed on a phone | Hardware-accelerated on ARMv8; storage reads dominate (`project.md` §3.4) | Measure in step 17 |
 | Reading MediaStore `datetaken` for bursts (milliseconds; some apps write seconds only) | Not verified | Step 12 falls back to whole seconds |
+| Same-capture-time candidates (edited copies) | Idea from dupeGuru, not measured; a burst shot within one second has equal times too | Step 1 on samples; inside one folder bursts take precedence |
+| WhatsApp `Sent` copies hidden by `.nomedia` | From user reports and a browser bug report, not checked on a phone | Device check before building §9.6 |
 | HEIC decoding before Android 9 | Platform limit | System thumbnail path on 10+; on 8–9 such photos are exact-only (stated in the UI) |
 | Licences | SD Maid GPL-3.0, ImageToolbox Apache-2.0, both compatible with our GPL-3.0 | We write our own code; if code is ever copied, keep its copyright header and note it |
 
@@ -390,3 +426,27 @@ Code (read 2026-11-26): `d4rken-org/sdmaid-se` `fa8356b`, `app-tool-deduplicator
 - Bursts: [digiKam burst grouping review](https://phabricator.kde.org/D16723); [ExifTool forum on sub-second times](https://exiftool.org/forum/index.php?msg=73331); [Panasonic burst sequence numbers](https://www.uniquephoto.com/community/qa/can-exif-identify-which-panasonic-burst-or-bracket-sequence-a-photo-belongs-to).
 - Sharpness: [Blur detection with the variance of the Laplacian](https://pyimagesearch.com/2015/09/07/blur-detection-with-opencv/).
 - F-Droid: [Inclusion Policy](https://f-droid.org/en/docs/Inclusion_Policy/) (binaries from source; no downloads of executable files without consent; model files not addressed).
+- Added 2026-11-27: AOSP [`ThumbnailUtils.java`](https://github.com/aosp-mirror/platform_frameworks_base/blob/android14-release/media/java/android/media/ThumbnailUtils.java) (`createImageThumbnail`: EXIF thumbnail first, no size check; Android 10 identical but for AVIF) and [`MediaProvider.java`](https://github.com/aosp-mirror/platform_packages_providers_mediaprovider/blob/android14-release/src/com/android/providers/media/MediaProvider.java) (thumbnail size = half the screen's short edge); [`MediaStore.MediaColumns`](https://developer.android.com/reference/android/provider/MediaStore.MediaColumns) (`GENERATION_MODIFIED`, `MediaStore.getVersion`); dupeGuru Picture mode (Contents = 15 × 15 block averages, EXIF Timestamp scan: [LinuxLinks](https://www.linuxlinks.com/dupeguru-find-duplicate-files/2/), [changelog](https://www.softpedia.com/progChangelog/dupeGuru-Picture-Edition-Changelog-75321.html)); WhatsApp `Sent` folder hidden from galleries ([Mozilla bug 1185907](https://bugzilla.mozilla.org/show_bug.cgi?id=1185907)).
+
+---
+
+## 12. Review 2026-11-27
+
+Owner's ask: critically check the plan's UX flow, accuracy, battery use and methods, add good methods from outside both apps. Checked against our code, AOSP source, documentation and two calculations (scratchpad scripts, not in the repository). Each finding changed the sections named.
+
+| # | Finding | Evidence | Change |
+|---|---|---|---|
+| R1 | **System thumbnails are no fixed hash source.** Android builds them from the file's EXIF thumbnail whenever one exists (any size, often 160 × 120 and letter-boxed), else from the pixels; their size is half the phone's short screen edge. A camera original (EXIF thumbnail) and its WhatsApp copy (EXIF stripped) would be hashed from different pictures — the most common duplicate pair. | AOSP `ThumbnailUtils.createImageThumbnail`, Android 10 and 14; `MediaProvider` `mThumbSize` | §5, §6.2 step 4, §6.6, §6.7, §8 step 9, §10: hash our own decode of the file, at 1/8 scale for JPEG; thumbnails only for display. Cost: one decode per photo, once (cache). |
+| R2 | **The planned index loses its gain at the slider's radii.** The 7-block form exists for radius 6 only; at the default 8 it checks 6.8 % of pairs, at 16 nothing is gained. | §4.3 re-run | §5, §6.2 step 7, §6.3, §8 step 10: all pairs once at the largest radius, kept as a pair list; the slider filters it (instant at every setting). Index only if measured necessary. |
+| R3 | **The cache key misses some changes.** `DATE_MODIFIED` is in seconds and some editors restore the old date; a rotation edit can keep the size. | `MediaStore.MediaColumns` docs (`GENERATION_MODIFIED`, Android 11+) | §6.5, §8 step 4: orientation, generation and MediaStore version in the key. |
+| R4 | **Bursts would use invented dates.** `AndroidMediaLibrary.scan` puts the date changed where the date taken is missing; files copied or restored together share that second. | `AndroidMediaLibrary.kt` `forEachItem` | §5, §6.2 step 10, §8 steps 5 and 12: the raw date taken only. |
+| R5 | **Edited copies are missed** by both apps and by our plan: a crop or filter moves the hash too far, but the date taken stays. | dupeGuru's EXIF Timestamp scan | §5, §6.2 step 8, §8 step 11: same-capture-time candidates. |
+| R6 | **Screenshots** of one app share their layout, which dominates a DCT hash's low frequencies (hypothesis). | Reasoning; to measure | §6.2 step 7, §8 step 1, §10. |
+| R7 | **Similar is not identical.** Pre-marking every non-keeper in a similar set (ImageToolbox) deletes different pictures in bulk; long-press "keep both" was hidden and clashes with the review's long-press selection. | §2.2; our review screen | §6.4, §7.4–7.6, §9.7: marked vs suggested; visible toggles. |
+| R8 | **Nothing re-checked files at Apply.** Results can be hours old (recomputed from the cache); a file may have changed, the keeper may be gone; two spellings of one path (the 2026-11-26 move bug) would make a file its own "duplicate". | `AndroidFileOperations.isSameFile`; `CHANGES.md` 2026-11-26 | §6.6 `ApplyCheck`, §7.6, §8 step 8: size + date of each file and of its keeper re-read just before deleting; `isSameFile` between them; mismatches skipped and listed. |
+| R9 | **Free metadata was unused**: width, height, orientation and duration come with the MediaStore listing. | `MediaStore.MediaColumns` | §6.1, §6.4, §8 step 5: aspect gate and "more pixels" with no file opened. |
+| R10 | **Rotations come free, not only mirrors.** All 8 orientations are sign flips and a transpose of one DCT block. | Numerical check of the four identities on a 32 × 32 DCT | §5, §8 step 9, §9.8: one option. |
+| R11 | **The most common duplicates may be invisible**: WhatsApp's `Sent` copies sit in a folder hidden from galleries, so MediaStore does not list them. | User reports; Mozilla bug 1185907 (not checked on a phone) | §6.1, §9.6: owner decision. |
+| R12 | Smaller UX points: a raw 0–16 slider means nothing to users; a stopped scan seemed lost although the cache keeps it; no "not duplicates". | ImageToolbox UI; our cache design | §7: four named steps, "Progress is saved", Not duplicates (§8 step 14). |
+
+Kept as planned after the check: the size → sample → full SHA-256 stages; 64-bit median pHash as the first choice with PDQ in the spike; best-first clustering; the quality gate; the keeper rules (one rule added); burst windows; embeddings and similar video left out; scans only while the screen is open.

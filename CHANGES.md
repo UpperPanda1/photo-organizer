@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-27 — Deduplicator plan reviewed: hash source, pair list, safety, UI flow](#2026-11-27--deduplicator-plan-reviewed-hash-source-pair-list-safety-ui-flow)
 - [2026-11-26 (fifth task) — Deduplicator plan: two reference apps analysed](#2026-11-26-fifth-task--deduplicator-plan-two-reference-apps-analysed)
 - [2026-11-26 (fourth task) — Quality review: permissions, a move that could delete, folder removal](#2026-11-26-fourth-task--quality-review-permissions-a-move-that-could-delete-folder-removal)
 - [2026-11-26 (third task) — Stronger text hierarchy](#2026-11-26-third-task--stronger-text-hierarchy)
@@ -22,6 +23,39 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-11-27 — Deduplicator plan reviewed: hash source, pair list, safety, UI flow
+
+Owner's ask: critically analyse and verify the deduplicator plan's UX and UI flow; make sure it is feature rich, accurate and battery efficient, using good methods from outside SD Maid SE and ImageToolbox too; then explain in simple terms the flow, the options and the kinds of search.
+
+Branch `claude/deduplicator-plan` at `8235c4f` (HEAD equal to the remote). No code changed.
+
+### Done
+
+- Reviewed the plan against our code (`AndroidMediaLibrary`, `MediaThumbnail`, `AndroidFileOperations`), AOSP source and Android's documentation. Twelve findings, each with its evidence and the sections it changed, in the plan's new **§12**; §1, §4.3, §5–§11 updated to match. The main ones:
+  - **Hash source** (R1): Android's own thumbnails are made from the file's EXIF thumbnail whenever one exists, at any size (AOSP `ThumbnailUtils.createImageThumbnail`, Android 10 and 14), and are half the screen's short edge (`MediaProvider`). A camera original and its EXIF-stripped messenger copy would be hashed from different pictures. Similar photos are now hashed from our own decode of the file (1/8 scale for JPEG, once per photo thanks to the cache). This answers `project.md` spike (b).
+  - **Pair list instead of an index** (R2): re-ran the grouping simulation at the radii the plan uses. The 7-block multi-index table works for radius 6 only; at the default radius 8 it checks 6.8 % of all pairs, the 4 × 16-bit form 0.83 %, and at the slider's radius 16 the index costs as much as all pairs (14.5 %, 10,068 probes per query). All pairs within the largest radius are now found once and kept (about 10,000 pairs at 20,000 random hashes); the sensitivity control filters them, instantly at every setting. An index only if step 10 measures more than a second.
+  - **Bursts on the raw date taken** (R4): the organizer's scan puts the date changed where the date taken is missing; files copied together share that second and would form false bursts.
+  - **New methods**: edited copies found by an identical capture time (dupeGuru's EXIF-timestamp scan, R5); all 8 rotations and mirrors from one DCT block (checked numerically, R10); width, height, orientation, duration and `GENERATION_MODIFIED` from MediaStore at no I/O cost, the last in the cache key (R3, R9); "Not duplicates" remembered.
+  - **Safety and UX**: exact copies start marked, similar and burst photos only suggested (R7); every file and its keeper re-checked just before deleting, including `isSameFile` (R8, the 2026-11-26 case-spelling bug); visible Keep / Delete toggles instead of a long-press; four named sensitivity steps instead of 0–16; "Progress is saved" on a stopped scan; WhatsApp's hidden `Sent` copies raised as an owner decision (R11).
+- Steps: 16 → 17 (step 14 "Not duplicates" added). Owner decisions: 5 → 8 (hidden folders, marked vs suggested, rotations) and option (d) for deleting (permanent for exact copies, a safer path for similar ones).
+- `project.md` §3.4, §4.8, §9; `handoff.md` §12 item 7 (the line saying hashing reuses `MediaThumbnail` was wrong); `SUMMARY.md` (`docs/plans/` row).
+
+### Verified
+
+- Baseline `scripts/verify.sh` on the clean tree: green in 9 min 33 s; 430 tests, 0 failing; Android Lint 0 issues in every category; release `classes.dex` 4,064,132 bytes (same as 2026-11-26). Maven Central returned 429 at first: the container-local mirror was used (not in the repository).
+- AOSP files read: `ThumbnailUtils.java` (`android10-release`, `android14-release`), `MediaProvider.java` (`android10-release`, `android14-release`).
+- DCT identities (left-right mirror, up-down flip, 180°, 90° = transpose of the mirrored block): exact on a random 32 × 32 image (NumPy).
+- Simulation: Python, 20,000 64-bit hashes (90 % random or drawn around 400 centres, 10 % copies 1–4 bits away), comparison counts only, in the scratchpad.
+
+### Not verified
+
+- Every figure about phones: decode time per photo, battery, `datetaken` precision, the WhatsApp `Sent` folder (user reports only), screenshot false matches (a hypothesis). All are in the plan's §10 with the step that measures them.
+- Simulation counts are on synthetic hashes; real photo hashes may cluster more.
+
+### Next
+
+Owner decisions in the plan §9, then step 1 (the hash spike), after the device check of the image pipeline (`handoff.md` §12 item 1).
 
 ## 2026-11-26 (fifth task) — Deduplicator plan: two reference apps analysed
 
