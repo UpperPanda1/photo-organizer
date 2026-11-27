@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,7 @@ import org.rafee_m.photo.core.data.ScanResult
 import org.rafee_m.photo.core.dedup.DismissedPair
 import org.rafee_m.photo.core.dedup.DuplicateSet
 import org.rafee_m.photo.core.dedup.Grouping
+import org.rafee_m.photo.core.dedup.MediaFile
 import org.rafee_m.photo.core.dedup.SetKind
 import org.rafee_m.photo.core.dedup.SetMarks
 import org.rafee_m.photo.core.dedup.SimilarityLevel
@@ -61,6 +63,12 @@ class ResultsViewModel(
     /** Files deleted while this screen was open: gone from every set at once. */
     private val removed = HashSet<String>()
 
+    private val mutableDelete = MutableStateFlow<DeleteState>(DeleteState.Idle)
+
+    /** Deleting the marked photos: the question, the wait with Undo, progress, the outcome. */
+    val delete: StateFlow<DeleteState> = mutableDelete.asStateFlow()
+    private var deleting: Job? = null
+
     init {
         viewModelScope.launch {
             val found = deps.store.session(sessionId)
@@ -85,6 +93,7 @@ class ResultsViewModel(
     fun rescan() {
         val current = session ?: return
         val config = options ?: return
+        undoDelete() // the waiting banner leaves with the results it belongs to
         scanning?.cancel()
         grouping?.cancel()
         scanning = viewModelScope.launch {
@@ -155,6 +164,103 @@ class ResultsViewModel(
         dismissed = dismissed + pairs
         write { deps.store.dismiss(pairs) }
         regroup()
+    }
+
+    /** Asks before deleting every photo marked now, in every set (what the bar counts). */
+    fun askDelete() {
+        if (mutableDelete.value != DeleteState.Idle) return
+        val marked = sets.flatMap { set -> marks(set).deletedFiles.map { set.kind to it } }
+        if (marked.isEmpty()) return
+        mutableDelete.value = DeleteState.Confirm(
+            DeletePlan(
+                paths = marked.map { it.second.path }.toSet(),
+                perKind = marked.groupingBy { it.first }.eachCount(),
+                bytes = marked.sumOf { it.second.sizeBytes },
+            ),
+        )
+    }
+
+    fun cancelDelete() {
+        if (mutableDelete.value is DeleteState.Confirm) mutableDelete.value = DeleteState.Idle
+    }
+
+    /** Confirmed: waits [UNDO_SECONDS] (Undo cancels, so does leaving the screen), then deletes. */
+    fun confirmDelete() {
+        val plan = (mutableDelete.value as? DeleteState.Confirm)?.plan ?: return
+        deleting = viewModelScope.launch {
+            try {
+                for (left in UNDO_SECONDS downTo 1) {
+                    mutableDelete.value = DeleteState.Waiting(plan.count, left)
+                    delay(SECOND_MILLIS)
+                }
+            } catch (cancelled: CancellationException) {
+                mutableDelete.value = DeleteState.Idle
+                throw cancelled
+            }
+            deleteNow(plan.paths)
+        }
+    }
+
+    /** Cancels a confirmed delete while it waits; nothing was touched. */
+    fun undoDelete() {
+        if (mutableDelete.value !is DeleteState.Waiting) return
+        deleting?.cancel()
+        mutableDelete.value = DeleteState.Idle
+    }
+
+    /** Stops after the photo being deleted. */
+    fun stopDelete() {
+        if (mutableDelete.value is DeleteState.Running) deleting?.cancel()
+    }
+
+    /** Tries the photos the system refused again (already confirmed: no wait). */
+    fun retryDelete() {
+        val finished = mutableDelete.value as? DeleteState.Finished ?: return
+        val refused = finished.notDeleted.filter { it.reason == NotDeletedReason.REFUSED }.map { it.path }.toSet()
+        if (refused.isEmpty()) return
+        deleting = viewModelScope.launch { deleteNow(refused) }
+    }
+
+    fun closeDeleteResult() {
+        if (mutableDelete.value is DeleteState.Finished) mutableDelete.value = DeleteState.Idle
+    }
+
+    /**
+     * Deletes the [confirmed] photos that are still marked (one kept during the wait stays; one marked during it was
+     * not confirmed), each checked just before against its set's kept photos.
+     */
+    private suspend fun deleteNow(confirmed: Set<String>) {
+        val victims = sets.flatMap { set ->
+            val marks = marks(set)
+            marks.deletedFiles.filter { it.path in confirmed }.map { Victim(it, marks.keptFiles) }
+        }
+        val gone = mutableListOf<MediaFile>()
+        val notDeleted = mutableListOf<NotDeleted>()
+        var finished = false
+        mutableDelete.value = DeleteState.Running(0, victims.size)
+        try {
+            victims.forEachIndexed { index, victim ->
+                val reason = deps.deleteChecked(victim)
+                if (reason == null) gone += victim.file else notDeleted += NotDeleted(victim.file.path, reason)
+                mutableDelete.value = DeleteState.Running(index + 1, victims.size)
+            }
+            finished = true
+        } finally {
+            withContext(NonCancellable) {
+                val paths = gone.map { it.path }
+                if (paths.isNotEmpty()) {
+                    deps.store.forget(paths)
+                    deps.fileOperations.announce(paths)
+                    removedFiles(paths)
+                }
+                mutableDelete.value = DeleteState.Finished(
+                    deleted = gone.size,
+                    freedBytes = gone.sumOf { it.sizeBytes },
+                    notDeleted = notDeleted,
+                    stopped = !finished,
+                )
+            }
+        }
     }
 
     private fun openSuggestions(set: DuplicateSet): List<String> {
@@ -230,10 +336,15 @@ class ResultsViewModel(
         viewModelScope.launch { withContext(NonCancellable) { block() } }
     }
 
-    internal fun removedFiles(paths: Collection<String>) {
+    private fun removedFiles(paths: Collection<String>) {
         removed += paths
         chosen = chosen - paths.toSet()
         regroup()
+    }
+
+    private companion object {
+        const val UNDO_SECONDS = 5
+        const val SECOND_MILLIS = 1_000L
     }
 }
 

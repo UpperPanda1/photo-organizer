@@ -9,10 +9,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.data.ScanProgress
 import org.rafee_m.photo.core.data.ScanStep
+import org.rafee_m.photo.core.dedup.SetKind
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
 import org.rafee_m.photo.feature.dedup.DedupConfig
 import org.rafee_m.photo.feature.dedup.results.Compare
+import org.rafee_m.photo.feature.dedup.results.DeletePlan
+import org.rafee_m.photo.feature.dedup.results.DeleteState
 import org.rafee_m.photo.feature.dedup.results.MarkState
+import org.rafee_m.photo.feature.dedup.results.NotDeleted
+import org.rafee_m.photo.feature.dedup.results.NotDeletedReason
 import org.rafee_m.photo.feature.dedup.results.ResultsActions
 import org.rafee_m.photo.feature.dedup.results.ResultsScreen
 import org.rafee_m.photo.feature.dedup.results.ResultsState
@@ -121,4 +126,38 @@ class DedupScreenshotTest {
     fun compareLight() = capture("dedup_compare_light") {
         Compare(mixed.members[0], mixed.members[1], {}, {}, {}, {})
     }
+
+    private fun resultsWith(delete: DeleteState) = @androidx.compose.runtime.Composable {
+        ResultsScreen("Camera +1", ResultsState.Ready(DedupSamples.results()), noActions, delete = delete)
+    }
+
+    @Test
+    fun deleteConfirmLight() = capture(
+        "dedup_delete_confirm_light",
+        content = resultsWith(
+            DeleteState.Confirm(
+                DeletePlan(setOf("a", "b", "c"), mapOf(SetKind.EXACT to 2, SetKind.SIMILAR to 1), 6_400_000),
+            ),
+        ),
+    )
+
+    @Test
+    fun deleteWaitingLight() = capture("dedup_delete_waiting_light", content = resultsWith(DeleteState.Waiting(3, 4)))
+
+    @Test
+    fun deleteResultDark() = capture(
+        "dedup_delete_result_dark",
+        dark = true,
+        content = resultsWith(
+            DeleteState.Finished(
+                deleted = 2,
+                freedBytes = 3_400_000,
+                notDeleted = listOf(
+                    NotDeleted("/sd/Download/IMG_1.jpg", NotDeletedReason.CHANGED),
+                    NotDeleted("/sd/WhatsApp/IMG-2.jpg", NotDeletedReason.REFUSED),
+                ),
+                stopped = false,
+            ),
+        ),
+    )
 }

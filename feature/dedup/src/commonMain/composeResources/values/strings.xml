@@ -170,4 +170,33 @@
     <string name="dedup_keep_both">Keep both</string>
     <string name="dedup_keep_b">Keep B</string>
     <string name="dedup_close">Close</string>
+    <!-- Deleting the marked photos -->
+    <string name="dedup_delete_marked">Delete %1$d</string>
+    <plurals name="dedup_confirm_title">
+        <item quantity="one">Delete %1$d photo?</item>
+        <item quantity="other">Delete %1$d photos?</item>
+    </plurals>
+    <string name="dedup_confirm_kind">%1$s: %2$d</string>
+    <string name="dedup_confirm_frees">Frees %1$s.</string>
+    <string name="dedup_confirm_not_identical">Similar and same-scene photos are not identical copies: open a set to look before deleting.</string>
+    <string name="dedup_confirm_permanent">Deleted photos cannot be recovered. You have 5 seconds to undo.</string>
+    <plurals name="dedup_waiting">
+        <item quantity="one">Deleting %1$d photo in %2$d s</item>
+        <item quantity="other">Deleting %1$d photos in %2$d s</item>
+    </plurals>
+    <string name="dedup_undo">Undo</string>
+    <string name="dedup_deleting">Deleting… %1$d of %2$d</string>
+    <string name="dedup_deleted_title">Deleted</string>
+    <string name="dedup_delete_stopped_title">Deleting stopped</string>
+    <plurals name="dedup_deleted_body">
+        <item quantity="one">%1$d photo deleted · %2$s freed.</item>
+        <item quantity="other">%1$d photos deleted · %2$s freed.</item>
+    </plurals>
+    <plurals name="dedup_not_deleted">
+        <item quantity="one">%1$d photo was not deleted:</item>
+        <item quantity="other">%1$d photos were not deleted:</item>
+    </plurals>
+    <string name="dedup_reason_changed">changed since the scan; scan again</string>
+    <string name="dedup_reason_keeper_changed">the photo kept from its set changed or is gone; scan again</string>
+    <string name="dedup_reason_refused">not allowed by the system</string>
 </resources>

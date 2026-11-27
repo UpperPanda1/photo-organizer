@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.Flow
 import org.rafee_m.photo.core.data.HashCache
 import org.rafee_m.photo.feature.dedup.results.Compare
+import org.rafee_m.photo.feature.dedup.results.DeleteActions
 import org.rafee_m.photo.feature.dedup.results.ResultsActions
 import org.rafee_m.photo.feature.dedup.results.ResultsScreen
 import org.rafee_m.photo.feature.dedup.results.ResultsState
@@ -87,6 +88,7 @@ fun DedupResultsRoute(
     val viewModel = viewModel { ResultsViewModel(deps, sessionId, config) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val name by viewModel.name.collectAsStateWithLifecycle()
+    val delete by viewModel.delete.collectAsStateWithLifecycle()
     var openSet by rememberSaveable { mutableStateOf<String?>(null) }
     var comparing by rememberSaveable { mutableStateOf<List<String>?>(null) }
     val sets = (state as? ResultsState.Ready)?.results?.sets.orEmpty()
@@ -116,7 +118,20 @@ fun DedupResultsRoute(
                 onFilter = viewModel::setFilter,
                 onLevel = viewModel::setLevel,
                 onMarkAllSuggestions = viewModel::acceptAllSuggestions,
-                onOpenSet = { openSet = it },
+                onOpenSet = {
+                    viewModel.undoDelete() // the wait's banner would be hidden under the set: looking again cancels
+                    openSet = it
+                },
+            ),
+            delete = delete,
+            deleteActions = DeleteActions(
+                onDelete = viewModel::askDelete,
+                onConfirm = viewModel::confirmDelete,
+                onCancel = viewModel::cancelDelete,
+                onUndo = viewModel::undoDelete,
+                onStop = viewModel::stopDelete,
+                onRetry = viewModel::retryDelete,
+                onClose = viewModel::closeDeleteResult,
             ),
         )
         val set = sets.getOrNull(position)

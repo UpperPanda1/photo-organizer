@@ -34,6 +34,12 @@ internal class FakeDedupFiles : DedupFiles {
         return file
     }
 
+    /** The file at [path] is saved again by another app: new size and date. */
+    fun change(path: String) {
+        val index = files.indexOfFirst { it.path == path }
+        files[index] = files[index].copy(sizeBytes = files[index].sizeBytes + 1, modifiedMillis = MODIFIED + 60_000)
+    }
+
     override suspend fun list(scope: DedupScope): List<MediaFile> {
         listings++
         check(!failListing) { "storage refused" }

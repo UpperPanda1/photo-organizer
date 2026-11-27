@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -70,6 +72,7 @@ import org.rafee_m.photo.feature.dedup.resources.dedup_bar_summary
 import org.rafee_m.photo.feature.dedup.resources.dedup_checked
 import org.rafee_m.photo.feature.dedup.resources.dedup_collapse
 import org.rafee_m.photo.feature.dedup.resources.dedup_continue
+import org.rafee_m.photo.feature.dedup.resources.dedup_delete_marked
 import org.rafee_m.photo.feature.dedup.resources.dedup_expand
 import org.rafee_m.photo.feature.dedup.resources.dedup_failed_body
 import org.rafee_m.photo.feature.dedup.resources.dedup_failed_title
@@ -91,7 +94,9 @@ import org.rafee_m.photo.feature.dedup.resources.dedup_settings
 import org.rafee_m.photo.feature.dedup.resources.dedup_stopped_body
 import org.rafee_m.photo.feature.dedup.resources.dedup_stopped_title
 import org.rafee_m.photo.feature.dedup.resources.dedup_suggestions_open
+import org.rafee_m.photo.feature.dedup.resources.dedup_undo
 import org.rafee_m.photo.feature.dedup.resources.dedup_unreadable
+import org.rafee_m.photo.feature.dedup.resources.dedup_waiting
 import org.rafee_m.photo.feature.dedup.settings.label
 
 /** The order of the kinds, as the sections and chips show them. */
@@ -103,8 +108,16 @@ private val KindOrder = listOf(SetKind.EXACT, SetKind.SIMILAR, SetKind.SCENE)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ResultsScreen(name: String, state: ResultsState, actions: ResultsActions, modifier: Modifier = Modifier) {
+fun ResultsScreen(
+    name: String,
+    state: ResultsState,
+    actions: ResultsActions,
+    modifier: Modifier = Modifier,
+    delete: DeleteState = DeleteState.Idle,
+    deleteActions: DeleteActions = DeleteActions(),
+) {
     val results = (state as? ResultsState.Ready)?.results
+    DeleteDialogs(delete, deleteActions)
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -141,7 +154,9 @@ fun ResultsScreen(name: String, state: ResultsState, actions: ResultsActions, mo
                 },
             )
         },
-        bottomBar = { if (results != null && results.sets.isNotEmpty()) SummaryBar(results, actions) },
+        bottomBar = {
+            if (results != null && results.sets.isNotEmpty()) SummaryBar(results, actions, delete, deleteActions)
+        },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (state) {
@@ -339,9 +354,13 @@ private fun LevelControl(level: SimilarityLevel, onLevel: (SimilarityLevel) -> U
     }
 }
 
-/** What Delete would do now, and the suggestions not accepted yet. */
+/** What Delete would do now and the suggestions not accepted yet; after Delete is confirmed, the wait with Undo. */
 @Composable
-private fun SummaryBar(results: Results, actions: ResultsActions) {
+private fun SummaryBar(results: Results, actions: ResultsActions, delete: DeleteState, deleteActions: DeleteActions) {
+    if (delete is DeleteState.Waiting) {
+        WaitingBar(delete, deleteActions.onUndo)
+        return
+    }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
             Text(
@@ -360,11 +379,42 @@ private fun SummaryBar(results: Results, actions: ResultsActions) {
                 modifier = Modifier.testTag(DedupTestTags.BAR_SUMMARY),
             )
             Spacer(Modifier.size(8.dp))
-            OutlinedButton(
-                onClick = actions.onMarkAllSuggestions,
-                enabled = results.openSuggestions > 0,
-                modifier = Modifier.fillMaxWidth().testTag(DedupTestTags.MARK_ALL),
-            ) { Text(stringResource(Res.string.dedup_mark_all)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = actions.onMarkAllSuggestions,
+                    enabled = results.openSuggestions > 0,
+                    modifier = Modifier.weight(1f).testTag(DedupTestTags.MARK_ALL),
+                ) { Text(stringResource(Res.string.dedup_mark_all), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Button(
+                    onClick = deleteActions.onDelete,
+                    enabled = results.markedCount > 0,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    modifier = Modifier.weight(1f).testTag(DedupTestTags.DELETE_MARKED),
+                ) { Text(stringResource(Res.string.dedup_delete_marked, results.markedCount), maxLines = 1) }
+            }
+        }
+    }
+}
+
+/** Confirmed: counts down, and Undo cancels before anything is touched. */
+@Composable
+private fun WaitingBar(waiting: DeleteState.Waiting, onUndo: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+        ) {
+            Text(
+                pluralStringResource(Res.plurals.dedup_waiting, waiting.count, waiting.count, waiting.secondsLeft),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f).testTag(DedupTestTags.WAITING),
+            )
+            Button(onClick = onUndo, modifier = Modifier.testTag(DedupTestTags.UNDO)) {
+                Text(stringResource(Res.string.dedup_undo))
+            }
         }
     }
 }

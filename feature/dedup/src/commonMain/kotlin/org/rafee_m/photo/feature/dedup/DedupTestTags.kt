@@ -18,6 +18,13 @@ object DedupTestTags {
     const val FILTER_ALL = "dedup_filter_all"
     const val MARK_ALL = "dedup_mark_all"
     const val BAR_SUMMARY = "dedup_bar_summary"
+    const val DELETE_MARKED = "dedup_delete_marked"
+    const val CONFIRM_DELETE = "dedup_confirm_delete"
+    const val WAITING = "dedup_waiting"
+    const val UNDO = "dedup_undo"
+    const val DELETE_STOP = "dedup_delete_stop"
+    const val DELETE_RETRY = "dedup_delete_retry"
+    const val DELETE_CLOSE = "dedup_delete_close"
     const val NO_DUPLICATES = "dedup_no_duplicates"
     const val RESULTS_LIST = "dedup_results_list"
 

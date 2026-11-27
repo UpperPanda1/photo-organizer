@@ -1,5 +1,6 @@
 package org.rafee_m.photo
 
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -8,17 +9,18 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.rafee_m.photo.core.data.AndroidFileOperations
 import org.rafee_m.photo.core.data.DedupScanner
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
@@ -27,7 +29,9 @@ import org.rafee_m.photo.feature.dedup.DedupConfig
 import org.rafee_m.photo.feature.dedup.DedupDependencies
 import org.rafee_m.photo.feature.dedup.DedupResultsRoute
 import org.rafee_m.photo.feature.dedup.DedupTestTags
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLooper
+import java.time.Duration
 
 /** The results route with its real state holder: opening a set, choosing in it, comparing, dismissing. */
 @RunWith(AndroidJUnit4::class)
@@ -38,8 +42,8 @@ class DedupResultsRouteTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val stores = openStores(context, inMemory = true)
     private val files = FakeDedupFiles()
-    private val deps =
-        DedupDependencies(stores.dedup, DedupScanner(files, stores.hashes), files, AndroidFileOperations(context))
+    private val operations = FakeFileOperations(files)
+    private val deps = DedupDependencies(stores.dedup, DedupScanner(files, stores.hashes), files, operations)
     private val original = "/sd/DCIM/Camera/b.jpg"
     private val copy = "/sd/WhatsApp/b.jpg"
 
@@ -120,6 +124,42 @@ class DedupResultsRouteTest {
             composeRule.onAllNodes(hasTestTag(DedupTestTags.DETAIL)).fetchSemanticsNodes().isEmpty()
         }
         composeRule.onNodeWithTag(DedupTestTags.setCard(original)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aMarkedPhotoIsDeletedFiveSecondsAfterTheConfirmation() {
+        openTheSet()
+        showRow(copy)
+        composeRule.onNodeWithTag(DedupTestTags.delete(copy)).performClick()
+        composeRule.onNodeWithTag(DedupTestTags.DONE_NEXT).performClick()
+
+        composeRule.onNodeWithTag(DedupTestTags.DELETE_MARKED).performClick()
+        composeRule.onNodeWithTag(DedupTestTags.CONFIRM_DELETE).performClick()
+        composeRule.onNodeWithTag(DedupTestTags.WAITING).assertTextEquals("Deleting 1 photo in 5 s")
+        assertEquals(emptyList<String>(), operations.deleted)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+        waitForTag(DedupTestTags.DELETE_CLOSE)
+
+        composeRule.onNodeWithText("1 photo deleted · 24 B freed.").assertExists()
+        assertEquals(listOf(copy), operations.deleted)
+        composeRule.onNodeWithTag(DedupTestTags.DELETE_CLOSE).performClick()
+        composeRule.onNodeWithText("No duplicates found").assertExists()
+    }
+
+    @Test
+    fun openingASetDuringTheWaitCancelsIt() {
+        openTheSet()
+        showRow(copy)
+        composeRule.onNodeWithTag(DedupTestTags.delete(copy)).performClick()
+        composeRule.onNodeWithTag(DedupTestTags.DONE_NEXT).performClick()
+        composeRule.onNodeWithTag(DedupTestTags.DELETE_MARKED).performClick()
+        composeRule.onNodeWithTag(DedupTestTags.CONFIRM_DELETE).performClick()
+
+        openTheSet()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+        composeRule.waitForIdle()
+
+        assertEquals(emptyList<String>(), operations.deleted)
     }
 
     private companion object {
