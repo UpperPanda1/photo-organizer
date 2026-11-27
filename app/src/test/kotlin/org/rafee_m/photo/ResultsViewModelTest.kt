@@ -19,6 +19,7 @@ import org.rafee_m.photo.core.dedup.SimilarityLevel
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.dedup.DedupConfig
 import org.rafee_m.photo.feature.dedup.DedupDependencies
+import org.rafee_m.photo.feature.dedup.PhotoSort
 import org.rafee_m.photo.feature.dedup.SetSort
 import org.rafee_m.photo.feature.dedup.results.MarkState
 import org.rafee_m.photo.feature.dedup.results.Results
@@ -175,6 +176,38 @@ class ResultsViewModelTest {
         config.value = config.value.copy(findSimilar = false)
         vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.counts?.containsKey(SetKind.SIMILAR) == false }
         assertEquals(listings + 1, files.listings)
+    }
+
+    @Test
+    fun whereToLookScansAgainAndTheSmallestSizeLeavesSmallerFilesOut() = runBlocking {
+        library() // the exact pair is 10 bytes each, the similar pair 24 and 27
+        val vm = open(session())
+        assertEquals(setOf(SetKind.EXACT, SetKind.SIMILAR), vm.ready().counts.keys)
+        val listings = files.listings
+
+        config.value = config.value.copy(includeHidden = false)
+        vm.waitFor { files.listings == listings + 1 && it is ResultsState.Ready }
+
+        config.value = config.value.copy(minSizeBytes = 20)
+        val ready = vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.counts?.containsKey(SetKind.EXACT) == false }
+        assertEquals(listings + 2, files.listings)
+        assertEquals(setOf(SetKind.SIMILAR), (ready as ResultsState.Ready).results.counts.keys)
+    }
+
+    @Test
+    fun theOrderInASetFollowsTheSettingWithTheKeeperFirst() = runBlocking {
+        files.photo("/sd/DCIM/Camera/x.jpg", photo, content = "x", taken = 2_000L)
+        files.photo("/sd/A/x.jpg", photo, content = "x", taken = 1_000L)
+        files.photo("/sd/B/x.jpg", photo, content = "x", taken = 3_000L)
+        config.value = config.value.copy(sortInSet = PhotoSort.NEWEST)
+        val vm = open(session())
+        val paths = { r: Results -> r.sets.single().members.map { it.file.path } }
+        assertEquals(listOf("/sd/DCIM/Camera/x.jpg", "/sd/B/x.jpg", "/sd/A/x.jpg"), paths(vm.ready()))
+
+        config.value = config.value.copy(sortInSet = PhotoSort.OLDEST)
+        val oldest = vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.let(paths)?.get(1) == "/sd/A/x.jpg" }
+        val oldestOrder = paths((oldest as ResultsState.Ready).results)
+        assertEquals(listOf("/sd/DCIM/Camera/x.jpg", "/sd/A/x.jpg", "/sd/B/x.jpg"), oldestOrder)
     }
 
     @Test

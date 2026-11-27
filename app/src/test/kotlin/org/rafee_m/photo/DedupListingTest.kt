@@ -1,0 +1,66 @@
+package org.rafee_m.photo
+
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.AndroidDedupFiles
+import org.rafee_m.photo.core.data.DedupScope
+import org.rafee_m.photo.core.session.MediaType
+import java.io.File
+
+/**
+ * Folders galleries skip (`.nomedia`, such as WhatsApp's `Sent`) are walked when hidden folders are on. Robolectric
+ * has no MediaStore, so only the walk lists anything here.
+ */
+@RunWith(AndroidJUnit4::class)
+class DedupListingTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private val files = AndroidDedupFiles(ApplicationProvider.getApplicationContext())
+
+    private fun file(path: String): File = temp.root.resolve(path).apply {
+        parentFile!!.mkdirs()
+        writeText(path)
+    }
+
+    private fun listed(includeHidden: Boolean, types: Set<MediaType> = setOf(MediaType.PHOTO)) = runBlocking {
+        files.list(DedupScope(listOf(temp.root.path), types, includeHidden = includeHidden))
+            .map { it.path.removePrefix(temp.root.path + "/") }.toSet()
+    }
+
+    private fun library() {
+        file("WhatsApp/Media/WhatsApp Images/Sent/.nomedia")
+        file("WhatsApp/Media/WhatsApp Images/Sent/IMG-1.jpg")
+        file("Hidden/.nomedia")
+        file("Hidden/Deeper/IMG-2.png") // under a .nomedia further up
+        file("Hidden/clip.mp4")
+        file("Hidden/.thumbnails/cache.jpg") // a dot-folder: a cache, never a photo of the user's
+        file("Android/data/com.app/.nomedia")
+        file("Android/data/com.app/inner.jpg") // app-private
+        file("Hidden/notes.txt")
+    }
+
+    @Test
+    fun photosInFoldersGalleriesSkipAreListedWhenHiddenFoldersAreOn() {
+        library()
+        assertEquals(setOf("WhatsApp/Media/WhatsApp Images/Sent/IMG-1.jpg", "Hidden/Deeper/IMG-2.png"), listed(true))
+    }
+
+    @Test
+    fun theyAreNotListedWhenHiddenFoldersAreOff() {
+        library()
+        assertEquals(emptySet<String>(), listed(false))
+    }
+
+    @Test
+    fun onlyThePickedMediaTypesAreListed() {
+        library()
+        assertEquals(setOf("Hidden/clip.mp4"), listed(true, setOf(MediaType.VIDEO)))
+    }
+}
