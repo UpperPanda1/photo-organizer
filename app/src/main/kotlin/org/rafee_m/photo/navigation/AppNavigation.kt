@@ -20,6 +20,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import org.rafee_m.photo.PhotoApp
 import org.rafee_m.photo.R
+import org.rafee_m.photo.feature.dedup.DedupSettingsRoute
 import org.rafee_m.photo.feature.home.HomeScreen
 import org.rafee_m.photo.feature.organizer.NewSessionRoute
 import org.rafee_m.photo.feature.organizer.ReviewRoute
@@ -116,6 +117,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     versionName = app.versionName,
                     onBack = goBack,
                     onOpenSwiperSettings = { backStack.open(Destination.SwiperSettings) },
+                    onOpenDedupSettings = { backStack.open(Destination.DedupSettings) },
                 )
             }
             entry<Destination.SwiperSettings> {
@@ -130,6 +132,10 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             }
             entry<Destination.UniversalFolders> {
                 UniversalFoldersRoute(deps = app.organizer, onBack = goBack)
+            }
+            entry<Destination.DedupSettings> {
+                val loaded by app.dedupConfigState.collectAsStateWithLifecycle()
+                DedupSettingsRoute(store = app.dedupSettings, hashes = app.hashes, loaded = loaded, onBack = goBack)
             }
         },
     )

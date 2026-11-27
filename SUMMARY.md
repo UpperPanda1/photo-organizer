@@ -21,6 +21,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [4.7 `:feature:settings` — settings](#47-featuresettings--settings)
   - [4.8 `:core:media` — showing photos and videos](#48-coremedia--showing-photos-and-videos)
   - [4.9 `:core:dedup` — finding duplicates](#49-corededup--finding-duplicates)
+  - [4.10 `:feature:dedup` — Find Duplicates](#410-featurededup--find-duplicates)
 - [5. Tests](#5-tests)
 - [6. Quality tooling and CI](#6-quality-tooling-and-ci)
 - [7. Scripts](#7-scripts)
@@ -78,6 +79,7 @@ photo-organizer/
 │   ├── media/                Showing media: thumbnails, image models, size/date formatting, zoom math
 │   └── session/              Swipe-session rules: decisions, undo, sorting (no UI, no Android)
 ├── feature/
+│   ├── dedup/                Find Duplicates: sessions, scan, results, sets, delete, its settings page
 │   ├── home/                 Home screen
 │   ├── organizer/            Organizer screens: sessions, picker, swipe, review (and its own settings page)
 │   └── settings/             App-wide settings (theme) and the main settings screen
@@ -360,6 +362,17 @@ Package `org.rafee_m.photo.core.dedup`. Applies `photo.kmp.library` (pure Kotlin
 | `Bounded.kt`, `Counter.kt` | `mapBounded` (at most N at once, in order, cancellable) and a thread-safe progress counter. |
 | Tests (`commonTest`) | `DedupEngineTest` (end to end on generated photos through `FakeReader`: exact set keeps the camera copy; one decode per unit; messenger copy similar; exact copies join their similar set; blanks never match; a step aside is the same scene via ORB; folder, time span and real capture time required; unrelated shots seconds apart and screenshots never a scene; low-texture burst only when ORB cannot judge and ≤ 3 s; verdicts stored; edited copy by capture time, but not whole-second shots in one folder; mirrors only with the option; videos never decoded; unreadable reported; exact-only decodes nothing; progress ends), `GroupingTest` (level, screenshots, aspect, dismissed, keeper policy, roles, one set per photo, kinds off, distances), `MarksTest`, `ApplyCheckTest`, `OrbTest` (enough keypoints on a photo, few on a blank; a picture matches itself fully; a step aside with a small turn and zoom matches; a crop shown at the same size matches; unrelated and mirrored do not; identical on every run), `PairSearchTest` (equals a double-loop oracle on clustered hashes with gaps and variants; workers neither lose nor repeat pairs), `StarClusteringTest` (centre takes neighbours, no chaining, independent of pair order, one set per point, filters), `KeeperRulesTest` (camera folder, user's first rule, sharpest of a burst, sharpness ties, path ties, quality never prefers a larger re-save), `ExactStagesTest` (bytes read per stage, small files, unreadable, empty, progress), `PerceptualHashTest` (copies ≤ Close, unrelated > Loose, the 7 variants equal the turned pictures' hashes, blank gate, sharpness, sizes); `TestImages` generates textured scenes and their variants (no binaries); `Fakes`. |
 
+### 4.10 `:feature:dedup` — Find Duplicates
+
+Package `org.rafee_m.photo.feature.dedup`. Applies `photo.kmp.compose`; depends on `:core:data` (and through it `:core:dedup`), `:core:designsystem`, `:core:media`. Built from 2026-11-27; screens follow the mockup agreed with the owner and the organizer's patterns (session list, review, settings rows).
+
+| File | Purpose |
+|---|---|
+| `DedupConfig.kt` | `DedupConfig` (every option, the owner's defaults: hidden folders on, rotations off, suggestions only), `SetSort`, `PhotoSort`, `DedupLimits`; `analysis`, `grouping(level, dismissed)`, `markDefaults` turn it into the search's options. |
+| `DedupSettingsStore.kt` | `DedupSettingsStore` over the shared settings file (`dedup_*` keys; only non-defaults stored; unknown or out-of-choice values read as the default). |
+| `DedupRoutes.kt` | `*Route` entry points for `:app` (Settings → Find Duplicates so far). |
+| `settings/DedupSettingsScreen.kt` (+ `ViewModel`, `TestTags`, `Labels`) | Settings → Find Duplicates: Where to look, What to find, How alike, Which copy to keep, Results, Saved scan data (count, Clear), Reset; only the shared settings rows of `:core:designsystem`. |
+
 ## 5. Tests
 
 UI and integration tests live in `app/src/test` and run on the JVM (no device needed) using Robolectric. Pure-logic tests live in their module's `src/commonTest` (run by `check` through the module's `allTests` task).
@@ -396,6 +409,8 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `NewSessionViewModelTest.kt` | Browsing and up/back, the list order (open folder and folders opened after; the session still starts in the setting's order), no rows of the previous folder while the next one loads, folder ticking rules, start with chosen options creates the session, empty result creates nothing, start disabled without selection or media type. Folder step on the real store: only universal folders offered (unticked), Skip = every universal folder, Start = exactly the ticked ones at their place (end or start), picked folders stored only at start, universal changes stored only by Save and lost otherwise, sort and drag. |
 | `NewSessionRouteTest.kt` | The picker as navigation shows it (real stores, a fake library): the thumbnails setting reaches the screen, off by default. |
 | `PickSourcesRouteTest.kt` | The picker for Find Duplicates: its title, the ticked folder and media types handed back by "Find duplicates", no folder step (seen failing with the button unwired). |
+| `DedupSettingsScreenTest.kt` | Settings → Find Duplicates: headings, each switch, segmented and list choice changes exactly its option, Clear and Reset ask first, similar options greyed while similar photos are off. |
+| `DedupScreenshotTest.kt` | Golden images of the Find Duplicates screens. |
 | `OrganizerScreensTest.kt` | Session list: empty state, card text, open, delete only after confirming, finished state. Picker: access request, open vs tick, start enabled only with a selection, another folder opens at its top, the list-order menu (only inside a folder, six list orders), thumbnails only for photos and videos and only with the setting. Folder step: hint, Skip/Start, each row's actions, Save only with unsaved universal changes, sections collapse separately, sort menu, a handle drag reports the new order on lift (with frames between moves), TalkBack move action, each row one toggle and the handle without a tap. |
 | `feature/organizer/src/commonTest/.../VideoStateTest.kt` | The video rules with a fake engine: nothing before play; one engine reused; moving the card pauses and hides; release and reopen where it was (from the start after the end; at a seek made meanwhile); a new top card stops it; replay; scrubbing; time format. |
 | `VideoCardTest.kt` | Video cards on the swipe screen with a fake player: no play button on photos; play loads and shows the controls and full screen; a swipe pauses and decides; a card let go without a decision stays paused and play resumes without reloading. |

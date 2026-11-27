@@ -24,6 +24,7 @@ import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.feature.dedup.settings.DedupSettingsTestTags
 import org.rafee_m.photo.feature.home.HomeTestTags
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.TrayStyle
@@ -96,6 +97,24 @@ class AppNavigationTest {
         assertOnSettings()
         pressSystemBack()
         assertOnHome()
+    }
+
+    @Test
+    fun findDuplicatesSettingsOpenFromSettingsAndAChangeIsStored() {
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        assertOnSettings()
+        composeRule.onNodeWithTag(SettingsTestTags.DEDUP_SETTINGS).performScrollTo().performClick()
+        waitForTag(DedupSettingsTestTags.HIDDEN)
+
+        composeRule.onNodeWithTag(DedupSettingsTestTags.ROTATIONS).performScrollTo().performClick()
+
+        val app = composeRule.activity.application as PhotoApp
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper() // the app's settings flow is collected on the main thread
+            app.dedupConfigState.value?.rotations == true
+        }
+        pressSystemBack()
+        assertOnSettings()
     }
 
     @Test

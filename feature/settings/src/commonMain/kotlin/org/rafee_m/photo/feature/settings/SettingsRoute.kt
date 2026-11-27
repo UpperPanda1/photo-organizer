@@ -14,6 +14,7 @@ fun SettingsRoute(
     versionName: String,
     onBack: () -> Unit,
     onOpenSwiperSettings: () -> Unit,
+    onOpenDedupSettings: () -> Unit = {},
 ) {
     val viewModel = viewModel { SettingsViewModel(store, loaded) }
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -30,6 +31,7 @@ fun SettingsRoute(
                 onPalette = viewModel::usePalette,
                 onPureBlack = viewModel::setPureBlack,
                 onOpenSwiperSettings = onOpenSwiperSettings,
+                onOpenDedupSettings = onOpenDedupSettings,
             ),
         )
     }

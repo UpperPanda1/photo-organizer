@@ -19,11 +19,14 @@ import kotlinx.coroutines.flow.stateIn
 import okio.Path.Companion.toOkioPath
 import org.rafee_m.photo.core.data.AndroidFileOperations
 import org.rafee_m.photo.core.data.AndroidMediaLibrary
+import org.rafee_m.photo.core.data.HashCache
 import org.rafee_m.photo.core.data.LiveSessions
 import org.rafee_m.photo.core.data.SETTINGS_FILE_NAME
 import org.rafee_m.photo.core.data.openSettingsDataStore
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.media.addMediaThumbnails
+import org.rafee_m.photo.feature.dedup.DedupConfig
+import org.rafee_m.photo.feature.dedup.DedupSettingsStore
 import org.rafee_m.photo.feature.organizer.OrganizerDependencies
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.SwiperSettingsStore
@@ -38,8 +41,10 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
     /** Lives as long as the process; saves started here finish even after their screen is gone. */
     private val appScope = MainScope()
 
+    /** The one database, shared by every tool; opened on first use. */
+    private val stores by lazy { openStores(this) }
+
     private val organizerLazy = lazy {
-        val stores = openStores(this)
         OrganizerDependencies(
             store = stores.sessions,
             folders = stores.folders,
@@ -86,6 +91,17 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
     val swiperConfigState: StateFlow<SwiperConfig?> by lazy {
         swiperSettings.config.stateIn(appScope, SharingStarted.Eagerly, null)
     }
+
+    /** Find Duplicates' options (Settings → Find Duplicates), in the same file. */
+    val dedupSettings: DedupSettingsStore by lazy { DedupSettingsStore(settingsFile) }
+
+    /** The latest Find Duplicates options, null until read once. */
+    val dedupConfigState: StateFlow<DedupConfig?> by lazy {
+        dedupSettings.config.stateIn(appScope, SharingStarted.Eagerly, null)
+    }
+
+    /** Saved scan results (opens the database). */
+    val hashes: HashCache get() = stores.hashes
 
     /** Whether [organizer] has been created yet (tests check that start-up does not create it). */
     internal val organizerCreated: Boolean get() = organizerLazy.isInitialized()

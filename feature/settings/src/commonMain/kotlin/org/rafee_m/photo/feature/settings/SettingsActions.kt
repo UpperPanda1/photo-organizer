@@ -12,4 +12,5 @@ class SettingsActions(
     val onPalette: (ThemePalette) -> Unit,
     val onPureBlack: (Boolean) -> Unit,
     val onOpenSwiperSettings: () -> Unit,
+    val onOpenDedupSettings: () -> Unit = {},
 )

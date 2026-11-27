@@ -42,4 +42,8 @@ sealed interface Destination : NavKey {
     /** Settings → Swipe & Organize → Universal folders. */
     @Serializable
     data object UniversalFolders : Destination
+
+    /** Settings → Find Duplicates. */
+    @Serializable
+    data object DedupSettings : Destination
 }
