@@ -1,0 +1,82 @@
+package org.rafee_m.photo
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.AndroidFileOperations
+import org.rafee_m.photo.core.data.FolderEntry
+import org.rafee_m.photo.core.data.LiveSessions
+import org.rafee_m.photo.core.data.MediaLibrary
+import org.rafee_m.photo.core.data.StorageRoot
+import org.rafee_m.photo.core.data.openStores
+import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.core.session.SessionItem
+import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.feature.organizer.OrganizerDependencies
+import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.PickSourcesRoute
+import org.rafee_m.photo.feature.organizer.picker.PickedSources
+
+/** The organizer's picker opened for Find Duplicates: its own title and button, and the sources handed back. */
+@RunWith(AndroidJUnit4::class)
+class PickSourcesRouteTest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private object Library : MediaLibrary {
+        override fun roots() = listOf(StorageRoot("/sd", "", removable = false))
+        override suspend fun list(folder: String) = listOf(FolderEntry("/sd/DCIM", "DCIM", type = null))
+        override suspend fun scan(setup: SessionSetup) = emptyList<SessionItem>()
+    }
+
+    private val scope = MainScope()
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val stores = openStores(context, inMemory = true)
+    private val deps = OrganizerDependencies(
+        store = stores.sessions,
+        folders = stores.folders,
+        library = Library,
+        liveSessions = LiveSessions(stores.sessions, scope),
+        files = AndroidFileOperations(context),
+    )
+
+    @After
+    fun tearDown() = scope.cancel()
+
+    @Test
+    fun theTickedSourcesAreHandedBackWithoutAFolderStep() {
+        val picked = mutableListOf<PickedSources>()
+        composeRule.setContent {
+            PhotoTheme(dynamicColor = false) {
+                PickSourcesRoute(
+                    deps = deps,
+                    hasAccess = true,
+                    onRequestAccess = {},
+                    onClose = {},
+                    onPicked = { picked += it },
+                )
+            }
+        }
+        composeRule.onNodeWithText("Choose what to check").assertExists()
+        composeRule.onNodeWithText("Internal storage").performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.PICKER_CHECKBOX, useUnmergedTree = true).performClick()
+
+        composeRule.onNodeWithText("Find duplicates").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(PickedSources("DCIM", listOf("/sd/DCIM"), MediaType.entries.toSet())), picked)
+        composeRule.onNodeWithText("Find duplicates").assertExists() // still the picker: no folder step
+    }
+}

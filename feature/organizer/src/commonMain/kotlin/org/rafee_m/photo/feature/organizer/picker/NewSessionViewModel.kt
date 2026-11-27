@@ -28,6 +28,9 @@ import kotlin.random.Random
 /** The two steps of starting a session: what to sort, then the folders to sort it into. */
 enum class PickerStep { SOURCES, FOLDERS }
 
+/** What was picked, for a tool that takes sources only (the deduplicator): a name for its session, paths, media. */
+data class PickedSources(val name: String, val sources: List<String>, val mediaTypes: Set<MediaType>)
+
 /** Everything the new-session screen shows. */
 data class NewSessionState(
     val step: PickerStep = PickerStep.SOURCES,
@@ -252,6 +255,16 @@ class NewSessionViewModel(
                 val entries = if (it.sort == PickerSort.DEFAULT) listed else it.sort.sorted(listed)
                 it.copy(entries = entries, loading = false)
             }
+        }
+    }
+
+    /** The picked sources as a session would get them: a name, the paths, the media types. Null when not ready. */
+    fun pickedSources(): PickedSources? {
+        val current = state.value
+        return if (current.canContinue) {
+            PickedSources(sessionName(current.selected), current.selected.map { it.path }, current.mediaTypes)
+        } else {
+            null
         }
     }
 
