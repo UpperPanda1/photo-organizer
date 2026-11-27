@@ -42,9 +42,12 @@ import coil3.size.Precision
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.media.Zoom
+import org.rafee_m.photo.core.media.fittedSize
+import org.rafee_m.photo.core.media.imageModel
+import org.rafee_m.photo.core.media.lerp
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
-import org.rafee_m.photo.feature.organizer.imageModel
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.viewer_close
 

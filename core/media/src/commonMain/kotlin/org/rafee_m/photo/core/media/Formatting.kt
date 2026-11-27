@@ -1,4 +1,4 @@
-package org.rafee_m.photo.feature.organizer
+package org.rafee_m.photo.core.media
 
 import kotlin.math.roundToLong
 

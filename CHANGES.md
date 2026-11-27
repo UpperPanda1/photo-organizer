@@ -32,6 +32,7 @@ Owner's decisions: permanent delete with a 5-second Undo after the confirmation;
 ### Done
 
 - Implementation plan [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md): decisions, modules, tables, every parameter, each screen's logic, 16 commits.
+- **`:core:media`** (commit 2): the thumbnail pipeline, image models, size/date formatting and zoom math moved out of `:feature:organizer` (with `git mv`, history kept), so the deduplicator shows the same thumbnails without depending on another feature. No behaviour change: 430 tests, screenshots unchanged, `classes.dex` 4,064,128 bytes (−4).
 
 ## 2026-11-27 — Deduplicator plan reviewed: hash source, pair list, safety, UI flow
 

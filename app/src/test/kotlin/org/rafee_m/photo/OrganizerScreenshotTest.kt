@@ -27,12 +27,12 @@ import org.rafee_m.photo.core.data.FailureReason
 import org.rafee_m.photo.core.data.FolderEntry
 import org.rafee_m.photo.core.data.StorageRoot
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.core.media.addMediaThumbnails
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionInfo
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
-import org.rafee_m.photo.feature.organizer.addMediaThumbnails
 import org.rafee_m.photo.feature.organizer.folders.FolderBrowserState
 import org.rafee_m.photo.feature.organizer.folders.FolderPicker
 import org.rafee_m.photo.feature.organizer.folders.FolderPickerActions

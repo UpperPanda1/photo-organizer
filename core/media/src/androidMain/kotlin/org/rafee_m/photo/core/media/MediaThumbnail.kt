@@ -1,4 +1,4 @@
-package org.rafee_m.photo.feature.organizer
+package org.rafee_m.photo.core.media
 
 import android.content.ContentResolver
 import android.graphics.Bitmap
@@ -36,7 +36,7 @@ import java.io.IOException
 /** A small preview of the photo or video at [path], for thumbnail grids and strips (see [addMediaThumbnails]). */
 data class MediaThumbnail(val path: String)
 
-internal actual fun thumbnailModel(path: String): Any = MediaThumbnail(path)
+actual fun thumbnailModel(path: String): Any = MediaThumbnail(path)
 
 /**
  * Lets an image loader show [MediaThumbnail]s, each with a small read where one exists, and nothing ever written by

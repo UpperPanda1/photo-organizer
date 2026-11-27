@@ -19,6 +19,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [4.5 `:core:data` — saved sessions (Room)](#45-coredata--saved-sessions-room)
   - [4.6 `:feature:organizer` — organizer screens](#46-featureorganizer--organizer-screens)
   - [4.7 `:feature:settings` — settings](#47-featuresettings--settings)
+  - [4.8 `:core:media` — showing photos and videos](#48-coremedia--showing-photos-and-videos)
 - [5. Tests](#5-tests)
 - [6. Quality tooling and CI](#6-quality-tooling-and-ci)
 - [7. Scripts](#7-scripts)
@@ -72,6 +73,7 @@ photo-organizer/
 ├── core/
 │   ├── data/                 Saved sessions: Room database (schemas/ = exported schema per version)
 │   ├── designsystem/         Theme (colours) shared by every screen
+│   ├── media/                Showing media: thumbnails, image models, size/date formatting, zoom math
 │   └── session/              Swipe-session rules: decisions, undo, sorting (no UI, no Android)
 ├── feature/
 │   ├── home/                 Home screen
@@ -88,7 +90,7 @@ photo-organizer/
 └── *.md                      project.md, SUMMARY.md, CHANGES.md, CLAUDE.md
 ```
 
-Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`; `:feature:settings` → `:core:designsystem`. Feature modules never depend on each other or on `:app`.
+Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`; `:feature:settings` → `:core:designsystem`; `:feature:organizer` → `:core:media`. Feature modules never depend on each other or on `:app`.
 
 `core/` and `feature/` modules are **Kotlin Multiplatform** modules with Android as their only target for now. Their code lives in `src/commonMain` (platform-neutral) and `src/androidMain` (Android-only). `:app` is a plain Android module.
 
@@ -243,7 +245,7 @@ Storage behaviour: decisions are written as partial updates (id + decision + fol
 
 ### 4.6 `:feature:organizer` — organizer screens
 
-Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depends on `:core:data` (and through it `:core:session`) and `:core:designsystem`.
+Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depends on `:core:data` (and through it `:core:session`), `:core:designsystem` and `:core:media`.
 
 | File | Role |
 |---|---|
@@ -251,9 +253,6 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `OrganizerRoutes.kt` | Entry points used by `:app`'s navigation: create the screen's ViewModel, collect its state, connect the stateless screen. `NewSessionRoute` also makes Back go up a folder. `ReviewRoute` connects the review screen and applying. `SwipeRoute` adds haptics, preloads the next `preloadCount` cards into the memory cache at card size, and opens the settings (⚙) over the session; `rememberTrayStyle` (tray layout: setting vs handle). `SessionsRoute` opens the settings from the session list. |
 | `SwiperConfig.kt` | **Every swipe-screen and new-session option** (Settings → Swipe & Organize), with defaults (see [9.16](#916-swiper-settings)). |
 | `SwiperSettings.kt` | `SwiperLimits` (each adjustable option's range; `preloadCount` at most 3, `project.md` §5.6 rule 5), `SwiperSettingsStore` (`config` flow, `update`, `reset`) in the shared settings file (keys `swiper_*`); reading clamps to the limits and falls back to the default for anything missing or unknown (all defaults for a value of the wrong type); only values that differ from their default are written. Unit-tested in `commonTest/.../SwiperSettingsTest.kt`. |
-| `Platform.kt` (+ `src/androidMain/.../Platform.android.kt`) | `imageModel(path)` for full images (a `File` on Android, so paths are never URI-parsed), `thumbnailModel(path)` for previews and `formatDate` (one formatter kept per locale, main thread only). |
-| `src/androidMain/.../MediaThumbnail.kt` | `MediaThumbnail` (image model for previews) and `addMediaThumbnails()` (registers its keyer and fetcher in an image loader). Each thumbnail, nothing ever written by the app: (1) the system's — Android 10+ `loadThumbnail` from MediaStore's cache, Android 8–9 the thumbnail MediaStore has stored (`storedThumbnail`); (2) else the one inside the file's EXIF (`embeddedThumbnail`); (3) else the file decoded at the requested size by the loader. (1)–(2) at most 4 at once (`project.md` §5.6 rule 4) and cancelled at once when no longer wanted (`withCancellationSignal`: a child coroutine cancels the `CancellationSignal`); a source failing with a runtime exception (MediaStore refusing access, malformed data) passes to the next. Used by the review grid, change dialog and preview strip. |
-| `src/androidMain/.../QuickThumbnails.kt` | The read-only thumbnail sources: `storedThumbnail` (Android 8–9: MediaStore's thumbnail table, the stored file decoded near the size and turned by the photo's orientation; never the platform's `getThumbnail`, which writes under `DCIM/.thumbnails` from the app's process and decodes whole photos), `embeddedThumbnail` (JPEG/DNG, HEIC from Android 9: EXIF read from a stream — the path constructor asks MediaStore about transcoding on Android 12+ — thumbnail bytes read at the range EXIF names; used only when enlarged at most 1.25× as drawn (fill: the larger factor, fit: the smaller) and of the photo's shape within 5 % (not stale after a crop, not padded), turned by the EXIF orientation; malformed EXIF falls through). |
 | `swipe/SwipeOutcome.kt` | `swipeOutcome(...)`: the pure rule turning a finished drag (distance, speed, card size) into keep / delete / skip / undo / nothing: the larger movement picks the axis; it counts past `swipeThreshold` of the card's width (sideways) or of `upDownSpan` (up/down: the height, or the width with `sameDistanceUpDown`), or as a flick faster than `flingVelocityDp` in the direction moved. Change gesture feel here or via `SwiperConfig`. |
 | `swipe/SwipeDeck.kt` | The card stack (gesture read before the graphics layer, in untransformed coordinates; drop onto a folder tile = move, the preview fading into it; release over the tray elsewhere = nothing; carried towards the tray, the card becomes a small 75 % opaque preview beside the finger, see `Carry.kt`): top card follows the finger (graphics layer only, no recomposition per frame), next card waits underneath under a stable key so its image is already loaded; fly-off animation; drag hint icons, each on the side of the card its drag uncovers (right-swipe icon at the left edge, left at the right, down at the top, up at the bottom above the name and size); (The card itself is in `swipe/MediaCard.kt`.) `DeckState` lets buttons play the same motion; its offset belongs to one card (the one being dragged or flying), so the next card never inherits the old card's fly-off position for a frame. |
 | `swipe/MediaCard.kt` | `MediaCard`: one photo or video fitted at card size, video play button (with `VideoState`: the video surface under the still frame, which turns transparent at the first video frame), the chosen details (name, then size · date), the card buttons; a file that cannot be shown (missing, damaged, a format the phone cannot decode) shows "Can’t show this file" instead of an empty card. |
@@ -278,10 +277,9 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `swipe/VideoControls.kt` | `rememberVideoState` (frees the player on `ON_STOP` and when the screen leaves; pauses while covered), `VideoLayer` (play button, then tap to pause, replay, error text, bottom bar), `FullScreenVideo` (black, same bar, Back returns), the bar (play/pause, seek bar + time polled 4×/s only while playing, mute, full screen). |
 | `androidMain/.../swipe/ExoVideoEngine.kt` | Media3 ExoPlayer with only MediaCodec video/audio renderers, a file data source and the MP4/MOV/3GP, fragmented MP4, MKV/WebM, AVI extractors; buffers for local files; audio focus, pause on unplug, no wake lock; drawn on a `SurfaceView` sized from `VideoSize`, screen kept on only while playing; `hasUnplayableVideo` (a picture with no decoder on this phone is reported as an error instead of playing only the sound). No MPEG-TS / MPEG-PS extractor (owner, 2026-11-26): `.mts`/`.mpg` files say they can’t be played. `VideoEngine.android.kt`: the factory. |
 | `swipe/CardActions.kt` | `CardActions` (what the card's buttons do) and `CardButtons`: small icons with no fill at the top card's corners over a faint top shade (open in another app at the top left, full screen at the top right); taps only, a drag starting on one still moves the card. Each shows only with its action and its `SwiperConfig` switch. |
-| `src/androidMain/.../MediaStoreEntry.kt` | `mediaStoreEntry(resolver, path, signal)`: a file's MediaStore `content://` entry (image or video collection; Android 10+ by volume, 8–9 in "external"), MIME type, whether it is a video and (8–9 only) a photo's orientation; blocking, cancellable. Used by thumbnails and "open in another app". |
+| `Platform.kt` | `rememberOpenElsewhere()` (expect; actual in `OpenElsewhere.android.kt`). Images, thumbnails and formatting come from `:core:media`. |
 | `src/androidMain/.../OpenElsewhere.android.kt` | `rememberOpenElsewhere()` (expect in `Platform.kt`): looks the file up off the main thread, then an "Open with" chooser for `ACTION_VIEW` on its MediaStore entry with a read grant (no own `FileProvider`, no permission), in the app's task when started from an activity; a file MediaStore does not know (or a refused lookup): a short message; no app for the type: the system chooser says so. |
 | `swipe/FullScreenViewer.kt` | `FullScreenViewer`: the top photo on black (a video opens in `FullScreenVideo` instead), pinch / double tap to zoom (≤ `MAX_ZOOM` 5×), drag when zoomed, Back or ✕ closes; zoom on the graphics layer only; decoded once at 2× the screen (fit, inexact; sharp to 2×, enlarged beyond) and kept out of the memory cache (never evicts the deck's preloaded cards; freed on close). `rememberFullScreen` (which photo, by id, kept on rotation; shown over the swipe route like the folder picker). |
-| `swipe/Zoom.kt` | Pure zoom rules (`Zoom`: scale and offset from the centre; pinch about the centroid, clamped to the image's edges, double-tap target; `lerp`, `fittedSize`). Unit-tested in `commonTest/.../ZoomTest.kt`. |
 | `swipe/Finished.kt` | The finished panel (every photo decided): Review and apply, the undo swipe (`undoSwipe`), `DeckState.clear` on entry. |
 | `swipe/TrayUi.kt` | The tray's content and callbacks as passed to `SwipeScreen` (null = no tray); `rememberTrayStyle` (the tray layout: the setting, or the handle's choice while that setting is unchanged; a setting change ends the choice for good). |
 | `swipe/SwipeViewModel.kt` | Opens the session through `LiveSessions`, turns each change into a `SwipeState`, releases it (→ save) when the screen goes. This session's folders (`FolderStore.sessionFolders`), `move(folderId)`, `addFolder(path)` (to this session only), `pendingMovesTo` / `removeFolder` (photos set to move into it become undecided), `reorderFolders`, `jumpTo(index)` (also reopens a decided photo; `canSkip` stays true while one is reopened), `changeSort(choice)` (new random seed for a random order). |
@@ -290,7 +288,6 @@ Package `org.rafee_m.photo.feature.organizer`. Applies `photo.kmp.compose`; depe
 | `settings/SwiperSettingsValues.kt` | Slider steps (5 %, 300 dp/s, 100 ms, 4 dp; every default sits on a step) and value labels. |
 | `settings/SwiperSettingsViewModel.kt`, `settings/SwiperSettingsTestTags.kt` | The page's state holder (starts from the app's loaded options; writes not cancelled by leaving) and test tags. `SwiperSettingsRoute` is in `OrganizerRoutes.kt`. |
 | `SortChoice.kt` | The nine sort options shown to the user (label + `SortOrder`). To add or reorder options, edit this enum and `strings.xml`. |
-| `Formatting.kt` | `formatSize` ("2.0 MB", decimal units). |
 | `OrganizerTestTags.kt` | Test tags. |
 | `sessions/SessionsScreen.kt` | Session list: settings ⚙ in the top bar (Swipe & Organize), cards with name, source path, "N left of M" + progress bar, menu (rename, delete with confirmation), "New session" button, empty state. |
 | `sessions/SessionsViewModel.kt` | Session list from the store (listens only while the screen is visible), rename, delete. |
@@ -316,6 +313,20 @@ Package `org.rafee_m.photo.feature.settings`. Applies `photo.kmp.compose`; expos
 | `src/commonMain/.../SettingsTestTags.kt` | Test tags. |
 | `src/commonMain/composeResources/values/strings.xml` | All settings text. |
 | `src/commonMain/.../AppSettingsStore.kt` | `AppSettingsStore` (`settings` flow, defaults while the file cannot be read; `update { }` in one write, leaving other stores' keys alone). |
+
+### 4.8 `:core:media` — showing photos and videos
+
+Package `org.rafee_m.photo.core.media`. Applies `photo.kmp.compose`; exposes Coil (`api`). Moved out of `:feature:organizer` on 2026-11-27 so the deduplicator can show the same thumbnails (features never depend on each other). No strings.
+
+| File | Purpose |
+|---|---|
+| `MediaModels.kt` (+ `src/androidMain/.../MediaModels.android.kt`) | `imageModel(path)` for full images (a `File` on Android, so paths are never URI-parsed), `thumbnailModel(path)` for previews and `formatDate` (one formatter kept per locale, main thread only). |
+| `src/androidMain/.../MediaThumbnail.kt` | `MediaThumbnail` (image model for previews) and `addMediaThumbnails()` (registers its keyer and fetcher in an image loader). Each thumbnail, nothing ever written by the app: (1) the system's — Android 10+ `loadThumbnail` from MediaStore's cache, Android 8–9 the thumbnail MediaStore has stored (`storedThumbnail`); (2) else the one inside the file's EXIF (`embeddedThumbnail`); (3) else the file decoded at the requested size by the loader. (1)–(2) at most 4 at once (`project.md` §5.6 rule 4) and cancelled at once when no longer wanted (`withCancellationSignal`: a child coroutine cancels the `CancellationSignal`); a source failing with a runtime exception (MediaStore refusing access, malformed data) passes to the next. Used by the review grid, change dialog and preview strip. |
+| `src/androidMain/.../QuickThumbnails.kt` | The read-only thumbnail sources: `storedThumbnail` (Android 8–9: MediaStore's thumbnail table, the stored file decoded near the size and turned by the photo's orientation; never the platform's `getThumbnail`, which writes under `DCIM/.thumbnails` from the app's process and decodes whole photos), `embeddedThumbnail` (JPEG/DNG, HEIC from Android 9: EXIF read from a stream — the path constructor asks MediaStore about transcoding on Android 12+ — thumbnail bytes read at the range EXIF names; used only when enlarged at most 1.25× as drawn (fill: the larger factor, fit: the smaller) and of the photo's shape within 5 % (not stale after a crop, not padded), turned by the EXIF orientation; malformed EXIF falls through). |
+| `src/androidMain/.../MediaStoreEntry.kt` | `mediaStoreEntry(resolver, path, signal)`: a file's MediaStore `content://` entry (image or video collection; Android 10+ by volume, 8–9 in "external"), MIME type, whether it is a video and (8–9 only) a photo's orientation; blocking, cancellable. Used by thumbnails and "open in another app". |
+| `Zoom.kt` | Pure zoom rules (`Zoom`: scale and offset from the centre; pinch about the centroid, clamped to the image's edges, double-tap target; `lerp`, `fittedSize`). Unit-tested in `commonTest/.../ZoomTest.kt`. |
+| `Formatting.kt` | `formatSize` ("2.0 MB", decimal units). |
+| `src/androidHostTest/.../FormatDateTest.kt` | The reused date formatter follows a change of locale. |
 
 ## 5. Tests
 
@@ -353,7 +364,6 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `NewSessionViewModelTest.kt` | Browsing and up/back, the list order (open folder and folders opened after; the session still starts in the setting's order), no rows of the previous folder while the next one loads, folder ticking rules, start with chosen options creates the session, empty result creates nothing, start disabled without selection or media type. Folder step on the real store: only universal folders offered (unticked), Skip = every universal folder, Start = exactly the ticked ones at their place (end or start), picked folders stored only at start, universal changes stored only by Save and lost otherwise, sort and drag. |
 | `NewSessionRouteTest.kt` | The picker as navigation shows it (real stores, a fake library): the thumbnails setting reaches the screen, off by default. |
 | `OrganizerScreensTest.kt` | Session list: empty state, card text, open, delete only after confirming, finished state. Picker: access request, open vs tick, start enabled only with a selection, another folder opens at its top, the list-order menu (only inside a folder, six list orders), thumbnails only for photos and videos and only with the setting. Folder step: hint, Skip/Start, each row's actions, Save only with unsaved universal changes, sections collapse separately, sort menu, a handle drag reports the new order on lift (with frames between moves), TalkBack move action, each row one toggle and the handle without a tap. |
-| `feature/organizer/src/androidHostTest/.../FormatDateTest.kt` | The reused date formatter follows a change of locale. |
 | `feature/organizer/src/commonTest/.../VideoStateTest.kt` | The video rules with a fake engine: nothing before play; one engine reused; moving the card pauses and hides; release and reopen where it was (from the start after the end; at a seek made meanwhile); a new top card stops it; replay; scrubbing; time format. |
 | `VideoCardTest.kt` | Video cards on the swipe screen with a fake player: no play button on photos; play loads and shows the controls and full screen; a swipe pauses and decides; a card let go without a decision stays paused and play resumes without reloading. |
 | `UnplayableVideoTest.kt` | `hasUnplayableVideo` on Media3 track lists (Robolectric: the track classes need Android). |

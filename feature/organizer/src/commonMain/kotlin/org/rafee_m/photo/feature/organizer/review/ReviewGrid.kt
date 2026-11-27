@@ -62,12 +62,13 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.designsystem.theme.folderAccent
+import org.rafee_m.photo.core.media.formatSize
+import org.rafee_m.photo.core.media.thumbnailModel
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SortChoice
-import org.rafee_m.photo.feature.organizer.formatSize
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.review_collapse
 import org.rafee_m.photo.feature.organizer.resources.review_expand
@@ -82,7 +83,6 @@ import org.rafee_m.photo.feature.organizer.resources.review_select
 import org.rafee_m.photo.feature.organizer.resources.review_select_group
 import org.rafee_m.photo.feature.organizer.resources.review_sort
 import org.rafee_m.photo.feature.organizer.resources.review_sort_session
-import org.rafee_m.photo.feature.organizer.thumbnailModel
 
 /** The sections, each a full-width header followed by its thumbnails while open ([collapsed] holds closed keys). */
 @Composable

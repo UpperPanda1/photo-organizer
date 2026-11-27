@@ -1,4 +1,4 @@
-package org.rafee_m.photo.feature.organizer
+package org.rafee_m.photo.core.media
 
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -11,7 +11,7 @@ import android.provider.MediaStore
  * A file's MediaStore entry: its `content://` address in the image or video collection, its type, and (read on
  * Android 8–9 only, where stored thumbnails need it) a photo's orientation in degrees.
  */
-internal data class MediaStoreEntry(
+data class MediaStoreEntry(
     val uri: Uri,
     val mimeType: String?,
     val isVideo: Boolean = false,
@@ -23,7 +23,7 @@ internal data class MediaStoreEntry(
  * know it or it is neither. Android 10+ names the file's volume; before that every entry is in "external". Blocking:
  * call it off the main thread; [signal] cancels it.
  */
-internal fun mediaStoreEntry(
+fun mediaStoreEntry(
     resolver: ContentResolver,
     path: String,
     signal: CancellationSignal? = null,

@@ -20,6 +20,7 @@ rootProject.name = "photo-organizer"
 include(":app")
 include(":core:data")
 include(":core:designsystem")
+include(":core:media")
 include(":core:session")
 include(":feature:home")
 include(":feature:organizer")

@@ -1,4 +1,4 @@
-package org.rafee_m.photo.feature.organizer.swipe
+package org.rafee_m.photo.core.media
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size

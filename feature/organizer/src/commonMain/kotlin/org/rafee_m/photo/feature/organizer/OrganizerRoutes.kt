@@ -22,6 +22,7 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.flow.drop
+import org.rafee_m.photo.core.media.imageModel
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.folders.DropTargets

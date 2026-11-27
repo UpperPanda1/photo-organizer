@@ -23,10 +23,10 @@ import org.rafee_m.photo.core.data.LiveSessions
 import org.rafee_m.photo.core.data.SETTINGS_FILE_NAME
 import org.rafee_m.photo.core.data.openSettingsDataStore
 import org.rafee_m.photo.core.data.openStores
+import org.rafee_m.photo.core.media.addMediaThumbnails
 import org.rafee_m.photo.feature.organizer.OrganizerDependencies
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.SwiperSettingsStore
-import org.rafee_m.photo.feature.organizer.addMediaThumbnails
 import org.rafee_m.photo.feature.settings.AppSettings
 import org.rafee_m.photo.feature.settings.AppSettingsStore
 

@@ -60,9 +60,10 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.data.FolderEntry
+import org.rafee_m.photo.core.media.formatSize
+import org.rafee_m.photo.core.media.thumbnailModel
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
-import org.rafee_m.photo.feature.organizer.formatSize
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.access_body
 import org.rafee_m.photo.feature.organizer.resources.access_button
@@ -79,7 +80,6 @@ import org.rafee_m.photo.feature.organizer.resources.picker_sort
 import org.rafee_m.photo.feature.organizer.resources.picker_title
 import org.rafee_m.photo.feature.organizer.resources.picker_up
 import org.rafee_m.photo.feature.organizer.resources.picker_videos
-import org.rafee_m.photo.feature.organizer.thumbnailModel
 
 private val ThumbnailSize = 48.dp
 private val ThumbnailShape = RoundedCornerShape(8.dp)
