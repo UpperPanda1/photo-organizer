@@ -191,6 +191,11 @@ class SessionEngine(
         undoLog.clear()
         returnTo = null
         if (decision == Decision.UNDECIDED) placeInOrder(index)
+        keepCurrent(currentId)
+    }
+
+    /** After a review edit: the item [currentId] stays current while undecided, else the next undecided one. */
+    private fun keepCurrent(currentId: Long?) {
         val currentAt = items.indexOfFirst { it.id == currentId }
         cursor = when {
             currentAt >= 0 && items[currentAt].isUndecided() -> currentAt
@@ -200,12 +205,32 @@ class SessionEngine(
     }
 
     /**
+     * Changes the decision of every item in [ids] at once (review's batch selection), like [setDecision] for each of
+     * them but in one pass: items made undecided again are merged into the other undecided items in the current order
+     * together, O(items + k log k) for k of them, instead of one O(items) placement each (same result). With no other
+     * undecided item left they are sorted in their own places, like [resort]. Forgets the undo log.
+     */
+    fun setDecisions(ids: Set<Long>, decision: Decision, targetFolderId: Long? = null) {
+        require((decision == Decision.MOVE) == (targetFolderId != null)) { "A folder is needed exactly for MOVE" }
+        val currentId = current?.id
+        items.indices.forEach { i ->
+            if (items[i].id in ids) replace(i, items[i].copy(decision = decision, targetFolderId = targetFolderId))
+        }
+        undoLog.clear()
+        returnTo = null
+        if (decision == Decision.UNDECIDED) placeAllInOrder(ids)
+        keepCurrent(currentId)
+    }
+
+    /**
      * Makes every item set to move into [folderId] undecided again (the folder was removed from the session), each
-     * in its place in the order; the current item stays current. Returns how many there were. O(items × moved).
+     * in its place in the order; the current item stays current. Returns how many there were. One pass, like
+     * [setDecisions]: O(items + moved log moved).
      */
     fun undecideMovesTo(folderId: Long): Int {
-        val ids = items.filter { it.decision == Decision.MOVE && it.targetFolderId == folderId }.map { it.id }
-        ids.forEach { id -> setDecision(items.indexOfFirst { it.id == id }, Decision.UNDECIDED) }
+        val ids = items.filter { it.decision == Decision.MOVE && it.targetFolderId == folderId }
+            .mapTo(HashSet()) { it.id }
+        if (ids.isNotEmpty()) setDecisions(ids, Decision.UNDECIDED)
         return ids.size
     }
 
@@ -237,6 +262,50 @@ class SessionEngine(
     }
 
     /**
+     * [placeInOrder] for all the (undecided) items in [moved] at once. The other undecided items are already in the
+     * current order, so the moved ones, sorted, are merged into them: each goes in front of the first other undecided
+     * item that sorts after it, or behind the last one; decided items keep their order. With no other undecided item
+     * the moved ones are sorted within their own places (one by one would depend on the order of the calls). Random
+     * order: everything stays where it is.
+     */
+    private fun placeAllInOrder(moved: Set<Long>) {
+        if (order.field == SortField.RANDOM) return
+        val comparator = order.comparator()
+        val rest = items.filter { it.id !in moved }
+        val lastOther = rest.indexOfLast { it.isUndecided() }
+        if (lastOther < 0) {
+            sortInPlace(moved, comparator)
+            return
+        }
+        val pending = ArrayDeque(items.filter { it.id in moved }.sortedWith(comparator))
+        val placed = ArrayList<SessionItem>(items.size)
+        rest.forEachIndexed { i, item ->
+            while (item.isUndecided() && pending.isNotEmpty() && comparator.compare(pending.first(), item) < 0) {
+                placed += pending.removeFirst()
+            }
+            placed += item
+            if (i == lastOther) {
+                placed += pending
+                pending.clear()
+            }
+        }
+        if (placed != items) {
+            items.clear()
+            items.addAll(placed)
+            orderChanged = true
+        }
+    }
+
+    /** Sorts the items in [ids] by [comparator] within the positions they hold; the others stay. */
+    private fun sortInPlace(ids: Set<Long>, comparator: Comparator<SessionItem>) {
+        val slots = items.indices.filter { items[it].id in ids }
+        val sorted = slots.map { items[it] }.sortedWith(comparator)
+        if (sorted == slots.map { items[it] }) return
+        slots.forEachIndexed { i, slot -> items[slot] = sorted[i] }
+        orderChanged = true
+    }
+
+    /**
      * Re-orders the undecided items only: decided items keep their positions and the undecided ones are
      * redistributed over the remaining positions in the new [order]. Forgets the undo log.
      */
@@ -249,6 +318,23 @@ class SessionEngine(
         undoLog.clear()
         returnTo = null
         cursor = slots.firstOrNull() ?: items.size
+    }
+
+    /**
+     * Starts the session again: every item undecided (folder choices too), all of them in [order] (with the session's
+     * [seed], so a random order comes back as it started), the first one current. Forgets the undo log. O(items log
+     * items).
+     */
+    fun restart(order: SortOrder, seed: Long) {
+        items.indices.forEach { replace(it, items[it].copy(decision = Decision.UNDECIDED, targetFolderId = null)) }
+        this.order = order
+        val sorted = items.sortedFor(order, seed)
+        items.clear()
+        items.addAll(sorted)
+        orderChanged = true
+        undoLog.clear()
+        returnTo = null
+        cursor = 0
     }
 
     /**

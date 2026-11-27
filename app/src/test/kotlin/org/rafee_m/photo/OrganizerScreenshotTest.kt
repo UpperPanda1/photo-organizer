@@ -1,12 +1,27 @@
 package org.rafee_m.photo
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.request.allowHardware
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.data.FailureReason
 import org.rafee_m.photo.core.data.FolderEntry
@@ -17,11 +32,18 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionInfo
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
-import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.feature.organizer.addMediaThumbnails
+import org.rafee_m.photo.feature.organizer.folders.FolderBrowserState
+import org.rafee_m.photo.feature.organizer.folders.FolderPicker
+import org.rafee_m.photo.feature.organizer.folders.FolderPickerActions
+import org.rafee_m.photo.feature.organizer.picker.FolderSort
+import org.rafee_m.photo.feature.organizer.picker.FolderStepActions
+import org.rafee_m.photo.feature.organizer.picker.FolderStepState
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionState
 import org.rafee_m.photo.feature.organizer.picker.PickerStep
+import org.rafee_m.photo.feature.organizer.picker.StepFolder
 import org.rafee_m.photo.feature.organizer.review.ApplyFailure
 import org.rafee_m.photo.feature.organizer.review.ApplyState
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
@@ -40,13 +62,24 @@ class OrganizerScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    @get:Rule
+    val temp = TemporaryFolder()
+
     private fun capture(name: String, darkTheme: Boolean, content: @Composable () -> Unit) {
         composeRule.setContent { PhotoTheme(darkTheme = darkTheme, dynamicColor = false, content = content) }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
     private fun sessions(list: List<SessionInfo>) = @Composable {
-        SessionsScreen(list, onBack = {}, onNewSession = {}, onOpenSession = {}, onRename = { _, _ -> }, onDelete = {})
+        SessionsScreen(
+            list,
+            onBack = {},
+            onNewSession = {},
+            onOpenSession = {},
+            onOpenSettings = {},
+            onRename = { _, _ -> },
+            onDelete = {},
+        )
     }
 
     private fun picker(state: NewSessionState, hasAccess: Boolean = true) = @Composable {
@@ -62,9 +95,93 @@ class OrganizerScreenshotTest {
     @Test
     fun pickerLight() = capture("organizer_picker_light", darkTheme = false, picker(SamplePicker))
 
-    /** The second step: folders to sort into, two ticked, universal ones starred; Start / Start w/o universal. */
+    /** The second step: universal and selected folders, some ticked, an unsaved universal change (Save); Start. */
     @Test
     fun pickerFoldersLight() = capture("organizer_picker_folders_light", darkTheme = false, picker(SampleFolderStep))
+
+    /** The folder picker: two folders ticked in different places, one of them a new folder. */
+    @Test
+    fun folderPickerLight() = capture("organizer_folder_picker_light", darkTheme = false) {
+        FolderPicker(
+            state = FolderBrowserState(
+                roots = listOf(StorageRoot("/sd", "", removable = false)),
+                folder = "/sd/Pictures",
+                subfolders = listOf("/sd/Pictures/Cats", "/sd/Pictures/Family", "/sd/Pictures/Trips 2025"),
+                selected = listOf("/sd/Pictures/Cats", "/sd/Pictures/Trips 2025", "/sd/DCIM/Sorted"),
+            ),
+            actions = FolderPickerActions({}, {}, {}, {}, {}, {}, {}),
+        )
+    }
+
+    /** 320 dp wide with 1.5× text: each row's controls move under its name; the sort shortens its label. */
+    /**
+     * Thumbnails on: two real photos show their preview; a file that cannot be decoded keeps its icon; folders keep
+     * theirs. Decoded on the calling thread so the images are complete before the capture.
+     */
+    @OptIn(DelicateCoilApi::class)
+    @Test
+    fun pickerThumbnailsLight() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(context)
+                .coroutineContext(Dispatchers.Unconfined)
+                .allowHardware(false)
+                .memoryCache(null)
+                .components { addMediaThumbnails() }
+                .build(),
+        )
+        try {
+            fun photo(name: String, from: Int, to: Int) = temp.newFile(name).apply {
+                val bitmap = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+                val paint = Paint().apply {
+                    shader = LinearGradient(0f, 0f, 400f, 300f, from, to, Shader.TileMode.CLAMP)
+                }
+                Canvas(bitmap).drawRect(0f, 0f, 400f, 300f, paint)
+                outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            }
+            val beach = photo("IMG_0041.jpg", 0xFF2E7D6B.toInt(), 0xFFF2C14E.toInt())
+            val dusk = photo("IMG_0042.jpg", 0xFF3949AB.toInt(), 0xFFE57373.toInt())
+            val broken = temp.newFile("VID_0007.mp4").apply { writeText("not a video") }
+            val state = SamplePicker.copy(
+                entries = SamplePicker.entries.filter { it.isFolder } + listOf(
+                    FolderEntry(beach.path, beach.name, MediaType.PHOTO, 2_030_000),
+                    FolderEntry(dusk.path, dusk.name, MediaType.PHOTO, 1_870_000),
+                    FolderEntry(broken.path, broken.name, MediaType.VIDEO, 48_200_000),
+                ),
+                selected = emptyList(),
+            )
+            capture("organizer_picker_thumbnails_light", darkTheme = false) {
+                NewSessionScreen(state, hasAccess = true, NoActions, showThumbnails = true)
+            }
+        } finally {
+            SingletonImageLoader.reset()
+        }
+    }
+
+    /** 320 dp wide with 1.5× text, a long folder name, the folder ticked: the name keeps room in the top bar. */
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun pickerSmallLargeFont() = capture("organizer_picker_small_large_font", darkTheme = false) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, LARGE_FONT)) {
+            val folder = "/sd/DCIM/Holiday in the mountains"
+            picker(
+                SamplePicker.copy(
+                    folder = folder,
+                    selected = listOf(FolderEntry(folder, "Holiday in the mountains", type = null)),
+                ),
+            )()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun pickerFoldersSmallLargeFont() = capture("organizer_picker_folders_small_large_font", darkTheme = false) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, LARGE_FONT)) {
+            picker(SampleFolderStep)()
+        }
+    }
 
     @Test
     fun pickerAccessDark() = capture("organizer_picker_access_dark", darkTheme = true, picker(NewSessionState(), false))
@@ -86,17 +203,29 @@ class OrganizerScreenshotTest {
     }
 
     private companion object {
-        val NoActions = NewSessionActions({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+        const val LARGE_FONT = 1.5f
+
+        val NoActions = NewSessionActions(
+            {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {},
+            FolderStepActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
+            {},
+        )
 
         val SampleFolderStep = NewSessionState(
             step = PickerStep.FOLDERS,
-            knownFolders = listOf(
-                TargetFolder(1, "/sd/Pictures/Cats", "Cats", 0),
-                TargetFolder(2, "/sd/Pictures/Family", "Family", 1, universal = true),
-                TargetFolder(3, "/sd/Pictures/Trips 2025", "Trips 2025", 2),
-                TargetFolder(4, "/sd/Documents", "Documents", 3, universal = true),
+            folderStep = FolderStepState(
+                universal = listOf(
+                    StepFolder("/storage/emulated/0/Pictures/Family", ticked = true),
+                    StepFolder("/storage/emulated/0/Documents"),
+                ),
+                selected = listOf(
+                    StepFolder("/storage/emulated/0/Pictures/Cats", ticked = true),
+                    StepFolder("/storage/emulated/0/Pictures/Trips 2025", ticked = true),
+                    StepFolder("/storage/emulated/0/DCIM/Sorted"),
+                ),
+                sort = FolderSort.NAME_ASC,
+                storedUniversal = listOf("/storage/emulated/0/Documents"),
             ),
-            chosenFolders = listOf(1, 3),
         )
 
         fun session(id: Long, name: String, sources: List<String>, total: Int, undecided: Int) =

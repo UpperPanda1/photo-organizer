@@ -16,6 +16,9 @@ kotlin {
             implementation(libs.compose.ui.backhandler)
             implementation(libs.coil.compose)
         }
+        androidMain.dependencies {
+            implementation(libs.androidx.media3.exoplayer)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }

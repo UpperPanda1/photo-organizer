@@ -17,6 +17,7 @@ import org.rafee_m.photo.core.session.SessionEngine
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.SortChoice
+import org.rafee_m.photo.feature.organizer.SwiperLimits
 import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
 import kotlin.random.Random
 
@@ -62,7 +63,6 @@ class SwipeViewModel(
     private val folderStore: FolderStore,
     library: MediaLibrary,
     private val sessionId: Long,
-    private val preloadCount: Int,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<SwipeScreenState>(SwipeScreenState.Loading)
     val state: StateFlow<SwipeScreenState> = mutableState.asStateFlow()
@@ -100,6 +100,15 @@ class SwipeViewModel(
 
     fun undo() = act { undo() }
 
+    /** The decision a swipe or button gave ([SwipeOutcome.NONE]: nothing). */
+    fun decide(outcome: SwipeOutcome) = when (outcome) {
+        SwipeOutcome.KEEP -> keep()
+        SwipeOutcome.DELETE -> delete()
+        SwipeOutcome.SKIP -> skip()
+        SwipeOutcome.UNDO -> undo()
+        SwipeOutcome.NONE -> Unit
+    }
+
     /** Makes the item at [index] current (tap in the preview strip); a decided one is reopened to change it. */
     fun jumpTo(index: Int) = act { jumpTo(index) }
 
@@ -112,9 +121,9 @@ class SwipeViewModel(
     /** Keep the current photo and move it into [folderId] when the session is applied. */
     fun move(folderId: Long) = act { decide(Decision.MOVE, folderId) }
 
-    /** Adds a target folder to this session's tray (not to other sessions). */
-    fun addFolder(path: String) {
-        viewModelScope.launch { folderStore.addToSession(sessionId, path) }
+    /** Adds folders (from the folder picker) to the end of this session's tray, in order; not to other sessions. */
+    fun addFolders(paths: List<String>) {
+        viewModelScope.launch { paths.forEach { folderStore.addToSession(sessionId, it) } }
     }
 
     /** Saves this session's folders in the new order [folderIds] (a folder dragged to a new place). */
@@ -142,7 +151,7 @@ class SwipeViewModel(
     private fun snapshot(session: LiveSession): SwipeState {
         val engine = session.engine
         val totals = engine.totals
-        val upcoming = engine.upcoming(preloadCount + 1)
+        val upcoming = engine.upcoming(LOOKAHEAD)
         return SwipeState(
             name = session.info.setup.name,
             current = engine.current,
@@ -164,9 +173,10 @@ class SwipeViewModel(
      * A window of [STRIP_SIZE] items around the current one; cost is the window size, not the session size. Near
      * either end of the session the window shifts inwards instead of shrinking, so the strip always holds more than
      * fits on screen and can be scrolled both ways (a shrunken window at the last photo could not be scrolled).
+     * A finished session shows its last items, none of them current, so any can still be reopened.
      */
     private fun strip(engine: SessionEngine): List<StripItem> {
-        if (engine.isFinished) return emptyList()
+        if (engine.size == 0) return emptyList()
         val from = (engine.cursor - STRIP_BEFORE).coerceAtMost(engine.size - STRIP_SIZE).coerceAtLeast(0)
         val to = (from + STRIP_SIZE - 1).coerceAtMost(engine.size - 1)
         return (from..to).map { StripItem(it, engine.itemAt(it), it == engine.cursor) }
@@ -176,5 +186,11 @@ class SwipeViewModel(
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val STRIP_BEFORE = 12
         const val STRIP_SIZE = 25
+
+        /**
+         * The card under the top one plus the most the preload setting allows: the screen preloads as many as the
+         * current setting asks, so a change in Settings applies without reopening the session.
+         */
+        val LOOKAHEAD = SwiperLimits.preloadCount.last + 1
     }
 }

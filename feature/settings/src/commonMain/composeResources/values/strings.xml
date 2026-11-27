@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_colors">Colors</string>
+    <string name="settings_colors_wallpaper">From your wallpaper</string>
+    <string name="settings_colors_palette">%1$s palette</string>
+    <string name="settings_palette_wallpaper">Wallpaper</string>
+    <string name="settings_palette_green">Green</string>
+    <string name="settings_palette_blue">Blue</string>
+    <string name="settings_palette_purple">Purple</string>
+    <string name="settings_palette_rose">Rose</string>
+    <string name="settings_palette_amber">Amber</string>
+    <string name="settings_pure_black">Pure black</string>
+    <string name="settings_pure_black_summary">Black background in the dark theme. Saves power on OLED screens.</string>
+    <string name="settings_pure_black_off">Applies only to the dark theme</string>
+
+    <string name="settings_tools">Tools</string>
+    <string name="settings_swiper">Swipe &amp; Organize</string>
+    <string name="settings_swiper_summary">Gestures, folder tray, preview strip, new sessions</string>
+
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_license">License</string>
+    <string name="settings_license_summary">GNU GPL v3: free and open-source software</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_summary">No internet access. Your photos never leave this device.</string>
+</resources>

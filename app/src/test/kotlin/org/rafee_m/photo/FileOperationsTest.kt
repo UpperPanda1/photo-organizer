@@ -14,6 +14,7 @@ import org.rafee_m.photo.core.data.FileResult
 import org.rafee_m.photo.core.data.numberedName
 import org.rafee_m.photo.core.data.testFileOperations
 import java.io.File
+import java.nio.file.Files
 
 /** Deleting and moving real files in a temporary folder, including repeats after an interruption. */
 @RunWith(AndroidJUnit4::class)
@@ -69,6 +70,23 @@ class FileOperationsTest {
         assertEquals(FileResult.Done(folder("Cats/a.jpg")), ops.move(photo.path, folder("Cats")))
         assertFalse(photo.exists())
         assertEquals(listOf("a.jpg"), File(folder("Cats")).list()!!.toList())
+    }
+
+    /**
+     * The target folder can already hold the very same file under another spelling of its path: Android's shared
+     * storage ignores letter case, so MediaStore's `.../dcim/a.jpg` and the picked folder `.../DCIM` are one folder
+     * that `canonicalPath` does not recognise. Comparing contents then compares the file with itself, and deleting the
+     * "original" deleted the only copy. A link in the target folder reaches the file the same way here.
+     */
+    @Test
+    fun theSameFileReachedByAnotherPathIsNeverDeleted() = runBlocking {
+        val photo = file("dcim/a.jpg", "photo")
+        val target = File(temp.root, "DCIM").apply { mkdirs() }
+        Files.createSymbolicLink(File(target, "a.jpg").toPath(), photo.toPath())
+
+        assertEquals(FileResult.Done(folder("DCIM/a.jpg")), ops.move(photo.path, target.path))
+
+        assertEquals("photo", photo.readText())
     }
 
     @Test

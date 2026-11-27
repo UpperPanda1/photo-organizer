@@ -1,18 +1,34 @@
 package org.rafee_m.photo
 
 import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Build
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.video.VideoFrameDecoder
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import okio.Path.Companion.toOkioPath
 import org.rafee_m.photo.core.data.AndroidFileOperations
 import org.rafee_m.photo.core.data.AndroidMediaLibrary
 import org.rafee_m.photo.core.data.LiveSessions
+import org.rafee_m.photo.core.data.SETTINGS_FILE_NAME
+import org.rafee_m.photo.core.data.openSettingsDataStore
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.feature.organizer.OrganizerDependencies
+import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.SwiperSettingsStore
 import org.rafee_m.photo.feature.organizer.addMediaThumbnails
+import org.rafee_m.photo.feature.settings.AppSettings
+import org.rafee_m.photo.feature.settings.AppSettingsStore
 
 /**
  * Holds the objects that must exist once per process. Everything is created on first use, so starting the app
@@ -33,6 +49,43 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
         )
     }
     val organizer: OrganizerDependencies by organizerLazy
+
+    /** The one settings file; every settings store shares it (DataStore allows one open instance per file). */
+    private val settingsFile by lazy { openSettingsDataStore(filesDir.resolve(SETTINGS_FILE_NAME).toOkioPath()) }
+
+    /** App-wide settings (theme). Opening it reads a small file off the main thread; it never opens the database. */
+    val appSettings: AppSettingsStore by lazy { AppSettingsStore(settingsFile) }
+
+    /**
+     * The latest app settings, null until the file has been read once. Kept for the whole process, so an activity
+     * created again (rotation, return from the background) has them at once and draws its first frame without waiting.
+     */
+    val appSettingsState: StateFlow<AppSettings?> by lazy {
+        // The light/dark choice also goes to the system (Android 12+), once per change, for the splash screen.
+        appSettings.settings.map { it.themeMode }.distinctUntilChanged()
+            .onEach { shareNightModeWithSystem(it) }
+            .launchIn(appScope)
+        appSettings.settings.stateIn(appScope, SharingStarted.Eagerly, null)
+    }
+
+    /** The installed version's name (Settings → About). */
+    val versionName: String by lazy {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION") // the only form before Android 13
+            packageManager.getPackageInfo(packageName, 0)
+        }
+        info.versionName.orEmpty()
+    }
+
+    /** The swipe screen's and new sessions' options (Settings → Swipe & Organize), in the same file. */
+    val swiperSettings: SwiperSettingsStore by lazy { SwiperSettingsStore(settingsFile) }
+
+    /** The latest swiper options, null until read once; read from the first time the organizer is opened. */
+    val swiperConfigState: StateFlow<SwiperConfig?> by lazy {
+        swiperSettings.config.stateIn(appScope, SharingStarted.Eagerly, null)
+    }
 
     /** Whether [organizer] has been created yet (tests check that start-up does not create it). */
     internal val organizerCreated: Boolean get() = organizerLazy.isInitialized()

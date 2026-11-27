@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.security.MessageDigest
 
 /**
@@ -52,6 +53,9 @@ class AndroidFileOperations internal constructor(
     private fun moveInto(source: File, folder: File): FileResult {
         val target = freeNameOrDuplicate(source, folder)
         return when {
+            // The file itself, under another spelling of the folder's path (shared storage ignores letter case):
+            // already in place. Deleting the "original" would delete the only copy.
+            target.exists() && isSameFile(source, target) -> FileResult.Done(target.path)
             // An identical copy is already there: only the original needs to go.
             target.exists() ->
                 if (source.delete()) FileResult.Done(target.path) else FileResult.Failed(FailureReason.NOT_ALLOWED)
@@ -94,6 +98,13 @@ class AndroidFileOperations internal constructor(
 
     private companion object {
         const val BUFFER = 64 * 1024
+
+        /** One file on disk (same device and inode), however each path reaches it. */
+        fun isSameFile(a: File, b: File): Boolean = try {
+            Files.isSameFile(a.toPath(), b.toPath())
+        } catch (_: IOException) {
+            false
+        }
 
         fun sameContent(a: File, b: File): Boolean =
             a.length() == b.length() && hash(a).contentEquals(hash(b))

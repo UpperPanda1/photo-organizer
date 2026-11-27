@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -24,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.designsystem.theme.mirroredShape
 import org.rafee_m.photo.feature.home.resources.Res
 import org.rafee_m.photo.feature.home.resources.home_deduplicator_description
 import org.rafee_m.photo.feature.home.resources.home_deduplicator_title
@@ -35,18 +35,10 @@ import org.rafee_m.photo.feature.home.resources.home_title
 // The two cards mirror each other's corner shape so they read as a pair but stay distinguishable.
 private val BigCorner = 40.dp
 private val SmallCorner = 12.dp
-private val OrganizerCardShape = RoundedCornerShape(
-    topStart = BigCorner,
-    topEnd = SmallCorner,
-    bottomEnd = BigCorner,
-    bottomStart = SmallCorner,
-)
-private val DeduplicatorCardShape = RoundedCornerShape(
-    topStart = SmallCorner,
-    topEnd = BigCorner,
-    bottomEnd = SmallCorner,
-    bottomStart = BigCorner,
-)
+private val OrganizerCardShape = mirroredShape(large = BigCorner, small = SmallCorner)
+
+// The second card turns the signature shape around, so the pair reads as a mirror image.
+private val DeduplicatorCardShape = mirroredShape(large = SmallCorner, small = BigCorner)
 
 /**
  * The app's start screen: one card per tool plus a settings shortcut.

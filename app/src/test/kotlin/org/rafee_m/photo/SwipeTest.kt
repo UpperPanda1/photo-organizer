@@ -3,15 +3,18 @@ package org.rafee_m.photo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -29,6 +32,7 @@ import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SortChoice
 import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.swipe.CardActions
 import org.rafee_m.photo.feature.organizer.swipe.StripItem
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
@@ -61,6 +65,8 @@ class SwipeTest {
     )
 
     private val jumps = mutableListOf<Int>()
+    private val openedElsewhere = mutableListOf<Long>()
+    private val fullScreen = mutableListOf<Long>()
     private val sorts = mutableListOf<SortChoice>()
 
     private fun show(state: SwipeState, config: SwiperConfig = SwiperConfig()) = composeRule.setContent {
@@ -74,6 +80,10 @@ class SwipeTest {
                 onOpenReview = {},
                 strip = StripUi(expanded = true, onToggleExpanded = {}, onJump = { jumps += it }),
                 onSort = { sorts += it },
+                card = CardActions(
+                    onOpenElsewhere = { openedElsewhere += it.id },
+                    onFullScreen = { fullScreen += it.id },
+                ),
             )
         }
     }
@@ -134,8 +144,10 @@ class SwipeTest {
         assertTrue(hint(OrganizerTestTags.HINT_LEFT).center.x > photo.right - third)
         assertTrue(hint(OrganizerTestTags.HINT_DOWN).center.y < photo.top + photo.height / 3)
         assertTrue(hint(OrganizerTestTags.HINT_UP).center.y > photo.bottom - photo.height / 3)
-        // Centred on the other axis.
-        assertEquals(photo.center.y, hint(OrganizerTestTags.HINT_RIGHT).center.y, 2f)
+        // Keep and delete sit at 70 % of the card's height from its bottom; up and down are centred across.
+        val sideHintY = photo.bottom - photo.height * 0.7f
+        assertEquals(sideHintY, hint(OrganizerTestTags.HINT_RIGHT).center.y, 2f)
+        assertEquals(sideHintY, hint(OrganizerTestTags.HINT_LEFT).center.y, 2f)
         assertEquals(photo.center.x, hint(OrganizerTestTags.HINT_DOWN).center.x, 2f)
     }
 
@@ -169,6 +181,73 @@ class SwipeTest {
     fun undoIsOffWhenThereIsNothingToUndo() {
         show(state(canUndo = false))
         composeRule.onNodeWithTag(OrganizerTestTags.UNDO_BUTTON).assertIsNotEnabled()
+    }
+
+    @Test
+    fun theCardShowsOnlyTheDetailsChosenInTheSettings() {
+        show(state(), SwiperConfig(showFileName = false, showDate = false))
+        composeRule.onNodeWithText("1.jpg").assertDoesNotExist()
+        composeRule.onNodeWithText("2.0 MB").assertIsDisplayed() // the whole line: size alone, no date
+    }
+
+    @Test
+    fun aCardWithNoDetailsChosenHasNoDetailsLine() {
+        show(state(), SwiperConfig(showFileName = false, showDate = false, showSize = false))
+        composeRule.onNodeWithText("1.jpg").assertDoesNotExist()
+        composeRule.onNodeWithText("MB", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun theOpenInAnotherAppButtonOpensTheTopPhoto() {
+        show(state())
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_OPEN_ELSEWHERE).assertIsDisplayed().performClick()
+        assertEquals(listOf(1L), openedElsewhere)
+        assertEquals(emptyList<SwipeOutcome>(), outcomes) // a tap on the button is not a swipe
+    }
+
+    @Test
+    fun theOpenInAnotherAppButtonCanBeTurnedOff() {
+        show(state(), SwiperConfig(showOpenWithButton = false))
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_OPEN_ELSEWHERE).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_FULL_SCREEN).assertExists() // the other button stays
+    }
+
+    @Test
+    fun theFullScreenButtonOpensTheTopPhotoAndCanBeTurnedOff() {
+        show(state())
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_FULL_SCREEN).assertIsDisplayed().performClick()
+        assertEquals(listOf(1L), fullScreen)
+    }
+
+    @Test
+    fun theFullScreenButtonCanBeTurnedOff() {
+        show(state(), SwiperConfig(showFullScreenButton = false))
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_FULL_SCREEN).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE)
+    fun aSwipeThatStartsOnACardButtonStillSwipes() {
+        show(state())
+        // From the button to well past the swipe threshold (the button alone is only 48 dp wide).
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_OPEN_ELSEWHERE).performTouchInput {
+            this.swipe(center, center + Offset(width * 8f, 0f))
+        }
+        composeRule.waitForIdle()
+        assertEquals(listOf(SwipeOutcome.KEEP), outcomes)
+        assertEquals(emptyList<Long>(), openedElsewhere)
+    }
+
+    /** A file that cannot be shown (deleted elsewhere, damaged, a format the phone cannot decode) says so. */
+    @Test
+    fun aPhotoThatCannotBeShownSaysSoAndCanStillBeDecided() {
+        show(state()) // /sd/1.jpg does not exist in the test
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Can’t show this file").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(SwipeOutcome.KEEP), outcomes)
     }
 
     @Test
@@ -275,6 +354,30 @@ class SwipeTest {
         composeRule.onNodeWithText("All sorted").assertIsDisplayed()
         composeRule.onNodeWithText("Review and apply").assertIsDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).assertDoesNotExist()
+    }
+
+    @Test
+    fun aFinishedSessionCanStillUndoAndReopenFromTheStrip() {
+        show(stripState().copy(current = null, strip = stripState().strip.map { it.copy(isCurrent = false) }))
+
+        composeRule.onNodeWithTag(OrganizerTestTags.DELETE_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OrganizerTestTags.SKIP_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OrganizerTestTags.UNDO_BUTTON).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.stripItem(11)).performClick()
+        // Down is undo, as on a card.
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_FINISHED).performTouchInput { swipeDown() }
+
+        assertEquals(listOf(SwipeOutcome.UNDO, SwipeOutcome.UNDO), outcomes)
+        assertEquals(listOf(11), jumps)
+    }
+
+    @Test
+    fun aFinishedSessionWithNothingToUndoIgnoresASwipeDown() {
+        show(state(current = null, canUndo = false))
+        composeRule.onNodeWithTag(OrganizerTestTags.UNDO_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_FINISHED).performTouchInput { swipeDown() }
+        assertEquals(emptyList<SwipeOutcome>(), outcomes)
     }
 
     private companion object {

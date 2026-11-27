@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -39,13 +41,18 @@ import org.rafee_m.photo.feature.organizer.review.ReviewItem
 import org.rafee_m.photo.feature.organizer.review.ReviewScreen
 import org.rafee_m.photo.feature.organizer.review.ReviewScreenState
 import org.rafee_m.photo.feature.organizer.review.ReviewSection
+import org.rafee_m.photo.feature.organizer.review.ReviewSelection
 import org.rafee_m.photo.feature.organizer.review.ReviewState
+import org.rafee_m.photo.feature.organizer.swipe.CardActions
+import org.rafee_m.photo.feature.organizer.swipe.FullScreenViewer
 import org.rafee_m.photo.feature.organizer.swipe.StripItem
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreen
 import org.rafee_m.photo.feature.organizer.swipe.SwipeScreenState
 import org.rafee_m.photo.feature.organizer.swipe.SwipeState
 import org.rafee_m.photo.feature.organizer.swipe.TrayUi
+import org.rafee_m.photo.feature.organizer.swipe.VideoEngine
+import org.rafee_m.photo.feature.organizer.swipe.VideoState
 import org.rafee_m.photo.feature.organizer.swipe.rememberDeckState
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -105,6 +112,7 @@ class SwipeScreenshotTest {
         holdDragged: Offset? = null,
         longPressFolder: Long? = null,
         reorderToward: Pair<Long, Long>? = null,
+        video: VideoState? = null,
     ) {
         val withChrome = trayStyle != null
         composeRule.setContent {
@@ -121,6 +129,9 @@ class SwipeScreenshotTest {
                     },
                     strip = if (withChrome) StripUi(expanded = true, onToggleExpanded = {}, onJump = {}) else null,
                     onSort = if (withChrome) ({}) else null,
+                    onOpenSettings = if (withChrome) ({}) else null,
+                    card = if (withChrome) CardActions(onOpenElsewhere = {}, onFullScreen = {}) else null,
+                    video = video,
                 )
             }
         }
@@ -188,6 +199,53 @@ class SwipeScreenshotTest {
         ),
     )
 
+    /** A video paused at 0:12 of 1:30 (no real decoder in tests): play button, seek bar, time, mute, full screen. */
+    private fun pausedVideo(id: Long, path: String) = VideoState { PausedEngine() }.apply { play(id, path) }
+
+    private class PausedEngine : VideoEngine {
+        override fun load(path: String, startMs: Long, listener: VideoEngine.Listener) = listener.onReady(90_000)
+
+        override fun play() = Unit
+
+        override fun pause() = Unit
+
+        override fun seekTo(ms: Long, exact: Boolean) = Unit
+
+        override fun setMuted(muted: Boolean) = Unit
+
+        override fun setScrubbing(on: Boolean) = Unit
+
+        override fun positionMs() = 12_000L
+
+        override fun stop() = Unit
+
+        override fun release() = Unit
+
+        @Composable
+        override fun Output(modifier: Modifier, keepScreenOn: Boolean) = Unit
+    }
+
+    @Test
+    fun videoControlsDark() {
+        val file = picture()
+        val item = SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.VIDEO)
+        capture("organizer_video_controls_dark", darkTheme = true, state(item), video = pausedVideo(1, file.path))
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun videoControlsSmallScreen() {
+        val file = picture()
+        val item = SessionItem(1, file.path, file.name, 2_030_000, 1_740_046_500_000, 0, MediaType.VIDEO)
+        capture(
+            "organizer_video_controls_small",
+            darkTheme = false,
+            state(item),
+            trayStyle = TrayStyle.CHIPS,
+            video = pausedVideo(1, file.path),
+        )
+    }
+
     @Test
     fun swipeLight() {
         val file = picture()
@@ -196,6 +254,14 @@ class SwipeScreenshotTest {
     }
 
     /** Dragged right: the heart fades in at the card's left edge, the side the drag uncovers. */
+    /** A file the phone cannot show (missing here): the card says so; it can still be decided. */
+    @Test
+    fun noPreviewLight() = capture(
+        "organizer_no_preview_light",
+        darkTheme = false,
+        state(SessionItem(1, "/sd/missing.heic", "IMG_0001.heic", 3_100_000, 1_740_046_500_000, 0, MediaType.PHOTO)),
+    )
+
     @Test
     fun keepHintLight() =
         capture("organizer_hint_keep_light", darkTheme = false, state(sampleItem()), holdDragged = Offset(0.25f, 0f))
@@ -298,7 +364,13 @@ class SwipeScreenshotTest {
     }
 
     @Test
-    fun reviewLight() {
+    fun reviewLight() = review("organizer_review_light")
+
+    /** Selecting: two of the deletes and one move selected, the contextual bar, a box per group. */
+    @Test
+    fun reviewSelectingLight() = review("organizer_review_selecting_light", selected = setOf(0L, 1L, 3L))
+
+    private fun review(name: String, selected: Set<Long> = emptySet()) {
         val file = picture()
         fun entry(i: Int, decision: Decision, folder: Long? = null) = ReviewItem(
             i,
@@ -320,14 +392,38 @@ class SwipeScreenshotTest {
         )
         composeRule.setContent {
             PhotoTheme(darkTheme = false, dynamicColor = false) {
-                ReviewScreen(ReviewScreenState.Ready(state), onBack = {}, onChange = { _, _, _ -> })
+                ReviewScreen(
+                    ReviewScreenState.Ready(state),
+                    onBack = {},
+                    onChange = { _, _, _ -> },
+                    selection = ReviewSelection(selected, {}, { _, _ -> }, {}, { _, _ -> }),
+                )
             }
         }
         composeRule.waitForIdle()
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/organizer_review_light.png")
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test
-    fun finishedDark() =
-        capture("organizer_swipe_finished_dark", darkTheme = true, state(current = null, undecided = 0))
+    fun fullScreenViewerDark() {
+        val item = sampleItem()
+        composeRule.setContent {
+            PhotoTheme(darkTheme = true, dynamicColor = false) { FullScreenViewer(item, onClose = {}) }
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/organizer_full_screen_dark.png")
+    }
+
+    @Test
+    fun finishedDark() {
+        // Every photo decided: the strip stays (to reopen any of them) and undo stays on; the tray is not shown.
+        val decisions = listOf(Decision.KEEP, Decision.DELETE, Decision.KEEP, Decision.MOVE, Decision.KEEP)
+        val sample = sampleItem()
+        val strip = decisions.mapIndexed { i, decision ->
+            val item = sample.copy(id = i + 10L, decision = decision, targetFolderId = if (i == 3) 1L else null)
+            StripItem(i, item, isCurrent = false)
+        }
+        val finished = state(current = null, undecided = 0).state.copy(strip = strip, canSkip = false)
+        capture("organizer_swipe_finished_dark", darkTheme = true, SwipeScreenState.Ready(finished), TrayStyle.CHIPS)
+    }
 }

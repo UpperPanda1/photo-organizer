@@ -1,12 +1,10 @@
 package org.rafee_m.photo.feature.organizer
 
 import android.content.ContentResolver
-import android.content.ContentUris
 import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
-import android.provider.MediaStore
+import android.os.OperationCanceledException
 import android.util.Size
 import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
@@ -22,8 +20,15 @@ import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
 import coil3.size.pxOrElse
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import java.io.IOException
@@ -34,10 +39,14 @@ data class MediaThumbnail(val path: String)
 internal actual fun thumbnailModel(path: String): Any = MediaThumbnail(path)
 
 /**
- * Lets an image loader show [MediaThumbnail]s. On Android 10+ a thumbnail comes from the system's thumbnail cache
- * (MediaStore keeps one per indexed photo and video, which gallery apps fill anyway): a small read instead of
- * decoding the whole file, also for videos and HEIC photos. Files MediaStore does not know, and Android 8–9,
- * fall back to decoding the file itself at the requested size, as full images do.
+ * Lets an image loader show [MediaThumbnail]s, each with a small read where one exists, and nothing ever written by
+ * the app (no disk cache; decoded thumbnails live only in the memory cache):
+ * 1. the system's thumbnail: on Android 10+ from MediaStore's thumbnail cache (also for videos and HEIC photos), on
+ *    Android 8–9 the thumbnail MediaStore has stored, if any ([storedThumbnail]);
+ * 2. else the thumbnail inside the file's EXIF block, when it is large enough ([embeddedThumbnail]);
+ * 3. else the file itself, decoded at the requested size, as full images are.
+ * Steps 1–2 run at most [MAX_PARALLEL_THUMBNAILS] at a time (step 3 is limited by the loader's decoders) and stop as
+ * soon as the thumbnail is no longer wanted.
  */
 fun ComponentRegistry.Builder.addMediaThumbnails(): ComponentRegistry.Builder = this
     .add(ThumbnailKeyer, MediaThumbnail::class)
@@ -50,9 +59,18 @@ private object ThumbnailKeyer : Keyer<MediaThumbnail> {
 
 private class MediaThumbnailFetcher(private val data: MediaThumbnail, private val options: Options) : Fetcher {
     override suspend fun fetch(): FetchResult {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            systemThumbnail()?.let { return ImageFetchResult(it.asImage(), isSampled = true, DataSource.DISK) }
+        val size = Size(
+            options.size.width.pxOrElse { DEFAULT_SIZE_PX },
+            options.size.height.pxOrElse { DEFAULT_SIZE_PX },
+        )
+        // Waiting here costs nothing: a request cancelled while waiting never starts.
+        val quick = ThumbnailPermits.withPermit {
+            orNull { systemThumbnail(size) } ?: run {
+                currentCoroutineContext().ensureActive() // no longer wanted: no second source
+                orNull { embeddedThumbnail(data.path, size, options.scale) }
+            }
         }
+        quick?.let { return ImageFetchResult(it.asImage(), isSampled = true, DataSource.DISK) }
         val extension = data.path.substringAfterLast('.', missingDelimiterValue = "").lowercase()
         return SourceFetchResult(
             source = ImageSource(data.path.toPath(), FileSystem.SYSTEM),
@@ -62,25 +80,30 @@ private class MediaThumbnailFetcher(private val data: MediaThumbnail, private va
         )
     }
 
-    /** The system's thumbnail, or null when MediaStore does not know the file or cannot make one. */
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private suspend fun systemThumbnail(): Bitmap? {
+    /**
+     * The system's thumbnail, or null when MediaStore does not know the file or has none (Android 10+: cannot make
+     * one). A thumbnail no longer wanted (scrolled away) stops being looked up and made.
+     */
+    private suspend fun systemThumbnail(size: Size): Bitmap? = withCancellationSignal { signal ->
         val resolver = options.context.contentResolver
-        val uri = contentUri(resolver, data.path) ?: return null
-        val size = Size(
-            options.size.width.pxOrElse { DEFAULT_SIZE_PX },
-            options.size.height.pxOrElse { DEFAULT_SIZE_PX },
-        )
-        // A thumbnail scrolled away before it arrives stops being made.
-        val signal = CancellationSignal()
-        val cancel = currentCoroutineContext().job.invokeOnCompletion { signal.cancel() }
-        return try {
-            resolver.loadThumbnail(uri, size, signal)
-        } catch (_: IOException) {
-            null
-        } finally {
-            cancel.dispose()
+        val entry = mediaStoreEntry(resolver, data.path, signal) ?: return@withCancellationSignal null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            cachedThumbnail(resolver, entry, size, signal)
+        } else {
+            storedThumbnail(resolver, entry, size, signal)
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun cachedThumbnail(
+        resolver: ContentResolver,
+        entry: MediaStoreEntry,
+        size: Size,
+        signal: CancellationSignal,
+    ): Bitmap? = try {
+        resolver.loadThumbnail(entry.uri, size, signal)
+    } catch (_: IOException) {
+        null
     }
 
     object Factory : Fetcher.Factory<MediaThumbnail> {
@@ -90,30 +113,47 @@ private class MediaThumbnailFetcher(private val data: MediaThumbnail, private va
 
     private companion object {
         const val DEFAULT_SIZE_PX = 512
+    }
+}
 
-        /** MediaStore's entry for [path]: one indexed lookup by path. */
-        @RequiresApi(Build.VERSION_CODES.Q)
-        fun contentUri(resolver: ContentResolver, path: String): Uri? {
-            val projection = arrayOf(
-                MediaStore.MediaColumns._ID,
-                MediaStore.Files.FileColumns.MEDIA_TYPE,
-                MediaStore.MediaColumns.VOLUME_NAME,
-            )
-            val files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+/**
+ * [block]'s result, or null when it fails with a runtime exception (MediaStore refusing access, malformed data): the
+ * next source is tried instead of failing the thumbnail. Cancellation still propagates.
+ */
+private inline fun <T> orNull(block: () -> T?): T? = try {
+    block()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: RuntimeException) {
+    null
+}
 
-            @Suppress("DEPRECATION") // DATA is the documented way to match a file path with all-files access.
-            val selection = "${MediaStore.MediaColumns.DATA} = ?"
-            return resolver.query(files, projection, selection, arrayOf(path), null)?.use { cursor ->
-                if (!cursor.moveToFirst()) return@use null
-                val id = cursor.getLong(0)
-                val volume = cursor.getString(2) ?: MediaStore.VOLUME_EXTERNAL
-                val collection = when (cursor.getInt(1)) {
-                    MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE -> MediaStore.Images.Media.getContentUri(volume)
-                    MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO -> MediaStore.Video.Media.getContentUri(volume)
-                    else -> return@use null
-                }
-                ContentUris.withAppendedId(collection, id)
-            }
+/**
+ * At most this many thumbnails are looked up and made at once (`project.md` §5.6 rule 4). Coil's own limit covers
+ * only its decoders; a fetcher that returns a finished bitmap bypasses it, and Coil's IO threads allow 64.
+ */
+private const val MAX_PARALLEL_THUMBNAILS = 4
+private val ThumbnailPermits = Semaphore(MAX_PARALLEL_THUMBNAILS)
+
+/**
+ * Runs the blocking [block] with a [CancellationSignal] that is cancelled as soon as the calling coroutine is
+ * cancelled. A blocked coroutine cannot complete, so a completion handler would fire only after the work was done;
+ * a child coroutine is cancelled at once and cancels the signal from another thread.
+ */
+private suspend fun <T> withCancellationSignal(block: (CancellationSignal) -> T): T = coroutineScope {
+    val signal = CancellationSignal()
+    val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            awaitCancellation()
+        } finally {
+            signal.cancel()
         }
+    }
+    try {
+        block(signal)
+    } catch (_: OperationCanceledException) {
+        throw CancellationException("thumbnail no longer wanted")
+    } finally {
+        watcher.cancel()
     }
 }

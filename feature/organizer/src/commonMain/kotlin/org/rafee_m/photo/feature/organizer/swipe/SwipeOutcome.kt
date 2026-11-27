@@ -2,6 +2,13 @@ package org.rafee_m.photo.feature.organizer.swipe
 
 import kotlin.math.abs
 
+/**
+ * The length a swipe up or down is measured against: the card's [height], or its [width] with [sameDistanceUpDown]
+ * (then every direction counts at the same finger distance).
+ */
+fun upDownSpan(width: Float, height: Float, sameDistanceUpDown: Boolean): Float =
+    if (sameDistanceUpDown) width else height
+
 /** What a finished drag of the top card means. */
 enum class SwipeOutcome { KEEP, DELETE, SKIP, UNDO, NONE }
 

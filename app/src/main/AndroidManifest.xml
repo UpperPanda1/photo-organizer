@@ -15,6 +15,15 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
 
+    <!-- Declared by Media3's own manifests (video playback), not needed here: the player plays local files only
+         (its network-type check catches the missing permission) and holds no wake lock (WAKE_MODE_NONE). -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.WAKE_LOCK"
+        tools:node="remove" />
+
     <!-- requestLegacyExternalStorage: file paths keep working on Android 10 (ignored on 11+). -->
     <application
         android:name=".PhotoApp"

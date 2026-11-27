@@ -4,28 +4,22 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -38,26 +32,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.rafee_m.photo.core.session.Decision
@@ -67,9 +56,6 @@ import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
-import org.rafee_m.photo.feature.organizer.formatDate
-import org.rafee_m.photo.feature.organizer.formatSize
-import org.rafee_m.photo.feature.organizer.imageModel
 import kotlin.math.abs
 
 private const val MAX_ROTATION_DEGREES = 12f
@@ -77,7 +63,6 @@ private const val UNDER_CARD_SCALE = 0.94f
 private const val FLY_OFF_FACTOR = 1.5f
 private const val FLY_OFF_MILLIS = 180
 private const val HINT_MIN_SCALE = 0.6f
-private const val DETAILS_SCRIM_ALPHA = 0.6f
 
 /** Distance of the drag hints from the card's edges. */
 private val HintInset = 24.dp
@@ -95,13 +80,12 @@ private const val CARRY_MILLIS = 150
 
 /** How much smaller a preview dropped onto a folder gets while it fades out. */
 private const val DROP_SHRINK = 0.5f
-private val CardShape = RoundedCornerShape(28.dp)
 
 /**
  * Text and icons drawn over the photo itself, on a dark scrim. Deliberately not a theme role: it must stay light
  * in both light and dark theme (`inverseOnSurface` turns dark in dark theme and disappears).
  */
-private val OnPhoto = Color.White
+internal val OnPhoto = Color.White
 
 /**
  * Position of the top card. Lives outside composition: a drag only changes the graphics layer (no
@@ -138,6 +122,18 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
 
     /** Which way a card flies when it goes into a folder: towards the tray (-1 = up, +1 = down). */
     internal var towardTray = -1f
+
+    /** The swipe distance (`SwiperConfig.swipeThreshold`), where the drag hints reach full strength. */
+    internal var swipeThreshold = SwiperConfig().swipeThreshold
+
+    /** `SwiperConfig.sameDistanceUpDown`: up and down measured against the card's width. */
+    internal var sameDistanceUpDown = SwiperConfig().sameDistanceUpDown
+
+    /** The length up and down that [swipeThreshold] is a share of (see [upDownSpan]). */
+    internal val upDownSpan: Float get() = upDownSpan(width, height, sameDistanceUpDown)
+
+    /** Called when the top card starts to move (drag, fly-off): a playing video pauses and shows its still frame. */
+    internal var onMotion: () -> Unit = {}
 
     /** True while a card is flying off; input is ignored until the next card is up. */
     internal var busy = false
@@ -176,7 +172,10 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
             SwipeOutcome.SKIP -> Offset(offset.value.x, -height * FLY_OFF_FACTOR)
             SwipeOutcome.UNDO, SwipeOutcome.NONE -> null
         }
-        if (target != null) busy = true
+        if (target != null) {
+            busy = true
+            onMotion()
+        }
         // A decision or a snap back shows the whole card again.
         carry(false)
         scope.launch {
@@ -193,6 +192,7 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
     fun playMove(onDone: () -> Unit) {
         if (busy) return
         busy = true
+        onMotion()
         scope.launch {
             if (carrying) {
                 dropping.animateTo(1f, tween(FLY_OFF_MILLIS))
@@ -212,6 +212,12 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
         owner = id
         busy = false
     }
+
+    /**
+     * No card is up (the session is finished). The last card's fly-off offset must not stay with it: undo brings that
+     * same card back, and it would be drawn at the old offset until [reset] runs after its first frame.
+     */
+    internal suspend fun clear() = reset(NO_CARD)
 
     private companion object {
         const val NO_CARD = Long.MIN_VALUE
@@ -239,11 +245,20 @@ fun SwipeDeck(
     canSkip: Boolean = true,
     targets: DropTargets? = null,
     onMove: (Long) -> Unit = {},
+    card: CardActions? = null,
+    video: VideoState? = null,
 ) {
     val flingVelocityPx = with(LocalDensity.current) { config.flingVelocityDp.dp.toPx() }
     // Keyed on the whole item: skipping a reopened photo can leave the same photo on top, now undecided.
     LaunchedEffect(current) { deck.reset(current.id) }
-    SideEffect { deck.towardTray = if (config.trayPosition == TrayPosition.BOTTOM) 1f else -1f }
+    SideEffect {
+        deck.towardTray = if (config.trayPosition == TrayPosition.BOTTOM) 1f else -1f
+        deck.swipeThreshold = config.swipeThreshold
+        deck.sameDistanceUpDown = config.sameDistanceUpDown
+        deck.onMotion = { video?.hide() }
+    }
+    // A video plays only on its own card: a new top card (decision, undo, strip) stops it.
+    if (video != null) LaunchedEffect(video, current.id) { video.keepOnly(current.id) }
     Box(
         modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp).onGloballyPositioned {
             deck.width = it.size.width.toFloat().coerceAtLeast(1f)
@@ -255,9 +270,12 @@ fun SwipeDeck(
         listOfNotNull(next, current).forEach { item ->
             key(item.id) {
                 val isTop = item.id == current.id
+                val cardVideo = if (isTop) video else null
                 MediaCard(
                     item = item,
-                    showDetails = isTop && config.showDetails,
+                    details = if (isTop) config else null,
+                    buttons = if (isTop) card else null,
+                    video = cardVideo,
                     modifier = if (isTop) {
                         Modifier.testTag(OrganizerTestTags.SWIPE_CARD)
                             .topCard(item.id, deck, config, canSkip, flingVelocityPx, onOutcome, targets, onMove)
@@ -271,7 +289,11 @@ fun SwipeDeck(
                         }
                     },
                 ) {
-                    if (isTop) DragHints(deck, item, config.swapDirections, aboveDetails = config.showDetails)
+                    if (isTop) {
+                        // The bottom hint also stays clear of a video's controls.
+                        val aboveDetails = config.showsDetails || cardVideo != null && item.type == MediaType.VIDEO
+                        DragHints(deck, item, config.swapDirections, aboveDetails)
+                    }
                 }
             }
         }
@@ -300,6 +322,7 @@ private fun Modifier.topCard(
     var position = Offset.Zero
     detectDragGestures(
         onDragStart = {
+            deck.onMotion()
             tracker.resetTracking()
             position = deck.current
         },
@@ -399,71 +422,11 @@ private fun DeckState.outcomeOf(
     vx = velocity.x,
     vy = velocity.y,
     width = width,
-    height = height,
+    height = upDownSpan(width, height, config.sameDistanceUpDown),
     threshold = config.swipeThreshold,
     flingVelocity = flingVelocityPx,
     swapDirections = config.swapDirections,
 )
-
-/** One photo or video, fitted into a rounded card, with optional details at the bottom. */
-@Composable
-internal fun MediaCard(
-    item: SessionItem,
-    showDetails: Boolean,
-    modifier: Modifier = Modifier,
-    overlay: @Composable () -> Unit = {},
-) {
-    Surface(
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shadowElevation = 2.dp,
-        modifier = modifier.fillMaxSize(),
-    ) {
-        Box(Modifier.fillMaxSize().clip(CardShape)) {
-            // Coil decodes at this composable's size: a card-sized bitmap, not the full-resolution photo.
-            AsyncImage(
-                model = imageModel(item.path),
-                contentDescription = item.name,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (item.type == MediaType.VIDEO) {
-                Icon(
-                    Icons.Rounded.PlayCircle,
-                    contentDescription = null,
-                    tint = OnPhoto,
-                    modifier = Modifier.align(Alignment.Center).size(64.dp),
-                )
-            }
-            if (showDetails) Details(item, Modifier.align(Alignment.BottomStart))
-            overlay()
-        }
-    }
-}
-
-@Composable
-private fun Details(item: SessionItem, modifier: Modifier = Modifier) {
-    val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = DETAILS_SCRIM_ALPHA)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, scrim)))
-            .padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 16.dp),
-    ) {
-        Text(
-            item.name,
-            style = MaterialTheme.typography.titleSmall,
-            color = OnPhoto,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            "${formatSize(item.sizeBytes)} · ${formatDate(item.dateTaken)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = OnPhoto,
-        )
-    }
-}
 
 /**
  * Icons that fade in as the card is dragged, showing what letting go will do. Each sits on the side of the card the
@@ -477,7 +440,8 @@ private fun DragHints(deck: DeckState, item: SessionItem, swapDirections: Boolea
     val id = item.id
     val resting = restingHint(item.decision, swapDirections)
     fun restingFor(direction: HintDirection) = if (direction == resting) RESTING_HINT else 0f
-    Box(Modifier.fillMaxSize().padding(HintInset)) {
+    // Each icon keeps its own inset from the edges, so the side hints' height is a fraction of the card's own.
+    Box(Modifier.fillMaxSize()) {
         val keepSide = if (swapDirections) HintDirection.LEFT else HintDirection.RIGHT
         val deleteSide = if (swapDirections) HintDirection.RIGHT else HintDirection.LEFT
         HintIcon(deck, id, keepSide, restingFor(keepSide), Icons.Rounded.Favorite, MaterialTheme.colorScheme.primary)
@@ -524,11 +488,12 @@ private fun BoxScope.HintIcon(
         color = color,
         modifier = modifier
             .align(direction?.alignment ?: Alignment.Center)
+            .padding(HintInset)
             .size(88.dp)
             .then(if (direction != null) Modifier.testTag(direction.testTag) else Modifier)
             .graphicsLayer {
                 val (x, y) = deck.offsetOf(id)
-                val strength = hintAlpha(direction, x, y, deck.width, deck.height, resting)
+                val strength = hintAlpha(direction, x, y, deck.width, deck.upDownSpan, deck.swipeThreshold, resting)
                 // Hidden while carried: the drop target, not a swipe, is what letting go means then.
                 alpha = strength * (1 - deck.carryOf(id))
                 scaleX = HINT_MIN_SCALE + (1 - HINT_MIN_SCALE) * strength

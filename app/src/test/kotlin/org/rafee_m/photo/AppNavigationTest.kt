@@ -1,13 +1,17 @@
 package org.rafee_m.photo
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -16,11 +20,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.feature.home.HomeTestTags
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
+import org.rafee_m.photo.feature.organizer.TrayStyle
+import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsTestTags
+import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersTestTags
+import org.rafee_m.photo.feature.settings.SettingsTestTags
+import org.rafee_m.photo.feature.settings.ThemeMode
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 /** Drives the real [MainActivity], so theme, navigation and manifest are exercised together. */
 @RunWith(AndroidJUnit4::class)
@@ -46,6 +58,14 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).assertIsDisplayed()
     }
 
+    /** On the settings screen (wherever it is scrolled to: it keeps its position when returned to). */
+    private fun assertOnSettings() {
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasTestTag(SettingsTestTags.SWIPER_SETTINGS)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Settings").assertIsDisplayed()
+    }
+
     private fun assertOnPlaceholder(title: String) {
         composeRule.onNodeWithText(title).assertIsDisplayed()
         composeRule.onNodeWithText(placeholderMessage).assertIsDisplayed()
@@ -68,16 +88,14 @@ class AppNavigationTest {
 
     @Test
     fun eachEntryPointOpensItsOwnScreen() {
-        val entryPoints = listOf(
-            HomeTestTags.DEDUPLICATOR_CARD to "Find Duplicates",
-            HomeTestTags.SETTINGS_BUTTON to "Settings",
-        )
-        entryPoints.forEach { (tag, title) ->
-            composeRule.onNodeWithTag(tag).performClick()
-            assertOnPlaceholder(title)
-            pressSystemBack()
-            assertOnHome()
-        }
+        composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
+        assertOnPlaceholder("Find Duplicates")
+        pressSystemBack()
+        assertOnHome()
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        assertOnSettings()
+        pressSystemBack()
+        assertOnHome()
     }
 
     @Test
@@ -119,6 +137,311 @@ class AppNavigationTest {
     }
 
     @Test
+    fun storedSwiperOptionsReachTheSwipeScreen() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+            app.swiperSettings.update { it.copy(stripVisible = false, trayVisible = false) }
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasTestTag(OrganizerTestTags.SWIPE_CARD)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(OrganizerTestTags.STRIP_HANDLE).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrganizerTestTags.TRAY_HANDLE).assertDoesNotExist()
+    }
+
+    private fun waitForTag(tag: String) = composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+        composeRule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /**
+     * Swipe & Organize opens from the session list and from an open session; the session follows every change on
+     * return, including the options it used to read only when it opened (the tray's starting layout).
+     */
+    @Test
+    fun swiperSettingsOpenFromTheSessionListAndAnOpenSessionFollowsThem() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSIONS_SETTINGS).performClick()
+        waitForTag(SwiperSettingsTestTags.HAPTICS)
+        pressSystemBack()
+        waitForText("3 left of 3")
+
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithContentDescription("Show as grid").assertExists() // the tray starts as a row
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_SETTINGS).performClick()
+        waitForTag(SwiperSettingsTestTags.HAPTICS)
+        composeRule.onNodeWithTag(SwiperSettingsTestTags.trayStyle(TrayStyle.GRID)).performScrollTo().performClick()
+        composeRule.onNodeWithTag(SwiperSettingsTestTags.STRIP).performScrollTo().performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            app.swiperConfigState.value.let { it?.trayStyle == TrayStyle.GRID && !it.stripVisible }
+        }
+        pressSystemBack()
+
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithContentDescription("Show as one row").assertExists()
+        composeRule.onNodeWithTag(OrganizerTestTags.STRIP_HANDLE).assertDoesNotExist()
+        composeRule.onNodeWithText("3 left").assertIsDisplayed() // the same session, nothing decided
+    }
+
+    @Test
+    fun theFullScreenViewerOpensFromTheCardAndBackReturnsToTheSameCard() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        waitForText("2 left")
+
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_FULL_SCREEN).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.FULL_SCREEN_VIEWER).assertExists()
+        pressSystemBack()
+
+        composeRule.onNodeWithTag(OrganizerTestTags.FULL_SCREEN_VIEWER).assertDoesNotExist()
+        composeRule.onNodeWithText("2 left").assertIsDisplayed() // still in the session, on the same photo
+        composeRule.onNodeWithContentDescription("2.jpg").assertExists()
+    }
+
+    /**
+     * A gesture option changed in Settings while a session is open applies to that session on return: with "Same
+     * distance up and down" on, a slow drag down by 35 % of the card's width undoes; before, it sprang back.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun aChangedSwipeDistanceOptionAppliesToTheOpenSession() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.swiperSettings.update { it.copy(stripVisible = false, trayVisible = false) }
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        waitForText("2 left")
+        val card = composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).fetchSemanticsNode().size
+        assertTrue("30 % of the height is more than 35 % of the width", card.height * 0.3f > card.width * 0.35f + 12)
+        fun slowDragDown() {
+            val distance = card.width * 0.35f + 12 // plus the touch slop the card trails by
+            composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).performTouchInput {
+                down(center)
+                repeat(40) { moveBy(Offset(0f, distance / 40), delayMillis = 50) }
+                up()
+            }
+            composeRule.waitForIdle()
+        }
+        slowDragDown()
+        composeRule.onNodeWithText("2 left").assertIsDisplayed() // sprang back
+
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_SETTINGS).performClick()
+        waitForTag(SwiperSettingsTestTags.SAME_DISTANCE_UP_DOWN)
+        composeRule.onNodeWithTag(SwiperSettingsTestTags.SAME_DISTANCE_UP_DOWN).performScrollTo().performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            app.swiperConfigState.value?.sameDistanceUpDown == true
+        }
+        pressSystemBack()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+
+        slowDragDown()
+        waitForText("3 left") // the keep was undone
+    }
+
+    /** On a video, the card's full-screen button opens the video player's full screen, not the photo viewer. */
+    @Test
+    fun theCardsFullScreenButtonOpensAVideoInThePlayer() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Clips", listOf("/sd/Clips")),
+                listOf(SessionItem(0, "/sd/Clips/1.mp4", "1.mp4", 1, 1, 1, MediaType.VIDEO)),
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("1 left of 1")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+
+        composeRule.onNodeWithTag(OrganizerTestTags.CARD_FULL_SCREEN).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.VIDEO_FULL_SCREEN).assertExists()
+        composeRule.onNodeWithTag(OrganizerTestTags.FULL_SCREEN_VIEWER).assertDoesNotExist()
+        pressSystemBack()
+
+        composeRule.onNodeWithTag(OrganizerTestTags.VIDEO_FULL_SCREEN).assertDoesNotExist()
+        composeRule.onNodeWithText("1 left").assertIsDisplayed() // back on the card, still undecided
+    }
+
+    /** The review route connects sorting a group and a batch decision to the session (not just the screen). */
+    @Test
+    fun reviewSortsAGroupAndAppliesABatchDecisionToTheSession() {
+        val app = composeRule.activity.application as PhotoApp
+        val id = runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map {
+                    val size = it * 1_000_000L
+                    SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", size, 1, 1, MediaType.PHOTO, Decision.DELETE)
+                },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("All sorted · 3 items")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.REVIEW_BUTTON)
+        composeRule.onNodeWithTag(OrganizerTestTags.REVIEW_BUTTON).performClick()
+        waitForTag(OrganizerTestTags.reviewSort("delete"))
+
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewSort("delete")).performClick()
+        composeRule.onNodeWithText("Largest first").performClick()
+        waitForText("3 · 6.0 MB · Largest first")
+
+        composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(0)).performTouchInput { longClick() }
+        composeRule.onNodeWithTag(OrganizerTestTags.BATCH_KEEP).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            runBlocking { app.organizer.liveSessions.acquire(id) }!!.let { live ->
+                (live.engine.totals.count(Decision.KEEP) == 1).also { app.organizer.liveSessions.release(live) }
+            }
+        }
+    }
+
+    @Test
+    fun theTrayLayoutChosenWithItsHandleSurvivesASettingsVisitThatLeftTheLayoutAlone() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithTag(OrganizerTestTags.TRAY_STYLE).performClick() // row → grid for this screen
+
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_SETTINGS).performClick()
+        waitForTag(SwiperSettingsTestTags.HAPTICS)
+        composeRule.onNodeWithTag(SwiperSettingsTestTags.HAPTICS).performScrollTo().performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            app.swiperConfigState.value?.haptics == false
+        }
+        pressSystemBack()
+
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithContentDescription("Show as one row").assertExists()
+    }
+
+    /** A handle choice replaced by a new setting stays forgotten when the setting goes back to the old value. */
+    @Test
+    fun aReplacedHandleChoiceDoesNotComeBackWithTheOldSetting() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking {
+            app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithTag(OrganizerTestTags.TRAY_STYLE).performClick() // row → grid, chosen under "row"
+
+        fun chooseInSettings(style: TrayStyle) {
+            composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_SETTINGS).performClick()
+            waitForTag(SwiperSettingsTestTags.HAPTICS)
+            composeRule.onNodeWithTag(SwiperSettingsTestTags.trayStyle(style)).performScrollTo().performClick()
+            composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+                ShadowLooper.idleMainLooper()
+                app.swiperConfigState.value?.trayStyle == style
+            }
+            pressSystemBack()
+            waitForTag(OrganizerTestTags.SWIPE_CARD)
+        }
+        chooseInSettings(TrayStyle.GRID)
+        chooseInSettings(TrayStyle.CHIPS)
+
+        composeRule.onNodeWithContentDescription("Show as grid").assertExists() // the setting's row, not the old grid
+    }
+
+    @Test
+    fun settingsChosenOnBothSettingsPagesAreStored() {
+        val app = composeRule.activity.application as PhotoApp
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        assertOnSettings()
+        composeRule.onNodeWithTag(SettingsTestTags.themeMode(ThemeMode.DARK)).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper() // the stored value arrives through the main thread's queue
+            app.appSettingsState.value?.themeMode == ThemeMode.DARK
+        }
+
+        composeRule.onNodeWithTag(SettingsTestTags.SWIPER_SETTINGS).performScrollTo().performClick()
+        waitForText("Swipe & Organize")
+        composeRule.onNodeWithTag(SwiperSettingsTestTags.HAPTICS).performScrollTo().performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            app.swiperConfigState.value?.haptics == false
+        }
+        pressSystemBack()
+        assertOnSettings()
+    }
+
+    @Test
+    fun aUniversalFolderRemovedInSettingsIsStored() {
+        val app = composeRule.activity.application as PhotoApp
+        val (cats, dogs) = runBlocking {
+            val folders = app.organizer.folders
+            listOf(folders.add("/sd/Cats"), folders.add("/sd/Dogs")).also { list ->
+                folders.setUniversalPaths(list.map { it.path })
+            }
+        }
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        assertOnSettings()
+        composeRule.onNodeWithTag(SettingsTestTags.SWIPER_SETTINGS).performScrollTo().performClick()
+        waitForText("Swipe & Organize")
+        composeRule.onNodeWithTag(SwiperSettingsTestTags.UNIVERSAL_FOLDERS).performScrollTo().performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasTestTag(UniversalFoldersTestTags.remove(cats.id))).fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithTag(UniversalFoldersTestTags.remove(cats.id)).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper() // the write starts from the main thread's queue
+            runBlocking { app.organizer.folders.universalFolders() }.map { it.id } == listOf(dogs.id)
+        }
+        pressSystemBack()
+        waitForText("Dogs") // the link on the Swipe & Organize page names it
+    }
+
+    @Test
     fun toolbarBackArrowReturnsHome() {
         composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
         composeRule.onNodeWithContentDescription("Back").performClick()
@@ -129,7 +452,7 @@ class AppNavigationTest {
     fun currentScreenSurvivesActivityRecreation() {
         composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
         composeRule.activityRule.scenario.recreate()
-        assertOnPlaceholder("Settings")
+        assertOnSettings()
         pressSystemBack()
         assertOnHome()
     }

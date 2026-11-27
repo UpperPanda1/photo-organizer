@@ -12,7 +12,7 @@ Standing instructions for every session in this repository.
 
 ## What this is
 
-Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply). Next: settings (milestone 5), which also owns the universal folders.
+Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply) — and milestone 5's settings (theme, palettes, pure black; every swiper option; universal folders), stored with DataStore, reachable from the session screens; full-screen zoom; video playback on the card and full screen (Media3, `swipe/VideoState.kt`); review restart, per-group sort and batch selection. Next: device check, then the deduplicator (`handoff.md` §12).
 
 ## Commands
 
@@ -42,14 +42,14 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 
 ## Architecture in one paragraph
 
-`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI, `photo.room` for a module with a Room database). `:core:session` holds the organizer's rules (pure Kotlin); `:core:data` stores them with Room. Screens are stateless composables that take data and callbacks; each has a ViewModel (scoped to its back-stack entry) created in a `*Route` function in its feature. No DI framework: `PhotoApp` builds the shared objects lazily. All swipe-screen options live in `SwiperConfig` (including the tray's position and when a dragged photo becomes the carried preview); skill `swipe-deck` lists the deck's invariants. `:app` depends on features; features never depend on each other.
+`:app` (plain Android module) owns the activity, navigation (Navigation 3; destinations in `navigation/Destination.kt`) and manifest. Shared code lives in Kotlin Multiplatform modules under `core/` and `feature/`, configured by convention plugins in `build-logic` (`photo.kmp.library` for non-UI, `photo.kmp.compose` for UI, `photo.room` for a module with a Room database). `:core:session` holds the organizer's rules (pure Kotlin); `:core:data` stores them with Room and owns the one settings file (DataStore, `SettingsFile.kt`). `:feature:settings` is the main settings screen and the app-wide settings; each tool's own settings page lives in its module; shared settings rows are in `:core:designsystem` (`component/`). Screens are stateless composables that take data and callbacks; each has a ViewModel (scoped to its back-stack entry) created in a `*Route` function in its feature. No DI framework: `PhotoApp` builds the shared objects lazily. All swipe-screen options live in `SwiperConfig` (including the tray's position and when a dragged photo becomes the carried preview); skill `swipe-deck` lists the deck's invariants. `:app` depends on features; features never depend on each other.
 
 ## Conventions
 
 - Base package `org.rafee_m.photo`; module package = base + module path (`...feature.home`).
 - All versions and the app identity live in `gradle/libs.versions.toml`.
 - Shared-module strings: `composeResources/values/strings.xml`; never hard-code user-visible text.
-- Colours come from `MaterialTheme.colorScheme` roles, never literal colours in screens.
+- Colours come from `MaterialTheme.colorScheme` roles, never literal colours in screens; text styles from `MaterialTheme.typography` roles (`PhotoTypography`), never a weight or size set in a screen.
 - Each interactive element a test needs gets a tag in a `<Feature>TestTags` object.
 - Constants for Compose values are `PascalCase` (`BigCorner`); other constants `UPPER_SNAKE`.
 - English only for now.
@@ -69,6 +69,13 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **detekt** treats a file with a single top-level declaration as needing a matching file name.
 - **Lazy lists anchor on the first visible item's key**: reordering items under a finger (folder drag) makes a `LazyRow` scroll after the moved item. Keep the position with `requestScrollToItem` while the order changes (see `FolderTray`).
 - **`pointerInput` and recomposition**: a running handler is restarted only for new keys (or a handler of another class), never by a recomposition, and keeps the values it captured. Read callbacks and data through `rememberUpdatedState` (see `FolderTile`).
+- **DataStore: one open instance per file per process.** Cancelling its scope frees the file only when the scope has finished: tests that reopen a file must `cancelAndJoin`, not `cancel` ("multiple DataStores active for the same file").
+- **Robolectric `waitUntil` before an activity exists** sleeps on the main thread without running its queue, so anything posted to `Dispatchers.Main` never arrives: run `ShadowLooper.idleMainLooper()` inside the condition (see `ThemeSettingsTest`).
+- **Route wiring is code too**: a ViewModel test plus a screen test can both pass while the `*Route` never connects them (2026-11-24: the review's sort menu did nothing in the app). A new screen callback gets one test through the real route (`AppNavigationTest`).
+- **`rememberSaveable(key)` does not reset on restore**: a screen coming back from the back stack gets its saved value without comparing keys. To follow a setting that can change meanwhile, remember what the value was based on (see `rememberTrayStyle`).
+- **Media3 classes in plain host tests**: `TrackGroup` and others call Android (`TextUtils`) and fail with "Method … not mocked" in a module's `androidHostTest`. Test them in `app/src/test` with Robolectric (`UnplayableVideoTest`; Media3 is a test dependency there).
+- **Libraries add permissions**: manifest merging copies a library's `<uses-permission>` into the app (Media3: network state, wake lock). Read the merged manifest after adding a dependency; `PermissionsTest` fails on anything not allowed.
+- **Decoding in Robolectric needs `@GraphicsMode(NATIVE)`**: in the default mode every image request fails, so a test about decoding or the memory cache measures nothing.
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 
 ## Cloud container notes (not part of the repo)

@@ -31,6 +31,15 @@ sealed interface Destination : NavKey {
     @Serializable
     data object Deduplicator : Destination
 
+    /** The app's settings. */
     @Serializable
     data object Settings : Destination
+
+    /** Settings → Swipe & Organize. */
+    @Serializable
+    data object SwiperSettings : Destination
+
+    /** Settings → Swipe & Organize → Universal folders. */
+    @Serializable
+    data object UniversalFolders : Destination
 }

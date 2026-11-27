@@ -45,13 +45,33 @@ class FolderStore internal constructor(private val db: PhotoDatabase) {
         dao.insertSessionFolders(folderIds.mapIndexed { i, id -> SessionFolderEntity(sessionId, id, i) })
     }
 
+    /** The universal folders in their order, then every change (Settings → Universal folders). */
+    val universal: Flow<List<TargetFolder>> = dao.observeUniversal().map { rows -> rows.map { it.toFolder() } }
+
     /** The universal folders, in their order: copied into every new session unless the user leaves them out. */
     suspend fun universalFolders(): List<TargetFolder> = dao.universal().map { it.toFolder() }
 
-    /** Makes exactly [folderIds] universal, in that order (the settings screen). */
-    suspend fun setUniversal(folderIds: List<Long>) = write {
+    /**
+     * Changes the universal folders' order (ids) with [transform], reading and writing in one transaction, so two
+     * quick changes can never both start from the same old order and lose one.
+     */
+    suspend fun updateUniversal(transform: (List<Long>) -> List<Long>) = write {
+        val ids = dao.universal().map { it.id }
+        val changed = transform(ids)
+        if (changed != ids) {
+            dao.clearUniversal()
+            changed.forEachIndexed { i, id -> dao.setUniversal(id, i) }
+        }
+    }
+
+    /**
+     * Makes exactly [paths] universal, in that order, adding new ones to the library: one transaction, so nobody
+     * watching [universal] sees a half-written state (the folder step's Save).
+     */
+    suspend fun setUniversalPaths(paths: List<String>) = write {
+        val ids = paths.map { addRow(it).id }
         dao.clearUniversal()
-        folderIds.forEachIndexed { i, id -> dao.setUniversal(id, i) }
+        ids.distinct().forEachIndexed { i, id -> dao.setUniversal(id, i) }
     }
 
     private suspend fun addRow(path: String): FolderEntity {

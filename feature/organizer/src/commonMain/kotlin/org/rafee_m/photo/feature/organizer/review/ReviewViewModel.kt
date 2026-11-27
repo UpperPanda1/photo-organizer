@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.data.FailureReason
@@ -21,17 +22,26 @@ import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.SessionEngine
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.TargetFolder
+import org.rafee_m.photo.core.session.sortedFor
+import org.rafee_m.photo.feature.organizer.SortChoice
 
 /** An item and its place in the session (needed to change its decision). */
 data class ReviewItem(val index: Int, val item: SessionItem)
 
-/** One group on the review screen. [folder] is set for the per-folder groups of moves. */
+/**
+ * One group on the review screen. [folder] is set for the per-folder groups of moves. [sort] is the group's own order
+ * (null: the session's order).
+ */
 data class ReviewSection(
     val decision: Decision,
     val items: List<ReviewItem>,
     val bytes: Long,
     val folder: TargetFolder? = null,
+    val sort: SortChoice? = null,
 )
+
+/** Stable key of a section, for its collapsed state, its sort and its test tag. */
+internal fun ReviewSection.key(): String = folder?.let { "move_${it.id}" } ?: decision.name.lowercase()
 
 data class ReviewState(
     val name: String,
@@ -68,6 +78,7 @@ sealed interface ReviewScreenState {
 }
 
 /** Every decision of a session, grouped, through the same [LiveSession] the swipe screen uses. */
+@Suppress("TooManyFunctions") // One function per user action on the screen.
 class ReviewViewModel(
     private val sessions: LiveSessions,
     folderStore: FolderStore,
@@ -78,6 +89,16 @@ class ReviewViewModel(
     private val mutableState = MutableStateFlow<ReviewScreenState>(ReviewScreenState.Loading)
     val state: StateFlow<ReviewScreenState> = mutableState.asStateFlow()
     private var live: LiveSession? = null
+
+    /** Each section's own order, by section key, while this screen is open (missing: the session's order). */
+    private val sorts = MutableStateFlow<Map<String, SortChoice>>(emptyMap())
+
+    /**
+     * The photos picked for a batch decision, by id (stable while groups and orders change). Kept here, not in the
+     * screen's saved state: thousands of ids would not fit there.
+     */
+    private val mutableSelection = MutableStateFlow<Set<Long>>(emptySet())
+    val selection: StateFlow<Set<Long>> = mutableSelection.asStateFlow()
 
     private val mutableApply = MutableStateFlow<ApplyState>(ApplyState.Idle)
     val apply: StateFlow<ApplyState> = mutableApply.asStateFlow()
@@ -91,15 +112,60 @@ class ReviewViewModel(
                 return@launch
             }
             live = session
-            // Regroup on every change (here or on the swipe screen) and when folders change.
-            combine(session.revision, folderStore.folders) { _, folders -> group(session, folders) }
-                .collect { mutableState.value = ReviewScreenState.Ready(it) }
+            // Regroup on every change (here or on the swipe screen), on folder changes and on a section's new order.
+            combine(session.revision, folderStore.folders, sorts) { _, folders, sorts ->
+                group(session, folders, sorts)
+            }
+                .collect { state ->
+                    // Photos applied (gone from the session) leave the selection too.
+                    if (mutableSelection.value.isNotEmpty()) {
+                        val present = state.sections.flatMapTo(HashSet()) { s -> s.items.map { it.item.id } }
+                        mutableSelection.update { it intersect present }
+                    }
+                    mutableState.value = ReviewScreenState.Ready(state)
+                }
         }
+    }
+
+    /** Orders the section with [key] by [choice] (null: the session's order); the other sections keep theirs. */
+    fun sortSection(key: String, choice: SortChoice?) {
+        sorts.value = if (choice == null) sorts.value - key else sorts.value + (key to choice)
+    }
+
+    /** Adds the photo [id] to the selection, or takes it out. */
+    fun toggleSelected(id: Long) = mutableSelection.update { if (id in it) it - id else it + id }
+
+    /** Adds all of [ids] to the selection (a whole group) or takes them all out. */
+    fun setSelected(ids: Collection<Long>, selected: Boolean) =
+        mutableSelection.update { if (selected) it + ids else it - ids.toSet() }
+
+    fun clearSelection() {
+        mutableSelection.value = emptySet()
+    }
+
+    /** Gives every selected photo [decision] ([folderId] for a move) in one change, then ends the selection. */
+    fun changeSelected(decision: Decision, folderId: Long? = null) {
+        val ids = mutableSelection.value
+        if (ids.isEmpty()) return
+        live?.edit { setDecisions(ids, decision, folderId) }
+        clearSelection()
     }
 
     /** Changes one item's decision; [folderId] is needed for [Decision.MOVE]. */
     fun change(index: Int, decision: Decision, folderId: Long? = null) {
         live?.edit { setDecision(index, decision, folderId) }
+    }
+
+    /**
+     * Starts the session again: every decision cleared, swiping back at the first photo, nothing selected. Not while
+     * applying (or before the session is open): then returns false and changes nothing.
+     */
+    fun restart(): Boolean {
+        val session = live
+        if (session == null || applying?.isActive == true) return false
+        session.restart()
+        clearSelection()
+        return true
     }
 
     /**
@@ -173,8 +239,12 @@ class ReviewViewModel(
     }
 }
 
-/** One pass over the session: O(items). */
-internal fun group(session: LiveSession, folders: List<TargetFolder>): ReviewState {
+/** One pass over the session: O(items), plus O(n log n) for each section with its own order ([sorts], by key). */
+internal fun group(
+    session: LiveSession,
+    folders: List<TargetFolder>,
+    sorts: Map<String, SortChoice> = emptyMap(),
+): ReviewState {
     val engine: SessionEngine = session.engine
     val byDecision = Decision.entries.associateWith { mutableListOf<ReviewItem>() }
     val byFolder = LinkedHashMap<Long, MutableList<ReviewItem>>()
@@ -188,8 +258,11 @@ internal fun group(session: LiveSession, folders: List<TargetFolder>): ReviewSta
         }
     }
     val known = folders.associateBy { it.id }
-    fun section(decision: Decision, items: List<ReviewItem>, folder: TargetFolder? = null) =
-        ReviewSection(decision, items, items.sumOf { it.item.sizeBytes }, folder)
+    fun section(decision: Decision, items: List<ReviewItem>, folder: TargetFolder? = null): ReviewSection {
+        val plain = ReviewSection(decision, items, items.sumOf { it.item.sizeBytes }, folder)
+        val sort = sorts[plain.key()] ?: return plain
+        return plain.copy(items = items.sortedFor(sort), sort = sort)
+    }
     val sections = buildList {
         add(section(Decision.DELETE, byDecision.getValue(Decision.DELETE)))
         // Moves in tray order; a folder that no longer exists comes last.
@@ -207,6 +280,12 @@ internal fun group(session: LiveSession, folders: List<TargetFolder>): ReviewSta
         moveCount = totals.count(Decision.MOVE),
         freedBytes = totals.bytes(Decision.DELETE),
     )
+}
+
+/** [items] in [choice]'s order (never random: the review does not offer it). */
+private fun List<ReviewItem>.sortedFor(choice: SortChoice): List<ReviewItem> {
+    val byId = associateBy { it.item.id }
+    return map { it.item }.sortedFor(choice.order, seed = 0).map { byId.getValue(it.id) }
 }
 
 private const val UNKNOWN_FOLDER = -1L

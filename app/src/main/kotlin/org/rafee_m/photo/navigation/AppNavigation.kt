@@ -5,9 +5,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -22,6 +25,10 @@ import org.rafee_m.photo.feature.organizer.NewSessionRoute
 import org.rafee_m.photo.feature.organizer.ReviewRoute
 import org.rafee_m.photo.feature.organizer.SessionsRoute
 import org.rafee_m.photo.feature.organizer.SwipeRoute
+import org.rafee_m.photo.feature.organizer.SwiperConfig
+import org.rafee_m.photo.feature.organizer.SwiperSettingsRoute
+import org.rafee_m.photo.feature.organizer.UniversalFoldersRoute
+import org.rafee_m.photo.feature.settings.SettingsRoute
 import org.rafee_m.photo.rememberStorageAccess
 
 /** Maps each [Destination] to its screen and owns the back stack. */
@@ -56,31 +63,43 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 )
             }
             entry<Destination.Organizer> {
+                // Start reading the swiper options now (the state collects from first use), so the picker and the
+                // swipe screen have them when opened.
+                LaunchedEffect(Unit) { app.swiperConfigState }
                 SessionsRoute(
                     deps = app.organizer,
                     onBack = goBack,
                     onNewSession = { backStack.open(Destination.NewSession) },
                     onOpenSession = { id -> backStack.open(Destination.Swipe(id)) },
+                    onOpenSettings = { backStack.open(Destination.SwiperSettings) },
                 )
             }
             entry<Destination.NewSession> {
                 val access = rememberStorageAccess()
-                NewSessionRoute(
-                    deps = app.organizer,
-                    hasAccess = access.granted,
-                    onRequestAccess = access.request,
-                    onClose = goBack,
-                    // The picker is done once the session exists: swiping replaces it on the stack.
-                    onCreated = { id -> backStack.replaceTop(Destination.Swipe(id)) },
-                )
+                WithSwiperConfig(app) { config ->
+                    NewSessionRoute(
+                        deps = app.organizer,
+                        hasAccess = access.granted,
+                        onRequestAccess = access.request,
+                        onClose = goBack,
+                        // The picker is done once the session exists: swiping replaces it on the stack.
+                        onCreated = { id -> backStack.replaceTop(Destination.Swipe(id)) },
+                        config = config,
+                    )
+                }
             }
             entry<Destination.Swipe> { swipe ->
-                SwipeRoute(
-                    deps = app.organizer,
-                    sessionId = swipe.sessionId,
-                    onClose = goBack,
-                    onOpenReview = { backStack.open(Destination.Review(swipe.sessionId)) },
-                )
+                WithSwiperConfig(app) { config ->
+                    SwipeRoute(
+                        deps = app.organizer,
+                        sessionId = swipe.sessionId,
+                        onClose = goBack,
+                        onOpenReview = { backStack.open(Destination.Review(swipe.sessionId)) },
+                        config = config,
+                        // Opened over the session: it stays open and follows every change on return.
+                        onOpenSettings = { backStack.open(Destination.SwiperSettings) },
+                    )
+                }
             }
             entry<Destination.Review> { review ->
                 ReviewRoute(deps = app.organizer, sessionId = review.sessionId, onBack = goBack)
@@ -90,10 +109,40 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 PlaceholderScreen(stringResource(R.string.placeholder_deduplicator_title), onBack = goBack)
             }
             entry<Destination.Settings> {
-                PlaceholderScreen(stringResource(R.string.placeholder_settings_title), onBack = goBack)
+                val loaded by app.appSettingsState.collectAsStateWithLifecycle()
+                SettingsRoute(
+                    store = app.appSettings,
+                    loaded = loaded,
+                    versionName = app.versionName,
+                    onBack = goBack,
+                    onOpenSwiperSettings = { backStack.open(Destination.SwiperSettings) },
+                )
+            }
+            entry<Destination.SwiperSettings> {
+                val loaded by app.swiperConfigState.collectAsStateWithLifecycle()
+                SwiperSettingsRoute(
+                    store = app.swiperSettings,
+                    deps = app.organizer,
+                    loaded = loaded,
+                    onBack = goBack,
+                    onOpenUniversalFolders = { backStack.open(Destination.UniversalFolders) },
+                )
+            }
+            entry<Destination.UniversalFolders> {
+                UniversalFoldersRoute(deps = app.organizer, onBack = goBack)
             }
         },
     )
+}
+
+/**
+ * Shows [content] with the stored swiper options once they have been read (normally already, see the organizer
+ * entry). Screens that read an option once when they open must not start with the defaults.
+ */
+@Composable
+private fun WithSwiperConfig(app: PhotoApp, content: @Composable (SwiperConfig) -> Unit) {
+    val config by app.swiperConfigState.collectAsStateWithLifecycle()
+    config?.let { content(it) }
 }
 
 private const val SCREEN_TRANSITION_MILLIS = 220
