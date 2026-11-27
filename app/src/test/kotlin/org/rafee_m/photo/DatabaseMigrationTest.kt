@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.session.Decision
+import org.rafee_m.photo.core.session.MediaType
 import java.io.File
 
 /**
@@ -99,5 +100,22 @@ class DatabaseMigrationTest {
         assertEquals(cats, again)
         assertEquals(listOf("Cats", "Trips"), folders.folders.first().map { it.name })
         assertEquals(listOf(0, 1), listOf(cats.colorIndex, trips.colorIndex))
+    }
+
+    /** Version 4 adds the deduplicator's tables: older sessions stay, and the new tables work at once. */
+    @Test
+    fun version3SessionsSurviveAndTheDeduplicatorTablesWork() = runBlocking {
+        createDatabase(3) { db ->
+            db.execSQL("INSERT INTO folder VALUES (1, '/sd/Dogs', 'Dogs', 0, 0, NULL)")
+            db.execSQL("INSERT INTO session_folder VALUES (1, 1, 0)")
+        }
+
+        val stores = openStores(context)
+        val dedup = stores.dedup.create("Camera", listOf("/sd/DCIM"), setOf(MediaType.PHOTO))
+        stores.dedup.setMarks(dedup, mapOf("/sd/DCIM/a.jpg" to false))
+
+        assertEquals("Old", stores.sessions.load(1)!!.info.setup.name)
+        assertEquals(listOf("Dogs"), stores.folders.sessionFolders(1).first().map { it.name })
+        assertEquals(mapOf("/sd/DCIM/a.jpg" to false), stores.dedup.marks(dedup))
     }
 }
