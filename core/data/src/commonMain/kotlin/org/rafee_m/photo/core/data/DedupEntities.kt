@@ -8,6 +8,8 @@ import androidx.room3.PrimaryKey
  * What the deduplicator learned about a file (version 4). Valid while [size], [modified], [orientation] and (when
  * both are known) [generation] still match the listing; [fingerprintVersion] invalidates the fingerprint alone when
  * the algorithm changes. [decodeFailed]: the file could not be decoded — not tried again until it changes.
+ * [width] and [height] are the decoded picture's (its shape); [fullWidth] and [fullHeight] the file's own size from its
+ * header, as shown (version 5; 0 when the header gave none, null in rows saved before).
  */
 @Entity(tableName = "file_hash")
 @Suppress("LongParameterList") // one parameter per column
@@ -28,6 +30,8 @@ internal class FileHashEntity(
     val height: Int?,
     val fingerprintVersion: Int?,
     val decodeFailed: Boolean,
+    val fullWidth: Int? = null,
+    val fullHeight: Int? = null,
 )
 
 /** One deduplicator session: what was picked, and the last scan's summary for the list (version 4). */

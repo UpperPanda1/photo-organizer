@@ -41,7 +41,9 @@ internal class CachedReader(
 
     override suspend fun fingerprint(file: MediaFile, withVariants: Boolean): Fingerprint? {
         val row = validRow(file)?.takeIf { it.fingerprintVersion == DedupParameters.FINGERPRINT_VERSION }
-        val saved = row?.toFingerprint(withVariants)
+        // Saved before full sizes were (database version 5): decoded again only where the listing knows no size.
+        val sizeMissing = row?.fullWidth == null && (file.width <= 0 || file.height <= 0)
+        val saved = row?.toFingerprint(withVariants)?.takeUnless { sizeMissing }
         return when {
             row != null && row.decodeFailed -> null.also { markReused(file) }
             saved != null -> saved.also { markReused(file) }
@@ -52,7 +54,12 @@ internal class CachedReader(
     /** Saved either way, except a failure of this time only (memory, a read error): the next scan tries again. */
     private suspend fun decode(file: MediaFile, withVariants: Boolean): Fingerprint? =
         when (val decoded = files.decodeGrey(file.path)) {
-            is Decoded.Image -> PerceptualHash.fingerprint(decoded.grey, withVariants).also { print ->
+            is Decoded.Image -> PerceptualHash.fingerprint(
+                decoded.grey,
+                withVariants,
+                decoded.fullWidth,
+                decoded.fullHeight,
+            ).also { print ->
                 update(file) { it.withFingerprint(print) }
             }
             Decoded.Unreadable -> null.also { update(file) { it.withFingerprint(null) } }
@@ -138,7 +145,7 @@ private fun FileHashEntity.toFingerprint(withVariants: Boolean): Fingerprint? {
     val turned = variants?.let(::longsOf)
     val complete = hash != null && quality != null && sharpness != null
     return if (complete && (turned != null || !withVariants)) {
-        Fingerprint(hash!!, turned, quality!!, sharpness!!, width ?: 0, height ?: 0)
+        Fingerprint(hash!!, turned, quality!!, sharpness!!, width ?: 0, height ?: 0, fullWidth ?: 0, fullHeight ?: 0)
     } else {
         null
     }
@@ -153,6 +160,9 @@ private fun FileHashEntity.withFingerprint(print: Fingerprint?) = copy(
     height = print?.height,
     fingerprintVersion = DedupParameters.FINGERPRINT_VERSION,
     decodeFailed = print == null,
+    // 0, not null, when the header gave none: "not known" is then saved, and not asked again.
+    fullWidth = print?.fullWidth ?: 0,
+    fullHeight = print?.fullHeight ?: 0,
 )
 
 @Suppress("LongParameterList") // a copy of every column, like a data class's copy
@@ -167,9 +177,11 @@ internal fun FileHashEntity.copy(
     height: Int? = this.height,
     fingerprintVersion: Int? = this.fingerprintVersion,
     decodeFailed: Boolean = this.decodeFailed,
+    fullWidth: Int? = this.fullWidth,
+    fullHeight: Int? = this.fullHeight,
 ) = FileHashEntity(
     path, size, modified, orientation, generation, sampleDigest, fullDigest, hash, variants, quality, sharpness,
-    width, height, fingerprintVersion, decodeFailed,
+    width, height, fingerprintVersion, decodeFailed, fullWidth, fullHeight,
 )
 
 private fun bytesOf(longs: LongArray): ByteArray = ByteArray(longs.size * Long.SIZE_BYTES) { i ->

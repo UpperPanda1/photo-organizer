@@ -34,6 +34,21 @@ Owner's task: build the fix for open decision 1 of the review — files found on
 ### Done
 
 - **Engine** (commit 1): `Fingerprint` carries the file's full size as its header gives it (`fullWidth`, `fullHeight`; 0 when unknown), and `DedupEngine.analyze` fills a width and height the listing did not know from it (one fingerprint per unit of byte-identical files). The keeper rules, the "More pixels" badge and the size shown on the set page all read `MediaFile`, so they follow without other changes; a size the listing knew is never replaced. Test first: `DedupEngineTest.aHiddenOriginalWhoseSizeTheListingDidNotKnowIsKeptOverASmallerCopy` failed with `expected:</Backup/IMG_1.jpg> but was:</Pictures/IMG_1_small.jpg>` — the issue itself — and passes with the change.
+- **Decoder and saved results** (commit 2): `GreyDecoder` returns the full size the header gives (`ImageDecoder`'s `info.size` on Android 9+, the bounds pass on 8), turned to match the decoded picture — Android 8's bounds are the stored, unturned size, and the picture decides whichever way a decoder reports it. Saved in `file_hash` (database version 5: `fullWidth`, `fullHeight`, nullable; automatic migration; `5.json` exported, its only change the two columns). Saved results from before have no size: such a row is decoded once more only when the listing gives no size (0 × 0), so existing saved data is fixed without recomputing every photo; a header without a size is saved as 0, so it is not asked again. No extra file read: the size comes with the decode the fingerprint needs anyway. Tests first, each seen failing for the reason it names: `DedupScannerTest.aPhotoTurnedByExif…` (full size `(0, 0)` before), the new `onAndroid8TheFullSizeIsTurnedAsThePictureIs` (`@Config(sdk = [26])`; with the turn disabled `expected (1536, 2048) but was (2048, 1536)` — the Android 9+ test alone did not catch that, as Robolectric's `ImageDecoder` already reports the turned size), `DatabaseMigrationTest.version4ResultsStayAndAHiddenFileWithoutItsFullSizeIsDecodedOnceMore` (0 decodes before; 2 instead of 1 when the "listing gives no size" condition is removed), and end to end `ResultsViewModelTest.aHiddenOriginalIsKeptOverASmallerCopyAlsoFromTheSavedResults` (real scanner and database, then a second scan from the saved results with 0 decodes: the keeper was `/sd/Pictures/IMG_1_small.jpg` before).
+- Docs found stale and fixed: `SUMMARY.md` gave `PhotoDatabase` as version 3 (the code was at 4) and described only the version-1 migration test.
+
+### Verified
+
+- `scripts/verify.sh` green before each commit; at the end 628 tests, 0 failing (+4), Android Lint 0 issues, release `classes.dex` 4,364,904 bytes (+1,936). The exported `5.json` differs from `4.json` only by the two columns (and the identity hash).
+- Every new test failed first for the reason it names; the Android 8 turn and the "listing gives no size" rule were each broken on purpose and caught.
+
+### Not verified
+
+- On a phone: real `ImageDecoder` / `BitmapFactory` header sizes for HEIC, PNG and WebP (only JPEG decoded here), and the database upgrade from an installed version-4 build (tested from the committed schema).
+
+### Next
+
+Device check (`handoff.md` §11 item 9, now with the hidden-folder case).
 
 ## 2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)
 

@@ -35,8 +35,13 @@ internal object GreyDecoder {
     // DecodeException exists from Android 9: a catch clause naming it would not load on Android 8.
     @Suppress("InstanceOfCheckForException")
     fun decode(path: String): Decoded = try {
-        val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) decodeTurned(path) else decodeLegacy(path)
-        bitmap?.let { Decoded.Image(grey(it).also { _ -> it.recycle() }) } ?: Decoded.Unreadable
+        val header = IntArray(2) // the full width and height the header gives, before sampling
+        val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            decodeTurned(path, header)
+        } else {
+            decodeLegacy(path, header)
+        }
+        bitmap?.let { image(it, header[0], header[1]) } ?: Decoded.Unreadable
     } catch (error: IOException) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && error is ImageDecoder.DecodeException) {
             Decoded.Unreadable
@@ -56,18 +61,32 @@ internal object GreyDecoder {
         return sample
     }
 
-    /** Android 9+: the decoder applies the EXIF turn itself. */
+    /**
+     * The grey picture with the file's full size turned as the picture is: whether a decoder reports the header's size
+     * before or after the EXIF turn, the decoded picture is as shown, so its shape decides.
+     */
+    private fun image(bitmap: Bitmap, width: Int, height: Int): Decoded.Image {
+        val grey = grey(bitmap).also { bitmap.recycle() }
+        val turned = width > 0 && height > 0 && (width > height) != (grey.width > grey.height)
+        return if (turned) Decoded.Image(grey, height, width) else Decoded.Image(grey, width, height)
+    }
+
+    /** Android 9+: the decoder applies the EXIF turn itself. [header] receives the full size. */
     @RequiresApi(Build.VERSION_CODES.P)
-    private fun decodeTurned(path: String): Bitmap =
+    private fun decodeTurned(path: String, header: IntArray): Bitmap =
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(path))) { decoder, info, _ ->
+            header[0] = info.size.width
+            header[1] = info.size.height
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.setTargetSampleSize(sampleSize(info.size.width, info.size.height))
         }
 
-    /** Android 8: bounds, a sampled decode, then the EXIF turn applied by hand. */
-    private fun decodeLegacy(path: String): Bitmap? {
+    /** Android 8: bounds (the full size, into [header]), a sampled decode, then the EXIF turn applied by hand. */
+    private fun decodeLegacy(path: String, header: IntArray): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
+        header[0] = bounds.outWidth.coerceAtLeast(0)
+        header[1] = bounds.outHeight.coerceAtLeast(0)
         val bitmap = if (bounds.outWidth > 0 && bounds.outHeight > 0) {
             val options = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight) }
             BitmapFactory.decodeFile(path, options)

@@ -18,7 +18,8 @@ data class DedupScope(
 
 /** A photo decoded for the deduplicator, or why it was not. */
 sealed interface Decoded {
-    class Image(val grey: GreyImage) : Decoded
+    /** [fullWidth] × [fullHeight]: the file's size as its header gives it, as shown (0 when unknown). */
+    class Image(val grey: GreyImage, val fullWidth: Int = 0, val fullHeight: Int = 0) : Decoded
 
     /** No picture this decoder can read (malformed, unsupported): remembered until the file changes. */
     data object Unreadable : Decoded

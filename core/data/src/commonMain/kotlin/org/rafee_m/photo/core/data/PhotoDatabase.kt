@@ -14,7 +14,8 @@ import androidx.sqlite.execSQL
  * of each version is committed under `core/data/schemas/`.
  *
  * History: 1 = sessions and items; 2 = target folders (new table, automatic migration); 3 = folders per session
- * and universal folders ([FoldersPerSession]); 4 = the deduplicator's tables (new tables, automatic migration).
+ * and universal folders ([FoldersPerSession]); 4 = the deduplicator's tables (new tables, automatic migration);
+ * 5 = each photo's full size in `file_hash` (two nullable columns, automatic migration).
  */
 @Database(
     entities = [
@@ -28,12 +29,13 @@ import androidx.sqlite.execSQL
         NotDuplicateEntity::class,
         PairVerdictEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = FoldersPerSession::class),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 @ConstructedBy(PhotoDatabaseConstructor::class)

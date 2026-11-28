@@ -17,6 +17,7 @@ internal class FakeDedupFiles : DedupFiles {
     val files = mutableListOf<MediaFile>()
     private val contents = HashMap<String, String>()
     private val pictures = HashMap<String, GreyImage>()
+    private val fullSizes = HashMap<String, Pair<Int, Int>>()
     val deleted = HashSet<String>()
 
     /** Files still there that the listing leaves out (a filter, or storage not ready). */
@@ -36,9 +37,22 @@ internal class FakeDedupFiles : DedupFiles {
 
     @Volatile var gate: CompletableDeferred<Unit>? = null
 
-    fun photo(path: String, picture: GreyImage, content: String = "bytes:$path", taken: Long? = null): MediaFile {
-        val file = MediaFile(path, content.length.toLong(), MODIFIED, taken, picture.width * 8, picture.height * 8)
+    /**
+     * [listed]: the width and height the listing reports (0 to 0 for a file found only in a hidden folder);
+     * [fullSize]: what the decode reads from the file's header (unknown when null).
+     */
+    @Suppress("LongParameterList") // a file's listed facts and what its decode reads
+    fun photo(
+        path: String,
+        picture: GreyImage,
+        content: String = "bytes:$path",
+        taken: Long? = null,
+        listed: Pair<Int, Int> = picture.width * 8 to picture.height * 8,
+        fullSize: Pair<Int, Int>? = null,
+    ): MediaFile {
+        val file = MediaFile(path, content.length.toLong(), MODIFIED, taken, listed.first, listed.second)
         files += file
+        fullSize?.let { fullSizes[path] = it }
         contents[path] = content
         pictures[path] = picture
         return file
@@ -64,7 +78,8 @@ internal class FakeDedupFiles : DedupFiles {
         decodes++
         decodeThreads += Thread.currentThread()
         gate?.await()
-        return pictures[path]?.let(Decoded::Image) ?: Decoded.Unreadable
+        val (fullWidth, fullHeight) = fullSizes[path] ?: (0 to 0)
+        return pictures[path]?.let { Decoded.Image(it, fullWidth, fullHeight) } ?: Decoded.Unreadable
     }
 
     override fun state(path: String): FileState? =

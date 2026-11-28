@@ -279,6 +279,26 @@ class ResultsViewModelTest {
     }
 
     @Test
+    fun aHiddenOriginalIsKeptOverASmallerCopyAlsoFromTheSavedResults() = runBlocking {
+        // Found only by the hidden-folder walk, so listed as 0 × 0; the decode reads 4032 × 3024 from its header.
+        val original = "/sd/Backup/IMG_1.jpg"
+        files.photo(original, photo, listed = 0 to 0, fullSize = 4032 to 3024)
+        files.photo("/sd/Pictures/IMG_1_small.jpg", FakeDedupFiles.shrunk(photo, 200), listed = 1600 to 1200)
+        val id = session()
+
+        val first = open(id).ready().sets.single()
+        files.decodes = 0
+        val again = open(id).ready().sets.single() // a second scan: everything from the saved results
+
+        assertEquals(0, files.decodes)
+        for (set in listOf(first, again)) {
+            assertEquals(SetKind.SIMILAR, set.kind)
+            assertEquals(original, set.keeper.file.path)
+            assertEquals(4032 to 3024, set.keeper.file.width to set.keeper.file.height)
+        }
+    }
+
+    @Test
     fun aFilterWhoseSetsAreGoneShowsEveryKindAgain() = runBlocking {
         library()
         val vm = open(session())

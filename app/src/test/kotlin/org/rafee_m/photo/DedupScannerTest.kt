@@ -33,6 +33,7 @@ import org.rafee_m.photo.core.dedup.GroupingOptions
 import org.rafee_m.photo.core.dedup.MediaFile
 import org.rafee_m.photo.core.dedup.SetKind
 import org.rafee_m.photo.core.session.MediaType
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -189,10 +190,25 @@ class DedupScannerTest {
     fun aPhotoTurnedByExifDecodesAsShownAtTheDecodeSide() = runBlocking {
         val portrait = jpeg("turned.jpg", seed = 8, width = 2048, height = 1536, orientation = ORIENTATION_ROTATE_90)
 
-        val image: GreyImage = (AndroidDedupFiles(context).decodeGrey(portrait.path) as Decoded.Image).grey
+        val decoded = AndroidDedupFiles(context).decodeGrey(portrait.path) as Decoded.Image
+        val image: GreyImage = decoded.grey
 
         // 2048 / 4 = 512 keeps the long side at the decode side; the EXIF turn makes it portrait.
         assertEquals(384 to 512, image.width to image.height)
+        // The full size from the header, turned the same way (it stands in for an unknown listing size).
+        assertEquals(1536 to 2048, decoded.fullWidth to decoded.fullHeight)
+    }
+
+    /** Android 8 reads the size from the bounds, before the EXIF turn: it is turned to match the picture. */
+    @Test
+    @Config(sdk = [26])
+    fun onAndroid8TheFullSizeIsTurnedAsThePictureIs() = runBlocking {
+        val portrait = jpeg("turned.jpg", seed = 8, width = 2048, height = 1536, orientation = ORIENTATION_ROTATE_90)
+
+        val decoded = AndroidDedupFiles(context).decodeGrey(portrait.path) as Decoded.Image
+
+        assertEquals(384 to 512, decoded.grey.width to decoded.grey.height)
+        assertEquals(1536 to 2048, decoded.fullWidth to decoded.fullHeight)
     }
 
     @Test

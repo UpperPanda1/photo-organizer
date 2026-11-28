@@ -10,7 +10,10 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.DedupScanner
+import org.rafee_m.photo.core.data.DedupScope
 import org.rafee_m.photo.core.data.openStores
+import org.rafee_m.photo.core.dedup.AnalysisOptions
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import java.io.File
@@ -117,5 +120,43 @@ class DatabaseMigrationTest {
         assertEquals("Old", stores.sessions.load(1)!!.info.setup.name)
         assertEquals(listOf("Dogs"), stores.folders.sessionFolders(1).first().map { it.name })
         assertEquals(mapOf("/sd/DCIM/a.jpg" to false), stores.dedup.marks(dedup))
+    }
+
+    /**
+     * Version 5 saves each photo's full size. A fingerprint saved before has none: a file whose size only the decode
+     * can tell (listed 0 × 0, from a hidden folder) is decoded once more; one whose size the listing knows is not.
+     */
+    @Test
+    fun version4ResultsStayAndAHiddenFileWithoutItsFullSizeIsDecodedOnceMore() = runBlocking {
+        val files = FakeDedupFiles()
+        val hidden = files.photo(
+            "/sd/Backup/a.jpg",
+            FakeDedupFiles.picture(seed = 41),
+            listed = 0 to 0,
+            fullSize = 4032 to 3024,
+        )
+        val indexed = files.photo("/sd/DCIM/b.jpg", FakeDedupFiles.picture(seed = 42), fullSize = 4000 to 3000)
+        createDatabase(4) { db ->
+            for (file in listOf(hidden, indexed)) {
+                // A complete version-4 row: digests, fingerprint (hash, quality, sharpness, decoded size), version 1.
+                db.execSQL(
+                    "INSERT INTO file_hash VALUES ('${file.path}', ${file.sizeBytes}, ${file.modifiedMillis}, " +
+                        "0, NULL, NULL, NULL, 12345, NULL, 1000.0, 50.0, 512, 384, 1, 0)",
+                )
+            }
+        }
+
+        val stores = openStores(context)
+        assertEquals(2, stores.hashes.count.first())
+        val scanner = DedupScanner(files, stores.hashes)
+        val scope = DedupScope(listOf("/sd"), setOf(MediaType.PHOTO))
+        val result = scanner.scan(scope, AnalysisOptions())
+
+        assertEquals("only the hidden file", 1, files.decodes)
+        val shown = result.analysis.files.single { it.path == hidden.path }
+        assertEquals(4032 to 3024, shown.width to shown.height)
+        files.decodes = 0
+        scanner.scan(scope, AnalysisOptions())
+        assertEquals("its full size is saved now", 0, files.decodes)
     }
 }

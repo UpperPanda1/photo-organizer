@@ -89,14 +89,14 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-11-28, after the second Find Duplicates review):
+**Numbers to compare against** (2026-11-28, after hidden-folder files got their real size):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 624, 0 failing (382 in `:app`, 88 in `:core:dedup`, 14 in `:feature:dedup`, the rest in the other modules) | test-result XML count (`verify-build` skill) |
+| Tests | 628, 0 failing (385 in `:app`, 89 in `:core:dedup`, 14 in `:feature:dedup`, the rest in the other modules) | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 4,362,968 bytes (+298 KB for Find Duplicates; 4,064,132 before) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 4,364,904 bytes (+298 KB for Find Duplicates; 4,064,132 before) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 2,563,904 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
@@ -243,6 +243,7 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
    - A second scan of the same folders is fast ("Using N saved results"); a WhatsApp `Sent` copy (hidden folder) is found; a burst in the camera folder is one "Same scene" set; a resized messenger copy is "Similar".
    - Set detail: rows readable at a long folder path (it keeps the end), Keep / Delete / "Delete?", the last kept photo cannot be deleted, Compare zooms both photos together, Not duplicates.
    - Delete: question with counts, 5 seconds with Undo in the bar (Home or opening a set cancels it), progress, outcome; the gallery app no longer shows the deleted files; a photo changed meanwhile is skipped.
+   - (2026-11-28, second task) A full-size photo in a `.nomedia` folder (e.g. a backup) and a smaller copy elsewhere: the hidden one is proposed as the keeper and its row shows its real size; after updating from a build before database version 5, only such hidden files are decoded once more.
    - Large library (thousands of photos): scan time first and second run, tapping Keep in a big result stays smooth; memory. (2026-11-28) The progress screen stays smooth during the scan (the hashing left the main thread); note how long the first run's "Same scene" step takes on a camera folder.
    - The owner's photo test: are the "How alike" levels, same-scene span and burst rules right on real photos (`docs/plans/2026-11-26-deduplicator-plan.md` §13.2)?
 
@@ -289,7 +290,6 @@ In order. The reason for each position is in brackets.
 | One Robolectric native-graphics abort (SIGABRT) seen once | Rare CI flake | Re-run before investigating |
 | Review selection copies the selected-id set per tap and each group header counts its selected photos per change | Possible lag selecting in a session of tens of thousands | Measure first (device); then per-thumbnail derived state |
 | `NewSessionViewModelTest.backWhileTheSessionIsBeingCreatedIsIgnored` races the database thread (asserts `creating` after `start()`) | Rare failure (seen 2026-11-24 and again 2026-11-26 in a full gate; 2026-11-27 as "Dispatchers.Main is used concurrently with setting it" in `theSessionStartsInTheOrder…` and `skippingGivesEveryUniversalFolder`: Room's thread resumes onto the test's Main while `tearDown` resets it; 5 of 5 alone passed) | Hold the session write in the test (a gate in a fake store) so `creating` is checked while it is certainly true |
-| Find Duplicates: files found only by the hidden-folder walk (`.nomedia`, e.g. WhatsApp `Sent`) are listed with width and height 0 | "More pixels" cannot prefer such a file: a wrong keeper is proposed only when the full-size original is in a hidden folder and a smaller copy is indexed (the user still chooses; nothing is deleted unasked) | Store the full size read by the fingerprint decode (`ImageDecoder` header) in `file_hash` and use it for the keeper rules |
 | Robolectric's native runtime aborted the test process (SIGABRT, `JniConstants: Class not found: java/nio/…Buffer`) in `DedupScannerTest` with one added test, 2026-11-28 | Tests silently not run (exit 134 after a few seconds; old results left in place) | Root cause not found (production change ruled out by bisection); the test moved to `DedupScanCacheTest` without native graphics. If it recurs in another class, bisect the same way: one test at a time, 4 runs each |
 | Picker top bar on 320 dp with 1.5× text: "✓ Select this folder" leaves the folder's name only "…" (screenshot `organizer_picker_small_large_font.png`; the breadcrumb below still shows it) | Hard to see which folder is open on small phones with large text | Owner to decide: a shorter label ("Select") or an icon there |
 | `ApplyTest.aFailedItemKeepsItsDecisionAndIsRetriedByApplyingAgain` timed out once (5 s wait for Room's thread) during a full `scripts/verify.sh`, 2026-11-24; passed 3 of 3 alone | Rare flake under CPU load, like the `NewSessionViewModelTest` race | Re-run first; if it recurs, make the wait event-driven (a gate in a fake store) rather than raising the timeout |
