@@ -198,6 +198,7 @@ Other folder behaviour:
 - Deletes go through the same apply pipeline as the swiper (recycle bin postponed: owner decision needed, plan §9).
 - **[Planned 2026-11-26, reviewed 2026-11-27]** Design, UI flow and steps: [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md) §6–§8, review §12. Exact copies start marked for deletion; similar and burst photos only suggested; every file re-checked just before it is deleted.
 - Detection levels: **Exact** (default) → **Similar photos** (opt-in) → **Burst mode** (opt-in).
+- **[Built 2026-11-27/28]** As [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md), which follows the owner's decisions of 2026-11-27 where they differ from the lines above: kinds Exact copies · Similar photos (incl. edited copies) · **Same scene** (bursts and retakes, one kind), similar and same scene on by default and only suggested; keeper by camera folder first (option) and a first rule the user picks, then a fixed order (no full reorder, no preferred-folder list yet); deleting has its own flow (permanent, 5-second Undo, every file checked just before) rather than the swiper's apply; scans only while the screen is open; several sessions. Thresholds provisional until the owner's photo test.
 
 ### 4.9 Settings
 **[Built 2026-11-22]** Main settings: Appearance (theme system/light/dark; colours = wallpaper (Android 12+) or one of five palettes, pre-generated with Google's Material colour utilities; pure black for OLED), Tools (one entry per tool's page), About. Swipe & Organize page: every swipe-screen and new-session option in six headed groups, reset; Universal folders page (only the universal folders: remove, drag to reorder, add with the folder picker). Stored in one DataStore file; only values that differ from their default are kept. Not built from the tree below: language (English only), target-folder management beyond universal folders (rename, colours, pinned count), deduplicator and storage options (features not built), the quick-settings sheet (§4.6, replaced by the ⚙ buttons 2026-11-24).
@@ -364,8 +365,8 @@ Status (2026-11-15, details in `docs/performance.md`): rules 1–7 met by the co
 | 3 ✅ | Target folders: tray, drag-and-drop, haptics, colours | the differentiator |
 | 4 ✅ | Review + apply (delete, move; recycle bin postponed) | data safety |
 | 5 (settings ✅, quick settings next) | Settings and quick settings | configurability |
-| 6 | Deduplicator: exact | hash cache and staging pipeline |
-| 7 | Deduplicator: similar + burst | perceptual hashing |
+| 6 (built 2026-11-27, device check open) | Deduplicator: exact | hash cache and staging pipeline |
+| 7 (built 2026-11-27, device check and photo test open) | Deduplicator: similar + burst | perceptual hashing |
 | 8 | Polish, accessibility, benchmarks, F-Droid submission | release |
 
 Spikes before milestone 1: (a) recycle-bin mechanism with all-files access, (b) thumbnail-based perceptual hash quality (answered 2026-11-27 from AOSP source: thumbnails are not a fixed source, so not used; plan §12 R1), (c) Navigation 3 and Room in a KMP Android build.

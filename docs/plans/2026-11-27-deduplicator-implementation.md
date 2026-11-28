@@ -1,6 +1,6 @@
 # Deduplicator — implementation plan
 
-**Status:** being built from 2026-11-27 on branch `claude/deduplicator-plan`. Design and research: [`2026-11-26-deduplicator-plan.md`](2026-11-26-deduplicator-plan.md) (§12 review, §13 method and test). This file is the build order: what each commit contains, the exact parameters, and each screen's logic.
+**Status:** built 2026-11-27/28 on branch `claude/deduplicator-plan` (commits 1–16 as below; an adversarial review's fixes in 17–19, `CHANGES.md`). Not run on a device yet. Design and research: [`2026-11-26-deduplicator-plan.md`](2026-11-26-deduplicator-plan.md) (§12 review, §13 method and test). This file is the build order: what each commit contains, the exact parameters, and each screen's logic.
 
 ## 1. Owner decisions this plan follows (2026-11-27)
 

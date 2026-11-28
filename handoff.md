@@ -232,6 +232,14 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
 7. **Review and apply:** decisions grouped correctly; thumbnails sharp enough at grid size (including videos and SD-card files); Apply moves and deletes the right files; gallery app shows the result; a move to an SD card works.
 8. **Performance:** cold start (right after install and again a day later); a folder with thousands of photos: picker listing time, scan time, swipe smoothness, review-grid scrolling, memory. Compare with `docs/performance.md` §3.
 
+9. **Find Duplicates (built 2026-11-27/28), on a folder of copies:**
+   - Settings → Tools → Find Duplicates, and the home card: session list, New scan → picker ("Choose what to check") → results scan with progress; Stop, leave and come back (continues from saved results); Home during a scan stops it (battery).
+   - A second scan of the same folders is fast ("Using N saved results"); a WhatsApp `Sent` copy (hidden folder) is found; a burst in the camera folder is one "Same scene" set; a resized messenger copy is "Similar".
+   - Set detail: rows readable at a long folder path (it keeps the end), Keep / Delete / "Delete?", the last kept photo cannot be deleted, Compare zooms both photos together, Not duplicates.
+   - Delete: question with counts, 5 seconds with Undo in the bar (Home or opening a set cancels it), progress, outcome; the gallery app no longer shows the deleted files; a photo changed meanwhile is skipped.
+   - Large library (thousands of photos): scan time first and second run, tapping Keep in a big result stays smooth; memory.
+   - The owner's photo test: are the "How alike" levels, same-scene span and burst rules right on real photos (`docs/plans/2026-11-26-deduplicator-plan.md` §13.2)?
+
 Record findings in `CHANGES.md` with the device, Android version and APK; turn each problem into a failing test before fixing it.
 
 ## 12. Upcoming to-do
@@ -257,7 +265,7 @@ In order. The reason for each position is in brackets.
    - (Quick-settings sheet: replaced by the ⚙ buttons, 2026-11-24.)
 5. **Recycle bin**, if the owner wants it back (decision in `project.md` §2).
 6. **Organizer polish:** (video playback built 2026-11-25, full-screen zoom 2026-11-24); MPEG-TS / MPEG-PS video if wanted (owner 2026-11-26: not for now; `TsExtractor` / `PsExtractor` in `ExoVideoEngine.mediaSources`, measure `classes.dex`); suggestions from 2026-11-24 not built: tap the photo for full screen, keep the screen on while swiping, a video's length on the card, folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders. Found missing in the 2026-11-26 review (spec §4.3–4.4, §4.10): tap the photo for full screen, the folder overflow (C drop overlay, D "More…" list), RAW+JPEG and motion-photo pairs as one item (deleting a JPEG leaves its `.dng`).
-7. **Milestones 6–7, deduplicator:** designed in [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md) (analysis, review §12, method and test §13, every owner decision §9); **being built from 2026-11-27** in the order of [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md) (branch `claude/deduplicator-plan`). Thresholds are provisional until the owner's photo test.
+7. **Milestones 6–7, deduplicator: built 2026-11-27/28** on branch `claude/deduplicator-plan` (design [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md), build order [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md), adversarial review fixed in commits 17–19). Open: device check (§11 item 9), the owner's photo test of the thresholds, then what the plan's §7 left out (excluded folders, an editable preferred-folder list, home-card summary, recycle bin).
 8. **Milestone 8, release:** accessibility pass, final application id, F-Droid submission.
 
 ## 13. Known issues and risks
