@@ -4,7 +4,6 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.dedup.FileState
-import org.rafee_m.photo.core.dedup.GreyImage
 import org.rafee_m.photo.core.dedup.MediaFile
 import java.io.File
 import java.io.IOException
@@ -23,7 +22,10 @@ class AndroidDedupFiles(context: Context) : DedupFiles {
 
     override suspend fun fullDigest(path: String): String? = withContext(Dispatchers.IO) { FileDigests.full(path) }
 
-    override suspend fun decodeGrey(path: String): GreyImage? = withContext(Dispatchers.IO) { GreyDecoder.decode(path) }
+    override suspend fun decodeGrey(path: String): Decoded = withContext(Dispatchers.IO) { GreyDecoder.decode(path) }
+
+    override suspend fun missing(paths: List<String>): List<String> =
+        if (paths.isEmpty()) emptyList() else withContext(Dispatchers.IO) { paths.filterNot { File(it).exists() } }
 
     override fun state(path: String): FileState? {
         val file = File(path)

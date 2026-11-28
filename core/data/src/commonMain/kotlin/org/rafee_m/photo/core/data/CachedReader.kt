@@ -23,6 +23,7 @@ internal class CachedReader(
     private val lock = Mutex()
     private val rows = HashMap(saved)
     private val pending = LinkedHashMap<String, FileHashEntity>()
+    private val verdicts = ArrayList<PairVerdictEntity>()
     private val reusedPaths = HashSet<String>()
 
     /** Files whose saved results were used instead of reading them. */
@@ -48,23 +49,41 @@ internal class CachedReader(
         }
     }
 
-    private suspend fun decode(file: MediaFile, withVariants: Boolean): Fingerprint? {
-        val print = files.decodeGrey(file.path)?.let { PerceptualHash.fingerprint(it, withVariants) }
-        update(file) { it.withFingerprint(print) }
-        return print
-    }
+    /** Saved either way, except a failure of this time only (memory, a read error): the next scan tries again. */
+    private suspend fun decode(file: MediaFile, withVariants: Boolean): Fingerprint? =
+        when (val decoded = files.decodeGrey(file.path)) {
+            is Decoded.Image -> PerceptualHash.fingerprint(decoded.grey, withVariants).also { print ->
+                update(file) { it.withFingerprint(print) }
+            }
+            Decoded.Unreadable -> null.also { update(file) { it.withFingerprint(null) } }
+            Decoded.Failed -> null
+        }
 
-    override suspend fun features(file: MediaFile): OrbFeatures? =
-        files.decodeGrey(file.path)?.let { Orb.features(it.scaledToFit(DedupParameters.DECODE_SIDE)) }
+    override suspend fun features(file: MediaFile): OrbFeatures? {
+        val decoded = files.decodeGrey(file.path) as? Decoded.Image ?: return null
+        return Orb.features(decoded.grey.scaledToFit(DedupParameters.DECODE_SIDE))
+    }
 
     override suspend fun verdict(a: MediaFile, b: MediaFile): Int? = cache.verdict(a, b)
 
-    override suspend fun saveVerdict(a: MediaFile, b: MediaFile, inliers: Int) = cache.putVerdict(a, b, inliers)
+    /** Kept with the other results and written in their batches (one transaction, not one per pair). */
+    override suspend fun saveVerdict(a: MediaFile, b: MediaFile, inliers: Int) {
+        val full = lock.withLock {
+            verdicts += verdictRow(a, b, inliers)
+            pending.size + verdicts.size >= BATCH
+        }
+        if (full) flush()
+    }
 
     /** Writes the results not saved yet. */
     suspend fun flush() {
-        val batch = lock.withLock { pending.values.toList().also { pending.clear() } }
-        cache.put(batch)
+        val (batch, pairs) = lock.withLock {
+            (pending.values.toList() to verdicts.toList()).also {
+                pending.clear()
+                verdicts.clear()
+            }
+        }
+        cache.put(batch, pairs)
     }
 
     private suspend fun <T> cached(file: MediaFile, value: (FileHashEntity) -> T?): T? =
@@ -82,7 +101,7 @@ internal class CachedReader(
             val next = change(base)
             rows[file.path] = next
             pending[file.path] = next
-            pending.size >= BATCH
+            pending.size + verdicts.size >= BATCH
         }
         if (full) flush()
     }

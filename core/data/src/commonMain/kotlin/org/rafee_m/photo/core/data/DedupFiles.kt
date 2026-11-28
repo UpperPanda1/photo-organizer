@@ -16,6 +16,17 @@ data class DedupScope(
     val minSizeBytes: Long = 0,
 )
 
+/** A photo decoded for the deduplicator, or why it was not. */
+sealed interface Decoded {
+    class Image(val grey: GreyImage) : Decoded
+
+    /** No picture this decoder can read (malformed, unsupported): remembered until the file changes. */
+    data object Unreadable : Decoded
+
+    /** Failed this time only (out of memory, a read error): not remembered, tried again by the next scan. */
+    data object Failed : Decoded
+}
+
 /** The file access the deduplicator needs, per platform. Every function is safe to call from several threads. */
 interface DedupFiles {
     /** Photos and videos in [scope]: the system's index, plus (when asked) files in hidden folders under it. */
@@ -29,12 +40,15 @@ interface DedupFiles {
 
     /**
      * The photo as shown (EXIF turn applied) in grey, decoded with a power-of-two sample to a long side of at least
-     * `DedupParameters.DECODE_SIDE`; null when it cannot be decoded.
+     * `DedupParameters.DECODE_SIDE`, or why it could not be.
      */
-    suspend fun decodeGrey(path: String): GreyImage?
+    suspend fun decodeGrey(path: String): Decoded
 
     /** Size and date changed now; null when the file is gone. */
     fun state(path: String): FileState?
+
+    /** Which of [paths] no longer exist. */
+    suspend fun missing(paths: List<String>): List<String>
 
     /** Whether two paths name the same file (another spelling, a link). */
     fun sameFile(a: String, b: String): Boolean

@@ -20,9 +20,6 @@ internal interface DedupDao {
     @Query("DELETE FROM file_hash WHERE path IN (:paths)")
     suspend fun deleteHashes(paths: List<String>)
 
-    @Query("UPDATE file_hash SET path = :to WHERE path = :from")
-    suspend fun moveHash(from: String, to: String)
-
     @Query("SELECT COUNT(*) FROM file_hash")
     fun observeHashCount(): Flow<Int>
 

@@ -19,6 +19,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.data.AndroidDedupFiles
+import org.rafee_m.photo.core.data.Decoded
 import org.rafee_m.photo.core.data.DedupFiles
 import org.rafee_m.photo.core.data.DedupScanner
 import org.rafee_m.photo.core.data.DedupScope
@@ -143,6 +144,33 @@ class DedupScannerTest {
     }
 
     @Test
+    fun aFileThatIsNoPictureIsNotDecodedAgainUntilItChanges() = runBlocking {
+        val broken = temp.newFolder().resolve("broken.jpg").apply { writeBytes(ByteArray(4_000) { it.toByte() }) }
+        val photo = jpeg("a.jpg", seed = 12)
+        scanOf(listOf(broken, photo))
+        assertEquals(2, files.decodes)
+        files.decodes = 0
+
+        val second = scanOf(listOf(broken, photo))
+
+        assertEquals(0, files.decodes)
+        assertEquals(listOf(broken.path), second.analysis.unreadable.map { it.path })
+    }
+
+    @Test
+    fun aDecodeThatFailedForNowIsTriedAgainByTheNextScan() = runBlocking {
+        val photo = jpeg("a.jpg", seed = 13)
+        files.failingOnce += photo.path // out of memory, or a read error
+        assertEquals(1, scanOf(listOf(photo)).analysis.unreadable.size)
+        files.decodes = 0
+
+        val second = scanOf(listOf(photo))
+
+        assertEquals(1, files.decodes)
+        assertEquals(0, second.analysis.unreadable.size)
+    }
+
+    @Test
     fun progressStartsWithTheListingAndReportsReusedResults() = runBlocking {
         val photo = jpeg("a.jpg", seed = 7)
         scanOf(listOf(photo))
@@ -161,7 +189,7 @@ class DedupScannerTest {
     fun aPhotoTurnedByExifDecodesAsShownAtTheDecodeSide() = runBlocking {
         val portrait = jpeg("turned.jpg", seed = 8, width = 2048, height = 1536, orientation = ORIENTATION_ROTATE_90)
 
-        val image: GreyImage = AndroidDedupFiles(context).decodeGrey(portrait.path)!!
+        val image: GreyImage = (AndroidDedupFiles(context).decodeGrey(portrait.path) as Decoded.Image).grey
 
         // 2048 / 4 = 512 keeps the long side at the decode side; the EXIF turn makes it portrait.
         assertEquals(384 to 512, image.width to image.height)
@@ -195,13 +223,18 @@ class DedupScannerTest {
 
         override suspend fun fullDigest(path: String) = real.fullDigest(path).also { reads++ }
 
-        override suspend fun decodeGrey(path: String): GreyImage? {
+        /** Paths whose next decode fails as memory or a read error would. */
+        val failingOnce: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
+        override suspend fun decodeGrey(path: String): Decoded {
             reads++
             decodes++
-            return real.decodeGrey(path)
+            return if (failingOnce.remove(path)) Decoded.Failed else real.decodeGrey(path)
         }
 
         override fun state(path: String): FileState? = real.state(path)
+
+        override suspend fun missing(paths: List<String>) = real.missing(paths)
 
         override fun sameFile(a: String, b: String) = real.sameFile(a, b)
     }

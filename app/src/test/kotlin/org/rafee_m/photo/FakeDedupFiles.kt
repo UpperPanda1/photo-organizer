@@ -1,6 +1,7 @@
 package org.rafee_m.photo
 
 import kotlinx.coroutines.CompletableDeferred
+import org.rafee_m.photo.core.data.Decoded
 import org.rafee_m.photo.core.data.DedupFiles
 import org.rafee_m.photo.core.data.DedupScope
 import org.rafee_m.photo.core.dedup.FileState
@@ -17,6 +18,9 @@ internal class FakeDedupFiles : DedupFiles {
     private val contents = HashMap<String, String>()
     private val pictures = HashMap<String, GreyImage>()
     val deleted = HashSet<String>()
+
+    /** Files still there that the listing leaves out (a filter, or storage not ready). */
+    val notListed = HashSet<String>()
 
     @Volatile var listings = 0
 
@@ -43,21 +47,23 @@ internal class FakeDedupFiles : DedupFiles {
     override suspend fun list(scope: DedupScope): List<MediaFile> {
         listings++
         check(!failListing) { "storage refused" }
-        return files.filter { it.path !in deleted }
+        return files.filter { it.path !in deleted && it.path !in notListed }
     }
 
     override suspend fun sampleDigest(path: String) = contents[path]?.let { "s:${it.hashCode()}:${it.length}" }
 
     override suspend fun fullDigest(path: String) = contents[path]
 
-    override suspend fun decodeGrey(path: String): GreyImage? {
+    override suspend fun decodeGrey(path: String): Decoded {
         decodes++
         gate?.await()
-        return pictures[path]
+        return pictures[path]?.let(Decoded::Image) ?: Decoded.Unreadable
     }
 
     override fun state(path: String): FileState? =
         files.firstOrNull { it.path == path && it.path !in deleted }?.let { FileState(it.sizeBytes, it.modifiedMillis) }
+
+    override suspend fun missing(paths: List<String>) = paths.filter { state(it) == null }
 
     override fun sameFile(a: String, b: String) = a == b
 

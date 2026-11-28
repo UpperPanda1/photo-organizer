@@ -28,16 +28,25 @@ internal object GreyDecoder {
     private const val HALF = 180
     private const val THREE_QUARTERS = 270
 
-    /** Null when the file cannot be decoded (unsupported, malformed, too large for memory). */
-    fun decode(path: String): GreyImage? = try {
+    /**
+     * The photo in grey; [Decoded.Unreadable] when it is no picture the system can decode (malformed, unsupported),
+     * [Decoded.Failed] when decoding failed this time only (out of memory, a read error) and may work next time.
+     */
+    // DecodeException exists from Android 9: a catch clause naming it would not load on Android 8.
+    @Suppress("InstanceOfCheckForException")
+    fun decode(path: String): Decoded = try {
         val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) decodeTurned(path) else decodeLegacy(path)
-        bitmap?.let { grey(it).also { _ -> it.recycle() } }
-    } catch (_: IOException) {
-        null
+        bitmap?.let { Decoded.Image(grey(it).also { _ -> it.recycle() }) } ?: Decoded.Unreadable
+    } catch (error: IOException) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && error is ImageDecoder.DecodeException) {
+            Decoded.Unreadable
+        } else {
+            Decoded.Failed
+        }
     } catch (_: RuntimeException) {
-        null // decoder errors are unchecked
+        Decoded.Unreadable // decoder errors are unchecked
     } catch (_: OutOfMemoryError) {
-        null
+        Decoded.Failed
     }
 
     /** The largest power of two that keeps the long side at or above the decode side. */

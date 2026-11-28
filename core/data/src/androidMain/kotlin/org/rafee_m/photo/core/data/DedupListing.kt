@@ -7,6 +7,7 @@ import android.provider.MediaStore
 import org.rafee_m.photo.core.dedup.MediaFile
 import org.rafee_m.photo.core.session.MediaType
 import java.io.File
+import java.nio.file.Files
 
 /**
  * The deduplicator's listing: MediaStore rows under the picked sources (no file opened; with size as stored,
@@ -41,7 +42,8 @@ internal class DedupListing(private val resolver: ContentResolver) {
             val here = hidden || children.any { it.name == NO_MEDIA }
             for (child in children.filterNot { it.name.startsWith(".") }) {
                 if (child.isDirectory) {
-                    if (!child.isAppPrivate()) walk(child, here)
+                    // A linked folder is not followed: a link to a folder above would never end the walk.
+                    if (!child.isAppPrivate() && !Files.isSymbolicLink(child.toPath())) walk(child, here)
                 } else if (here) {
                     mediaTypeOf(child.name)?.takeIf { it in types }?.let { add(child.toMediaFile(it)) }
                 }

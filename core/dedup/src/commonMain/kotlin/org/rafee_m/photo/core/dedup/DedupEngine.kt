@@ -270,10 +270,12 @@ object DedupEngine {
             return reader.verdict(a, b) ?: run {
                 val fa = featuresOf(u)
                 val fb = featuresOf(v)
-                val found = when {
-                    fa == null || fb == null -> 0
-                    fa.tooFew || fb.tooFew -> DedupParameters.VERDICT_UNJUDGED
-                    else -> OrbMatcher.inliers(fa, fb)
+                // No keypoints read (the decode failed, perhaps only this time): no match now, nothing remembered.
+                if (fa == null || fb == null) return 0
+                val found = if (fa.tooFew || fb.tooFew) {
+                    DedupParameters.VERDICT_UNJUDGED
+                } else {
+                    OrbMatcher.inliers(fa, fb)
                 }
                 reader.saveVerdict(a, b, found)
                 found

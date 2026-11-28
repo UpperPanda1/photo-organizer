@@ -99,6 +99,23 @@ class DedupEngineTest {
     }
 
     @Test
+    fun aPairWhoseKeypointsCouldNotBeReadIsJudgedAgainNextTime() = runTest {
+        val library = Library().apply {
+            photo("/DCIM/Camera/1.jpg", photo, dateTaken = t0)
+            photo("/DCIM/Camera/2.jpg", TestImages.moved(photo, 3.0, 1.0, 100.0, 0.0), dateTaken = t0 + 40_000)
+        }
+        val reader = library.reader()
+        reader.noFeatures += "/DCIM/Camera/2.jpg"
+
+        assertEquals(emptyList(), Grouping.group(DedupEngine.analyze(library.files, reader), GroupingOptions()))
+        assertEquals(emptyMap(), reader.verdicts, "no verdict remembered from a failed read")
+
+        reader.noFeatures.clear()
+        val sets = Grouping.group(DedupEngine.analyze(library.files, reader), GroupingOptions())
+        assertEquals(listOf(SetKind.SCENE), sets.map { it.kind })
+    }
+
+    @Test
     fun aStepAsideIsConfirmedByOrbAlthoughItsHashIsFar() = runTest {
         val moved = TestImages.moved(photo, 3.0, 1.0, 100.0, 0.0) // hashes 32 bits apart, 46 keypoints agree
         val library = Library().apply {

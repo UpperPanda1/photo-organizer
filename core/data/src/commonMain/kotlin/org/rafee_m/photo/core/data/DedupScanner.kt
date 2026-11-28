@@ -40,7 +40,11 @@ class DedupScanner(private val files: DedupFiles, private val cache: HashCache) 
             throw cancelled
         }
         reader.flush()
-        cache.prune(scope.sources, listed.mapTo(HashSet()) { it.path })
+        // Results of files that are gone are forgotten. A file the scan did not list but that is still there keeps
+        // its results: left out by a filter (hidden folders off, one media type, a smallest size), by an
+        // overlapping session, or by a listing that came back empty (storage not ready).
+        val unlisted = cache.unlisted(scope.sources, listed.mapTo(HashSet()) { it.path })
+        cache.remove(files.missing(unlisted))
         return ScanResult(analysis, listed.size, reader.reused)
     }
 

@@ -21,14 +21,16 @@ class HashCache internal constructor(private val db: PhotoDatabase) {
         dao.clearVerdicts()
     }
 
-    /** A file the app moved keeps its results under the new path. */
-    suspend fun moved(from: String, to: String) = dao.moveHash(from, to)
-
     internal suspend fun rows(paths: List<String>): Map<String, FileHashEntity> =
         paths.chunked(MAX_PATHS).flatMap { dao.hashes(it) }.associateBy { it.path }
 
-    internal suspend fun put(rows: List<FileHashEntity>) {
-        if (rows.isNotEmpty()) write { rows.chunked(MAX_PATHS).forEach { dao.putHashes(it) } }
+    /** Saves fingerprint rows and ORB verdicts in one transaction. */
+    internal suspend fun put(rows: List<FileHashEntity>, verdicts: List<PairVerdictEntity> = emptyList()) {
+        if (rows.isEmpty() && verdicts.isEmpty()) return
+        write {
+            rows.chunked(MAX_PATHS).forEach { dao.putHashes(it) }
+            verdicts.chunked(MAX_PATHS).forEach { dao.putVerdicts(it) }
+        }
     }
 
     internal suspend fun verdict(a: MediaFile, b: MediaFile): Int? {
@@ -39,31 +41,17 @@ class HashCache internal constructor(private val db: PhotoDatabase) {
         return row.inliers.takeIf { valid }
     }
 
-    internal suspend fun putVerdict(a: MediaFile, b: MediaFile, inliers: Int) {
-        val (first, second) = ordered(a, b)
-        dao.putVerdicts(
-            listOf(
-                PairVerdictEntity(
-                    first.path,
-                    second.path,
-                    first.sizeBytes,
-                    first.modifiedMillis,
-                    second.sizeBytes,
-                    second.modifiedMillis,
-                    inliers,
-                ),
-            ),
-        )
-    }
-
-    /** Forgets files under [sources] (folders and files) that a finished scan no longer listed. */
-    internal suspend fun prune(sources: List<String>, listed: Set<String>) {
-        val gone = sources.flatMap { source ->
+    /** Files under [sources] (folders and files) with saved results that [listed] does not have. */
+    internal suspend fun unlisted(sources: List<String>, listed: Set<String>): List<String> =
+        sources.flatMap { source ->
             dao.hashedPathsLike(escapeLike(source.trimEnd('/')) + "/%") + dao.hashedPathsLike(escapeLike(source))
         }.filter { it !in listed }.distinct()
-        if (gone.isNotEmpty()) {
+
+    /** Forgets the saved results and verdicts of [paths]. */
+    internal suspend fun remove(paths: List<String>) {
+        if (paths.isNotEmpty()) {
             write {
-                gone.chunked(MAX_PATHS).forEach {
+                paths.chunked(MAX_PATHS).forEach {
                     dao.deleteHashes(it)
                     dao.deleteVerdicts(it)
                 }
@@ -79,4 +67,18 @@ class HashCache internal constructor(private val db: PhotoDatabase) {
     private companion object {
         const val MAX_PATHS = 400
     }
+}
+
+/** A verdict row for the pair, in the stored order (the smaller path first). */
+internal fun verdictRow(a: MediaFile, b: MediaFile, inliers: Int): PairVerdictEntity {
+    val (first, second) = if (a.path <= b.path) a to b else b to a
+    return PairVerdictEntity(
+        first.path,
+        second.path,
+        first.sizeBytes,
+        first.modifiedMillis,
+        second.sizeBytes,
+        second.modifiedMillis,
+        inliers,
+    )
 }

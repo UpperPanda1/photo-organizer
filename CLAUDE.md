@@ -76,6 +76,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **Media3 classes in plain host tests**: `TrackGroup` and others call Android (`TextUtils`) and fail with "Method … not mocked" in a module's `androidHostTest`. Test them in `app/src/test` with Robolectric (`UnplayableVideoTest`; Media3 is a test dependency there).
 - **Libraries add permissions**: manifest merging copies a library's `<uses-permission>` into the app (Media3: network state, wake lock). Read the merged manifest after adding a dependency; `PermissionsTest` fails on anything not allowed.
 - **Decoding in Robolectric needs `@GraphicsMode(NATIVE)`**: in the default mode every image request fails, so a test about decoding or the memory cache measures nothing.
+- **Robolectric's native runtime can abort the test process** (SIGABRT, `JniConstants: Class not found: java/nio/…Buffer`, on a pool thread): seen 2026-11-28 in `DedupScannerTest` with one added test that needed no decoding, intermittent, root cause not found. Keep tests that do not decode out of `@GraphicsMode(NATIVE)` classes (`DedupScanCacheTest` uses the in-memory fakes); a run that ends after a few seconds with exit 134 ran no tests, so its old results prove nothing.
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 
 ## Cloud container notes (not part of the repo)

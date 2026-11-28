@@ -12,6 +12,7 @@ import org.rafee_m.photo.core.data.AndroidDedupFiles
 import org.rafee_m.photo.core.data.DedupScope
 import org.rafee_m.photo.core.session.MediaType
 import java.io.File
+import java.nio.file.Files
 
 /**
  * Folders galleries skip (`.nomedia`, such as WhatsApp's `Sent`) are walked when hidden folders are on. Robolectric
@@ -56,6 +57,22 @@ class DedupListingTest {
     fun theyAreNotListedWhenHiddenFoldersAreOff() {
         library()
         assertEquals(emptySet<String>(), listed(false))
+    }
+
+    @Test
+    fun aLinkToAFolderAboveDoesNotMakeTheWalkEndless() {
+        library()
+        val sent = temp.root.resolve("WhatsApp/Media/WhatsApp Images/Sent")
+        Files.createSymbolicLink(sent.resolve("loop").toPath(), temp.root.toPath())
+
+        assertEquals(setOf("WhatsApp/Media/WhatsApp Images/Sent/IMG-1.jpg", "Hidden/Deeper/IMG-2.png"), listed(true))
+    }
+
+    @Test
+    fun missingNamesTheFilesThatAreGone() = runBlocking {
+        val here = file("DCIM/a.jpg").path
+        val gone = temp.root.resolve("DCIM/b.jpg").path
+        assertEquals(listOf(gone), files.missing(listOf(here, gone)))
     }
 
     @Test

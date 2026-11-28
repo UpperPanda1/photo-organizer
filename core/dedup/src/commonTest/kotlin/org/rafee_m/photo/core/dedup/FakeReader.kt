@@ -15,6 +15,9 @@ internal class FakeReader(
     var featuresMade = 0
         private set
 
+    /** Paths whose keypoints cannot be read (their decode fails, perhaps only this time). */
+    val noFeatures = HashSet<String>()
+
     override suspend fun sample(file: MediaFile) = digests.sample(file)
 
     override suspend fun full(file: MediaFile) = digests.full(file)
@@ -26,7 +29,7 @@ internal class FakeReader(
     }
 
     override suspend fun features(file: MediaFile): OrbFeatures? {
-        val image = images[file.path] ?: return null
+        val image = images[file.path]?.takeIf { file.path !in noFeatures } ?: return null
         featuresMade++
         return Orb.features(image.scaledToFit(DedupParameters.DECODE_SIDE))
     }
