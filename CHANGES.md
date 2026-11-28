@@ -46,6 +46,8 @@ Owner's task: build the fix for open decision 1 of the review — files found on
 
 - On a phone: real `ImageDecoder` / `BitmapFactory` header sizes for HEIC, PNG and WebP (only JPEG decoded here), and the database upgrade from an installed version-4 build (tested from the committed schema).
 
+- **CI failed on a docs-only commit** (run 46111282642, `40cec34`; the same code passed on `ddfe06d`): `ResultsPresenterTest.aTapInTwentyThousandPhotosRebuildsOneSetNotAll` asserted a timing ratio (a tap under a quarter of building every set; 17.2 ms vs 2.9 ms here) that a busy, cache-cold runner did not meet. A time limit on a shared machine fails at random, so the test now checks the property itself: after the tap every untouched set is the very object shown before and only the tapped set is rebuilt (times still printed). With a cache that never reuses it fails, listing all 5,000 sets as rebuilt.
+
 Noted, not fixed (owner: maybe later; both in `handoff.md` §13): a photo already gone when Delete reaches it is counted as deleted and freed; the set page's width × height may be the unturned size for photos listed by MediaStore.
 
 ### Next

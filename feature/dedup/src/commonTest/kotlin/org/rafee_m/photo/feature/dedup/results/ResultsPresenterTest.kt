@@ -14,7 +14,6 @@ import org.rafee_m.photo.feature.dedup.PhotoSort
 import org.rafee_m.photo.feature.dedup.SetSort
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlin.time.measureTime
 
 /** What the results screen shows is computed on the main thread after each tap: it must stay cheap. */
@@ -83,22 +82,27 @@ class ResultsPresenterTest {
         val tapped = sets[4_000].members[2].file.path
         fun full() = show(sets, chosen, config, SetUiCache())
         fun tap() = cache.forget(listOf(tapped)).let { show(sets, chosen + (tapped to false), config, cache) }
-        repeat(3) {
-            full()
-            tap()
-        } // warm up the JIT, as a phone's compiled code is
-        lateinit var shown: Results
-        // The fastest of several runs: a garbage collection in one run says nothing about the code.
-        val fullTook = List(RUNS) { measureTime { full() } }.min()
-        val tapTook = List(RUNS) { measureTime { shown = tap() } }.min()
-        println("present(20,000 photos): all sets built $fullTook, after a tap $tapTook")
+        val before = show(sets, chosen, config, cache).sets.associateBy { it.key }
 
+        val shown = tap()
+
+        // What makes a tap cheap, checked exactly (a time limit failed at random on busy CI machines, 2026-11-28):
+        // every set the tap did not touch is the very object shown before; only the tapped one is built again.
+        val rebuilt = shown.sets.filter { it !== before.getValue(it.key) }.map { it.key }
+        assertEquals(listOf(sets[4_000].key), rebuilt)
         assertEquals(5_000, shown.sets.size)
         assertEquals(
             1_667 * 3 + 2_000 - 667 + 1,
             shown.markedCount
         ) // every exact copy, 1 chosen per other set, the tap
-        assertTrue(tapTook * 4 < fullTook, "a tap took $tapTook, building every set $fullTook")
+        // For information only (the build machine: about 17 ms for all sets, 3 ms after a tap).
+        repeat(3) {
+            full()
+            tap()
+        } // warm up the JIT, as a phone's compiled code is
+        val fullTook = List(RUNS) { measureTime { full() } }.min()
+        val tapTook = List(RUNS) { measureTime { tap() } }.min()
+        println("present(20,000 photos): all sets built $fullTook, after a tap $tapTook")
     }
 
     private companion object {
