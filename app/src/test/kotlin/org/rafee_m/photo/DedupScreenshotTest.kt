@@ -1,0 +1,163 @@
+package org.rafee_m.photo
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.ScanProgress
+import org.rafee_m.photo.core.data.ScanStep
+import org.rafee_m.photo.core.dedup.SetKind
+import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
+import org.rafee_m.photo.feature.dedup.DedupConfig
+import org.rafee_m.photo.feature.dedup.results.Compare
+import org.rafee_m.photo.feature.dedup.results.DeletePlan
+import org.rafee_m.photo.feature.dedup.results.DeleteState
+import org.rafee_m.photo.feature.dedup.results.MarkState
+import org.rafee_m.photo.feature.dedup.results.NotDeleted
+import org.rafee_m.photo.feature.dedup.results.NotDeletedReason
+import org.rafee_m.photo.feature.dedup.results.ResultsActions
+import org.rafee_m.photo.feature.dedup.results.ResultsScreen
+import org.rafee_m.photo.feature.dedup.results.ResultsState
+import org.rafee_m.photo.feature.dedup.results.SetDetail
+import org.rafee_m.photo.feature.dedup.results.SetDetailActions
+import org.rafee_m.photo.feature.dedup.sessions.DedupSessionsScreen
+import org.rafee_m.photo.feature.dedup.settings.DedupSettingsScreen
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Golden images of the Find Duplicates screens. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class DedupScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun settingsLight() {
+        composeRule.setContent {
+            PhotoTheme(darkTheme = false, dynamicColor = false) {
+                DedupSettingsScreen(
+                    config = DedupConfig(),
+                    savedCount = 18_300,
+                    onBack = {},
+                    onChange = {},
+                    onClearSaved = {},
+                    onReset = {},
+                )
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/dedup_settings_light.png")
+    }
+
+    private val noActions = ResultsActions({}, {}, {}, {}, {}, {}, {}, {})
+
+    private fun capture(name: String, dark: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
+        composeRule.setContent { PhotoTheme(darkTheme = dark, dynamicColor = false) { content() } }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun resultsLight() = capture("dedup_results_light") {
+        ResultsScreen("Camera +1", ResultsState.Ready(DedupSamples.results()), noActions)
+    }
+
+    @Test
+    fun resultsDark() = capture("dedup_results_dark", dark = true) {
+        ResultsScreen("Camera +1", ResultsState.Ready(DedupSamples.results()), noActions)
+    }
+
+    @Test
+    fun scanningLight() = capture("dedup_scanning_light") {
+        ResultsScreen(
+            "Camera +1",
+            ResultsState.Scanning(ScanProgress(ScanStep.FINGERPRINTS, 1204, 4812, 3600)),
+            noActions
+        )
+    }
+
+    @Test
+    fun sessionsLight() = capture("dedup_sessions_light") {
+        DedupSessionsScreen(
+            sessions = listOf(
+                DedupSamples.session(1, "Camera +1", scanned = true, sets = 46, bytes = 182_000_000),
+                DedupSamples.session(2, "Pictures", scanned = false),
+            ),
+            onBack = {},
+            onNewScan = {},
+            onOpenSession = {},
+            onOpenSettings = {},
+            onRename = { _, _ -> },
+            onDelete = {},
+        )
+    }
+
+    /** A similar set with each state (kept, suggested "Delete?", marked), at paths as on a phone. */
+    private val mixed = DedupSamples.similar.copy(
+        members = listOf(
+            DedupSamples.member("/storage/emulated/0/DCIM/Camera/IMG_2.jpg", MarkState.KEEP, keeper = true),
+            DedupSamples.member(
+                "/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/Sent/IMG-2.jpg",
+                MarkState.SUGGESTED,
+                size = 400_000,
+                taken = null,
+            ),
+            DedupSamples.member(
+                "/storage/emulated/0/Download/IMG-2.jpg",
+                MarkState.DELETE,
+                size = 200_000,
+                taken = null
+            ),
+        ),
+    )
+
+    private val noDetailActions = SetDetailActions({}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> })
+
+    @Test
+    fun detailLight() = capture("dedup_detail_light") { SetDetail(mixed, 0, 9, noDetailActions) }
+
+    @Test
+    fun detailDark() = capture("dedup_detail_dark", dark = true) { SetDetail(mixed, 0, 9, noDetailActions) }
+
+    @Test
+    fun compareLight() = capture("dedup_compare_light") {
+        Compare(mixed.members[0], mixed.members[1], {}, {}, {}, {})
+    }
+
+    private fun resultsWith(delete: DeleteState) = @androidx.compose.runtime.Composable {
+        ResultsScreen("Camera +1", ResultsState.Ready(DedupSamples.results()), noActions, delete = delete)
+    }
+
+    @Test
+    fun deleteConfirmLight() = capture(
+        "dedup_delete_confirm_light",
+        content = resultsWith(
+            DeleteState.Confirm(
+                DeletePlan(setOf("a", "b", "c"), mapOf(SetKind.EXACT to 2, SetKind.SIMILAR to 1), 6_400_000),
+            ),
+        ),
+    )
+
+    @Test
+    fun deleteWaitingLight() = capture("dedup_delete_waiting_light", content = resultsWith(DeleteState.Waiting(3, 4)))
+
+    @Test
+    fun deleteResultDark() = capture(
+        "dedup_delete_result_dark",
+        dark = true,
+        content = resultsWith(
+            DeleteState.Finished(
+                deleted = 2,
+                freedBytes = 3_400_000,
+                notDeleted = listOf(
+                    NotDeleted("/sd/Download/IMG_1.jpg", NotDeletedReason.CHANGED),
+                    NotDeleted("/sd/WhatsApp/IMG-2.jpg", NotDeletedReason.REFUSED),
+                ),
+                stopped = false,
+            ),
+        ),
+    )
+}

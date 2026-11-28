@@ -1,6 +1,6 @@
 # Photo Organizer — Project Plan
 
-> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); milestone 5 settings built (the quick-settings sheet replaced by ⚙ buttons); full-screen zoom and video playback built; performance review done (`docs/performance.md`)** · Last updated 2026-11-26 · See `CHANGES.md` for progress.
+> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); milestone 5 settings built (the quick-settings sheet replaced by ⚙ buttons); full-screen zoom and video playback built; performance review done (`docs/performance.md`)** · Last updated 2026-11-27 · See `CHANGES.md` for progress.
 >
 > Legend: **[Decided]** = chosen by the project owner · **[Proposed]** = my recommendation, open to change · **[Verify]** = must be confirmed by a spike or doc check before we rely on it.
 
@@ -74,6 +74,7 @@ Read from a checkout of `d4rken-org/sdmaid-se` on 2026-11-14 (`app-tool-swiper`,
 | | Recycle bin; no item or session limits |
 
 ### 3.3 Deduplicator — how it works
+**[Updated 2026-11-26]** Full analysis of SD Maid SE and ImageToolbox, the comparison and the implementation plan: [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md).
 Three detectors ("sleuths"), then an "arbiter" that ranks which copy to keep.
 1. **Checksum**: group files by size, then SHA-256 the **whole** of every file in a size group.
 2. **Perceptual hash** (off by default): decode each image to ~256 px, fix EXIF rotation, 64×64 DCT → 121-bit hash, drop near-uniform images, then greedy grouping at ≥ 95 % similarity by comparing every remaining image against a pivot.
@@ -87,9 +88,9 @@ It is correct and well tested, but leaves performance on the table. Observations
 |---|---|---|
 | No stored hashes between scans (none found in the module) | Every scan re-reads everything | **Hash cache** in the database keyed by path + size + modified time; rescans only touch new/changed files |
 | Full-file hash for every same-size file | Reads whole videos that differ in the first kilobytes | **Three stages**: size → hash of small samples (start, middle, end) → full hash only for files still tied |
-| Decodes a ~256 px bitmap per image | Decoding dominates time and battery | Hash from the **system thumbnail / embedded EXIF thumbnail** where available **[Verify quality]** |
-| Pairwise greedy grouping, 121-bit hashes | Quadratic; result depends on traversal order | **64-bit hash in a `Long`**, XOR + bit count per comparison; order-independent clustering; index (BK-tree) only if libraries exceed ~50k items |
-| Similar-image detection only finds near-identical | Misses nothing by design, but offers no "burst" grouping | Optional **burst mode**: only compare photos taken within a short time window — cheaper and matches how duplicates really arise |
+| Decodes a ~256 px bitmap per image | Decoding dominates time and battery | **[Checked 2026-11-27]** Not from thumbnails: Android makes its thumbnails from the EXIF thumbnail when one exists (AOSP `ThumbnailUtils`), so copies of one photo would be hashed from different pictures. Our own decode at 1/8 scale (JPEG), **once per photo** thanks to the cache (plan §12 R1) |
+| Pairwise greedy grouping, 121-bit hashes | Quadratic; result depends on traversal order | **64-bit hash in a `Long`**, XOR + bit count per comparison; best-first (order-independent) clustering; all pairs within the largest offered radius found **once** and kept, so a sensitivity change only filters them (2026-11-27: multi-index hashing gains 8× at radius 8 but nothing at 16; a BK-tree saves only half; plan §4.3, §12 R2) |
+| Similar-image detection only finds near-identical | Misses nothing by design, but offers no "burst" grouping | Optional **burst mode**: only compare photos taken within a short time window — cheaper and matches how duplicates really arise. Also **edited copies** (same capture time, any folder) and, as an option, **rotated and mirrored** copies (plan §12 R5, R10) |
 
 Honest caveats: SHA-256 is hardware-accelerated on modern phones, so switching hash function is unlikely to matter — storage reads are the bottleneck. We keep SHA-256 unless a benchmark says otherwise **[Verify]**. Similar-video detection is deferred (exact video duplicates are covered by stage 1).
 
@@ -194,8 +195,10 @@ Other folder behaviour:
 - Choose scope → scan with progress, cancellable and resumable.
 - Results as groups; the suggested keeper is marked. Keeper rules, in user-orderable priority: highest resolution, largest file, oldest, preferred folder.
 - Never selects every copy in a group for deletion.
-- Deletes go through the same recycle bin and apply pipeline as the swiper.
+- Deletes go through the same apply pipeline as the swiper (recycle bin postponed: owner decision needed, plan §9).
+- **[Planned 2026-11-26, reviewed 2026-11-27]** Design, UI flow and steps: [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md) §6–§8, review §12. Exact copies start marked for deletion; similar and burst photos only suggested; every file re-checked just before it is deleted.
 - Detection levels: **Exact** (default) → **Similar photos** (opt-in) → **Burst mode** (opt-in).
+- **[Built 2026-11-27/28]** As [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md), which follows the owner's decisions of 2026-11-27 where they differ from the lines above: kinds Exact copies · Similar photos (incl. edited copies) · **Same scene** (bursts and retakes, one kind), similar and same scene on by default and only suggested; keeper by camera folder first (option) and a first rule the user picks, then a fixed order (no full reorder, no preferred-folder list yet); deleting has its own flow (permanent, 5-second Undo, every file checked just before) rather than the swiper's apply; scans only while the screen is open; several sessions. Thresholds provisional until the owner's photo test.
 
 ### 4.9 Settings
 **[Built 2026-11-22]** Main settings: Appearance (theme system/light/dark; colours = wallpaper (Android 12+) or one of five palettes, pre-generated with Google's Material colour utilities; pure black for OLED), Tools (one entry per tool's page), About. Swipe & Organize page: every swipe-screen and new-session option in six headed groups, reset; Universal folders page (only the universal folders: remove, drag to reorder, add with the folder picker). Stored in one DataStore file; only values that differ from their default are kept. Not built from the tree below: language (English only), target-folder management beyond universal folders (rename, colours, pinned count), deduplicator and storage options (features not built), the quick-settings sheet (§4.6, replaced by the ⚙ buttons 2026-11-24).
@@ -362,11 +365,11 @@ Status (2026-11-15, details in `docs/performance.md`): rules 1–7 met by the co
 | 3 ✅ | Target folders: tray, drag-and-drop, haptics, colours | the differentiator |
 | 4 ✅ | Review + apply (delete, move; recycle bin postponed) | data safety |
 | 5 (settings ✅, quick settings next) | Settings and quick settings | configurability |
-| 6 | Deduplicator: exact | hash cache and staging pipeline |
-| 7 | Deduplicator: similar + burst | perceptual hashing |
+| 6 (built 2026-11-27, device check open) | Deduplicator: exact | hash cache and staging pipeline |
+| 7 (built 2026-11-27, device check and photo test open) | Deduplicator: similar + burst | perceptual hashing |
 | 8 | Polish, accessibility, benchmarks, F-Droid submission | release |
 
-Spikes before milestone 1: (a) recycle-bin mechanism with all-files access, (b) thumbnail-based perceptual hash quality, (c) Navigation 3 and Room in a KMP Android build.
+Spikes before milestone 1: (a) recycle-bin mechanism with all-files access, (b) thumbnail-based perceptual hash quality (answered 2026-11-27 from AOSP source: thumbnails are not a fixed source, so not used; plan §12 R1), (c) Navigation 3 and Room in a KMP Android build.
 
 ## 10. Open questions for the owner
 1. **Final app name and package id** — provisional `org.rafee_m.photo`. Changing it is a one-line edit (`gradle/libs.versions.toml`) until the first F-Droid release; impossible afterwards.

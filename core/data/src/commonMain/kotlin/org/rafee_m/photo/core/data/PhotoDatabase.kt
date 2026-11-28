@@ -14,15 +14,28 @@ import androidx.sqlite.execSQL
  * of each version is committed under `core/data/schemas/`.
  *
  * History: 1 = sessions and items; 2 = target folders (new table, automatic migration); 3 = folders per session
- * and universal folders ([FoldersPerSession]).
+ * and universal folders ([FoldersPerSession]); 4 = the deduplicator's tables (new tables, automatic migration);
+ * 5 = each photo's full size in `file_hash` (two nullable columns, automatic migration).
  */
 @Database(
-    entities = [SessionEntity::class, ItemEntity::class, FolderEntity::class, SessionFolderEntity::class],
-    version = 3,
+    entities = [
+        SessionEntity::class,
+        ItemEntity::class,
+        FolderEntity::class,
+        SessionFolderEntity::class,
+        FileHashEntity::class,
+        DedupSessionEntity::class,
+        DedupMarkEntity::class,
+        NotDuplicateEntity::class,
+        PairVerdictEntity::class,
+    ],
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = FoldersPerSession::class),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 @ConstructedBy(PhotoDatabaseConstructor::class)
@@ -30,6 +43,8 @@ internal abstract class PhotoDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
 
     abstract fun folderDao(): FolderDao
+
+    abstract fun dedupDao(): DedupDao
 }
 
 /**

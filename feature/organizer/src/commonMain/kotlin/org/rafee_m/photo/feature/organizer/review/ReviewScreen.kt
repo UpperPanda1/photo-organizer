@@ -49,11 +49,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.media.formatSize
+import org.rafee_m.photo.core.media.thumbnailModel
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SortChoice
-import org.rafee_m.photo.feature.organizer.formatSize
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.organizer_back
 import org.rafee_m.photo.feature.organizer.resources.organizer_cancel
@@ -68,7 +69,6 @@ import org.rafee_m.photo.feature.organizer.resources.review_restart
 import org.rafee_m.photo.feature.organizer.resources.review_title
 import org.rafee_m.photo.feature.organizer.resources.review_undecided
 import org.rafee_m.photo.feature.organizer.resources.swipe_missing
-import org.rafee_m.photo.feature.organizer.thumbnailModel
 
 /**
  * Every decision of the session, grouped (delete, move per folder, keep, undecided) with counts and sizes, as a

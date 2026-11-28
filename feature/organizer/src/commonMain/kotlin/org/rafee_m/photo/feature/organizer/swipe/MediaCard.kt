@@ -32,12 +32,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.media.formatDate
+import org.rafee_m.photo.core.media.formatSize
+import org.rafee_m.photo.core.media.imageModel
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.feature.organizer.SwiperConfig
-import org.rafee_m.photo.feature.organizer.formatDate
-import org.rafee_m.photo.feature.organizer.formatSize
-import org.rafee_m.photo.feature.organizer.imageModel
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.card_no_preview
 

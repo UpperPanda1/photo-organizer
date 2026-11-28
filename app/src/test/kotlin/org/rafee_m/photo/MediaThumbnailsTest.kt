@@ -36,8 +36,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
-import org.rafee_m.photo.feature.organizer.MediaThumbnail
-import org.rafee_m.photo.feature.organizer.addMediaThumbnails
+import org.rafee_m.photo.core.media.MediaThumbnail
+import org.rafee_m.photo.core.media.addMediaThumbnails
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode

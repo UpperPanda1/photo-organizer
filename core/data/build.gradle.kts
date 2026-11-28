@@ -13,6 +13,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core:session"))
+            api(project(":core:dedup"))
             api(libs.kotlinx.coroutines.core)
             api(libs.androidx.datastore.preferences.core)
         }

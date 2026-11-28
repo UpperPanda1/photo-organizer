@@ -60,9 +60,10 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.data.FolderEntry
+import org.rafee_m.photo.core.media.formatSize
+import org.rafee_m.photo.core.media.thumbnailModel
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
-import org.rafee_m.photo.feature.organizer.formatSize
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.access_body
 import org.rafee_m.photo.feature.organizer.resources.access_button
@@ -70,16 +71,13 @@ import org.rafee_m.photo.feature.organizer.resources.access_title
 import org.rafee_m.photo.feature.organizer.resources.picker_close
 import org.rafee_m.photo.feature.organizer.resources.picker_empty_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_found_nothing
-import org.rafee_m.photo.feature.organizer.resources.picker_next
 import org.rafee_m.photo.feature.organizer.resources.picker_nothing_selected
 import org.rafee_m.photo.feature.organizer.resources.picker_photos
 import org.rafee_m.photo.feature.organizer.resources.picker_scanning
 import org.rafee_m.photo.feature.organizer.resources.picker_select_this_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_sort
-import org.rafee_m.photo.feature.organizer.resources.picker_title
 import org.rafee_m.photo.feature.organizer.resources.picker_up
 import org.rafee_m.photo.feature.organizer.resources.picker_videos
-import org.rafee_m.photo.feature.organizer.thumbnailModel
 
 private val ThumbnailSize = 48.dp
 private val ThumbnailShape = RoundedCornerShape(8.dp)
@@ -98,6 +96,7 @@ fun NewSessionScreen(
     actions: NewSessionActions,
     modifier: Modifier = Modifier,
     showThumbnails: Boolean = false,
+    purpose: PickerPurpose = PickerPurpose.SORT,
 ) {
     if (state.step == PickerStep.FOLDERS) {
         FolderStep(state, actions, modifier)
@@ -109,7 +108,7 @@ fun NewSessionScreen(
             TopAppBar(
                 title = {
                     Text(
-                        state.folder?.substringAfterLast('/') ?: stringResource(Res.string.picker_title),
+                        state.folder?.substringAfterLast('/') ?: stringResource(purpose.title),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -136,7 +135,7 @@ fun NewSessionScreen(
                 },
             )
         },
-        bottomBar = { if (hasAccess) SelectionPanel(state, actions) },
+        bottomBar = { if (hasAccess) SelectionPanel(state, actions, purpose) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
@@ -279,7 +278,7 @@ private fun EntryThumbnail(entry: FolderEntry) {
 }
 
 @Composable
-private fun SelectionPanel(state: NewSessionState, actions: NewSessionActions) {
+private fun SelectionPanel(state: NewSessionState, actions: NewSessionActions, purpose: PickerPurpose) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 12.dp)) {
             if (state.selected.isEmpty()) {
@@ -318,7 +317,7 @@ private fun SelectionPanel(state: NewSessionState, actions: NewSessionActions) {
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(Res.string.picker_scanning))
                 } else {
-                    Text(stringResource(Res.string.picker_next))
+                    Text(stringResource(purpose.mainButton))
                 }
             }
         }

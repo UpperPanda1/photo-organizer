@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Info
@@ -42,6 +43,8 @@ import org.rafee_m.photo.feature.settings.resources.settings_back
 import org.rafee_m.photo.feature.settings.resources.settings_colors
 import org.rafee_m.photo.feature.settings.resources.settings_colors_palette
 import org.rafee_m.photo.feature.settings.resources.settings_colors_wallpaper
+import org.rafee_m.photo.feature.settings.resources.settings_dedup
+import org.rafee_m.photo.feature.settings.resources.settings_dedup_summary
 import org.rafee_m.photo.feature.settings.resources.settings_license
 import org.rafee_m.photo.feature.settings.resources.settings_license_summary
 import org.rafee_m.photo.feature.settings.resources.settings_privacy
@@ -95,6 +98,13 @@ fun SettingsScreen(
                     icon = Icons.Rounded.Swipe,
                     onClick = actions.onOpenSwiperSettings,
                     modifier = Modifier.testTag(SettingsTestTags.SWIPER_SETTINGS),
+                )
+                SettingsLink(
+                    title = stringResource(Res.string.settings_dedup),
+                    summary = stringResource(Res.string.settings_dedup_summary),
+                    icon = Icons.Rounded.ContentCopy,
+                    onClick = actions.onOpenDedupSettings,
+                    modifier = Modifier.testTag(SettingsTestTags.DEDUP_SETTINGS),
                 )
             }
             SettingsHeading(stringResource(Res.string.settings_about))

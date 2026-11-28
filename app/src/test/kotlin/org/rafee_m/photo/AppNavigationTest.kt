@@ -24,6 +24,8 @@ import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.feature.dedup.DedupTestTags
+import org.rafee_m.photo.feature.dedup.settings.DedupSettingsTestTags
 import org.rafee_m.photo.feature.home.HomeTestTags
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.TrayStyle
@@ -39,8 +41,6 @@ import org.robolectric.shadows.ShadowLooper
 class AppNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
-
-    private val placeholderMessage = "This part of the app is not built yet."
 
     private fun pressSystemBack() {
         composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -66,11 +66,6 @@ class AppNavigationTest {
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
     }
 
-    private fun assertOnPlaceholder(title: String) {
-        composeRule.onNodeWithText(title).assertIsDisplayed()
-        composeRule.onNodeWithText(placeholderMessage).assertIsDisplayed()
-    }
-
     @Test
     fun startsOnHome() {
         assertOnHome()
@@ -89,13 +84,43 @@ class AppNavigationTest {
     @Test
     fun eachEntryPointOpensItsOwnScreen() {
         composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
-        assertOnPlaceholder("Find Duplicates")
+        waitForText("No scans yet") // Find Duplicates' session list, empty
         pressSystemBack()
         assertOnHome()
         composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
         assertOnSettings()
         pressSystemBack()
         assertOnHome()
+    }
+
+    @Test
+    fun findDuplicatesNewScanOpensThePickerForCheckingAndBackReturnsToTheList() {
+        composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
+        waitForText("No scans yet")
+        composeRule.onNodeWithTag(DedupTestTags.NEW_SCAN).performClick()
+
+        waitForText("Choose what to check")
+        pressSystemBack()
+
+        waitForText("No scans yet")
+    }
+
+    @Test
+    fun findDuplicatesSettingsOpenFromSettingsAndAChangeIsStored() {
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        assertOnSettings()
+        composeRule.onNodeWithTag(SettingsTestTags.DEDUP_SETTINGS).performScrollTo().performClick()
+        waitForTag(DedupSettingsTestTags.HIDDEN)
+
+        composeRule.onNodeWithTag(DedupSettingsTestTags.ROTATIONS).performScrollTo().performClick()
+
+        val app = composeRule.activity.application as PhotoApp
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper() // the app's settings flow is collected on the main thread
+            app.dedupConfigState.value?.rotations == true
+        }
+        pressSystemBack()
+        assertOnSettings()
     }
 
     @Test
@@ -474,7 +499,6 @@ class AppNavigationTest {
             composeRule.waitForIdle()
         }
 
-        composeRule.onNodeWithText(placeholderMessage).assertDoesNotExist()
         assertOnHome()
     }
 

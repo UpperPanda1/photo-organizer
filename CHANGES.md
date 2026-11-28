@@ -4,6 +4,11 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size](#2026-11-28-second-task--find-duplicates-hidden-folder-files-judged-by-their-real-size)
+- [2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)](#2026-11-28--find-duplicates-adversarial-review-ui-engine-performance)
+- [2026-11-27 (second task) — Deduplicator built](#2026-11-27-second-task--deduplicator-built)
+- [2026-11-27 — Deduplicator plan reviewed: hash source, pair list, safety, UI flow](#2026-11-27--deduplicator-plan-reviewed-hash-source-pair-list-safety-ui-flow)
+- [2026-11-26 (fifth task) — Deduplicator plan: two reference apps analysed](#2026-11-26-fifth-task--deduplicator-plan-two-reference-apps-analysed)
 - [2026-11-26 (fourth task) — Quality review: permissions, a move that could delete, folder removal](#2026-11-26-fourth-task--quality-review-permissions-a-move-that-could-delete-folder-removal)
 - [2026-11-26 (third task) — Stronger text hierarchy](#2026-11-26-third-task--stronger-text-hierarchy)
 - [2026-11-26 (second task) — Swipe distance and flick speed: what they do, easier flick, up/down option](#2026-11-26-second-task--swipe-distance-and-flick-speed-what-they-do-easier-flick-updown-option)
@@ -19,6 +24,205 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size
+
+Owner's task: build the fix for open decision 1 of the review — files found only by the hidden-folder walk (`.nomedia` folders such as WhatsApp `Sent`, backups) were listed as 0 × 0, so "More pixels" could never prefer them: a full-size original in such a folder lost to a smaller indexed copy, which was proposed as the keeper while the original got "Delete?".
+
+### Done
+
+- **Engine** (commit 1): `Fingerprint` carries the file's full size as its header gives it (`fullWidth`, `fullHeight`; 0 when unknown), and `DedupEngine.analyze` fills a width and height the listing did not know from it (one fingerprint per unit of byte-identical files). The keeper rules, the "More pixels" badge and the size shown on the set page all read `MediaFile`, so they follow without other changes; a size the listing knew is never replaced. Test first: `DedupEngineTest.aHiddenOriginalWhoseSizeTheListingDidNotKnowIsKeptOverASmallerCopy` failed with `expected:</Backup/IMG_1.jpg> but was:</Pictures/IMG_1_small.jpg>` — the issue itself — and passes with the change.
+- **Decoder and saved results** (commit 2): `GreyDecoder` returns the full size the header gives (`ImageDecoder`'s `info.size` on Android 9+, the bounds pass on 8), turned to match the decoded picture — Android 8's bounds are the stored, unturned size, and the picture decides whichever way a decoder reports it. Saved in `file_hash` (database version 5: `fullWidth`, `fullHeight`, nullable; automatic migration; `5.json` exported, its only change the two columns). Saved results from before have no size: such a row is decoded once more only when the listing gives no size (0 × 0), so existing saved data is fixed without recomputing every photo; a header without a size is saved as 0, so it is not asked again. No extra file read: the size comes with the decode the fingerprint needs anyway. Tests first, each seen failing for the reason it names: `DedupScannerTest.aPhotoTurnedByExif…` (full size `(0, 0)` before), the new `onAndroid8TheFullSizeIsTurnedAsThePictureIs` (`@Config(sdk = [26])`; with the turn disabled `expected (1536, 2048) but was (2048, 1536)` — the Android 9+ test alone did not catch that, as Robolectric's `ImageDecoder` already reports the turned size), `DatabaseMigrationTest.version4ResultsStayAndAHiddenFileWithoutItsFullSizeIsDecodedOnceMore` (0 decodes before; 2 instead of 1 when the "listing gives no size" condition is removed), and end to end `ResultsViewModelTest.aHiddenOriginalIsKeptOverASmallerCopyAlsoFromTheSavedResults` (real scanner and database, then a second scan from the saved results with 0 decodes: the keeper was `/sd/Pictures/IMG_1_small.jpg` before).
+- Docs found stale and fixed: `SUMMARY.md` gave `PhotoDatabase` as version 3 (the code was at 4) and described only the version-1 migration test.
+
+### Verified
+
+- `scripts/verify.sh` green before each commit; at the end 628 tests, 0 failing (+4), Android Lint 0 issues, release `classes.dex` 4,364,904 bytes (+1,936). The exported `5.json` differs from `4.json` only by the two columns (and the identity hash).
+- Every new test failed first for the reason it names; the Android 8 turn and the "listing gives no size" rule were each broken on purpose and caught.
+
+### Not verified
+
+- On a phone: real `ImageDecoder` / `BitmapFactory` header sizes for HEIC, PNG and WebP (only JPEG decoded here), and the database upgrade from an installed version-4 build (tested from the committed schema).
+
+- **CI failed on a docs-only commit** (run 46111282642, `40cec34`; the same code passed on `ddfe06d`): `ResultsPresenterTest.aTapInTwentyThousandPhotosRebuildsOneSetNotAll` asserted a timing ratio (a tap under a quarter of building every set; 17.2 ms vs 2.9 ms here) that a busy, cache-cold runner did not meet. A time limit on a shared machine fails at random, so the test now checks the property itself: after the tap every untouched set is the very object shown before and only the tapped set is rebuilt (times still printed). With a cache that never reuses it fails, listing all 5,000 sets as rebuilt.
+
+Noted, not fixed (owner: maybe later; both in `handoff.md` §13): a photo already gone when Delete reaches it is counted as deleted and freed; the set page's width × height may be the unturned size for photos listed by MediaStore.
+
+### Next
+
+Device check (`handoff.md` §11 item 9, now with the hidden-folder case).
+
+## 2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)
+
+Owner's task: a critical review of Find Duplicates — the UI and UX flow, each screen's buttons, the engine's results and methods, the settings and whether they apply, performance and battery; also what ORB is for and whether it can be left out, and whether exact mode should cover other file types (PDF, ZIP).
+
+Baseline on the clean tree (`93eb6bb`): `scripts/verify.sh` green, 621 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 4,362,632 bytes.
+
+### Done
+
+- **The scan's CPU work ran on the main thread** (commit 1). `ResultsViewModel` starts the scan in `viewModelScope` (the main thread) and `DedupScanner.scan` never left it: file reads switched to the IO threads inside the reader, but every fingerprint (resampling a decode of up to 1023 px, the DCT, sharpness), every ORB keypoint set and every ORB match then ran on the main thread, one at a time — jank while scanning and four "workers" that could not use four cores. Only the pair search and the grouping had their own dispatcher. The analysis now runs on `Dispatchers.Default`. Test first: `DedupScanCacheTest.theScansCpuWorkRunsOffTheCallersThread` (the fake decode returns on the thread that then hashes) failed with "never on the caller's thread" and passes with the change. `docs/performance.md` §1.4 had listed this as checked and fine (file and database work only); corrected.
+- **ORB keypoints were decoded about five times per photo** (commit 2) when a folder is listed out of capture order (MediaStore's order is not guaranteed: a restored backup, copied folders). Same-scene pairs were judged sorted by unit index, while the keypoint cache holds 32 photos; now they are judged in the order found — time order per folder — so the 9 photos around each one stay cached. Test first: `DedupEngineTest.eachPhotosKeypointsAreReadOnceWhateverTheListingOrder` (60 different scenes a second apart, scrambled listing) failed with 298 keypoint reads for 60 photos and reads 60 with the change; the sets are unchanged (star clustering does not depend on pair order; every engine test passes as before). Only the first scan gains: verdicts are saved.
+- **"Mark all suggestions" could do nothing while it said otherwise** (commit 3). With a kind chosen in the chips, the bar counted the open suggestions of every set and enabled the button, but the button marks only the sets shown: under "Exact" it read "1 suggestion open" and did nothing when tapped (`markAllSuggestionsActsOnTheKindShown` even asserted that count). The count now covers the sets shown, like its button; the marked count and Delete still cover every set. And a filter whose last set went (deleted, Not duplicates) left an empty list under a chip that no longer existed, with no bar: the filter now falls back to all kinds. Tests first: the strengthened `markAllSuggestionsActsOnTheKindShown` (0 open under "Exact", nothing marked by the button) and the new `aFilterWhoseSetsAreGoneShowsEveryKindAgain` both failed before the change.
+
+### Reviewed and judged sound (not changed)
+
+- **Flow**: home card / Settings → session list (FAB "New scan") → picker → results (scan progress with Stop; "progress is saved") → set page (preview, rows with Keep over Delete, ‹ ›, Not duplicates, Accept, "Done · next set") → Compare (Keep A / both / B). Destructive actions sit at the bottom in the thumb zone, behind a question with counts per kind and a 5-second Undo; the set page cannot delete its last kept photo (button disabled, refusal in the ViewModel). The ‹ › and "Done · next" walk the sets shown, in the chosen order.
+- **Settings**: five groups (where to look, what to find, how alike, which copy to keep, results) plus saved data and Reset; every option was traced to its use (2026-11-27 commit 15, each with a test). "Similar photos start at" sets the level only when results open; the "How alike" row on the results changes it after (by design).
+- **Engine**: exact copies by size → both ends (SHA-256 of 16 KiB each) → whole file; pHash-64 (32 × 32 area average, DCT, median) with a blank gate and a shape gate; one all-pairs pass at the loosest radius, every level a filter; star sets (no chaining). Exact copies are always byte-for-byte; a stale MediaStore size cannot cause a wrong delete, because each photo is checked just before (size and date, a kept photo still there). The keeper and quality orders are consistent (tested on every triple).
+- **ORB (question 4)**: it is used only to *confirm* "Same scene" pairs (one folder, within the time span, hashes more than 12 bits apart) and edited copies more than 24 bits apart. "Similar photos" never uses it. Turning off **Same scene** and **Edited copies** in Settings → What to find runs no ORB at all. Cost per photo that needs it: one more decode and one keypoint pass (2.5 ms on the build machine; a phone several times slower), < 0.1 ms per pair; verdicts are saved, so later scans pay nothing. Kept on by default: without it, either bursts would be missed or (at the hash radius alone) different pages and screens taken seconds apart would be offered for deletion.
+- **Other file types in exact mode (question 5)**: not supported. The listing asks MediaStore for photos and videos only (`DedupListing`, `MEDIA_TYPE IN (image, video)`), and the hidden-folder walk keeps photo and video extensions. The exact stages themselves would work on any file. Not added: the app is a photo organizer (`project.md` §1), sets, thumbnails, Compare and the keeper rules are built around pictures, and a general file deduplicator needs its own scope rules (app folders, `Android/data`, archives). If wanted, it is a separate option: list `MEDIA_TYPE_NONE` / documents, exact stage only, a plain list instead of thumbnails.
+
+### Verified
+
+- `scripts/verify.sh` green before each commit; at the end 624 tests, 0 failing (+3), Android Lint 0 issues, release `classes.dex` 4,362,968 bytes (+336 over the baseline). No screen changed visually (screenshot comparison green, nothing re-recorded).
+- Each new or strengthened test was seen failing without its change (messages quoted above).
+
+### Not verified
+
+- Nothing ran on a phone: the main-thread fix and the decode saving are shown by tests, not measured in frames or seconds.
+- The first-scan "Same scene" step still judges one photo at a time (`docs/performance.md` §4 item 4).
+
+### Next
+
+Device check (`handoff.md` §11 item 9) on the benchmark APK; time a first scan of a camera folder and, if the "Same scene" step dominates, read keypoints ahead with the scan's workers.
+
+
+## 2026-11-27 (second task) — Deduplicator built
+
+Owner's decisions: permanent delete with a 5-second Undo after the confirmation; scans only while the screen is open; picked scope; no similar videos; one "Same scene" kind; the ORB detail check; several sessions like Swipe & Organize; a full settings page; screens as the mockup. Asked: plan every screen and the scanning logic step by step, build in organized commits, verify critically, then an adversarial review by a separate reviewer.
+
+### Done
+
+- Implementation plan [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md): decisions, modules, tables, every parameter, each screen's logic, 16 commits.
+- **`:core:media`** (commit 2): the thumbnail pipeline, image models, size/date formatting and zoom math moved out of `:feature:organizer` (with `git mv`, history kept), so the deduplicator shows the same thumbnails without depending on another feature. No behaviour change: 430 tests, screenshots unchanged, `classes.dex` 4,064,128 bytes (−4).
+- **`:core:dedup`, exact stages** (commit 3): size → both-ends sample → full digest, each stage only on files still tied; a fake reader counts bytes read (unique sizes: 0; files differing at the start: 32 KiB each; files ≤ 32 KiB covered by their sample). Two tests passed at once and were shown failing on deliberately broken versions (size stage removed; full read forced).
+- **Fingerprints** (commit 4): `GreyImage` (area resampling), pHash-64 with median, quality gate, sharpness, the 7 orientation variants from one DCT block (test: they equal the hashes of the mirrored and turned pictures). Generated test scenes (no binaries). Measured on 40 generated scenes: copies ≤ 4 bits, unrelated pairs from 16 (5th percentile 26, median 32) — so **Loose (16) can false-match rarely** and stays a user choice; blank 0.003 against photos ≥ 27,000 for the quality gate. Two failures on the way were test-image faults, fixed in the test images: an "enlarged" picture is blocky, not blurred (real box blur now); all scenes shared one lighting gradient (each has its own now).
+- **Pairs, sets, keeper** (commit 5): all pairs within the loosest radius once (4 workers), best-first star sets, keeper rules and the quality order. Bugs caught by the new tests before committing: the stored distance of a turned copy was not the smallest over its variants (oracle test); a pair listed twice put a photo in a set twice (one-set-per-point test); a refactor filtered `taken` once before the loop instead of at each step (would have let a member become a centre again).
+- **ORB** (commit 6): FAST-9, steered BRIEF-256, ratio-test matching and 3-point affine RANSAC in Kotlin, no library. Measured on 12 generated scenes: a step aside with a 5° turn and 6 % zoom gives ≥ 24 agreeing keypoints (median 46), an 8° / 15 % move 18, unrelated scenes ≤ 4; 2.5 ms per photo, < 0.1 ms per pair. The confirm threshold stays 20 (precision first: a false "same scene" suggests deleting a different photo).
+- **Engine and grouping** (commit 7): `DedupEngine.analyze` (everything that reads, once) and `Grouping.group` (pure, per user choice), `SetMarks`, `ApplyCheck`. Changed while testing: same-scene pairs are accepted by hash only at ≤ 12 bits (was 16) and the burst rule applies only when ORB cannot judge — pages of a document or screens of one app taken seconds apart hash close, and a real step aside moves the hash 22–34 bits anyway (measured), so ORB decides those; screenshots never form a "same scene"; edited copies need another folder or a millisecond time (whole-second times are shared by a burst's shots). Each of these rules has a test that was seen failing on a deliberately broken version. 81 tests in the module.
+- **Storage** (commit 8): database version 4 (five new tables, automatic migration, schema `4.json` exported), `DedupStore`, `HashCache`; migration test from version 3 (old sessions and folders kept, new tables usable at once).
+- **Android readers and the scanner** (commit 9): `AndroidDedupFiles` (listing with the real date taken and hidden folders, digests, grey decode with the EXIF turn), `CachedReader`, `DedupScanner`. Found while writing it: MediaStore's width and height may be the stored (unturned) size, so the aspect gate now uses the decoded shape (a portrait original and its pixel-turned WhatsApp copy would otherwise have been kept apart; test added in `:core:dedup`). Test faults fixed on the way: a version-3 insert with too few columns; a decode counter not reset; my wrong expected size (2048 / 4 = 512 is right); a cancel test counting decodes started instead of recorded — now cancelled from the scan's progress report, and shown failing when the save-on-cancel is removed.
+- **Picker for Find Duplicates** (commit 10): the organizer's picker gains a sources-only mode (`PickSourcesRoute`, `PickerPurpose`); `:app` will hand its result to the deduplicator. Route test seen failing with the button unwired. (The session's worker restarted here; the uncommitted work was intact on disk and was re-checked before committing.)
+- **`:feature:dedup` settings** (commit 11): `DedupConfig`, `DedupSettingsStore`, Settings → Find Duplicates (five groups, saved data with Clear, Reset) built only from the shared settings rows, linked from Settings → Tools; `PhotoApp` now opens one `Stores` for every tool. UI patterns taken first with the ui-consistency process (checklist kept outside the repository). Store and screen tests seen failing on deliberately broken versions (an option not written; a switch wired to another option). Screenshots looked at: the new page and the main settings with its new link (`settings_*` re-recorded for it). `classes.dex` 4,119,548 bytes (+47 KB: the page and the search code it now reaches).
+- **Session list, navigation and results** (commit 12): home card → session list → New scan (picker) → results; the placeholder screen and its strings removed (no user left). Found and fixed while building: a replaced scan's late cancellation could overwrite the new scan's progress with "stopped"; a strict "How alike" level could hide the only control that loosens it (the similar section now always shows while similar photos are searched); "1 sets" (plurals now); white section icons copied from the review screen were unreadable in dark (colour roles now, as CLAUDE.md requires). Test faults fixed: a lazy list only composes what is on screen (tests scroll the list); a level test read the results on screen before the new level's regroup had landed. The last-copy guard test was blind to a stored refusal; it now checks the store, and fails with the guard removed. `classes.dex` 4,300,224 bytes (+181 KB: the screens and the search engine are now reachable).
+- **Set detail and Compare** (commit 13): one set over the results (preview, rows, Keep / Delete, ‹ ›, Not duplicates, Accept suggestions, Done · next set) and two photos compared with shared zoom (Keep A / both / B). Tests through the real route and ViewModel, each seen failing with its wiring removed (row choice, Keep both, Not duplicates) and with the screen broken (Not duplicates on exact copies, last kept photo deletable, Compare's order, Keep B). Found in the screenshots and fixed: "Delete?" broke onto two lines, a badge vanished on the selected row (same colour), and the folder would have read "0/Download" on a phone (now shown from the storage root, `storageFolder`, host-tested).
+- **Deleting** (commit 14): Delete N in the results bar → a question with counts per kind, space freed, a warning that similar photos are not identical and that deleting is permanent → 5 seconds in the bar with Undo → progress with Stop → the outcome (deleted, skipped because the photo or its kept photo changed, refused with Try again). Only photos still marked when the wait ends are deleted; each is checked just before against its set's kept photos (`ApplyCheck`); deleted paths are forgotten by the store and announced to galleries. A scan, leaving the screen or opening a set during the wait cancels it (the banner would be hidden under the set). Each rule seen failing on a deliberately broken version (no wait, Undo not cancelling, marks read at confirm time, no check before deleting, Retry doing nothing, opening a set not cancelling, screen conditions).
+- Known race seen again (not from this change): two `NewSessionViewModelTest` tests failed once in a full gate with "Dispatchers.Main is used concurrently with setting it" (Room's thread resuming onto the test's Main during `resetMain`); the class passed 5 of 5 alone and the whole gate was run again. Recorded in `handoff.md` §13 with the planned fix.
+- **Every setting reaches the results** (commit 15; the page and its link in Settings → Tools came with commit 11): each option traced to where it is used, and the links no test covered got one, each seen failing when its link was broken: `DedupConfigTest` (one option at a time; the existing test changed all at once and stayed green with `findEdited` and `findScene` swapped), `DedupListingTest` (the hidden-folder walk had no test: `.nomedia` folders and below, off when the option is off, dot-folders and `Android/data` skipped, media types; four breaks each caught), and two `ResultsViewModelTest` cases (hidden folders and smallest size scan again and the size leaves smaller files out; the order in a set follows the setting).
+- **CI caught a race** (run for commit 13): `ResultsViewModelTest.theLastKeptPhotoCannotBeMarked…` read the stored marks before the ViewModel's asynchronous write landed (`expected {…b.jpg=false} but was {}`, from the run's test report). Choices are written fire-and-forget on purpose (leaving cannot lose one), so the test now waits for a later write as a barrier (writes take Room's writer in call order) and then asserts the whole map; a stored refusal still fails it. `notDuplicatesRemovesTheSetForGood` had the same race (a read does not wait for a pending write) and now waits for the row.
+- **Performance pass** (commit 16, `docs/performance.md` §1.4): each tap rebuilt every set on the main thread (about 20 ms for 20,000 photos on the build machine); now only the tapped set is rebuilt (3.1 ms vs 22.6 ms) and a regroup builds sets off the main thread. Test first: it failed against a cache that never reuses.
+- **Adversarial review** (a separate Sonnet agent read the whole change; 11 findings, each checked against the code here before acting; fixes in commits 17–19, each test seen failing on a deliberately broken version):
+  - Commit 17, safety: (1) the scan and the 5-second wait kept running with the app in the background or Settings on top, so a confirmed delete could finish unseen: leaving the screen now pauses a scan (continued on return, from the saved results) and cancels a waiting delete (`LifecycleStartEffect`; a delete already running goes on); (3) after a delete, sets were formed with the deleted photo still in the pairs, so two photos each like the deleted one but not like each other showed as one set: deleted files now leave the grouping before sets are formed (`GroupingOptions.excluded`; the ViewModel's after-the-fact `withoutRemoved` is gone); (6) a new scan no longer lets the last results replace its progress, Stopped or Failed screen; (10) a delete under way when Stop is tapped is always recorded, Retry adds to the earlier outcome, and the list of deleted paths is cleared by a fresh scan; (11) the results are hidden from TalkBack only while a set is really shown over them (not verified by a test: the state needs a process restore during a scan).
+  - Commit 18, engine: (2) the keeper and quality orders were not consistent (a 2 % sharpness tolerance: a ≈ b, b ≈ c, a > c; and "less compressed" only within one format), and a sort of 32 or more items may then throw, which in a regroup would crash the app. `KeeperRulesTest.everyOrderIsConsistentSoSortingCannotFail` checks every triple of 36 photos for each order (it failed: `04.png ≤ 08.heic ≤ 13.png` but not `04 ≤ 13`). Sharpness now compares in 2 % steps; "less compressed" is removed because it only ever decided between photos of equal pixels, where it is the same as "larger file", which follows it (no ranking changes: the existing keeper tests pass unchanged). (9) Edited-copy candidates were all photos sharing a capture time, compared all against all with ORB: a time shared by more than 8 files (`EDITED_MAX_PER_MOMENT`, provisional) is now no edit history (test: 12 such photos made 12 keypoint sets, now none).
+  - Commit 19, saved results: (4) a decode that failed only this time (out of memory with four decodes at once, a read error) was saved as "unreadable" until the file changed; now only a file that is no picture is remembered (`Decoded.Unreadable` vs `Decoded.Failed`), and a pair whose keypoints could not be read gets no stored verdict. (5) A scan forgot the saved results of every file under its folders that it did not list, so a scan with hidden folders off, of one media type or with a smallest size — or one whose listing came back empty — threw away the others' results; now only files that are gone lose theirs (`DedupFiles.missing`). (8) ORB verdicts were written one transaction each; they now go with the batches of other results. (7, part) The hidden-folder walk no longer follows linked folders (a link to a folder above looped). The unused `HashCache.moved` (whose query could hit a key conflict) is removed. Each new test was seen failing on a deliberately broken version.
+  - Not changed, recorded in `handoff.md`: (7) files found only by the hidden-folder walk have no width and height, so "more pixels" cannot prefer them; it matters only when the full-size original sits in a `.nomedia` folder and its copy is indexed.
+  - **Robolectric aborted the test process** (SIGABRT, `JniConstants: Class not found: java/nio/*Buffer`, on a pool thread) in most runs of `DedupScannerTest` once one new test was added. Bisected: the production change passes the previous test file 4 of 4; of the four new tests only the filtered-listing test triggers it (3 of 4 alone); not the thread switch, not the order of native start-up (two hypotheses tested and rejected). Root cause inside Robolectric's native runtime not found. That test needs no decoding, so it now lives in `DedupScanCacheTest` over the in-memory fakes, without native graphics: both classes 0 aborts in 5 runs each. Pitfall added to `CLAUDE.md`.
+  - Judged by design: (3, part) a photo whose only similar photo the user also deletes — every member's state is shown in the set before Delete, and the "one stays" guard holds per set.
+- **UI consistency check** (`ui-consistency:verifying`): a checker given only the checklist written before the screens and the pages, calibrated first on a copy with one planted difference (a type role with only its weight changed, which it found); then a new checker read all eight pages. The session list matched its reference throughout. Fixed: the results' top bar (the screen's name as title, the session and what was checked below, as the review and the approved mockup; "N files checked" so it fits), Delete N in the default colours (the mockup's green, as the review's Apply; red only on the set page's marked photos, as the mockup), a set card's shape (the family's 28/8) and its thumbnails (four equal slots, about 84 dp on a typical phone: at 360 dp the fourth was squeezed — test first; it was blind until it read the unmerged tree, then failed on the old card), the "+N" scrim and backdrop constants named for their roles, the "How alike" labels shrink like the shared segmented row's and the row is announced by its title, Compare (back arrow labelled Back, "A"/"B" from resources, the set preview's shape, panning bounded by each photo's own size, double tap as the full-screen viewer), the keeper badge icon sized, the Undo bar's text as the bar's other text, the settings questions' confirm button tagged. Kept on purpose: the bottom bar hidden when there is no set (the "No duplicates" message says what was checked), kind colours (three kinds, three colour roles; Keep is primary in the whole app), the on-roles for section icons (the reference's white is the one off the colour rule), two names for the keeper ("Keep" on cards, "Suggested keep" on the preview, as the mockup). Parked for the owner: list paddings differ between the results (16) and the set page (12); the checklist's "no segmented row in the project" line was wrong (`SettingsSegmented` exists).
+
+### Verified
+
+- `scripts/verify.sh` green before every commit (unit and Robolectric tests, detekt, Android Lint 0 issues, screenshots, release build); last full run 380 app tests + 87 `:core:dedup` + 14 `:feature:dedup`, none failing. Release `classes.dex` 4,064,132 bytes before the tool → 4,362,632 at the end (+298 KB: the engine, ORB, storage and five screens).
+- Every rule-critical test was seen failing on a deliberately broken version (listed per commit above). Every recorded screenshot was looked at.
+- GitHub Actions: passed on `572e977` (commit 18) and on `ef9e9e9` (the last code commit, covering every commit of the build: run 46096782749); runs in between were superseded by the next push.
+- Docs audited 2026-11-28 (skill `update-docs`): every path in `SUMMARY.md` exists, every contents link resolves; fixed `SUMMARY.md` §1 (still said "placeholder" and 117 tests), the deleted placeholder screen's rows and recipe, the module dependency line, `CLAUDE.md`'s architecture paragraph, `handoff.md` §3 and §5 (state, numbers, branch, modules), and the implementation plan (what was built differently, §7).
+
+### Not verified
+
+- **Nothing has run on a phone** (no device or emulator here): scan speed, battery, gestures in Compare, the look of real photos in cards and badges, and every threshold on real photos (the owner's photo test).
+- Robolectric's ImageDecoder stands in for Android's; HEIC and other formats were not decoded here.
+- The results being hidden from TalkBack only while a set is shown (needs a process restore during a scan).
+
+### Next
+
+Device check (`handoff.md` §11 item 9), then the owner's photo test of "How alike", the same-scene span and the burst rules (plan §13.2). Owner decisions waiting: list paddings of the two dedup lists; whether hidden-folder files should get their real size for the keeper rules (`handoff.md` §13).
+
+## 2026-11-27 — Deduplicator plan reviewed: hash source, pair list, safety, UI flow
+
+Owner's ask: critically analyse and verify the deduplicator plan's UX and UI flow; make sure it is feature rich, accurate and battery efficient, using good methods from outside SD Maid SE and ImageToolbox too; then explain in simple terms the flow, the options and the kinds of search.
+
+Branch `claude/deduplicator-plan` at `8235c4f` (HEAD equal to the remote). No code changed.
+
+### Done
+
+- Reviewed the plan against our code (`AndroidMediaLibrary`, `MediaThumbnail`, `AndroidFileOperations`), AOSP source and Android's documentation. Twelve findings, each with its evidence and the sections it changed, in the plan's new **§12**; §1, §4.3, §5–§11 updated to match. The main ones:
+  - **Hash source** (R1): Android's own thumbnails are made from the file's EXIF thumbnail whenever one exists, at any size (AOSP `ThumbnailUtils.createImageThumbnail`, Android 10 and 14), and are half the screen's short edge (`MediaProvider`). A camera original and its EXIF-stripped messenger copy would be hashed from different pictures. Similar photos are now hashed from our own decode of the file (1/8 scale for JPEG, once per photo thanks to the cache). This answers `project.md` spike (b).
+  - **Pair list instead of an index** (R2): re-ran the grouping simulation at the radii the plan uses. The 7-block multi-index table works for radius 6 only; at the default radius 8 it checks 6.8 % of all pairs, the 4 × 16-bit form 0.83 %, and at the slider's radius 16 the index costs as much as all pairs (14.5 %, 10,068 probes per query). All pairs within the largest radius are now found once and kept (about 10,000 pairs at 20,000 random hashes); the sensitivity control filters them, instantly at every setting. An index only if step 10 measures more than a second.
+  - **Bursts on the raw date taken** (R4): the organizer's scan puts the date changed where the date taken is missing; files copied together share that second and would form false bursts.
+  - **New methods**: edited copies found by an identical capture time (dupeGuru's EXIF-timestamp scan, R5); all 8 rotations and mirrors from one DCT block (checked numerically, R10); width, height, orientation, duration and `GENERATION_MODIFIED` from MediaStore at no I/O cost, the last in the cache key (R3, R9); "Not duplicates" remembered.
+  - **Safety and UX**: exact copies start marked, similar and burst photos only suggested (R7); every file and its keeper re-checked just before deleting, including `isSameFile` (R8, the 2026-11-26 case-spelling bug); visible Keep / Delete toggles instead of a long-press; four named sensitivity steps instead of 0–16; "Progress is saved" on a stopped scan; WhatsApp's hidden `Sent` copies raised as an owner decision (R11).
+- Steps: 16 → 17 (step 14 "Not duplicates" added). Owner decisions: 5 → 8 (hidden folders, marked vs suggested, rotations) and option (d) for deleting (permanent for exact copies, a safer path for similar ones).
+- `project.md` §3.4, §4.8, §9; `handoff.md` §12 item 7 (the line saying hashing reuses `MediaThumbnail` was wrong); `SUMMARY.md` (`docs/plans/` row).
+
+### Verified
+
+- Baseline `scripts/verify.sh` on the clean tree: green in 9 min 33 s; 430 tests, 0 failing; Android Lint 0 issues in every category; release `classes.dex` 4,064,132 bytes (same as 2026-11-26). Maven Central returned 429 at first: the container-local mirror was used (not in the repository).
+- AOSP files read: `ThumbnailUtils.java` (`android10-release`, `android14-release`), `MediaProvider.java` (`android10-release`, `android14-release`).
+- DCT identities (left-right mirror, up-down flip, 180°, 90° = transpose of the mirrored block): exact on a random 32 × 32 image (NumPy).
+- Simulation: Python, 20,000 64-bit hashes (90 % random or drawn around 400 centres, 10 % copies 1–4 bits away), comparison counts only, in the scratchpad.
+
+### Not verified
+
+- Every figure about phones: decode time per photo, battery, `datetaken` precision, the WhatsApp `Sent` folder (user reports only), screenshot false matches (a hypothesis). All are in the plan's §10 with the step that measures them.
+- Simulation counts are on synthetic hashes; real photo hashes may cluster more.
+
+### Owner's answers and the similar-photo method (same day, second request)
+
+Owner's answers: include hidden folders, all WhatsApp folders included (on by default); similar sets only suggested, the user chooses, photos sorted by quality; rotated and mirrored copies an option, off by default; a comprehensive settings page whose options all work. Asked: which exact similar-photo method, is it the most accurate and efficient, how are compressed copies and other angles handled, and a mockup of the results screen.
+
+- **Test** (plan §13.2): 13 sample photos (scikit-image, one real stereo pair) × 8 variants, 78 unrelated pairs. Compressed, resized and brightened copies: pHash ≤ 6 bits, unrelated photos ≥ 22. Crops, tilts and angle changes: 11–24 bits, overlapping unrelated photos, so no hash radius finds them safely; ORB detail matching separated them (hundreds of matches against at most 7), except low-texture photos and mirrors. dHash's margin was half pHash's (unrelated from 11 bits). Two artefacts found and removed while running it: `data.cat()` is the same photo as `data.chelsea()`, and `data.horse()` is a mask that loaded as near-black (quality gate rejects it).
+- **Plan** §9 (answers), §13 (method per kind of similarity, the test, two proposals for the owner — "Same scene" replacing "Bursts", and an ORB detail check on candidate pairs in Kotlin, step 12a —, quality order instead of file size, the settings list with defaults, the four screens).
+- **Mockup** of the results, set, compare and settings screens in the app's Material 3 look (a design canvas shared with the owner; not in the repository).
+
+Verified: the test's numbers come from the scratchpad scripts run this session; `scripts/verify.sh` green after the doc change. Not verified: any phone timing; ORB's speed in Kotlin on a phone.
+
+### Eleven methods, cache size, set naming (same day, third request)
+
+Owner asked whether other methods were tested, whether saved fingerprints grow storage, what happens to deleted photos, whether "Beach" / "Receipt" meant machine learning, and how sets are chosen.
+
+- **Eleven methods compared** (plan §13.7): aHash, dHash, pHash-64, wHash, pHash-121 (SD Maid), a PDQ-like 256-bit hash, colour hash, 15 × 15 block colours (dupeGuru), crop-resistant hash, ORB, SIFT; threshold set so no unrelated pair matches. pHash-64 found 100 % of copies and 96 % of crops/angles, the best fingerprint; ORB 97 % / 94 %, better than SIFT. Earlier only three had been tested; said so.
+- **Cache size measured** (§13.8): 20,000 rows in SQLite with the planned columns = 4.73 MB (237 bytes per photo). Deleted and moved photos: how each case removes or renames its row.
+- **No machine learning** (§13.9): the mockup's "Beach" and "Receipt" were invented names; replaced by date taken and folder in the mockup. How sets form, one set per photo, how the user walks through them.
+- Mockup: set names and the saved-data size (2.4 → 4.3 MB) corrected.
+
+### Next
+
+Owner decisions still open in the plan §9 (1–5) and §13.3, then step 1 (the hash spike), after the device check of the image pipeline (`handoff.md` §12 item 1).
+
+## 2026-11-26 (fifth task) — Deduplicator plan: two reference apps analysed
+
+Owner's ask: is it okay to start planning the deduplicator? On a new branch from the session branch: study how ImageToolbox and SD Maid SE find duplicates (structure, UI flow, features, algorithms), compare results, speed and battery, research methods both miss, and write an in-depth plan that helps future sessions.
+
+Answer to "okay to start": yes for planning (no device needed); building waits for the device check of the image pipeline, which the plan builds on (`handoff.md` §12).
+
+Branch `claude/deduplicator-plan`, from `claude/busy-carson-mpjwll` at `7693745`. No code changed.
+
+### Done
+
+- Read `d4rken-org/sdmaid-se` `fa8356b` (`app-tool-deduplicator`, GPL-3.0) and `T8RIN/ImageToolbox` `ec43447` (`feature/duplicate-finder`, Apache-2.0): shallow clones in the scratchpad, nothing built or run. Both licences are compatible with ours (GPL-3.0); the plan writes our own code.
+- Researched methods both miss (sources in the plan §11): hash cache, a sample-hash stage (fclones), PDQ (match ≤ 31, quality cut-off 49), median-threshold pHash, multi-index hashing, mirror matching, burst grouping, sharpness for the keeper; embeddings rejected for now (model binary or download, against our rules).
+- **Simulated grouping cost** (comparison counts, 20,000 random 64-bit hashes, 10 % planted copies, radius 6): both apps' greedy grouping about 1.75 × 10⁸ comparisons (87 % of all pairs), a BK-tree 1.04 × 10⁸, multi-index hashing 5.1 × 10⁶ (34× fewer than the apps). Random hashes favour the index; to be measured on real hashes (plan step 10).
+- Wrote [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md): summary table, both apps in detail, head-to-head, missed methods, our design (pipeline, clustering, keeper rules, cache table, modules, battery budget), UI flow, 16 steps with their tests, owner decisions, risks.
+- `project.md` §3.3, §3.4 (BK-tree replaced by multi-index, with the simulation), §4.8; `handoff.md` §12 item 7; `SUMMARY.md` (`docs/plans/`).
+
+### Corrections found
+
+- `project.md` §3.4 proposed a BK-tree index past 50,000 items; the simulation shows it saves only half the comparisons at 64 bits. Changed to multi-index hashing.
+- SD Maid's defaults skip files under 512 KB (most WhatsApp copies) and its keeper rules have no resolution criterion; both noted so we do not copy them.
+
+### Verified
+
+`scripts/verify.sh` green on the branch (docs only). Every claim about the two apps comes from their code at the commits named; the one not checked (ImageToolbox's loader applying EXIF rotation) is marked unverified in the plan.
+
+### Not verified
+
+Hash quality on real photos and on system thumbnails, thresholds, the multi-index gain on real hashes, scan speed and battery on a phone: plan §10, decided by step 1 (spike) and the device check.
+
+### Next
+
+Owner: the five decisions in plan §9. Then step 1 (hash spike).
 
 ---
 

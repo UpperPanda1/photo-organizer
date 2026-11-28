@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.media.thumbnailModel
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
@@ -48,7 +49,6 @@ import org.rafee_m.photo.feature.organizer.resources.strip_collapse
 import org.rafee_m.photo.feature.organizer.resources.strip_expand
 import org.rafee_m.photo.feature.organizer.resources.strip_item
 import org.rafee_m.photo.feature.organizer.resources.strip_title
-import org.rafee_m.photo.feature.organizer.thumbnailModel
 
 private const val DECIDED_ALPHA = 0.45f
 private const val NUMBER_SCRIM_ALPHA = 0.55f

@@ -24,6 +24,8 @@
     <string name="settings_tools">Tools</string>
     <string name="settings_swiper">Swipe &amp; Organize</string>
     <string name="settings_swiper_summary">Gestures, folder tray, preview strip, new sessions</string>
+    <string name="settings_dedup">Find Duplicates</string>
+    <string name="settings_dedup_summary">What to find, how alike, which copy to keep</string>
 
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>

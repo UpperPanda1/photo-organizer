@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Photo Organizer</string>
-    <string name="nav_back">Back</string>
-    <string name="placeholder_deduplicator_title">Find Duplicates</string>
-    <string name="placeholder_message">This part of the app is not built yet.</string>
 </resources>

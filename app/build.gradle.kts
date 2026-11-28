@@ -85,6 +85,8 @@ kotlin {
 
 dependencies {
     implementation(project(":core:designsystem"))
+    implementation(project(":core:media"))
+    implementation(project(":feature:dedup"))
     implementation(project(":feature:home"))
     implementation(project(":feature:organizer"))
     implementation(project(":feature:settings"))

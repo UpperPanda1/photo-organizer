@@ -7,7 +7,12 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 private const val DATABASE_NAME = "photo.db"
 
 /** The app's stores, sharing one database. */
-class Stores internal constructor(val sessions: SessionStore, val folders: FolderStore)
+class Stores internal constructor(
+    val sessions: SessionStore,
+    val folders: FolderStore,
+    val dedup: DedupStore,
+    val hashes: HashCache,
+)
 
 /**
  * Opens the app's database. Create one per process and share it.
@@ -24,5 +29,10 @@ fun openStores(context: Context, inMemory: Boolean = false): Stores {
         Room.databaseBuilder<PhotoDatabase>(app, app.getDatabasePath(DATABASE_NAME).absolutePath)
     }
     val db = builder.setDriver(AndroidSQLiteDriver()).build()
-    return Stores(SessionStore(db, System::currentTimeMillis), FolderStore(db))
+    return Stores(
+        SessionStore(db, System::currentTimeMillis),
+        FolderStore(db),
+        DedupStore(db, System::currentTimeMillis),
+        HashCache(db),
+    )
 }
