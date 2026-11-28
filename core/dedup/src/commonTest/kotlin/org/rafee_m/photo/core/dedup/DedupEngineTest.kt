@@ -205,6 +205,24 @@ class DedupEngineTest {
     }
 
     @Test
+    fun eachPhotosKeypointsAreReadOnceWhateverTheListingOrder() = runTest {
+        // A camera folder listed out of time order (a restored backup): the same-scene pairs are still judged in time
+        // order, so the keypoints of the few photos around each one stay at hand and no photo is decoded twice.
+        val count = 60
+        val library = Library().apply {
+            for (k in 0 until count) {
+                val i = k * 37 % count // 37 and 60 share no factor: every photo once, scrambled
+                photo("/DCIM/Camera/$i.jpg", TestImages.scene(seed = 400 + i), dateTaken = t0 + i * 1_000L)
+            }
+        }
+        val reader = library.reader()
+
+        DedupEngine.analyze(library.files, reader, AnalysisOptions(similar = false, edited = false))
+
+        assertEquals(count, reader.featuresMade)
+    }
+
+    @Test
     fun orbVerdictsAreStoredAndNotComputedAgain() = runTest {
         val library = Library().apply {
             photo("/DCIM/Camera/1.jpg", photo, dateTaken = t0)

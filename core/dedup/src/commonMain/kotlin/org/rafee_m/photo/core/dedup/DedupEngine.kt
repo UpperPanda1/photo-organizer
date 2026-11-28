@@ -176,26 +176,26 @@ object DedupEngine {
 
     /**
      * Units of one folder taken within [span] of each other, each with at most [DedupParameters.SCENE_NEIGHBOURS]
-     * later ones: pair → the smallest time between them.
+     * later ones: pair → the smallest time between them, in time order per folder (the order they are judged in).
      */
     private fun sceneCandidates(
         unitFiles: List<List<MediaFile>>,
         usable: (Int) -> Boolean,
         span: Long,
     ): Map<Long, Long> {
-        val byFolder = HashMap<String, MutableList<Pair<Int, MediaFile>>>()
+        val byFolder = LinkedHashMap<String, MutableList<Pair<Int, MediaFile>>>()
         for (unit in unitFiles.indices.filter(usable)) {
             // Screenshots taken in a row are different screens of one app: never "the same scene".
             val shots = unitFiles[unit].filter { it.dateTaken != null && !it.isScreenshot }
             shots.forEach { byFolder.getOrPut(it.folder) { mutableListOf() } += unit to it }
         }
-        val gaps = HashMap<Long, Long>()
+        val gaps = LinkedHashMap<Long, Long>()
         for (shots in byFolder.values) neighboursInTime(shots.sortedBy { it.second.dateTaken }, span, gaps)
         return gaps
     }
 
     /** Adds each shot's later neighbours within [span] (time-sorted [shots]) to [gaps]. */
-    private fun neighboursInTime(shots: List<Pair<Int, MediaFile>>, span: Long, gaps: HashMap<Long, Long>) {
+    private fun neighboursInTime(shots: List<Pair<Int, MediaFile>>, span: Long, gaps: MutableMap<Long, Long>) {
         for (i in shots.indices) {
             val last = minOf(shots.lastIndex, i + DedupParameters.SCENE_NEIGHBOURS)
             for (j in i + 1..last) {
@@ -244,7 +244,10 @@ object DedupEngine {
 
         suspend fun scene(candidates: Map<Long, Long>, progress: AnalysisProgress): PairList {
             val out = PairList()
-            val ordered = candidates.keys.sorted()
+            // In time order, as found: the keypoints of the few photos around each one stay in [features], so each
+            // photo is decoded once. Sorted by unit (listing order) a folder listed out of time order was decoded
+            // about five times per photo.
+            val ordered = candidates.keys.toList()
             progress.report(ScanPhase.SAME_SCENE, 0, ordered.size)
             ordered.forEachIndexed { done, pair ->
                 val (u, v) = first(pair) to second(pair)
