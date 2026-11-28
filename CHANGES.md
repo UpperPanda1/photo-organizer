@@ -46,6 +46,8 @@ Owner's task: build the fix for open decision 1 of the review — files found on
 
 - On a phone: real `ImageDecoder` / `BitmapFactory` header sizes for HEIC, PNG and WebP (only JPEG decoded here), and the database upgrade from an installed version-4 build (tested from the committed schema).
 
+Noted, not fixed (owner: maybe later; both in `handoff.md` §13): a photo already gone when Delete reaches it is counted as deleted and freed; the set page's width × height may be the unturned size for photos listed by MediaStore.
+
 ### Next
 
 Device check (`handoff.md` §11 item 9, now with the hidden-folder case).
