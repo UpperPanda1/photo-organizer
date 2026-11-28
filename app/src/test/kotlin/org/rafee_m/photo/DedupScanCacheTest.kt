@@ -26,6 +26,19 @@ class DedupScanCacheTest {
     private val scope = DedupScope(listOf("/sd"), setOf(MediaType.PHOTO))
 
     @Test
+    fun theScansCpuWorkRunsOffTheCallersThread() = runBlocking {
+        // The screen starts a scan from the main thread: fingerprints and keypoints must not be computed there.
+        files.photo("/sd/DCIM/1.jpg", FakeDedupFiles.picture(seed = 31), taken = 1_000_000L)
+        files.photo("/sd/DCIM/2.jpg", FakeDedupFiles.picture(seed = 32), taken = 1_020_000L)
+        val caller = Thread.currentThread()
+
+        scanner.scan(scope, AnalysisOptions())
+
+        assertTrue("decoded and hashed", files.decodeThreads.isNotEmpty())
+        assertTrue("never on the caller's thread", caller !in files.decodeThreads)
+    }
+
+    @Test
     fun aFilteredOrEmptyListingKeepsTheSavedResultsOfFilesStillThere() = runBlocking {
         val a = files.photo("/sd/DCIM/a.jpg", FakeDedupFiles.picture(seed = 14))
         val b = files.photo("/sd/DCIM/b.jpg", FakeDedupFiles.picture(seed = 15))

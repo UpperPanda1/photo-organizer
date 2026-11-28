@@ -26,6 +26,12 @@ internal class FakeDedupFiles : DedupFiles {
 
     @Volatile var decodes = 0
 
+    /**
+     * The threads decodes ran on. The fake returns at once, so the CPU work after a decode (fingerprint, keypoints)
+     * runs there too.
+     */
+    val decodeThreads: MutableSet<Thread> = java.util.Collections.synchronizedSet(HashSet())
+
     @Volatile var failListing = false
 
     @Volatile var gate: CompletableDeferred<Unit>? = null
@@ -56,6 +62,7 @@ internal class FakeDedupFiles : DedupFiles {
 
     override suspend fun decodeGrey(path: String): Decoded {
         decodes++
+        decodeThreads += Thread.currentThread()
         gate?.await()
         return pictures[path]?.let(Decoded::Image) ?: Decoded.Unreadable
     }

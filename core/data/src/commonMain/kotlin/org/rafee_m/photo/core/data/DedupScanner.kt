@@ -1,6 +1,7 @@
 package org.rafee_m.photo.core.data
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.dedup.AnalysisOptions
@@ -20,7 +21,8 @@ class ScanResult(val analysis: DedupAnalysis, val listed: Int, val reused: Int)
 /**
  * Lists a scope, runs the search with the saved results, saves what was new, and forgets saved results of files the
  * scope no longer has. Runs only while the caller's coroutine runs: cancelling stops it between files, and what
- * was read so far stays saved, so the next scan continues from there.
+ * was read so far stays saved, so the next scan continues from there. The analysis runs on the CPU dispatcher,
+ * whatever thread calls it; [scan]'s `progress` is called from there (a `StateFlow` takes it from any thread).
  */
 class DedupScanner(private val files: DedupFiles, private val cache: HashCache) {
     suspend fun scan(
@@ -32,8 +34,12 @@ class DedupScanner(private val files: DedupFiles, private val cache: HashCache) 
         val listed = files.list(scope).filter { it.sizeBytes >= scope.minSizeBytes }
         val reader = CachedReader(files, cache, cache.rows(listed.map { it.path }))
         val analysis = try {
-            DedupEngine.analyze(listed, reader, options) { phase, done, total ->
-                progress(ScanProgress(phase.toStep(), done, total, reader.reused))
+            // Fingerprints, keypoints and comparisons are CPU work: never on the caller's (the screen's main) thread.
+            // File reads switch to the IO threads inside the reader. [progress] is called from these threads.
+            withContext(Dispatchers.Default) {
+                DedupEngine.analyze(listed, reader, options) { phase, done, total ->
+                    progress(ScanProgress(phase.toStep(), done, total, reader.reused))
+                }
             }
         } catch (cancelled: CancellationException) {
             withContext(NonCancellable) { reader.flush() }

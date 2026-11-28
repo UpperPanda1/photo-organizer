@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)](#2026-11-28--find-duplicates-adversarial-review-ui-engine-performance)
 - [2026-11-27 (second task) — Deduplicator built](#2026-11-27-second-task--deduplicator-built)
 - [2026-11-27 — Deduplicator plan reviewed: hash source, pair list, safety, UI flow](#2026-11-27--deduplicator-plan-reviewed-hash-source-pair-list-safety-ui-flow)
 - [2026-11-26 (fifth task) — Deduplicator plan: two reference apps analysed](#2026-11-26-fifth-task--deduplicator-plan-two-reference-apps-analysed)
@@ -24,6 +25,16 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)
+
+Owner's task: a critical review of Find Duplicates — the UI and UX flow, each screen's buttons, the engine's results and methods, the settings and whether they apply, performance and battery; also what ORB is for and whether it can be left out, and whether exact mode should cover other file types (PDF, ZIP).
+
+Baseline on the clean tree (`93eb6bb`): `scripts/verify.sh` green, 621 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 4,362,632 bytes.
+
+### Done
+
+- **The scan's CPU work ran on the main thread** (commit 1). `ResultsViewModel` starts the scan in `viewModelScope` (the main thread) and `DedupScanner.scan` never left it: file reads switched to the IO threads inside the reader, but every fingerprint (resampling a decode of up to 1023 px, the DCT, sharpness), every ORB keypoint set and every ORB match then ran on the main thread, one at a time — jank while scanning and four "workers" that could not use four cores. Only the pair search and the grouping had their own dispatcher. The analysis now runs on `Dispatchers.Default`. Test first: `DedupScanCacheTest.theScansCpuWorkRunsOffTheCallersThread` (the fake decode returns on the thread that then hashes) failed with "never on the caller's thread" and passes with the change. `docs/performance.md` §1.4 had listed this as checked and fine (file and database work only); corrected.
 
 ## 2026-11-27 (second task) — Deduplicator built
 
