@@ -128,8 +128,8 @@
     </plurals>
     <string name="dedup_sets_up_to">%1$s · up to %2$s</string>
     <plurals name="dedup_checked">
-        <item quantity="one">%1$d photo or video checked</item>
-        <item quantity="other">%1$d photos and videos checked</item>
+        <item quantity="one">%1$d file checked</item>
+        <item quantity="other">%1$d files checked</item>
     </plurals>
     <plurals name="dedup_none_body">
         <item quantity="one">%1$d photo or video was checked.</item>
@@ -169,6 +169,8 @@
     <string name="dedup_keep_a">Keep A</string>
     <string name="dedup_keep_both">Keep both</string>
     <string name="dedup_keep_b">Keep B</string>
+    <string name="dedup_photo_a">A</string>
+    <string name="dedup_photo_b">B</string>
     <string name="dedup_close">Close</string>
     <!-- Deleting the marked photos -->
     <string name="dedup_delete_marked">Delete %1$d</string>

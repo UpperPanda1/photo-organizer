@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -122,11 +123,11 @@ class DedupSettingsScreenTest {
         composeRule.onNodeWithText("Cancel").performClick()
         assertEquals(0, cleared)
         tap(Tags.CLEAR)
-        composeRule.onNodeWithText("Clear").performClick()
+        composeRule.onNodeWithTag(Tags.CONFIRM).assertTextEquals("Clear").performClick()
         assertEquals(1, cleared)
 
         tap(Tags.RESET)
-        composeRule.onNodeWithText("Reset").performClick()
+        composeRule.onNodeWithTag(Tags.CONFIRM).assertTextEquals("Reset").performClick()
         assertEquals(1, resets)
     }
 

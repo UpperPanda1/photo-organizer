@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -190,7 +191,7 @@ private fun Preview(member: MemberUi, onCompare: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(start = 8.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
                 ) {
-                    Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.width(16.dp))
+                    Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(stringResource(Res.string.dedup_badge_keeper), style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -221,7 +222,7 @@ private fun MemberRow(set: SetUi, member: MemberUi, selected: Boolean, onShow: (
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(10.dp),
         ) {
-            MemberThumbnail(member, size = RowThumbnail)
+            MemberThumbnail(member, modifier = Modifier.size(RowThumbnail))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     facts(member),

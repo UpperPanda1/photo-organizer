@@ -56,6 +56,23 @@ Owner's decisions: permanent delete with a 5-second Undo after the confirmation;
   - Not changed, recorded in `handoff.md`: (7) files found only by the hidden-folder walk have no width and height, so "more pixels" cannot prefer them; it matters only when the full-size original sits in a `.nomedia` folder and its copy is indexed.
   - **Robolectric aborted the test process** (SIGABRT, `JniConstants: Class not found: java/nio/*Buffer`, on a pool thread) in most runs of `DedupScannerTest` once one new test was added. Bisected: the production change passes the previous test file 4 of 4; of the four new tests only the filtered-listing test triggers it (3 of 4 alone); not the thread switch, not the order of native start-up (two hypotheses tested and rejected). Root cause inside Robolectric's native runtime not found. That test needs no decoding, so it now lives in `DedupScanCacheTest` over the in-memory fakes, without native graphics: both classes 0 aborts in 5 runs each. Pitfall added to `CLAUDE.md`.
   - Judged by design: (3, part) a photo whose only similar photo the user also deletes — every member's state is shown in the set before Delete, and the "one stays" guard holds per set.
+- **UI consistency check** (`ui-consistency:verifying`): a checker given only the checklist written before the screens and the pages, calibrated first on a copy with one planted difference (a type role with only its weight changed, which it found); then a new checker read all eight pages. The session list matched its reference throughout. Fixed: the results' top bar (the screen's name as title, the session and what was checked below, as the review and the approved mockup; "N files checked" so it fits), Delete N in the default colours (the mockup's green, as the review's Apply; red only on the set page's marked photos, as the mockup), a set card's shape (the family's 28/8) and its thumbnails (four equal slots, about 84 dp on a typical phone: at 360 dp the fourth was squeezed — test first; it was blind until it read the unmerged tree, then failed on the old card), the "+N" scrim and backdrop constants named for their roles, the "How alike" labels shrink like the shared segmented row's and the row is announced by its title, Compare (back arrow labelled Back, "A"/"B" from resources, the set preview's shape, panning bounded by each photo's own size, double tap as the full-screen viewer), the keeper badge icon sized, the Undo bar's text as the bar's other text, the settings questions' confirm button tagged. Kept on purpose: the bottom bar hidden when there is no set (the "No duplicates" message says what was checked), kind colours (three kinds, three colour roles; Keep is primary in the whole app), the on-roles for section icons (the reference's white is the one off the colour rule), two names for the keeper ("Keep" on cards, "Suggested keep" on the preview, as the mockup). Parked for the owner: list paddings differ between the results (16) and the set page (12); the checklist's "no segmented row in the project" line was wrong (`SettingsSegmented` exists).
+
+### Verified
+
+- `scripts/verify.sh` green before every commit (unit and Robolectric tests, detekt, Android Lint 0 issues, screenshots, release build); last full run 380 app tests + 87 `:core:dedup` + 14 `:feature:dedup`, none failing. Release `classes.dex` 4,064,132 bytes before the tool → 4,362,632 at the end (+298 KB: the engine, ORB, storage and five screens).
+- Every rule-critical test was seen failing on a deliberately broken version (listed per commit above). Every recorded screenshot was looked at.
+- GitHub Actions: passed on commit 18 (`572e977`); runs of later pushes were superseded by the next push; the final push's run is followed to its end (result in the session report).
+
+### Not verified
+
+- **Nothing has run on a phone** (no device or emulator here): scan speed, battery, gestures in Compare, the look of real photos in cards and badges, and every threshold on real photos (the owner's photo test).
+- Robolectric's ImageDecoder stands in for Android's; HEIC and other formats were not decoded here.
+- The results being hidden from TalkBack only while a set is shown (needs a process restore during a scan).
+
+### Next
+
+Device check (`handoff.md` §11 item 9), then the owner's photo test of "How alike", the same-scene span and the burst rules (plan §13.2). Owner decisions waiting: list paddings of the two dedup lists; whether hidden-folder files should get their real size for the keeper rules (`handoff.md` §13).
 
 ## 2026-11-27 — Deduplicator plan reviewed: hash source, pair list, safety, UI flow
 

@@ -20,6 +20,9 @@ object DedupSettingsTestTags {
     const val CLEAR = "dedup_settings_clear"
     const val RESET = "dedup_settings_reset"
 
+    /** The confirm button of the Clear and Reset questions. */
+    const val CONFIRM = "dedup_settings_confirm"
+
     /** An option inside a segmented or list choice: "<setting tag>_<option name>". */
     fun option(setting: String, option: Enum<*>) = "${setting}_${option.name}"
 }

@@ -394,7 +394,11 @@ private fun ConfirmDialog(which: Confirm, onDismiss: () -> Unit, onConfirm: () -
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = { Text(stringResource(body)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(confirm)) } },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag(DedupSettingsTestTags.CONFIRM)) {
+                Text(stringResource(confirm))
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.dedup_cancel)) } },
     )
 }

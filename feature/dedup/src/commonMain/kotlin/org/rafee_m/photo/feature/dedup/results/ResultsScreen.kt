@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BurstMode
@@ -31,13 +32,13 @@ import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -57,8 +58,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -94,6 +98,7 @@ import org.rafee_m.photo.feature.dedup.resources.dedup_settings
 import org.rafee_m.photo.feature.dedup.resources.dedup_stopped_body
 import org.rafee_m.photo.feature.dedup.resources.dedup_stopped_title
 import org.rafee_m.photo.feature.dedup.resources.dedup_suggestions_open
+import org.rafee_m.photo.feature.dedup.resources.dedup_title
 import org.rafee_m.photo.feature.dedup.resources.dedup_undo
 import org.rafee_m.photo.feature.dedup.resources.dedup_unreadable
 import org.rafee_m.photo.feature.dedup.resources.dedup_waiting
@@ -123,15 +128,19 @@ fun ResultsScreen(
         topBar = {
             TopAppBar(
                 title = {
+                    // As the review and the approved mockup: the screen's name, then the session and what was checked.
                     Column {
-                        Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (results != null) {
-                            Text(
-                                pluralStringResource(Res.plurals.dedup_checked, results.checked, results.checked),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        Text(stringResource(Res.string.dedup_title), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val checked = results?.let {
+                            pluralStringResource(Res.plurals.dedup_checked, it.checked, it.checked)
                         }
+                        Text(
+                            listOfNotNull(name.ifEmpty { null }, checked).joinToString(" · "),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 },
                 navigationIcon = {
@@ -335,18 +344,25 @@ private fun SectionHeader(kind: SetKind, sets: List<SetUi>, open: Boolean, onTog
 @Composable
 private fun LevelControl(level: SimilarityLevel, onLevel: (SimilarityLevel) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            stringResource(Res.string.dedup_how_alike),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        val title = stringResource(Res.string.dedup_how_alike)
+        Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // As the shared SettingsSegmented: the row announced by its title, labels shrunk only as far as needed.
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = title }) {
             SimilarityLevel.entries.forEachIndexed { i, option ->
                 SegmentedButton(
                     selected = option == level,
                     onClick = { onLevel(option) },
                     shape = SegmentedButtonDefaults.itemShape(i, SimilarityLevel.entries.size),
-                    label = { Text(stringResource(option.label), maxLines = 1) },
+                    label = {
+                        Text(
+                            stringResource(option.label),
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = MinLabelSize,
+                                maxFontSize = LocalTextStyle.current.fontSize,
+                            ),
+                        )
+                    },
                     modifier = Modifier.testTag(DedupTestTags.level(option)),
                 )
             }
@@ -385,13 +401,10 @@ private fun SummaryBar(results: Results, actions: ResultsActions, delete: Delete
                     enabled = results.openSuggestions > 0,
                     modifier = Modifier.weight(1f).testTag(DedupTestTags.MARK_ALL),
                 ) { Text(stringResource(Res.string.dedup_mark_all), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                // The default filled button, as the review's Apply and the approved mockup (the question warns).
                 Button(
                     onClick = deleteActions.onDelete,
                     enabled = results.markedCount > 0,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
                     modifier = Modifier.weight(1f).testTag(DedupTestTags.DELETE_MARKED),
                 ) { Text(stringResource(Res.string.dedup_delete_marked, results.markedCount), maxLines = 1) }
             }
@@ -409,7 +422,7 @@ private fun WaitingBar(waiting: DeleteState.Waiting, onUndo: () -> Unit) {
         ) {
             Text(
                 pluralStringResource(Res.plurals.dedup_waiting, waiting.count, waiting.count, waiting.secondsLeft),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f).testTag(DedupTestTags.WAITING),
             )
             Button(onClick = onUndo, modifier = Modifier.testTag(DedupTestTags.UNDO)) {
@@ -455,3 +468,6 @@ private val SetKind.color: Color
         SetKind.SIMILAR -> MaterialTheme.colorScheme.secondary
         SetKind.SCENE -> MaterialTheme.colorScheme.primary
     }
+
+/** As the shared segmented row's labels: the smallest size a label shrinks to on a narrow screen. */
+private val MinLabelSize = 9.sp

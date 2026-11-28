@@ -8,12 +8,14 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +30,7 @@ import org.rafee_m.photo.feature.dedup.results.ResultsActions
 import org.rafee_m.photo.feature.dedup.results.ResultsScreen
 import org.rafee_m.photo.feature.dedup.results.ResultsState
 import org.rafee_m.photo.feature.dedup.sessions.DedupSessionsScreen
+import org.robolectric.annotation.Config
 
 /** The Find Duplicates session list and results screen: what they show and what they report. */
 @RunWith(AndroidJUnit4::class)
@@ -168,6 +171,21 @@ class DedupScreensTest {
             }
         }
         composeRule.onNodeWithText("No scans yet").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun aSetsFourThumbnailsFitItsCardOnANarrowPhone() {
+        showResults(ResultsState.Ready(DedupSamples.results(filter = SetKind.SCENE)))
+        val card = scrollTo(DedupTestTags.setCard(DedupSamples.scene.key)).fetchSemanticsNode().boundsInRoot
+        val thumbnails = (0 until 4).map { i ->
+            // Unmerged: the card is clickable and merges its children into one node.
+            composeRule.onNodeWithContentDescription("IMG_3_$i.jpg", useUnmergedTree = true)
+                .fetchSemanticsNode().boundsInRoot
+        }
+
+        thumbnails.forEach { assertTrue("$it inside $card", it.right <= card.right && it.left >= card.left) }
+        assertTrue("equal sizes", thumbnails.map { it.width }.distinct().size == 1)
     }
 
     /** A lazy list composes only what is on screen: scroll the list itself to the node. */

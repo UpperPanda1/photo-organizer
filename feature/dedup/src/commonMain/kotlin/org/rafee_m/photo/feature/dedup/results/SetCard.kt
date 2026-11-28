@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -52,12 +54,17 @@ import org.rafee_m.photo.feature.dedup.resources.dedup_reason_similar_edited
 import org.rafee_m.photo.feature.dedup.resources.dedup_seconds
 import org.rafee_m.photo.feature.dedup.resources.dedup_up_to
 
-private val SetCardShape = mirroredShape(large = 20.dp, small = 6.dp)
-private val ThumbnailSize = 72.dp
+/** The family's list card (session lists, the set's preview). */
+private val SetCardShape = mirroredShape(large = 28.dp, small = 8.dp)
+private val ThumbnailGap = 8.dp
 private val ThumbnailShape = RoundedCornerShape(12.dp)
 private val BadgeSize = 22.dp
 private const val SHOWN_THUMBNAILS = 4
-private const val MARK_BACKDROP_ALPHA = 0.85f
+
+/** Nearly opaque: a dashed outline reads as dashed only on a calm backdrop, whatever the photo. */
+private const val SUGGESTED_BACKDROP_ALPHA = 0.85f
+
+private const val MORE_SCRIM_ALPHA = 0.5f
 private const val SECONDS_PER_MINUTE = 60
 private const val MILLIS_PER_SECOND = 1_000L
 private val DashLengths = floatArrayOf(6f, 4f)
@@ -98,12 +105,18 @@ internal fun SetCard(set: SetUi, onOpen: () -> Unit, modifier: Modifier = Modifi
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Four equal slots share the row (about 84 dp on a typical phone, as the review's grid): they always fit.
+            Row(horizontalArrangement = Arrangement.spacedBy(ThumbnailGap)) {
                 val shown = set.members.take(SHOWN_THUMBNAILS)
+                val hidden = set.members.size - SHOWN_THUMBNAILS
                 shown.forEachIndexed { i, member ->
-                    val hidden = set.members.size - SHOWN_THUMBNAILS
-                    MemberThumbnail(member, more = if (i == shown.lastIndex && hidden > 0) hidden else 0)
+                    MemberThumbnail(
+                        member,
+                        modifier = Modifier.weight(1f).aspectRatio(1f),
+                        more = if (i == shown.lastIndex && hidden > 0) hidden else 0,
+                    )
                 }
+                repeat(SHOWN_THUMBNAILS - shown.size) { Spacer(Modifier.weight(1f)) }
             }
             Text(
                 reason(set),
@@ -119,13 +132,12 @@ internal fun SetCard(set: SetUi, onOpen: () -> Unit, modifier: Modifier = Modifi
 internal fun MemberThumbnail(
     member: MemberUi,
     modifier: Modifier = Modifier,
-    size: androidx.compose.ui.unit.Dp = ThumbnailSize,
-    more: Int = 0
+    more: Int = 0,
 ) {
     Surface(
         shape = ThumbnailShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = modifier.size(size)
+        modifier = modifier,
     ) {
         Box {
             AsyncImage(
@@ -139,7 +151,7 @@ internal fun MemberThumbnail(
                     Icons.Rounded.PlayCircle,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.align(Alignment.Center).size(24.dp),
+                    modifier = Modifier.align(Alignment.Center).size(28.dp),
                 )
             }
             when (member.state) {
@@ -149,7 +161,7 @@ internal fun MemberThumbnail(
             }
             if (more > 0) {
                 Box(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f)),
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = MORE_SCRIM_ALPHA)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -184,7 +196,7 @@ private fun DeleteBadge(dashed: Boolean, modifier: Modifier = Modifier) {
     Box(modifier.size(BadgeSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             if (dashed) {
-                drawCircle(surface.copy(alpha = MARK_BACKDROP_ALPHA))
+                drawCircle(surface.copy(alpha = SUGGESTED_BACKDROP_ALPHA))
                 drawCircle(
                     error,
                     style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(DashLengths))
