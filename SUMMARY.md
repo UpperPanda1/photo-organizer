@@ -33,7 +33,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [9.4 Home screen cards](#94-home-screen-cards)
   - [9.5 Text and translations](#95-text-and-translations)
   - [9.6 Add a screen](#96-add-a-screen)
-  - [9.7 Replace a placeholder with a real feature](#97-replace-a-placeholder-with-a-real-feature)
+  - [9.7 Add a feature screen to the app](#97-add-a-feature-screen-to-the-app)
   - [9.8 Add a module](#98-add-a-module)
   - [9.9 Add or upgrade a dependency](#99-add-or-upgrade-a-dependency)
   - [9.10 Update screenshots](#910-update-screenshots)
@@ -49,11 +49,11 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
 
 ## 1. What exists today
 
-Milestones 0–4 of [`project.md`](project.md): the app shell and the complete organizer.
+Milestones 0–4 of [`project.md`](project.md) (the app shell and the complete organizer), milestone 5's settings, and **Find Duplicates** (milestones 6–7, built 2026-11-27/28, not yet run on a phone).
 
 | Works | Not built yet |
 |---|---|
-| Home screen with two tool cards and a settings button; Material You colours (fixed green palette on 8–11) | Deduplicator (placeholder screen) |
+| Home screen with two tool cards and a settings button; Material You colours (fixed green palette on 8–11) | Home card summary for Find Duplicates ("42 duplicates · 310 MB") |
 | Settings → Swipe & Organize: every swipe-screen and new-session option, grouped, with reset; universal folders chosen and ordered on their own page | |
 | Settings: theme (system/light/dark), wallpaper colours or one of five palettes, pure black (OLED); stored, applied from the first frame | |
 | Organizer session list: several sessions, progress, rename, delete | Folder library: rename and recolour folders |
@@ -65,7 +65,8 @@ Milestones 0–4 of [`project.md`](project.md): the app shell and the complete o
 | Apply: permanent delete, verified move, progress, stop, failures and retry | |
 | Decisions saved in batches; sessions survive app kill and reboot (undo log is not kept) | |
 | One short cross-fade for every screen change; back navigation; state survives rotation | |
-| Lint, detekt, 117 tests, screenshot tests, release build, CI | |
+| Find Duplicates: several sessions; picker for what to check; scan with progress, Stop and saved results (continues where it left off); exact copies, similar photos (incl. edited copies) and same-scene sets; "How alike" levels; set page with Keep / Delete, Compare with shared zoom, Not duplicates; Delete with a question and a 5-second Undo, each file checked just before; its own settings page | Excluded folders, an editable preferred-folder list, similar videos |
+| Lint, detekt, 621 tests, screenshot tests, release build, CI | |
 
 ## 2. Project map
 
@@ -94,7 +95,7 @@ photo-organizer/
 └── *.md                      project.md, SUMMARY.md, CHANGES.md, CLAUDE.md
 ```
 
-Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`; `:feature:settings` → `:core:designsystem`; `:feature:organizer` → `:core:media`. Feature modules never depend on each other or on `:app`.
+Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`; `:feature:settings` → `:core:designsystem`; `:feature:organizer` → `:core:media`; `:feature:dedup` → `:core:data`, `:core:media`, `:core:designsystem`; `:core:data` → `:core:dedup`. Feature modules never depend on each other or on `:app`.
 
 `core/` and `feature/` modules are **Kotlin Multiplatform** modules with Android as their only target for now. Their code lives in `src/commonMain` (platform-neutral) and `src/androidMain` (Android-only). `:app` is a plain Android module.
 
@@ -159,8 +160,7 @@ Package `org.rafee_m.photo`. Owns everything Android-specific and wires the feat
 | `app/src/main/kotlin/.../FirstFrame.kt` | `View.holdDrawingUntil(ready)`: skips drawing until the settings are read (a few ms, in parallel with the first composition), so the first frame is never in the wrong theme; at most `FIRST_FRAME_TIMEOUT_MILLIS` (500 ms), then draws with the defaults; removes itself. |
 | `app/src/main/kotlin/.../navigation/Destination.kt` | The list of screens (`Home`, `Organizer` = session list, `NewSession`, `Swipe(sessionId)`, `Review(sessionId)`, `Deduplicator`, `Settings`, `SwiperSettings`, `UniversalFolders`). |
 | `app/src/main/kotlin/.../navigation/AppNavigation.kt` | Maps each destination to its screen; owns the back stack; `open` ignores double taps, `pop` never removes the root. Defines `ScreenTransition`, the one animation used for forward, back and the back gesture. Gives each screen its own saved state and ViewModel store (cleared when the screen leaves the stack). `replaceTop` swaps the picker for the new session. `WithSwiperConfig` shows the picker and the swipe screen with the stored swiper options once they are read (the organizer entry starts reading them). |
-| `app/src/main/kotlin/.../navigation/PlaceholderScreen.kt` | Temporary "not built yet" screen with a back arrow. Delete when unused. |
-| `app/src/main/res/values/strings.xml` | App name, back label, placeholder titles and message. |
+| `app/src/main/res/values/strings.xml` | App name (every other string lives in its module's `composeResources`). |
 | `app/src/main/res/values/themes.xml`, `values-night/themes.xml` | Window theme shown for the instant before Compose draws (light / dark). |
 | `app/src/main/res/values/colors.xml` | The two launcher-icon colours. |
 | `app/src/main/res/mipmap-anydpi/ic_launcher.xml` | Adaptive launcher icon (background + foreground + themed/monochrome layer). |
@@ -541,13 +541,12 @@ All in `feature/home/src/commonMain/kotlin/.../`:
 2. `app/.../navigation/AppNavigation.kt`: add `entry<Destination.MyScreen> { ... }` and call `backStack.open(Destination.MyScreen)` from wherever it is opened.
 3. Add a case to `AppNavigationTest.kt`.
 
-### 9.7 Replace a placeholder with a real feature
+### 9.7 Add a feature screen to the app
 
-1. Create the feature module ([9.8](#98-add-a-module)) with its screen composable.
+1. Create the feature module ([9.8](#98-add-a-module)) with its screen composable and a `*Route` that creates its ViewModel (as `DedupRoutes.kt`).
 2. Add `implementation(project(":feature:<name>"))` to `app/build.gradle.kts`.
-3. In `AppNavigation.kt`, replace that destination's `PlaceholderScreen(...)` with the real screen.
-4. Remove the now-unused `placeholder_*_title` string; when no placeholder is left, delete `PlaceholderScreen.kt` and `placeholder_message`.
-5. Update `AppNavigationTest.kt` (it currently expects the placeholder message).
+3. Add its destination and entry ([9.6](#96-add-a-screen)); objects it needs are built lazily in `PhotoApp` and read only inside the entry.
+4. Add a case through the real route to `AppNavigationTest.kt` (a screen test and a ViewModel test can both pass while the route connects nothing).
 
 ### 9.8 Add a module
 

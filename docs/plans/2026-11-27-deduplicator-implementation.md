@@ -51,7 +51,7 @@ All parameters are provisional until the owner's photo test (plan §13.2 limits)
 3. **Fingerprint** (photos; skipped when Similar and Same scene are both off): decode with a power-of-two sample to a long side ≥ 512 px (JPEG decodes at 1/8 natively), EXIF rotation applied, to 8-bit grey; from it pHash-64 (32×32 area-average → DCT-II → 8×8 without DC → median), quality = variance of those 63 coefficients, sharpness = variance of the Laplacian at ≤ 256 px, the 7 orientation variants when the option is on. Cached. At most 4 decodes at once.
 4. **Quality gate**: quality < `MIN_QUALITY` (near-blank) → no similar / scene matching.
 5. **Similar pairs** (all pairs within the loosest radius, found once, chunked on ≤ 4 workers): levels Identical 4 · Close 8 (default) · Similar 12 · Loose 16 bits of 64; aspect gate 8 % (orientation-independent when rotations are on); screenshots (path contains `/Screenshots/`, or name starts with "Screenshot"): Strict = radius 4, Normal = level, Skip = excluded. **Edited copies**: equal real date taken, any folder, distance ≤ 24, aspect gate off.
-6. **Same-scene pairs** (photos not in a similar set): same folder, real date taken within the span (default 60 s); within 3 s and distance ≤ 20 → accepted; otherwise ORB: 512 px grey, FAST-9 threshold 20, best 500 corners, intensity-centroid orientation, steered BRIEF-256 (fixed-seed pattern), Hamming ratio test 0.8, RANSAC affine (3-point, 200 rounds, 6 px) → accepted at ≥ 20 inliers; fewer than 50 corners in either photo → only the 3 s rule. Features computed once per photo per scan, verdicts cached in `pair_verdict`.
+6. **Same-scene pairs** (photos not in a similar set): same folder, real date taken within the span (default 60 s); distance ≤ 12 → accepted (built: kept tight, since document pages shot in a row hash close); otherwise ORB: 512 px grey, FAST-9 threshold 20, best 500 corners, intensity-centroid orientation, steered BRIEF-256 (fixed-seed pattern), Hamming ratio test 0.8, RANSAC affine (3-point, 200 rounds, 6 px) → accepted at ≥ 20 inliers; fewer than 50 corners in either photo → ORB cannot judge, and only then the burst rule (within 3 s and distance ≤ 20); screenshots never form a scene. Features computed once per photo per scan, verdicts cached in `pair_verdict`.
 7. **Sets**: exact groups become units (one representative = best copy); similar pairs between units → best-first star clustering → similar sets (exact copies merged in); then same-scene clustering over units not in a similar set. **Every photo in at most one set.** "Not duplicates" pairs removed before clustering.
 8. **Keeper** (best first): preferred in the camera folder (on/off), then the user's first rule, then the rest of: more pixels → sharper → camera original (has date taken) → larger file → older.
 9. **Marks**: exact copies of the keeper marked (setting, on), everything else in similar and same-scene sets only suggested (setting "mark suggestions too", off). Explicit marks stored per session.
@@ -92,6 +92,17 @@ Battery: nothing runs unless a results screen is open and scanning; leaving canc
 | 15 | Settings page + Settings → Tools | round trip, each option reaches the scan |
 | 16 | Docs, performance pass, review fixes | `docs/performance.md`, adversarial review |
 
-## 7. Not in this build
+## 7. Built differently from this plan (2026-11-27/28)
+
+Found while building, testing or reviewing; each is in `CHANGES.md` with its test.
+
+- **Same scene** as step 6 now says: hash ≤ 12 or ORB; the burst rule only when ORB cannot judge.
+- **Edited copies**: a capture time shared by more than 8 files is no edit history (`EDITED_MAX_PER_MOMENT`).
+- **Keeper and quality order**: sharpness compares in 2 % steps; "less compressed" dropped (at equal pixels it is "larger file"). Both keep every order consistent, so a sort cannot throw.
+- **Scan and delete with the screen**: leaving the results (another app, a screen over them) stops a scan, which continues on return; it cancels a delete still waiting for Undo, as does opening a set or a new scan. Files deleted meanwhile leave the grouping before sets are formed.
+- **Saved results**: only a file that is no picture is remembered as unreadable (not a failure of memory or reading); a scan forgets only the results of files that are gone; ORB verdicts are written with the other batches.
+- **Screens**: set page preview by tapping a row (no swiping through the set); the order in a set comes from Settings → Results (no menu on the page); Rescan is an icon in the top bar; Compare has double-tap zoom; the results' top bar names the screen, with the session and "N files checked" below (as the mockup).
+
+## 8. Not in this build
 
 Excluded folders and an editable preferred-folder list (need the folder picker inside the dedup module), similar videos, recycle bin, home-card summary, a foreground service.

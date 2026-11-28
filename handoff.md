@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-27, after the review of the deduplicator plan, and before it the plan itself (branch `claude/deduplicator-plan`) and before it the quality review (permissions, a move that could delete, folder removal) and before it the typography change and before it the swipe distance and flick speed session, and before it the video playback review (three fixes, merge check, what the app writes: see `CHANGES.md`); before it the 2026-11-25 session (video playback on the card and full screen) and the two 2026-11-24 sessions (picker order and thumbnails; swiper and review).
+Everything a new session needs to start working. Last updated 2026-11-28, after Find Duplicates was built (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -85,23 +85,25 @@ Each line exists because of something that happened, or is the project's working
 
 **Built:** milestones 0–4 of `project.md`. The organizer works end to end: session list, custom picker, swipe screen (four gestures and buttons, undo, preview strip, re-sort), target-folder tray (chips or grid, above or below the photo, tap or drag; a dragged photo becomes a small preview beside the finger), review screen, apply (permanent delete, verified move, stop, retry failures). 2026-11-21: drag hints on the side the drag uncovers; numbered strip that can reopen a decided photo (re-decide, or up = undecided, then back); a photo undecided again goes to its sorted place; folders belong to a session (database version 3), chosen in a second picker step with Skip / Start and "w/o universal"; universal folders (starred) are copied into new sessions; long-press a folder to remove it (its moves become undecided) or drag it to reorder. Performance review done (2026-11-15) and extended (2026-11-16, 2026-11-21): `docs/performance.md`. 2026-11-22: **settings** — main page (theme system/light/dark, wallpaper colours or five palettes, pure black for OLED; Tools; About), Swipe & Organize page (every swiper and new-session option in six groups, reset), Universal folders page; stored in one DataStore file (`core/data/.../SettingsFile.kt`); the theme applies from the first frame and, on Android 12+, also to the splash screen; the home cards' mirrored-corner shape is now on session cards and settings groups too. 2026-11-23: **folder picking** — target folders are chosen with a full-screen multi-select picker like the photo picker (folder step, swipe tray, universal settings); the folder step shows only Universal folders (unticked; Skip includes them all; changes stored with Save) and Selected (picked now: tick, star, remove, drag, sort), no longer the folders of earlier sessions; Settings → Universal folders lists only them with remove and drag handles. 2026-11-24: **⚙ on the session list and the swipe screen** opens Swipe & Organize (no separate quick-settings sheet), the open session follows every change live; keep/delete hints at 70 % height; after the last photo the strip, undo and undo swipe still work; **Image card** settings (file name, date, size, two buttons); **open in another app** (MediaStore entry, chooser) and **full screen** with pinch / double-tap zoom (2× decode, graphics layer); review **Restart**, **sort per group**, **batch selection** (Keep / Delete / Move / Decide later across groups); a card for files that cannot be shown. 2026-11-24 (second session): the picker's ⇅ (end of the breadcrumb) orders only its list (name, date changed, size), a session starts in Settings → Starting order; thumbnails everywhere come from the system (Android 8–9: stored ones, read only), else the EXIF thumbnail, else the file, at most four at once and cancelled when scrolled away, nothing written by the app; optional picker thumbnails (Settings → New sessions, off by default). 2026-11-25: **video playback** (Media3 ExoPlayer on a `SurfaceView`): a play button on the card plays in place (tap = pause, seek bar, mute, full screen on the same player); nothing loads before the tap; a drag pauses it and shows the still frame. 2026-11-26: review of it: replay after leaving the app at the end, a seek while the player was freed, and a picture the phone cannot decode (sound over a still frame) fixed; the merge with the parallel session checked (nothing lost). 2026-11-26 (quality review): the network-state and wake-lock permissions Media3 had merged in removed; a move into a folder holding the very same file (another spelling of its path) no longer deletes it; removing a folder with thousands of moves takes one pass (19.5 s → 0.06 s for 20,000).
 
-**Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), deduplicator (placeholder screen), recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
+**Also built (2026-11-27/28, not run on a phone):** Find Duplicates, milestones 6–7 — sessions, a scan that runs only while its screen is shown and keeps its results, exact / similar (incl. edited copies) / same-scene sets, "How alike" levels, set page, Compare, delete with a question and a 5-second Undo (each file checked just before), its settings page. Design: `docs/plans/2026-11-26-deduplicator-plan.md`; build order and parameters: `docs/plans/2026-11-27-deduplicator-implementation.md`.
 
-**Numbers to compare against** (2026-11-26, end of the quality review):
+**Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
+
+**Numbers to compare against** (2026-11-28, end of the Find Duplicates build):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 430, 0 failing | test-result XML count (`verify-build` skill) |
+| Tests | 621, 0 failing (380 in `:app`, 87 in `:core:dedup`, 14 in `:feature:dedup`, the rest in the other modules) | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 4,064,132 bytes (+681 KB on 2026-11-25: Media3 and the parts of Guava it uses) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
-| Release APK file | 1,746,434 bytes (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
+| Release `classes.dex` | 4,362,632 bytes (+298 KB for Find Duplicates; 4,064,132 before) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release APK file | 2,563,904 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
-| CI | green; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
+| CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
 **Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
 
-**Branch:** `claude/busy-carson-mpjwll` (2026-11-22 to 2026-11-26 sessions, from `main` at `93d6975`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+**Branch:** `claude/deduplicator-plan` (2026-11-26 to 2026-11-28, from `main` at `7693745`; the earlier sessions' branch `claude/busy-carson-mpjwll` is merged into `main`; `main`'s later merge commit `1396208` has the same content as `7693745`, so the branch merges without conflicts). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
 ## 4. Documents and what each is for
 
@@ -128,8 +130,12 @@ Full file-by-file table: `SUMMARY.md` §2–§5. In short:
 | `app/` | `MainActivity`, `PhotoApp` (shared objects created on first use, image loader with system thumbnails), `StorageAccess.kt` (permission), `navigation/` (destinations, back stack, screen transition), manifest, all Robolectric and screenshot tests (`src/test`), golden images (`src/test/screenshots`) |
 | `core/session/` | Pure-Kotlin rules: `SessionEngine` (decide, skip, undo, re-sort, remove), `SortOrder`, models |
 | `core/data/` | Room database (`schemas/` = exported schema per version), `SessionStore`, `FolderStore`, `LiveSession(s)` (shared in-memory session, batched saving), `MediaLibrary` (MediaStore + folders), `FileOperations` (delete/move) |
+| `core/dedup/` | Pure-Kotlin deduplicator search: exact stages, pHash and quality, pair search, sets, keeper rules, ORB, `DedupEngine` (all reading, once) and `Grouping` (per choice), marks, the last check before deleting |
+| `core/media/` | Showing media for both tools: thumbnails (system thumbnails, EXIF fallback), image models, size/date formatting, zoom math |
 | `core/designsystem/` | `PhotoTheme`, fallback palette, folder colours |
 | `feature/home/` | Home screen |
+| `feature/settings/` | Settings screen and the app-wide settings (theme, palettes); links to each tool's settings page |
+| `feature/dedup/` | Find Duplicates: sessions, results (scan, sets, set page, Compare, delete), its settings page, `DedupConfig`; `DedupRoutes.kt` (entry points used by navigation) |
 | `feature/organizer/` | Organizer screens and ViewModels: `sessions/`, `picker/`, `swipe/`, `folders/`, `review/`; `SwiperConfig` (all future settings); `OrganizerRoutes.kt` (entry points used by navigation); `MediaThumbnail.kt` (androidMain: previews from the system's thumbnail cache) |
 | `build-logic/` | Convention plugins `photo.kmp.library`, `photo.kmp.compose`, `photo.room`, `photo.detekt` |
 | `gradle/libs.versions.toml` | Every version and the app identity (application id, version code/name, SDK levels) |
@@ -265,7 +271,7 @@ In order. The reason for each position is in brackets.
    - (Quick-settings sheet: replaced by the ⚙ buttons, 2026-11-24.)
 5. **Recycle bin**, if the owner wants it back (decision in `project.md` §2).
 6. **Organizer polish:** (video playback built 2026-11-25, full-screen zoom 2026-11-24); MPEG-TS / MPEG-PS video if wanted (owner 2026-11-26: not for now; `TsExtractor` / `PsExtractor` in `ExoVideoEngine.mediaSources`, measure `classes.dex`); suggestions from 2026-11-24 not built: tap the photo for full screen, keep the screen on while swiping, a video's length on the card, folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders. Found missing in the 2026-11-26 review (spec §4.3–4.4, §4.10): tap the photo for full screen, the folder overflow (C drop overlay, D "More…" list), RAW+JPEG and motion-photo pairs as one item (deleting a JPEG leaves its `.dng`).
-7. **Milestones 6–7, deduplicator: built 2026-11-27/28** on branch `claude/deduplicator-plan` (design [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md), build order [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md), adversarial review fixed in commits 17–19). Open: device check (§11 item 9), the owner's photo test of the thresholds, then what the plan's §7 left out (excluded folders, an editable preferred-folder list, home-card summary, recycle bin).
+7. **Milestones 6–7, deduplicator: built 2026-11-27/28** on branch `claude/deduplicator-plan` (design [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md), build order [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md), adversarial review fixed in commits 17–19). Open: device check (§11 item 9), the owner's photo test of the thresholds, then what the plan's §8 left out (excluded folders, an editable preferred-folder list, home-card summary, recycle bin).
 8. **Milestone 8, release:** accessibility pass, final application id, F-Droid submission.
 
 ## 13. Known issues and risks

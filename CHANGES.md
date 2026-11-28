@@ -62,7 +62,8 @@ Owner's decisions: permanent delete with a 5-second Undo after the confirmation;
 
 - `scripts/verify.sh` green before every commit (unit and Robolectric tests, detekt, Android Lint 0 issues, screenshots, release build); last full run 380 app tests + 87 `:core:dedup` + 14 `:feature:dedup`, none failing. Release `classes.dex` 4,064,132 bytes before the tool → 4,362,632 at the end (+298 KB: the engine, ORB, storage and five screens).
 - Every rule-critical test was seen failing on a deliberately broken version (listed per commit above). Every recorded screenshot was looked at.
-- GitHub Actions: passed on commit 18 (`572e977`); runs of later pushes were superseded by the next push; the final push's run is followed to its end (result in the session report).
+- GitHub Actions: passed on `572e977` (commit 18) and on `ef9e9e9` (the last code commit, covering every commit of the build: run 46096782749); runs in between were superseded by the next push.
+- Docs audited 2026-11-28 (skill `update-docs`): every path in `SUMMARY.md` exists, every contents link resolves; fixed `SUMMARY.md` §1 (still said "placeholder" and 117 tests), the deleted placeholder screen's rows and recipe, the module dependency line, `CLAUDE.md`'s architecture paragraph, `handoff.md` §3 and §5 (state, numbers, branch, modules), and the implementation plan (what was built differently, §7).
 
 ### Not verified
 
