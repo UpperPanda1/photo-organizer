@@ -205,6 +205,25 @@ class DedupEngineTest {
     }
 
     @Test
+    fun aHiddenOriginalWhoseSizeTheListingDidNotKnowIsKeptOverASmallerCopy() = runTest {
+        // Found only by the hidden-folder walk: no index entry, so the listing says 0 × 0. The decode reads the full
+        // size from the header, and "More pixels" must judge by it, not by the 0.
+        val library = Library().apply {
+            photo("/Backup/IMG_1.jpg", photo, width = 0, height = 0, fullSize = 4032 to 3024)
+            photo("/Pictures/IMG_1_small.jpg", TestImages.shrunk(photo, 200), width = 1600, height = 1200)
+        }
+        val analysis = DedupEngine.analyze(library.files, library.reader())
+
+        val set = Grouping.group(analysis, GroupingOptions()).single()
+
+        assertEquals(SetKind.SIMILAR, set.kind)
+        assertEquals("/Backup/IMG_1.jpg", set.keeper.file.path)
+        assertEquals(4032 to 3024, set.keeper.file.width to set.keeper.file.height, "shown with its real size")
+        val copy = analysis.files.single { it.path == "/Pictures/IMG_1_small.jpg" }
+        assertEquals(1600 to 1200, copy.width to copy.height, "a size the listing knew stays as it was")
+    }
+
+    @Test
     fun eachPhotosKeypointsAreReadOnceWhateverTheListingOrder() = runTest {
         // A camera folder listed out of time order (a restored backup): the same-scene pairs are still judged in time
         // order, so the keypoints of the few photos around each one stay at hand and no photo is decoded twice.

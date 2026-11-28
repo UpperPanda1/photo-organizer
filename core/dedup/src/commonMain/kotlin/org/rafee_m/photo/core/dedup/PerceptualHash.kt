@@ -12,7 +12,9 @@ import kotlin.math.sqrt
  *   computed. Comparing a photo's variants with another's [hash] finds turned and mirrored copies.
  * @property quality variance of the frequencies the hash is built from: near 0 for a blank picture.
  * @property sharpness variance of the Laplacian at [DedupParameters.SHARPNESS_SIDE]: higher = sharper.
- * @property width the decoded picture's width as shown, used when the listing did not know it.
+ * @property width the decoded picture's width as shown (at the decode size: its shape, not its pixel count).
+ * @property fullWidth the file's full width as its header gives it; 0 when unknown. With [fullHeight] it stands in for
+ *   the pixel count when the listing did not know it (files found only in hidden folders).
  */
 class Fingerprint(
     val hash: Long,
@@ -21,6 +23,8 @@ class Fingerprint(
     val sharpness: Double,
     val width: Int,
     val height: Int,
+    val fullWidth: Int = 0,
+    val fullHeight: Int = 0,
 ) {
     /** Too blank for its hash to mean anything (`DedupParameters.MIN_QUALITY`). */
     val isBlank: Boolean get() = quality < DedupParameters.MIN_QUALITY
@@ -45,7 +49,8 @@ object PerceptualHash {
         DoubleArray(SIDE) { x -> scale * cos(PI * (2 * x + 1) * u / (2 * SIDE)) }
     }
 
-    fun fingerprint(image: GreyImage, withVariants: Boolean): Fingerprint {
+    /** [fullWidth] and [fullHeight]: the file's size before the decode shrank it (0 when unknown). */
+    fun fingerprint(image: GreyImage, withVariants: Boolean, fullWidth: Int = 0, fullHeight: Int = 0): Fingerprint {
         val block = lowFrequencies(image.resampled(SIDE, SIDE))
         val variants = if (withVariants) LongArray(ORIENTATIONS - 1) { hashOf(orientation(block, it + 1)) } else null
         return Fingerprint(
@@ -55,6 +60,8 @@ object PerceptualHash {
             sharpness = sharpness(image),
             width = image.width,
             height = image.height,
+            fullWidth = fullWidth,
+            fullHeight = fullHeight,
         )
     }
 

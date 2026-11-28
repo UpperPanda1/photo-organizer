@@ -7,6 +7,8 @@ package org.rafee_m.photo.core.dedup
 internal class FakeReader(
     private val images: Map<String, GreyImage>,
     contents: Map<String, String>,
+    /** Each photo's full size as its header gives it (width to height); absent: unknown. */
+    private val fullSizes: Map<String, Pair<Int, Int>> = emptyMap(),
 ) : DedupReader {
     private val digests = FakeDigests(contents)
     val verdicts = HashMap<Pair<String, String>, Int>()
@@ -25,7 +27,8 @@ internal class FakeReader(
     override suspend fun fingerprint(file: MediaFile, withVariants: Boolean): Fingerprint? {
         val image = images[file.path] ?: return null
         fingerprintsMade++
-        return PerceptualHash.fingerprint(image, withVariants)
+        val (fullWidth, fullHeight) = fullSizes[file.path] ?: (0 to 0)
+        return PerceptualHash.fingerprint(image, withVariants, fullWidth, fullHeight)
     }
 
     override suspend fun features(file: MediaFile): OrbFeatures? {
@@ -48,7 +51,9 @@ internal class Library {
     val files = mutableListOf<MediaFile>()
     val images = HashMap<String, GreyImage>()
     val contents = HashMap<String, String>()
+    val fullSizes = HashMap<String, Pair<Int, Int>>()
 
+    /** [fullSize]: the size the decode reads from the file's header (width to height), when the test needs one. */
     fun photo(
         path: String,
         image: GreyImage,
@@ -56,9 +61,11 @@ internal class Library {
         dateTaken: Long? = null,
         width: Int = image.width * 8,
         height: Int = image.height * 8,
+        fullSize: Pair<Int, Int>? = null,
     ): MediaFile {
         val file = MediaFile(path, content.length.toLong(), MODIFIED, dateTaken, width, height)
         files += file
+        fullSize?.let { fullSizes[path] = it }
         images[path] = image
         contents[path] = content
         return file
@@ -71,7 +78,7 @@ internal class Library {
         return file
     }
 
-    fun reader() = FakeReader(images, contents)
+    fun reader() = FakeReader(images, contents, fullSizes)
 
     private companion object {
         const val MODIFIED = 1_700_000_000_000L

@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size](#2026-11-28-second-task--find-duplicates-hidden-folder-files-judged-by-their-real-size)
 - [2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)](#2026-11-28--find-duplicates-adversarial-review-ui-engine-performance)
 - [2026-11-27 (second task) — Deduplicator built](#2026-11-27-second-task--deduplicator-built)
 - [2026-11-27 — Deduplicator plan reviewed: hash source, pair list, safety, UI flow](#2026-11-27--deduplicator-plan-reviewed-hash-source-pair-list-safety-ui-flow)
@@ -25,6 +26,14 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size
+
+Owner's task: build the fix for open decision 1 of the review — files found only by the hidden-folder walk (`.nomedia` folders such as WhatsApp `Sent`, backups) were listed as 0 × 0, so "More pixels" could never prefer them: a full-size original in such a folder lost to a smaller indexed copy, which was proposed as the keeper while the original got "Delete?".
+
+### Done
+
+- **Engine** (commit 1): `Fingerprint` carries the file's full size as its header gives it (`fullWidth`, `fullHeight`; 0 when unknown), and `DedupEngine.analyze` fills a width and height the listing did not know from it (one fingerprint per unit of byte-identical files). The keeper rules, the "More pixels" badge and the size shown on the set page all read `MediaFile`, so they follow without other changes; a size the listing knew is never replaced. Test first: `DedupEngineTest.aHiddenOriginalWhoseSizeTheListingDidNotKnowIsKeptOverASmallerCopy` failed with `expected:</Backup/IMG_1.jpg> but was:</Pictures/IMG_1_small.jpg>` — the issue itself — and passes with the change.
 
 ## 2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)
 

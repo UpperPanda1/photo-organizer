@@ -43,6 +43,7 @@ fun interface AnalysisProgress {
  * Everything a scan found that does not depend on the "How alike" level or the keeper rules: computed once (all
  * reads, decodes and comparisons), then grouped again in milliseconds whenever the user changes a choice.
  *
+ * @property files the listed files, in listing order; a width and height the listing did not know are the decode's.
  * @property units the files grouped into units: each byte-identical group is one unit, every other file its own.
  * @property fingerprints per unit; null for videos and photos that could not be decoded.
  * @property pairs the unit pairs found, by kind.
@@ -118,7 +119,8 @@ object DedupEngine {
             PairList()
         }
         val pairs = FoundPairs(similar, edited, scene)
-        return DedupAnalysis(files, units, fingerprints, pairs, options.rotations, unreadable)
+        val shown = withFullSizes(files, units, fingerprints)
+        return DedupAnalysis(shown, units, fingerprints, pairs, options.rotations, unreadable)
     }
 
     /** One unit per exact group, then one per remaining file, in listing order. */
@@ -293,4 +295,27 @@ object DedupEngine {
             return read
         }
     }
+}
+
+/**
+ * [files] with the size the decode read from each file's header where the listing knew none (files found only in
+ * hidden folders have no index entry): "More pixels" and the sizes shown then judge them by their real size, not
+ * by 0. A unit's files are byte-identical, so its one fingerprint holds for all of them.
+ */
+private fun withFullSizes(
+    files: List<MediaFile>,
+    units: List<IntArray>,
+    prints: List<Fingerprint?>,
+): List<MediaFile> {
+    val out = files.toMutableList()
+    units.forEachIndexed { unit, members ->
+        val print = prints[unit]?.takeIf { it.fullWidth > 0 && it.fullHeight > 0 } ?: return@forEachIndexed
+        for (i in members) {
+            val file = files[i]
+            if (file.width <= 0 || file.height <= 0) {
+                out[i] = file.copy(width = print.fullWidth, height = print.fullHeight)
+            }
+        }
+    }
+    return out
 }
