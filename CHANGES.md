@@ -38,6 +38,29 @@ Baseline on the clean tree (`93eb6bb`): `scripts/verify.sh` green, 621 tests, 0 
 - **ORB keypoints were decoded about five times per photo** (commit 2) when a folder is listed out of capture order (MediaStore's order is not guaranteed: a restored backup, copied folders). Same-scene pairs were judged sorted by unit index, while the keypoint cache holds 32 photos; now they are judged in the order found — time order per folder — so the 9 photos around each one stay cached. Test first: `DedupEngineTest.eachPhotosKeypointsAreReadOnceWhateverTheListingOrder` (60 different scenes a second apart, scrambled listing) failed with 298 keypoint reads for 60 photos and reads 60 with the change; the sets are unchanged (star clustering does not depend on pair order; every engine test passes as before). Only the first scan gains: verdicts are saved.
 - **"Mark all suggestions" could do nothing while it said otherwise** (commit 3). With a kind chosen in the chips, the bar counted the open suggestions of every set and enabled the button, but the button marks only the sets shown: under "Exact" it read "1 suggestion open" and did nothing when tapped (`markAllSuggestionsActsOnTheKindShown` even asserted that count). The count now covers the sets shown, like its button; the marked count and Delete still cover every set. And a filter whose last set went (deleted, Not duplicates) left an empty list under a chip that no longer existed, with no bar: the filter now falls back to all kinds. Tests first: the strengthened `markAllSuggestionsActsOnTheKindShown` (0 open under "Exact", nothing marked by the button) and the new `aFilterWhoseSetsAreGoneShowsEveryKindAgain` both failed before the change.
 
+### Reviewed and judged sound (not changed)
+
+- **Flow**: home card / Settings → session list (FAB "New scan") → picker → results (scan progress with Stop; "progress is saved") → set page (preview, rows with Keep over Delete, ‹ ›, Not duplicates, Accept, "Done · next set") → Compare (Keep A / both / B). Destructive actions sit at the bottom in the thumb zone, behind a question with counts per kind and a 5-second Undo; the set page cannot delete its last kept photo (button disabled, refusal in the ViewModel). The ‹ › and "Done · next" walk the sets shown, in the chosen order.
+- **Settings**: five groups (where to look, what to find, how alike, which copy to keep, results) plus saved data and Reset; every option was traced to its use (2026-11-27 commit 15, each with a test). "Similar photos start at" sets the level only when results open; the "How alike" row on the results changes it after (by design).
+- **Engine**: exact copies by size → both ends (SHA-256 of 16 KiB each) → whole file; pHash-64 (32 × 32 area average, DCT, median) with a blank gate and a shape gate; one all-pairs pass at the loosest radius, every level a filter; star sets (no chaining). Exact copies are always byte-for-byte; a stale MediaStore size cannot cause a wrong delete, because each photo is checked just before (size and date, a kept photo still there). The keeper and quality orders are consistent (tested on every triple).
+- **ORB (question 4)**: it is used only to *confirm* "Same scene" pairs (one folder, within the time span, hashes more than 12 bits apart) and edited copies more than 24 bits apart. "Similar photos" never uses it. Turning off **Same scene** and **Edited copies** in Settings → What to find runs no ORB at all. Cost per photo that needs it: one more decode and one keypoint pass (2.5 ms on the build machine; a phone several times slower), < 0.1 ms per pair; verdicts are saved, so later scans pay nothing. Kept on by default: without it, either bursts would be missed or (at the hash radius alone) different pages and screens taken seconds apart would be offered for deletion.
+- **Other file types in exact mode (question 5)**: not supported. The listing asks MediaStore for photos and videos only (`DedupListing`, `MEDIA_TYPE IN (image, video)`), and the hidden-folder walk keeps photo and video extensions. The exact stages themselves would work on any file. Not added: the app is a photo organizer (`project.md` §1), sets, thumbnails, Compare and the keeper rules are built around pictures, and a general file deduplicator needs its own scope rules (app folders, `Android/data`, archives). If wanted, it is a separate option: list `MEDIA_TYPE_NONE` / documents, exact stage only, a plain list instead of thumbnails.
+
+### Verified
+
+- `scripts/verify.sh` green before each commit; at the end 624 tests, 0 failing (+3), Android Lint 0 issues, release `classes.dex` 4,362,968 bytes (+336 over the baseline). No screen changed visually (screenshot comparison green, nothing re-recorded).
+- Each new or strengthened test was seen failing without its change (messages quoted above).
+
+### Not verified
+
+- Nothing ran on a phone: the main-thread fix and the decode saving are shown by tests, not measured in frames or seconds.
+- The first-scan "Same scene" step still judges one photo at a time (`docs/performance.md` §4 item 4).
+
+### Next
+
+Device check (`handoff.md` §11 item 9) on the benchmark APK; time a first scan of a camera folder and, if the "Same scene" step dominates, read keypoints ahead with the scan's workers.
+
+
 ## 2026-11-27 (second task) — Deduplicator built
 
 Owner's decisions: permanent delete with a 5-second Undo after the confirmation; scans only while the screen is open; picked scope; no similar videos; one "Same scene" kind; the ORB detail check; several sessions like Swipe & Organize; a full settings page; screens as the mockup. Asked: plan every screen and the scanning logic step by step, build in organized commits, verify critically, then an adversarial review by a separate reviewer.

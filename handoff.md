@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-28, after Find Duplicates was built (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
+Everything a new session needs to start working. Last updated 2026-11-28, after Find Duplicates was built (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check) and reviewed again (scan work off the main thread, keypoints read once, the suggestion count); its design and review history are in `CHANGES.md`.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -89,14 +89,14 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-11-28, end of the Find Duplicates build):
+**Numbers to compare against** (2026-11-28, after the second Find Duplicates review):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 621, 0 failing (380 in `:app`, 87 in `:core:dedup`, 14 in `:feature:dedup`, the rest in the other modules) | test-result XML count (`verify-build` skill) |
+| Tests | 624, 0 failing (382 in `:app`, 88 in `:core:dedup`, 14 in `:feature:dedup`, the rest in the other modules) | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 4,362,632 bytes (+298 KB for Find Duplicates; 4,064,132 before) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 4,362,968 bytes (+298 KB for Find Duplicates; 4,064,132 before) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 2,563,904 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
@@ -243,7 +243,7 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
    - A second scan of the same folders is fast ("Using N saved results"); a WhatsApp `Sent` copy (hidden folder) is found; a burst in the camera folder is one "Same scene" set; a resized messenger copy is "Similar".
    - Set detail: rows readable at a long folder path (it keeps the end), Keep / Delete / "Delete?", the last kept photo cannot be deleted, Compare zooms both photos together, Not duplicates.
    - Delete: question with counts, 5 seconds with Undo in the bar (Home or opening a set cancels it), progress, outcome; the gallery app no longer shows the deleted files; a photo changed meanwhile is skipped.
-   - Large library (thousands of photos): scan time first and second run, tapping Keep in a big result stays smooth; memory.
+   - Large library (thousands of photos): scan time first and second run, tapping Keep in a big result stays smooth; memory. (2026-11-28) The progress screen stays smooth during the scan (the hashing left the main thread); note how long the first run's "Same scene" step takes on a camera folder.
    - The owner's photo test: are the "How alike" levels, same-scene span and burst rules right on real photos (`docs/plans/2026-11-26-deduplicator-plan.md` §13.2)?
 
 Record findings in `CHANGES.md` with the device, Android version and APK; turn each problem into a failing test before fixing it.
