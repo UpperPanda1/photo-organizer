@@ -147,9 +147,12 @@ class ResultsViewModelTest {
         val vm = open(session())
         vm.ready()
 
+        assertEquals(1, vm.ready().openSuggestions)
         vm.setFilter(SetKind.EXACT)
+        // The bar counts what its button acts on: exact sets have no suggestions, so there is nothing to mark.
+        assertEquals("no suggestion among the sets shown", 0, vm.ready().openSuggestions)
         vm.acceptAllSuggestions()
-        assertEquals("exact sets have no suggestions", 1, vm.ready().openSuggestions)
+        assertEquals("the similar suggestion was not marked", 1, vm.ready().markedCount)
 
         vm.setFilter(null)
         vm.acceptAllSuggestions()
@@ -273,6 +276,24 @@ class ResultsViewModelTest {
 
         withTimeout(TIMEOUT) { while (stores.dedup.dismissed().isEmpty()) delay(10) } // the write lands asynchronously
         assertEquals(null, open(session()).ready().counts[SetKind.SIMILAR])
+    }
+
+    @Test
+    fun aFilterWhoseSetsAreGoneShowsEveryKindAgain() = runBlocking {
+        library()
+        val vm = open(session())
+        vm.setFilter(SetKind.SIMILAR)
+        val similar = vm.ready().sets.single()
+
+        vm.dismiss(similar.key)
+        val results = (
+            vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.counts?.get(SetKind.SIMILAR) == null }
+                as ResultsState.Ready
+            ).results
+
+        // Not an empty list under a chip that no longer exists (and no bar): every remaining set, unfiltered.
+        assertEquals(null, results.filter)
+        assertEquals(listOf(SetKind.EXACT), results.sets.map { it.kind })
     }
 
     @Test

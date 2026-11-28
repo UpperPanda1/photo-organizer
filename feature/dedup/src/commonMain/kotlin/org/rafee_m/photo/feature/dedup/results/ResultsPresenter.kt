@@ -16,7 +16,8 @@ import org.rafee_m.photo.feature.dedup.SetSort
 
 /**
  * The results as shown: each set with the user's choices over its proposals, members keeper first then in the
- * chosen order, sets of the filtered kind in the chosen order, and totals over every set (Delete acts on all).
+ * chosen order, sets of the filtered kind in the chosen order, the marked totals over every set (Delete acts on all)
+ * and the open suggestions of the sets shown ("Mark all suggestions" acts on those).
  * Pure: O(members) plus the sorts.
  */
 @Suppress("LongParameterList") // everything the screen's state is made of
@@ -31,18 +32,19 @@ internal fun present(
     cache: SetUiCache = SetUiCache(),
 ): Results {
     val all = sets.map { set -> cache.get(set, chosen, config) }
+    val shown = cache.ordered(sets, all, config.sortSets).filter { filter == null || it.kind == filter }
     return Results(
         name = name,
         checked = result.listed,
         unreadable = result.analysis.unreadable.size,
-        sets = cache.ordered(sets, all, config.sortSets).filter { filter == null || it.kind == filter },
+        sets = shown,
         counts = all.groupingBy { it.kind }.eachCount(),
         filter = filter,
         level = level,
         similarOn = config.findSimilar || config.findEdited,
         markedCount = all.sumOf { set -> set.members.count { it.state == MarkState.DELETE } },
         markedBytes = all.sumOf { it.markedBytes },
-        openSuggestions = all.sumOf { it.openSuggestions },
+        openSuggestions = shown.sumOf { it.openSuggestions },
     )
 }
 

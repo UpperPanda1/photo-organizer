@@ -76,7 +76,9 @@ data class Results(
     val level: SimilarityLevel,
     /** Whether similar photos are searched (the level control shows only then). */
     val similarOn: Boolean,
+    /** Marked in every set, whatever the filter: what Delete removes. */
     val markedCount: Int,
     val markedBytes: Long,
+    /** Open suggestions of the sets shown: what "Mark all suggestions" marks. */
     val openSuggestions: Int,
 )

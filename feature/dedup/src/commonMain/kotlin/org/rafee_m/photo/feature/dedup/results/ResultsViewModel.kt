@@ -340,6 +340,8 @@ class ResultsViewModel(
     private fun publish() {
         val config = options ?: return
         val result = scan ?: return
+        // The filter's last set is gone (deleted, not duplicates, a regroup): show every kind, not an empty list.
+        if (filter != null && sets.none { it.kind == filter }) filter = null
         mutableState.value = ResultsState.Ready(
             present(
                 name = session?.name.orEmpty(),
