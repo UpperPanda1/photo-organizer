@@ -33,6 +33,7 @@ import org.rafee_m.photo.feature.dedup.results.ResultsScreen
 import org.rafee_m.photo.feature.dedup.results.ResultsState
 import org.rafee_m.photo.feature.dedup.sessions.DedupSessionsScreen
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The Find Duplicates session list and results screen: what they show and what they report. */
 @RunWith(AndroidJUnit4::class)
@@ -112,6 +113,7 @@ class DedupScreensTest {
 
     @Test
     @Config(qualifiers = "w360dp-h800dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text measuring
     fun theBarsLabelsShowWholeOnA360DpPhone() {
         showResults(ResultsState.Ready(DedupSamples.results()))
         composeRule.onTextIn(DedupTestTags.MARK_ALL, "Mark all suggestions").assertTextFits()
@@ -129,6 +131,7 @@ class DedupScreensTest {
 
     @Test
     @Config(qualifiers = "w360dp-h800dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text measuring
     fun unmarkAllShowsWholeOnA360DpPhone() {
         showResults(ResultsState.Ready(DedupSamples.results().copy(openSuggestions = 0, markedSuggestions = 2)))
         composeRule.onTextIn(DedupTestTags.MARK_ALL, "Unmark all suggestions").assertTextFits()

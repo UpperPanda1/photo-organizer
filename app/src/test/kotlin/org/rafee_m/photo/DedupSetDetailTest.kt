@@ -22,6 +22,7 @@ import org.rafee_m.photo.feature.dedup.results.SetDetail
 import org.rafee_m.photo.feature.dedup.results.SetDetailActions
 import org.rafee_m.photo.feature.dedup.results.SetUi
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** One set's page and the two-photo comparison: what they show for each kind and what they report. */
 @RunWith(AndroidJUnit4::class)
@@ -50,6 +51,7 @@ class DedupSetDetailTest {
 
     @Test
     @Config(qualifiers = "w360dp-h800dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text measuring
     fun theBarsLabelsShowWholeOnA360DpPhone() {
         show(DedupSamples.similar)
         composeRule.onTextIn(DedupTestTags.ACCEPT, "Accept suggestions").assertTextFits()

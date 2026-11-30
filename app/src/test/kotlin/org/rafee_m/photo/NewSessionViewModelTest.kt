@@ -245,9 +245,17 @@ class NewSessionViewModelTest {
     }
 
     @Test
-    fun skippingGivesEveryUniversalFolder() {
+    fun skippingGivesNoFolderNotEvenTheUniversalOnes() {
         storedFolders()
         toFolderStep(universal = 2)
+        assertEquals(emptyList<String>(), trayOf(start()))
+    }
+
+    @Test
+    fun selectAllUniversalStartsWithEveryUniversalFolder() {
+        storedFolders()
+        toFolderStep(universal = 2)
+        viewModel.tickAllFolders(universal = true, ticked = true)
         assertEquals(listOf("Family", "Trips"), trayOf(start()))
     }
 

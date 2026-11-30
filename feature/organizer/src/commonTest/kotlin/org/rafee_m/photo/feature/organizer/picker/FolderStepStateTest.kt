@@ -112,13 +112,37 @@ class FolderStepStateTest {
     }
 
     @Test
-    fun skipGivesEveryUniversalFolderAndStartExactlyTheTickedOnes() {
+    fun skipGivesNoFolderAndStartExactlyTheTickedOnes() {
         assertTrue(loaded.nothingTicked)
-        assertEquals(listOf("/sd/Family", "/sd/Docs"), loaded.sessionPaths(UniversalPlacement.END))
+        assertEquals(emptyList(), loaded.sessionPaths(UniversalPlacement.END), "Skip: no universal folder either")
         val chosen = loaded.add(listOf("/sd/Cats", "/sd/Dogs")).toggle("/sd/Dogs").toggle("/sd/Docs")
         assertFalse(chosen.nothingTicked)
         assertEquals(listOf("/sd/Cats", "/sd/Docs"), chosen.sessionPaths(UniversalPlacement.END))
         assertEquals(listOf("/sd/Docs", "/sd/Cats"), chosen.sessionPaths(UniversalPlacement.START))
         assertEquals(emptyList(), FolderStepState().sessionPaths(UniversalPlacement.END))
+    }
+
+    @Test
+    fun selectAllTicksEveryFolderOfOneListAndUnselectAllClearsIt() {
+        val state = loaded.add(listOf("/sd/Cats", "/sd/Dogs")).toggle("/sd/Dogs")
+        assertFalse(state.allTicked(universal = true))
+        assertFalse(state.allTicked(universal = false))
+
+        val universal = state.tickAll(universal = true, ticked = true)
+        assertTrue(universal.allTicked(universal = true))
+        assertEquals(listOf(true, false), universal.selected.map { it.ticked }, "the other list is untouched")
+
+        val selected = universal.tickAll(universal = false, ticked = true)
+        assertTrue(selected.allTicked(universal = false))
+        val cleared = selected.tickAll(universal = false, ticked = false)
+        assertTrue(cleared.selected.none { it.ticked })
+        assertTrue(cleared.allTicked(universal = true), "the other list is untouched")
+        assertFalse(cleared.universalChanged, "ticks are not a change to save")
+    }
+
+    @Test
+    fun anEmptyListIsNotAllTicked() {
+        assertFalse(FolderStepState().allTicked(universal = true))
+        assertFalse(FolderStepState().allTicked(universal = false))
     }
 }

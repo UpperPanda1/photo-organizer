@@ -11,4 +11,7 @@ object FolderStepTestTags {
     fun stepRemove(path: String) = "organizer_step_remove_$path"
 
     fun stepHandle(path: String) = "organizer_step_handle_$path"
+
+    /** The Select all / Unselect all button on a list's bar: the universal folders' or the selected ones'. */
+    fun selectAll(universal: Boolean) = "organizer_step_select_all_${if (universal) "universal" else "selected"}"
 }

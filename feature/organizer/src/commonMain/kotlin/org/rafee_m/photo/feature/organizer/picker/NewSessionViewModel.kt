@@ -200,6 +200,8 @@ class NewSessionViewModel(
 
     fun removeFolder(path: String) = updateStep { remove(path) }
 
+    fun tickAllFolders(universal: Boolean, ticked: Boolean) = updateStep { tickAll(universal, ticked) }
+
     fun starFolder(path: String) = updateStep { star(path) }
 
     fun unstarFolder(path: String) = updateStep { unstar(path) }
@@ -226,8 +228,8 @@ class NewSessionViewModel(
     }
 
     /**
-     * Saves the scanned session with the ticked folders (universal ones at their place), or every universal folder
-     * when nothing is ticked ("Skip"), and reports its id.
+     * Saves the scanned session with exactly the ticked folders (universal ones at their place; none when nothing is
+     * ticked: "Skip"), and reports its id.
      */
     fun start(onCreated: (Long) -> Unit) {
         val (setup, items) = scanned ?: return

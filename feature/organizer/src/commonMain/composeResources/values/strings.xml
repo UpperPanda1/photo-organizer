@@ -41,11 +41,12 @@
     <string name="picker_folders_hint">Photos can be moved into the folders you tick. You can add more while swiping.</string>
     <string name="picker_add_folder">Add folders</string>
     <string name="folder_step_universal">Universal folders</string>
-    <string name="folder_step_universal_hint">Universal folders are included if “Skip” is selected</string>
     <string name="folder_step_universal_none">None yet. Star a folder below to offer it to every new session.</string>
     <string name="folder_step_selected">Selected</string>
     <string name="folder_step_selected_none">Add the folders to sort this session’s photos into.</string>
     <string name="folder_step_save">Save</string>
+    <string name="folder_step_select_all">Select all</string>
+    <string name="folder_step_unselect_all">Unselect all</string>
     <string name="folder_step_star">Make %1$s universal</string>
     <string name="folder_step_unstar">Stop making %1$s universal</string>
     <string name="folder_step_remove">Remove %1$s</string>
@@ -244,7 +245,7 @@
     <string name="swiper_settings_reset_body">Every option on this page goes back to its default. Sessions and folders stay as they are.</string>
     <string name="swiper_settings_reset_confirm">Reset</string>
     <string name="universal_title">Universal folders</string>
-    <string name="universal_intro">Offered in every new session’s folder step; if you choose “Skip” there, all of them are included. Changes here do not affect sessions already started.</string>
+    <string name="universal_intro">Offered in every new session’s folder step, where you tick the ones the session gets. Changes here do not affect sessions already started.</string>
     <string name="universal_empty">No universal folders yet. Add the folders every new session should offer.</string>
     <string name="universal_remove">Stop offering %1$s to new sessions</string>
     <string name="swiper_settings_value_percent">%1$s %</string>

@@ -134,6 +134,7 @@ fun NewSessionRoute(
                     onAdd = {
                         viewModel.folderBrowser.start()
                     },
+                    onTickAll = viewModel::tickAllFolders,
                 ),
                 onStart = { viewModel.start(onCreated) },
             ),

@@ -20,8 +20,6 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.Button
@@ -53,8 +51,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
@@ -72,18 +68,16 @@ import org.rafee_m.photo.feature.organizer.resources.folder_sort_manual
 import org.rafee_m.photo.feature.organizer.resources.folder_sort_name_asc
 import org.rafee_m.photo.feature.organizer.resources.folder_sort_name_desc
 import org.rafee_m.photo.feature.organizer.resources.folder_sort_picked
-import org.rafee_m.photo.feature.organizer.resources.folder_step_collapse
-import org.rafee_m.photo.feature.organizer.resources.folder_step_expand
 import org.rafee_m.photo.feature.organizer.resources.folder_step_remove
 import org.rafee_m.photo.feature.organizer.resources.folder_step_save
-import org.rafee_m.photo.feature.organizer.resources.folder_step_section
+import org.rafee_m.photo.feature.organizer.resources.folder_step_select_all
 import org.rafee_m.photo.feature.organizer.resources.folder_step_selected
 import org.rafee_m.photo.feature.organizer.resources.folder_step_selected_none
 import org.rafee_m.photo.feature.organizer.resources.folder_step_sort
 import org.rafee_m.photo.feature.organizer.resources.folder_step_star
 import org.rafee_m.photo.feature.organizer.resources.folder_step_universal
-import org.rafee_m.photo.feature.organizer.resources.folder_step_universal_hint
 import org.rafee_m.photo.feature.organizer.resources.folder_step_universal_none
+import org.rafee_m.photo.feature.organizer.resources.folder_step_unselect_all
 import org.rafee_m.photo.feature.organizer.resources.folder_step_unstar
 import org.rafee_m.photo.feature.organizer.resources.picker_add_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_back
@@ -93,9 +87,10 @@ import org.rafee_m.photo.feature.organizer.resources.picker_skip
 import org.rafee_m.photo.feature.organizer.resources.picker_start
 
 /**
- * The second step of starting a session: two collapsible lists. **Universal folders** (from Settings; unticked at
- * first; with nothing ticked anywhere, "Skip" includes them all): unstar, remove or drag one, then Save (top bar)
- * stores the change. **Selected**: folders picked for this session: tick, remove, star (universal), drag, sort.
+ * The second step of starting a session: two collapsible lists, each with Select all / Unselect all on its bar.
+ * **Universal folders** (from Settings; unticked at first): unstar, remove or drag one, then Save (top bar) stores the
+ * change. **Selected**: folders picked for this session: tick, remove, star (universal), drag, sort. The session gets
+ * exactly the ticked folders; with none ticked the button says "Skip" (a session without folders).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -147,14 +142,10 @@ private fun UniversalSection(step: FolderStepState, actions: FolderStepActions) 
         open = open,
         onToggle = { open = !open },
         modifier = Modifier.testTag(OrganizerTestTags.FOLDER_STEP_UNIVERSAL),
-    )
+    ) {
+        if (step.universal.isNotEmpty()) SelectAllButton(step, universal = true, actions)
+    }
     if (!open) return
-    Text(
-        stringResource(Res.string.folder_step_universal_hint),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 32.dp, end = 16.dp, bottom = 8.dp),
-    )
     if (step.universal.isEmpty()) {
         EmptyText(Res.string.folder_step_universal_none)
     } else {
@@ -172,7 +163,15 @@ private fun SelectedSection(step: FolderStepState, actions: FolderStepActions) {
         onToggle = { open = !open },
         modifier = Modifier.testTag(OrganizerTestTags.FOLDER_STEP_SELECTED),
     ) {
-        if (step.selected.size > 1) SortMenu(step.sort, actions.onSort)
+        if (step.selected.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Select all keeps its words; the sort menu's label gives way ("…") when room is short.
+                if (step.selected.size > 1) {
+                    Box(Modifier.weight(1f, fill = false)) { SortMenu(step.sort, actions.onSort) }
+                }
+                SelectAllButton(step, universal = false, actions)
+            }
+        }
     }
     if (!open) return
     if (step.selected.isEmpty()) {
@@ -190,39 +189,18 @@ private fun SelectedSection(step: FolderStepState, actions: FolderStepActions) {
     )
 }
 
-/** A section's title (a heading) with its count, an optional [action], and a chevron; a tap opens or closes it. */
+/** "Select all" ticks every folder of the list; once all are ticked, "Unselect all" clears them. */
 @Composable
-private fun SectionHeader(
-    title: StringResource,
-    count: Int,
-    open: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-    action: @Composable () -> Unit = {},
-) {
-    val name = stringResource(title)
-    val toggleLabel = stringResource(if (open) Res.string.folder_step_collapse else Res.string.folder_step_expand, name)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth()
-            .clickable(onClickLabel = toggleLabel, onClick = onToggle)
-            .padding(start = 32.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+private fun SelectAllButton(step: FolderStepState, universal: Boolean, actions: FolderStepActions) {
+    val all = step.allTicked(universal)
+    TextButton(
+        onClick = { actions.onTickAll(universal, !all) },
+        modifier = Modifier.testTag(FolderStepTestTags.selectAll(universal)),
     ) {
         Text(
-            stringResource(Res.string.folder_step_section, name, count),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            softWrap = false,
-            modifier = Modifier.semantics { heading() },
+            stringResource(if (all) Res.string.folder_step_unselect_all else Res.string.folder_step_select_all),
+            maxLines = 1,
         )
-        // The action gets the room left by the title (at the end), and shortens its label when that is too little.
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { action() }
-        Box(Modifier.padding(12.dp)) {
-            Icon(
-                if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                contentDescription = null, // the row's click label says it
-            )
-        }
     }
 }
 
@@ -386,7 +364,7 @@ private val FolderSort.label: StringResource
         FolderSort.MANUAL -> Res.string.folder_sort_manual
     }
 
-/** "Skip" with nothing ticked (every universal folder), otherwise "Start". */
+/** "Skip" with nothing ticked (a session without folders), otherwise "Start". */
 @Composable
 private fun StartButton(nothingTicked: Boolean, creating: Boolean, onStart: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {

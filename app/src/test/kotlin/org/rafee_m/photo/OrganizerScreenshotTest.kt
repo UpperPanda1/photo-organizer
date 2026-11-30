@@ -174,6 +174,11 @@ class OrganizerScreenshotTest {
         }
     }
 
+    /** 320 dp at normal text size: the Selected bar shows its sort menu and Select all. */
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun pickerFoldersSmall() = capture("organizer_picker_folders_small", darkTheme = false, picker(SampleFolderStep))
+
     @Test
     @Config(qualifiers = "w320dp-h700dp-xhdpi")
     fun pickerFoldersSmallLargeFont() = capture("organizer_picker_folders_small_large_font", darkTheme = false) {
@@ -207,7 +212,7 @@ class OrganizerScreenshotTest {
 
         val NoActions = NewSessionActions(
             {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {},
-            FolderStepActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
+            FolderStepActions({}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }),
             {},
         )
 
