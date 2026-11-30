@@ -77,6 +77,9 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **Libraries add permissions**: manifest merging copies a library's `<uses-permission>` into the app (Media3: network state, wake lock). Read the merged manifest after adding a dependency; `PermissionsTest` fails on anything not allowed.
 - **Decoding in Robolectric needs `@GraphicsMode(NATIVE)`**: in the default mode every image request fails, so a test about decoding or the memory cache measures nothing.
 - **Robolectric's native runtime can abort the test process** (SIGABRT, `JniConstants: Class not found: java/nio/…Buffer`, on a pool thread): seen 2026-11-28 in `DedupScannerTest` with one added test that needed no decoding, intermittent, root cause not found. Keep tests that do not decode out of `@GraphicsMode(NATIVE)` classes (`DedupScanCacheTest` uses the in-memory fakes); a run that ends after a few seconds with exit 134 ran no tests, so its old results prove nothing.
+- **Storage access in Robolectric**: on Android 11+ `Environment.isExternalStorageManager()` throws inside the framework (whatever app-op or uid is set), so the app sees no access. A test that needs it runs on Android 10 (`@Config(sdk = [Build.VERSION_CODES.Q])`) with `WRITE_EXTERNAL_STORAGE` granted (see `AppNavigationTest`).
+- **"Does this label fit?" needs real text measuring**: in the default graphics mode Robolectric does not measure text, and `hasVisualOverflow` is true for any short label (its paragraph is laid out at the full width allowed). Use `assertTextFits` (`TextFits.kt`) under `@GraphicsMode(NATIVE)` on the test alone.
+- **A test run whose build failed leaves the old result files**: read the Gradle output (`e:` lines), not only `build/test-results` XML, before believing a pass or a failure.
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 
 ## Cloud container notes (not part of the repo)

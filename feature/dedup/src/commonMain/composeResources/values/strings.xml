@@ -212,4 +212,12 @@
     <string name="dedup_locations_drag">Drag to reorder %1$s</string>
     <string name="dedup_locations_move_up">Move %1$s up</string>
     <string name="dedup_locations_move_down">Move %1$s down</string>
+    <string name="dedup_step_intro">Tick the folders to check along with what you picked. Skip checks only what you picked.</string>
+    <string name="dedup_step_intro_nothing_picked">Nothing was picked: tick the folders to check.</string>
+    <string name="dedup_step_section">Locations · %1$d</string>
+    <string name="dedup_step_empty">None saved yet. Add the folders you check often; Save keeps them for every scan.</string>
+    <string name="dedup_step_select_all">Select all</string>
+    <string name="dedup_step_unselect_all">Unselect all</string>
+    <string name="dedup_step_skip">Skip</string>
+    <string name="dedup_step_find">Find duplicates</string>
 </resources>

@@ -16,6 +16,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.Flow
 import org.rafee_m.photo.core.data.HashCache
+import org.rafee_m.photo.feature.dedup.locations.LocationStep
+import org.rafee_m.photo.feature.dedup.locations.LocationStepActions
+import org.rafee_m.photo.feature.dedup.locations.LocationStepViewModel
 import org.rafee_m.photo.feature.dedup.locations.SearchLocationsScreen
 import org.rafee_m.photo.feature.dedup.locations.SearchLocationsViewModel
 import org.rafee_m.photo.feature.dedup.results.Compare
@@ -78,6 +81,44 @@ fun DedupSearchLocationsRoute(store: DedupSettingsStore, onBack: () -> Unit, fol
                 onRemove = viewModel::remove,
                 onReorder = viewModel::reorder,
                 modifier = Modifier.hiddenWhile(folderPicker.open),
+            )
+        }
+        if (folderPicker.open) folderPicker.content(viewModel::add)
+    }
+}
+
+/**
+ * A new scan's step after the picker: the predefined search locations ([picked] = what the picker handed over), with
+ * [folderPicker] (from the app) over it while adding; [onStart] gets the scan's name and what it checks, once. Shows
+ * nothing for the moment before the stored list is read.
+ */
+@Composable
+fun DedupLocationStepRoute(
+    store: DedupSettingsStore,
+    picked: List<String>,
+    onBack: () -> Unit,
+    folderPicker: FolderPickerSlot,
+    onStart: (name: String, sources: List<String>) -> Unit,
+) {
+    val viewModel = viewModel { LocationStepViewModel(store, picked) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val starting by viewModel.starting.collectAsStateWithLifecycle()
+    Box {
+        if (state.read) {
+            LocationStep(
+                state = state,
+                picked = viewModel.picked,
+                starting = starting,
+                modifier = Modifier.hiddenWhile(folderPicker.open),
+                actions = LocationStepActions(
+                    onBack = onBack,
+                    onSave = viewModel::save,
+                    onToggle = viewModel::toggle,
+                    onRemove = viewModel::remove,
+                    onTickAll = viewModel::tickAll,
+                    onAdd = folderPicker.start,
+                    onStart = { viewModel.start(onStart) },
+                ),
             )
         }
         if (folderPicker.open) folderPicker.content(viewModel::add)

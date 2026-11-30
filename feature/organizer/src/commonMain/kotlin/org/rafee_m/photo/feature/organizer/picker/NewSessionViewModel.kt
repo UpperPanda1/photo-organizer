@@ -61,7 +61,11 @@ data class NewSessionState(
     fun isIncluded(path: String) = selected.any { it.path == path || (it.isFolder && path.startsWith(it.path + "/")) }
 
     /** Something to sort is chosen: the first step can go on to the folders. */
-    val canContinue: Boolean get() = selected.isNotEmpty() && mediaTypes.isNotEmpty() && !creating
+    val canContinue: Boolean get() = canContinue(PickerPurpose.SORT)
+
+    /** The main button can be used: something ticked (unless [purpose] needs nothing), a media type, not busy. */
+    fun canContinue(purpose: PickerPurpose): Boolean =
+        (selected.isNotEmpty() || !purpose.needsSelection) && mediaTypes.isNotEmpty() && !creating
 }
 
 /**
@@ -260,11 +264,15 @@ class NewSessionViewModel(
         }
     }
 
-    /** The picked sources as a session would get them: a name, the paths, the media types. Null when not ready. */
+    /**
+     * What was picked for a tool that takes sources only: a name, the paths, the media types; nothing ticked is
+     * allowed (no name, no paths: the tool adds its own). Null when not ready (no media type, busy).
+     */
     fun pickedSources(): PickedSources? {
         val current = state.value
-        return if (current.canContinue) {
-            PickedSources(sessionName(current.selected), current.selected.map { it.path }, current.mediaTypes)
+        return if (current.canContinue(PickerPurpose.FIND_DUPLICATES)) {
+            val name = if (current.selected.isEmpty()) "" else sessionName(current.selected)
+            PickedSources(name, current.selected.map { it.path }, current.mediaTypes)
         } else {
             null
         }

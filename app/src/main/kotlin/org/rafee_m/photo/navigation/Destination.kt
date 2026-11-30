@@ -36,6 +36,13 @@ sealed interface Destination : NavKey {
     @Serializable
     data object DedupPick : Destination
 
+    /**
+     * A new Find Duplicates scan's step after the picker: the predefined search locations. [sources] and [mediaTypes]
+     * (`MediaType` names) are what the picker handed over; the sources may be none.
+     */
+    @Serializable
+    data class DedupLocationStep(val sources: List<String>, val mediaTypes: List<String>) : Destination
+
     /** One Find Duplicates session: its scan and results. */
     @Serializable
     data class DedupResults(val sessionId: Long) : Destination

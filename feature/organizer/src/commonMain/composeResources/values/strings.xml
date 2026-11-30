@@ -27,6 +27,7 @@
     <string name="picker_select_this_folder">Select this folder</string>
     <string name="picker_remove">Remove %1$s</string>
     <string name="picker_nothing_selected">Tick folders or photos to include them.</string>
+    <string name="picker_nothing_selected_duplicates">Tick folders or photos to check, or go on to your predefined locations.</string>
     <string name="picker_selected_count">%1$s selected</string>
     <string name="picker_photos">Photos</string>
     <string name="picker_videos">Videos</string>
@@ -35,7 +36,6 @@
     <string name="picker_next">Next</string>
     <!-- The picker opened from Find Duplicates: its title and main button. -->
     <string name="picker_title_duplicates">Choose what to check</string>
-    <string name="picker_find_duplicates">Find duplicates</string>
     <string name="picker_back">Back</string>
     <string name="picker_folders_title">Folders to sort into</string>
     <string name="picker_folders_hint">Photos can be moved into the folders you tick. You can add more while swiping.</string>
