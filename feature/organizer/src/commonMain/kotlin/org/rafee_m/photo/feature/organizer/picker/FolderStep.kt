@@ -55,14 +55,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.designsystem.component.ColumnReorder
 import org.rafee_m.photo.core.designsystem.component.SettingsGroup
 import org.rafee_m.photo.core.designsystem.component.SettingsRowSurface
+import org.rafee_m.photo.core.designsystem.component.SettleReorder
+import org.rafee_m.photo.core.designsystem.component.rememberColumnReorder
+import org.rafee_m.photo.core.designsystem.component.reorderable
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
-import org.rafee_m.photo.feature.organizer.folders.ColumnReorder
-import org.rafee_m.photo.feature.organizer.folders.DragHandle
-import org.rafee_m.photo.feature.organizer.folders.SettleReorder
-import org.rafee_m.photo.feature.organizer.folders.rememberColumnReorder
-import org.rafee_m.photo.feature.organizer.folders.reorderable
+import org.rafee_m.photo.feature.organizer.folders.FolderDragHandle
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.folder_sort_manual
 import org.rafee_m.photo.feature.organizer.resources.folder_sort_name_asc
@@ -259,7 +259,7 @@ private fun FolderRow(
                     onClick = { actions.onRemove(folder.path) },
                     modifier = Modifier.testTag(FolderStepTestTags.stepRemove(folder.path)),
                 ) { Icon(Icons.Rounded.Close, stringResource(Res.string.folder_step_remove, folder.name)) }
-                DragHandle(
+                FolderDragHandle(
                     reorder = reorder,
                     key = folder.path,
                     keys = keys,
