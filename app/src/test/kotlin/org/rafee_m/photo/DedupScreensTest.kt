@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -49,6 +51,7 @@ class DedupScreensTest {
         onFilter = { reported += "filter:$it" },
         onLevel = { reported += "level:$it" },
         onMarkAllSuggestions = { reported += "markAll" },
+        onUnmarkAllSuggestions = { reported += "unmarkAll" },
         onOpenSet = { reported += "open:$it" },
     )
 
@@ -112,6 +115,23 @@ class DedupScreensTest {
     fun theBarsLabelsShowWholeOnA360DpPhone() {
         showResults(ResultsState.Ready(DedupSamples.results()))
         composeRule.onTextIn(DedupTestTags.MARK_ALL, "Mark all suggestions").assertTextFits()
+    }
+
+    @Test
+    fun withEverySuggestionShownMarkedTheButtonUnmarksThem() {
+        showResults(ResultsState.Ready(DedupSamples.results().copy(openSuggestions = 0, markedSuggestions = 2)))
+        composeRule.onNodeWithTag(DedupTestTags.MARK_ALL)
+            .assertTextEquals("Unmark all suggestions")
+            .assertIsEnabled()
+            .performClick()
+        assertEquals(listOf("unmarkAll"), reported)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun unmarkAllShowsWholeOnA360DpPhone() {
+        showResults(ResultsState.Ready(DedupSamples.results().copy(openSuggestions = 0, markedSuggestions = 2)))
+        composeRule.onTextIn(DedupTestTags.MARK_ALL, "Unmark all suggestions").assertTextFits()
     }
 
     @Test

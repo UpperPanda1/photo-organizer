@@ -121,6 +121,7 @@
     <string name="dedup_more_photos">+%1$d</string>
     <string name="dedup_none_title">No duplicates found</string>
     <string name="dedup_mark_all">Mark all suggestions</string>
+    <string name="dedup_unmark_all">Unmark all suggestions</string>
     <!-- Counts: plural forms. -->
     <plurals name="dedup_sets">
         <item quantity="one">%1$d set</item>

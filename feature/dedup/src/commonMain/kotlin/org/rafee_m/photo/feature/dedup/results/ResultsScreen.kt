@@ -100,6 +100,7 @@ import org.rafee_m.photo.feature.dedup.resources.dedup_stopped_title
 import org.rafee_m.photo.feature.dedup.resources.dedup_suggestions_open
 import org.rafee_m.photo.feature.dedup.resources.dedup_title
 import org.rafee_m.photo.feature.dedup.resources.dedup_undo
+import org.rafee_m.photo.feature.dedup.resources.dedup_unmark_all
 import org.rafee_m.photo.feature.dedup.resources.dedup_unreadable
 import org.rafee_m.photo.feature.dedup.resources.dedup_waiting
 import org.rafee_m.photo.feature.dedup.settings.label
@@ -396,11 +397,15 @@ private fun SummaryBar(results: Results, actions: ResultsActions, delete: Delete
             )
             Spacer(Modifier.size(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Every suggestion shown is marked: the same button puts them back.
+                val unmark = results.openSuggestions == 0 && results.markedSuggestions > 0
                 OutlinedButton(
-                    onClick = actions.onMarkAllSuggestions,
-                    enabled = results.openSuggestions > 0,
+                    onClick = if (unmark) actions.onUnmarkAllSuggestions else actions.onMarkAllSuggestions,
+                    enabled = unmark || results.openSuggestions > 0,
                     modifier = Modifier.weight(1f).testTag(DedupTestTags.MARK_ALL),
-                ) { FittedLabel(stringResource(Res.string.dedup_mark_all)) }
+                ) {
+                    FittedLabel(stringResource(if (unmark) Res.string.dedup_unmark_all else Res.string.dedup_mark_all))
+                }
                 // The default filled button, as the review's Apply and the approved mockup (the question warns).
                 Button(
                     onClick = deleteActions.onDelete,

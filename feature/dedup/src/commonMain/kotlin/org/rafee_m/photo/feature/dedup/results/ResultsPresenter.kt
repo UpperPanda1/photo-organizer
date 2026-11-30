@@ -6,6 +6,7 @@ import org.rafee_m.photo.core.dedup.DuplicateSet
 import org.rafee_m.photo.core.dedup.KeeperRules
 import org.rafee_m.photo.core.dedup.MarkDefaults
 import org.rafee_m.photo.core.dedup.MemberRole
+import org.rafee_m.photo.core.dedup.Proposal
 import org.rafee_m.photo.core.dedup.SetKind
 import org.rafee_m.photo.core.dedup.SetMarks
 import org.rafee_m.photo.core.dedup.SetMember
@@ -17,7 +18,7 @@ import org.rafee_m.photo.feature.dedup.SetSort
 /**
  * The results as shown: each set with the user's choices over its proposals, members keeper first then in the
  * chosen order, sets of the filtered kind in the chosen order, the marked totals over every set (Delete acts on all)
- * and the open suggestions of the sets shown ("Mark all suggestions" acts on those).
+ * and the open and marked suggestions of the sets shown ("Mark all" and "Unmark all suggestions" act on those).
  * Pure: O(members) plus the sorts.
  */
 @Suppress("LongParameterList") // everything the screen's state is made of
@@ -45,6 +46,7 @@ internal fun present(
         markedCount = all.sumOf { set -> set.members.count { it.state == MarkState.DELETE } },
         markedBytes = all.sumOf { it.markedBytes },
         openSuggestions = shown.sumOf { it.openSuggestions },
+        markedSuggestions = shown.sumOf { it.markedSuggestions },
     )
 }
 
@@ -114,6 +116,7 @@ private fun setUi(set: DuplicateSet, marks: SetMarks, chosen: Map<String, Boolea
             distance = member.distance,
             sharpness = member.sharpness,
             canDelete = marks.canDelete(path),
+            suggested = marks.proposals[path] == Proposal.SUGGEST_DELETE,
         )
     }
     return SetUi(

@@ -76,7 +76,7 @@ class DedupScreenshotTest {
         composeRule.onRoot().captureRoboImage("src/test/screenshots/dedup_settings_results_small.png")
     }
 
-    private val noActions = ResultsActions({}, {}, {}, {}, {}, {}, {}, {})
+    private val noActions = ResultsActions({}, {}, {}, {}, {}, {}, {}, {}, {})
 
     private fun capture(name: String, dark: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
         composeRule.setContent { PhotoTheme(darkTheme = dark, dynamicColor = false) { content() } }

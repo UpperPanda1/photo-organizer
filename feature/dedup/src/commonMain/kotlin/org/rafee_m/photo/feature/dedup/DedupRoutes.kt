@@ -128,6 +128,7 @@ fun DedupResultsRoute(
                 onFilter = viewModel::setFilter,
                 onLevel = viewModel::setLevel,
                 onMarkAllSuggestions = viewModel::acceptAllSuggestions,
+                onUnmarkAllSuggestions = viewModel::unmarkAllSuggestions,
                 onOpenSet = {
                     viewModel.undoDelete() // the wait's banner would be hidden under the set: looking again cancels
                     openSet = it

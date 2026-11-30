@@ -98,6 +98,21 @@ class DedupResultsRouteTest {
     }
 
     @Test
+    fun markAllTurnsIntoUnmarkAllWhichPutsTheSuggestionsBack() {
+        composeRule.onNodeWithTag(DedupTestTags.MARK_ALL).assertTextEquals("Mark all suggestions").performClick()
+        composeRule.onNodeWithTag(
+            DedupTestTags.BAR_SUMMARY
+        ).assertTextEquals("Marked 1 · frees 24 B · 0 suggestions open")
+
+        composeRule.onNodeWithTag(DedupTestTags.MARK_ALL).assertTextEquals("Unmark all suggestions").performClick()
+
+        composeRule.onNodeWithTag(
+            DedupTestTags.BAR_SUMMARY
+        ).assertTextEquals("Marked 0 · frees 0 B · 1 suggestion open")
+        composeRule.onNodeWithTag(DedupTestTags.MARK_ALL).assertTextEquals("Mark all suggestions")
+    }
+
+    @Test
     fun keepBothInCompareKeepsBoth() {
         openTheSet()
         showRow(copy)
