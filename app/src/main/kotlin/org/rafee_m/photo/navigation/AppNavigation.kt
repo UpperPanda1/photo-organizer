@@ -24,9 +24,12 @@ import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.launch
 import org.rafee_m.photo.PhotoApp
 import org.rafee_m.photo.feature.dedup.DedupResultsRoute
+import org.rafee_m.photo.feature.dedup.DedupSearchLocationsRoute
 import org.rafee_m.photo.feature.dedup.DedupSessionsRoute
 import org.rafee_m.photo.feature.dedup.DedupSettingsRoute
+import org.rafee_m.photo.feature.dedup.FolderPickerSlot
 import org.rafee_m.photo.feature.home.HomeScreen
+import org.rafee_m.photo.feature.organizer.FolderPicking
 import org.rafee_m.photo.feature.organizer.NewSessionRoute
 import org.rafee_m.photo.feature.organizer.PickSourcesRoute
 import org.rafee_m.photo.feature.organizer.ReviewRoute
@@ -35,6 +38,7 @@ import org.rafee_m.photo.feature.organizer.SwipeRoute
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.SwiperSettingsRoute
 import org.rafee_m.photo.feature.organizer.UniversalFoldersRoute
+import org.rafee_m.photo.feature.organizer.rememberFolderPicking
 import org.rafee_m.photo.feature.settings.SettingsRoute
 import org.rafee_m.photo.rememberStorageAccess
 
@@ -176,11 +180,29 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             }
             entry<Destination.DedupSettings> {
                 val loaded by app.dedupConfigState.collectAsStateWithLifecycle()
-                DedupSettingsRoute(store = app.dedupSettings, hashes = app.hashes, loaded = loaded, onBack = goBack)
+                DedupSettingsRoute(
+                    store = app.dedupSettings,
+                    hashes = app.hashes,
+                    loaded = loaded,
+                    onBack = goBack,
+                    onOpenSearchLocations = { backStack.open(Destination.DedupSearchLocations) },
+                )
+            }
+            entry<Destination.DedupSearchLocations> {
+                DedupSearchLocationsRoute(
+                    store = app.dedupSettings,
+                    onBack = goBack,
+                    folderPicker = folderPickerSlot(rememberFolderPicking(app.organizer)),
+                )
             }
         },
     )
 }
+
+/** The organizer's folder picker, handed to a Find Duplicates screen (features never depend on each other). */
+@Composable
+private fun folderPickerSlot(picking: FolderPicking) =
+    FolderPickerSlot(open = picking.open, start = picking::start) { onPicked -> picking.Picker(onPicked) }
 
 /**
  * Shows [content] with the stored swiper options once they have been read (normally already, see the organizer

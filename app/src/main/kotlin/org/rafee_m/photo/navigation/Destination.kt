@@ -55,4 +55,8 @@ sealed interface Destination : NavKey {
     /** Settings → Find Duplicates. */
     @Serializable
     data object DedupSettings : Destination
+
+    /** Settings → Find Duplicates → Predefined search locations. */
+    @Serializable
+    data object DedupSearchLocations : Destination
 }

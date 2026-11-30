@@ -52,8 +52,6 @@ import org.rafee_m.photo.feature.organizer.resources.folders_add_action
 import org.rafee_m.photo.feature.organizer.resources.folders_create_note
 import org.rafee_m.photo.feature.organizer.resources.folders_new_here
 import org.rafee_m.photo.feature.organizer.resources.folders_new_name
-import org.rafee_m.photo.feature.organizer.resources.folders_picker_none
-import org.rafee_m.photo.feature.organizer.resources.folders_picker_nothing_selected
 import org.rafee_m.photo.feature.organizer.resources.folders_picker_title
 import org.rafee_m.photo.feature.organizer.resources.organizer_cancel
 import org.rafee_m.photo.feature.organizer.resources.picker_add_folder
@@ -67,7 +65,12 @@ import org.rafee_m.photo.feature.organizer.resources.picker_up
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FolderPicker(state: FolderBrowserState, actions: FolderPickerActions, modifier: Modifier = Modifier) {
+fun FolderPicker(
+    state: FolderBrowserState,
+    actions: FolderPickerActions,
+    modifier: Modifier = Modifier,
+    mode: FolderPickerMode = FolderPickerMode.TARGETS,
+) {
     var naming by rememberSaveable(state.folder) { mutableStateOf(false) }
     val folder = state.folder
     Scaffold(
@@ -102,7 +105,7 @@ fun FolderPicker(state: FolderBrowserState, actions: FolderPickerActions, modifi
                 },
             )
         },
-        bottomBar = { ChosenPanel(state, actions) },
+        bottomBar = { ChosenPanel(state, actions, mode) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (folder == null) {
@@ -111,7 +114,7 @@ fun FolderPicker(state: FolderBrowserState, actions: FolderPickerActions, modifi
                 Column(Modifier.fillMaxSize()) {
                     Breadcrumb(state.trail, actions.onOpenTrail)
                     // Each folder gets its own list (and scroll position), starting at the top.
-                    key(folder) { Subfolders(state, actions, onNew = { naming = true }) }
+                    key(folder) { Subfolders(state, actions, mode, onNew = { naming = true }) }
                 }
             }
         }
@@ -128,22 +131,31 @@ fun FolderPicker(state: FolderBrowserState, actions: FolderPickerActions, modifi
 }
 
 @Composable
-private fun Subfolders(state: FolderBrowserState, actions: FolderPickerActions, onNew: () -> Unit) {
+private fun Subfolders(
+    state: FolderBrowserState,
+    actions: FolderPickerActions,
+    mode: FolderPickerMode,
+    onNew: () -> Unit,
+) {
     LazyColumn(Modifier.fillMaxSize()) {
-        item {
-            ListItem(
-                headlineContent = { Text(stringResource(Res.string.folders_new_here)) },
-                leadingContent = { Icon(Icons.Rounded.CreateNewFolder, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onNew).testTag(OrganizerTestTags.FOLDER_PICKER_NEW),
-            )
+        // A new, empty folder is a place to move photos to, never one to look in.
+        if (mode == FolderPickerMode.TARGETS) {
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(Res.string.folders_new_here)) },
+                    leadingContent = { Icon(Icons.Rounded.CreateNewFolder, contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = onNew).testTag(OrganizerTestTags.FOLDER_PICKER_NEW),
+                )
+            }
         }
+
         when {
             state.loading && state.subfolders.isEmpty() -> item {
                 Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { DelayedProgress() }
             }
             state.subfolders.isEmpty() -> item {
                 Text(
-                    stringResource(Res.string.folders_picker_none),
+                    stringResource(mode.noFolders),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(24.dp),
@@ -181,12 +193,12 @@ private fun SubfolderRow(path: String, ticked: Boolean, actions: FolderPickerAct
 
 /** The ticked folders as chips, and the button that adds them. */
 @Composable
-private fun ChosenPanel(state: FolderBrowserState, actions: FolderPickerActions) {
+private fun ChosenPanel(state: FolderBrowserState, actions: FolderPickerActions, mode: FolderPickerMode) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 12.dp)) {
             if (state.selected.isEmpty()) {
                 Text(
-                    stringResource(Res.string.folders_picker_nothing_selected),
+                    stringResource(mode.nothingTicked),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),

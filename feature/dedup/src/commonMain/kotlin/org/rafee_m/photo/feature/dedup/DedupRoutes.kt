@@ -16,6 +16,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.Flow
 import org.rafee_m.photo.core.data.HashCache
+import org.rafee_m.photo.feature.dedup.locations.SearchLocationsScreen
+import org.rafee_m.photo.feature.dedup.locations.SearchLocationsViewModel
 import org.rafee_m.photo.feature.dedup.results.Compare
 import org.rafee_m.photo.feature.dedup.results.DeleteActions
 import org.rafee_m.photo.feature.dedup.results.ResultsActions
@@ -34,19 +36,51 @@ import org.rafee_m.photo.feature.dedup.settings.DedupSettingsViewModel
 
 /** Settings → Find Duplicates. [loaded] is the app's current copy of the options (null if not read yet). */
 @Composable
-fun DedupSettingsRoute(store: DedupSettingsStore, hashes: HashCache, loaded: DedupConfig?, onBack: () -> Unit) {
+fun DedupSettingsRoute(
+    store: DedupSettingsStore,
+    hashes: HashCache,
+    loaded: DedupConfig?,
+    onBack: () -> Unit,
+    onOpenSearchLocations: () -> Unit,
+) {
     val viewModel = viewModel { DedupSettingsViewModel(store, hashes, loaded) }
     val config by viewModel.config.collectAsStateWithLifecycle()
     val saved by viewModel.savedCount.collectAsStateWithLifecycle()
+    val locations by viewModel.searchLocations.collectAsStateWithLifecycle()
     config?.let {
         DedupSettingsScreen(
             config = it,
             savedCount = saved,
+            searchLocations = locations,
+            onOpenSearchLocations = onOpenSearchLocations,
             onBack = onBack,
             onChange = viewModel::change,
             onClearSaved = viewModel::clearSaved,
             onReset = viewModel::reset,
         )
+    }
+}
+
+/**
+ * Settings → Find Duplicates → Predefined search locations, with [folderPicker] (from the app) over it while adding.
+ * Shows nothing for the moment before the list is read.
+ */
+@Composable
+fun DedupSearchLocationsRoute(store: DedupSettingsStore, onBack: () -> Unit, folderPicker: FolderPickerSlot) {
+    val viewModel = viewModel { SearchLocationsViewModel(store) }
+    val locations by viewModel.locations.collectAsStateWithLifecycle()
+    Box {
+        locations?.let {
+            SearchLocationsScreen(
+                locations = it,
+                onBack = onBack,
+                onAdd = folderPicker.start,
+                onRemove = viewModel::remove,
+                onReorder = viewModel::reorder,
+                modifier = Modifier.hiddenWhile(folderPicker.open),
+            )
+        }
+        if (folderPicker.open) folderPicker.content(viewModel::add)
     }
 }
 

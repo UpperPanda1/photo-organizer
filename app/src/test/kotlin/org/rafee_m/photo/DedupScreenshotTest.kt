@@ -14,6 +14,7 @@ import org.rafee_m.photo.core.data.ScanStep
 import org.rafee_m.photo.core.dedup.SetKind
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
 import org.rafee_m.photo.feature.dedup.DedupConfig
+import org.rafee_m.photo.feature.dedup.locations.SearchLocationsScreen
 import org.rafee_m.photo.feature.dedup.results.Compare
 import org.rafee_m.photo.feature.dedup.results.DeletePlan
 import org.rafee_m.photo.feature.dedup.results.DeleteState
@@ -46,6 +47,8 @@ class DedupScreenshotTest {
                 DedupSettingsScreen(
                     config = DedupConfig(),
                     savedCount = 18_300,
+                    searchLocations = emptyList(),
+                    onOpenSearchLocations = {},
                     onBack = {},
                     onChange = {},
                     onClearSaved = {},
@@ -65,6 +68,8 @@ class DedupScreenshotTest {
                 DedupSettingsScreen(
                     config = DedupConfig(),
                     savedCount = 18_300,
+                    searchLocations = emptyList(),
+                    onOpenSearchLocations = {},
                     onBack = {},
                     onChange = {},
                     onClearSaved = {},
@@ -74,6 +79,17 @@ class DedupScreenshotTest {
         }
         composeRule.onNodeWithTag(DedupSettingsTestTags.MARK_SUGGESTIONS).performScrollTo()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/dedup_settings_results_small.png")
+    }
+
+    @Test
+    fun searchLocationsLight() = capture("dedup_search_locations_light") {
+        SearchLocationsScreen(
+            locations = listOf("/storage/emulated/0/DCIM/Camera", "/storage/emulated/0/Pictures/Screenshots"),
+            onBack = {},
+            onAdd = {},
+            onRemove = {},
+            onReorder = {},
+        )
     }
 
     private val noActions = ResultsActions({}, {}, {}, {}, {}, {}, {}, {}, {})

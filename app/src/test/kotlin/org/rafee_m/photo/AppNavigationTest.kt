@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +26,7 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.feature.dedup.DedupTestTags
+import org.rafee_m.photo.feature.dedup.locations.SearchLocationsTestTags
 import org.rafee_m.photo.feature.dedup.settings.DedupSettingsTestTags
 import org.rafee_m.photo.feature.home.HomeTestTags
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
@@ -121,6 +123,32 @@ class AppNavigationTest {
         }
         pressSystemBack()
         assertOnSettings()
+    }
+
+    @Test
+    fun aPredefinedSearchLocationRemovedInSettingsIsStoredAndAddOpensTheFolderPicker() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking { app.dedupSettings.updateSearchLocations { listOf("/sd/Cats", "/sd/Dogs") } }
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        assertOnSettings()
+        composeRule.onNodeWithTag(SettingsTestTags.DEDUP_SETTINGS).performScrollTo().performClick()
+        waitForTag(DedupSettingsTestTags.SEARCH_LOCATIONS)
+        composeRule.onNodeWithTag(DedupSettingsTestTags.SEARCH_LOCATIONS).performClick()
+        waitForTag(SearchLocationsTestTags.remove("/sd/Cats"))
+
+        composeRule.onNodeWithTag(SearchLocationsTestTags.remove("/sd/Cats")).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper() // the write starts from the main thread's queue
+            runBlocking { app.dedupSettings.searchLocations.first() } == listOf("/sd/Dogs")
+        }
+
+        // The organizer's folder picker, handed over by the app; back at its storage roots closes it.
+        composeRule.onNodeWithTag(SearchLocationsTestTags.ADD).performClick()
+        waitForText("Choose folders")
+        pressSystemBack()
+        composeRule.onNodeWithTag(SearchLocationsTestTags.ADD).assertIsDisplayed()
+        pressSystemBack()
+        waitForText("Dogs") // the link on the Find Duplicates page names it
     }
 
     @Test

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -35,6 +36,8 @@ class DedupSettingsScreenTest {
     val composeRule = createComposeRule()
 
     private var config by mutableStateOf(DedupConfig())
+    private var locations by mutableStateOf<List<String>?>(emptyList())
+    private var opened = 0
     private var cleared = 0
     private var resets = 0
 
@@ -45,6 +48,8 @@ class DedupSettingsScreenTest {
                 DedupSettingsScreen(
                     config = config,
                     savedCount = 18_300,
+                    searchLocations = locations,
+                    onOpenSearchLocations = { opened++ },
                     onBack = {},
                     onChange = { transform -> config = transform(config) },
                     onClearSaved = { cleared++ },
@@ -63,6 +68,17 @@ class DedupSettingsScreenTest {
         composeRule.waitForIdle()
         assertEquals(expected, config)
         config = before
+    }
+
+    @Test
+    fun predefinedSearchLocationsAreNamedUnderWhereToLookAndOpenTheirPage() {
+        composeRule.onNodeWithText("None: each scan checks only what you pick").assertIsDisplayed()
+        locations = listOf("/sd/DCIM/Camera", "/sd/WhatsApp")
+        composeRule.onNodeWithText("Camera, WhatsApp").assertIsDisplayed()
+        tap(Tags.SEARCH_LOCATIONS)
+        assertEquals(1, opened)
+        locations = null // not read yet: no "None" for a moment
+        composeRule.onNodeWithText("None: each scan checks only what you pick").assertDoesNotExist()
     }
 
     @Test

@@ -29,6 +29,7 @@ import org.rafee_m.photo.feature.organizer.folders.DropTargets
 import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
 import org.rafee_m.photo.feature.organizer.folders.FolderPicker
 import org.rafee_m.photo.feature.organizer.folders.FolderPickerActions
+import org.rafee_m.photo.feature.organizer.folders.FolderPickerMode
 import org.rafee_m.photo.feature.organizer.folders.RemoveFolderDialog
 import org.rafee_m.photo.feature.organizer.picker.FolderStepActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
@@ -294,7 +295,11 @@ private fun FolderDialogs(
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun FolderPickerRoute(browser: FolderBrowser, onAdd: (List<String>) -> Unit) {
+fun FolderPickerRoute(
+    browser: FolderBrowser,
+    onAdd: (List<String>) -> Unit,
+    mode: FolderPickerMode = FolderPickerMode.TARGETS,
+) {
     val state by browser.state.collectAsStateWithLifecycle()
     BackHandler { if (!browser.up()) browser.close() }
     FolderPicker(
@@ -311,6 +316,7 @@ fun FolderPickerRoute(browser: FolderBrowser, onAdd: (List<String>) -> Unit) {
                 browser.close()
             },
         ),
+        mode = mode,
     )
 }
 
