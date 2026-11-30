@@ -400,7 +400,7 @@ private fun SummaryBar(results: Results, actions: ResultsActions, delete: Delete
                     onClick = actions.onMarkAllSuggestions,
                     enabled = results.openSuggestions > 0,
                     modifier = Modifier.weight(1f).testTag(DedupTestTags.MARK_ALL),
-                ) { Text(stringResource(Res.string.dedup_mark_all), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                ) { FittedLabel(stringResource(Res.string.dedup_mark_all)) }
                 // The default filled button, as the review's Apply and the approved mockup (the question warns).
                 Button(
                     onClick = deleteActions.onDelete,
@@ -471,3 +471,13 @@ private val SetKind.color: Color
 
 /** As the shared segmented row's labels: the smallest size a label shrinks to on a narrow screen. */
 private val MinLabelSize = 9.sp
+
+/** A button's one-line label, shrunk as far as needed to show whole (narrow phone, large text), never grown. */
+@Composable
+internal fun FittedLabel(text: String) {
+    Text(
+        text,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = MinLabelSize, maxFontSize = LocalTextStyle.current.fontSize),
+    )
+}

@@ -21,6 +21,7 @@ import org.rafee_m.photo.feature.dedup.results.Compare
 import org.rafee_m.photo.feature.dedup.results.SetDetail
 import org.rafee_m.photo.feature.dedup.results.SetDetailActions
 import org.rafee_m.photo.feature.dedup.results.SetUi
+import org.robolectric.annotation.Config
 
 /** One set's page and the two-photo comparison: what they show for each kind and what they report. */
 @RunWith(AndroidJUnit4::class)
@@ -46,6 +47,14 @@ class DedupSetDetailTest {
 
     private fun row(path: String) = composeRule.onNodeWithTag(DedupTestTags.DETAIL_LIST)
         .performScrollToNode(hasTestTag(DedupTestTags.row(path)))
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theBarsLabelsShowWholeOnA360DpPhone() {
+        show(DedupSamples.similar)
+        composeRule.onTextIn(DedupTestTags.ACCEPT, "Accept suggestions").assertTextFits()
+        composeRule.onTextIn(DedupTestTags.NOT_DUPLICATES, "Not duplicates").assertTextFits()
+    }
 
     @Test
     fun aSimilarSetOffersEachChoiceAndReportsIt() {

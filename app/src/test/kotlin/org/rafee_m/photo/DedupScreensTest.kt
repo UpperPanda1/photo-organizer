@@ -108,6 +108,13 @@ class DedupScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h800dp")
+    fun theBarsLabelsShowWholeOnA360DpPhone() {
+        showResults(ResultsState.Ready(DedupSamples.results()))
+        composeRule.onTextIn(DedupTestTags.MARK_ALL, "Mark all suggestions").assertTextFits()
+    }
+
+    @Test
     fun withNothingToAcceptMarkAllIsOff() {
         showResults(ResultsState.Ready(DedupSamples.results().copy(openSuggestions = 0)))
         composeRule.onNodeWithTag(DedupTestTags.MARK_ALL).assertIsNotEnabled()

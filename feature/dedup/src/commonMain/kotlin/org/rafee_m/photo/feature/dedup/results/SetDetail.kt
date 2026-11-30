@@ -376,13 +376,13 @@ private fun DetailBar(set: SetUi, last: Boolean, actions: SetDetailActions) {
                     TextButton(
                         onClick = actions.onNotDuplicates,
                         modifier = Modifier.weight(1f).testTag(DedupTestTags.NOT_DUPLICATES),
-                    ) { Text(stringResource(Res.string.dedup_not_duplicates)) }
+                    ) { FittedLabel(stringResource(Res.string.dedup_not_duplicates)) }
                 }
                 OutlinedButton(
                     onClick = actions.onAccept,
                     enabled = set.openSuggestions > 0,
                     modifier = Modifier.weight(1f).testTag(DedupTestTags.ACCEPT),
-                ) { Text(stringResource(Res.string.dedup_accept), maxLines = 1) }
+                ) { FittedLabel(stringResource(Res.string.dedup_accept)) }
             }
             Button(
                 onClick = if (last) actions.onClose else actions.onNext,
