@@ -65,8 +65,8 @@ Milestones 0–4 of [`project.md`](project.md) (the app shell and the complete o
 | Apply: permanent delete, verified move, progress, stop, failures and retry | |
 | Decisions saved in batches; sessions survive app kill and reboot (undo log is not kept) | |
 | One short cross-fade for every screen change; back navigation; state survives rotation | |
-| Find Duplicates: several sessions; picker for what to check; scan with progress, Stop and saved results (continues where it left off); exact copies, similar photos (incl. edited copies) and same-scene sets; "How alike" levels; set page with Keep / Delete, Compare with shared zoom, Not duplicates; Delete with a question and a 5-second Undo, each file checked just before; its own settings page | Excluded folders, an editable preferred-folder list, similar videos |
-| Lint, detekt, 621 tests, screenshot tests, release build, CI | |
+| Find Duplicates: several sessions; picker for what to check (ticking optional), then the predefined search locations (Settings page; tick, Select all, add, remove, Save in the step); scan with progress, Stop and saved results (continues where it left off); exact copies, similar photos (incl. edited copies) and same-scene sets; "How alike" levels; set page with Keep / Delete, Compare with shared zoom, Not duplicates; Delete with a question and a 5-second Undo, each file checked just before; its own settings page | Excluded folders, an editable preferred-folder list, similar videos |
+| Lint, detekt, 682 tests, screenshot tests, release build, CI | |
 
 ## 2. Project map
 

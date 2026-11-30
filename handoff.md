@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-11-28, after Find Duplicates was built (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check) and reviewed again (scan work off the main thread, keypoints read once, the suggestion count); its design and review history are in `CHANGES.md`.
+Everything a new session needs to start working. Last updated 2026-11-30, after the owner merged Find Duplicates into the session branch and asked for predefined search locations, a few Find Duplicates fixes and a clearer Skip in the organizer's folder step (`CHANGES.md` 2026-11-30). Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -87,6 +87,8 @@ Each line exists because of something that happened, or is the project's working
 
 **Also built (2026-11-27/28, not run on a phone):** Find Duplicates, milestones 6–7 — sessions, a scan that runs only while its screen is shown and keeps its results, exact / similar (incl. edited copies) / same-scene sets, "How alike" levels, set page, Compare, delete with a question and a 5-second Undo (each file checked just before), its settings page. Design: `docs/plans/2026-11-26-deduplicator-plan.md`; build order and parameters: `docs/plans/2026-11-27-deduplicator-implementation.md`.
 
+**2026-11-30 (not run on a phone):** Find Duplicates' **predefined search locations** (Settings → Find Duplicates → Where to look: add, remove, reorder; a new scan: picker, where ticking is optional → **Next** → a step listing them unticked, Select all, remove, add, Save → Find duplicates / Skip); results bar **Mark all ↔ Unmark all suggestions**; "Exact copies" summary "Byte-identical files, always found"; settings segments sized to their labels ("Space freed" fits); the bar labels "Accept suggestions" / "Mark all suggestions" shrink to fit instead of being cut. Organizer folder step: **Skip** (nothing ticked) now starts a session without folders, no longer every universal folder; **Select all / Unselect all** on each list's bar. `ColumnReorder` and `SectionBarLayout` moved to `:core:designsystem`.
+
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
 **Numbers to compare against** (2026-11-28, after hidden-folder files got their real size):
@@ -94,16 +96,16 @@ Each line exists because of something that happened, or is the project's working
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 628, 0 failing (385 in `:app`, 89 in `:core:dedup`, 14 in `:feature:dedup`, the rest in the other modules) | test-result XML count (`verify-build` skill) |
+| Tests | 682, 0 failing (417 in `:app`, 89 in `:core:dedup`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules) | test-result XML count (`verify-build` skill) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml` |
-| Release `classes.dex` | 4,364,904 bytes (+298 KB for Find Duplicates; 4,064,132 before) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
+| Release `classes.dex` | 4,411,072 bytes (2026-11-30: +46 KB, most for the search locations page and step; 4,364,904 before) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex` |
 | Release APK file | 2,563,904 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
 **Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
 
-**Branch:** `claude/deduplicator-plan` (2026-11-26 to 2026-11-28, from `main` at `7693745`; the earlier sessions' branch `claude/busy-carson-mpjwll` is merged into `main`; `main`'s later merge commit `1396208` has the same content as `7693745`, so the branch merges without conflicts). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+**Branch:** `claude/wizardly-davinci-gb5stc` (2026-11-30): the owner merged `claude/deduplicator-plan` into it as `91b2663` ("Intial deduplicator implementation"; its other parent is `main`'s `1396208`), and this session's seven commits follow. The earlier branches: `claude/deduplicator-plan` (2026-11-26 to 2026-11-28) and `claude/busy-carson-mpjwll` (merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
 ## 4. Documents and what each is for
 
@@ -212,6 +214,7 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
 3. **Picker:** storage roots, folders, SD card listed; opening a folder clears the old list at once and starts at the top; ticking folders and single photos; Start creates a session.
 4. **Swiping:** right keep, left delete, up skip, down undo; buttons do the same; next card appears instantly with **no flash of another photo** (fixed 2026-11-16; watch closely, also after Skip and after a folder drop); haptics feel right; with one photo left, Skip is greyed out and a swipe up springs back.
 5. **Folders:** add a folder, tap a tile, drag a photo onto a tile, edge scrolling in the chip row, page flip in the grid.
+   - **(2026-11-30) Folder step**: with nothing ticked the button says Skip and the session starts with no folders (the tray offers Add); Select all on Universal folders then Start gives every universal folder; Select all ↔ Unselect all per list; on a small phone with large text the bar's buttons sit under its title, nothing cut.
    - **Per session** (2026-11-21, folder step rebuilt 2026-11-23): a new session asks for its folders after "Next"; the folder picker ticks several folders at once and "New folder here" works; the folder step shows only universal (unticked) and newly picked folders, Skip gives no folder (since 2026-11-30; before, every universal folder), Start exactly the ticked ones, Select all / Unselect all per list (2026-11-30; on a 320 dp phone with large text the buttons go under the title); Save appears after a universal change and stores it, leaving without Save does not; a folder added in one session is not offered in the next; an older session still shows all its folders after the update (database upgrade 2 → 3).
    - **Drag handles** (2026-11-23): in the folder step and Settings → Universal folders, dragging the two-bar handle moves the row past the next row's middle; the list does not scroll instead; does it feel right with a thumb? Rows on a small phone with large text put their buttons under the name.
    - **Long press**: highlight and close button; the next tap only hides it; removing a folder with pending moves asks first and returns them to the deck. **Drag after the long press**: the folder follows the thumb and the others make room; the order is kept after reopening the session; dragging to the row's edge scrolls it. Does the long-press time feel right?
@@ -245,6 +248,8 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
    - Delete: question with counts, 5 seconds with Undo in the bar (Home or opening a set cancels it), progress, outcome; the gallery app no longer shows the deleted files; a photo changed meanwhile is skipped.
    - (2026-11-28, second task) A full-size photo in a `.nomedia` folder (e.g. a backup) and a smaller copy elsewhere: the hidden one is proposed as the keeper and its row shows its real size; after updating from a build before database version 5, only such hidden files are decoded once more.
    - Large library (thousands of photos): scan time first and second run, tapping Keep in a big result stays smooth; memory. (2026-11-28) The progress screen stays smooth during the scan (the hashing left the main thread); note how long the first run's "Same scene" step takes on a camera folder.
+   - (2026-11-30) **Predefined search locations**: Settings → Find Duplicates → Predefined search locations: add folders with the picker (no "New folder here"), remove, drag; the row on the settings page names them. New scan: the picker's Next works with nothing ticked; the step lists the saved folders unticked; Select all ↔ Unselect all; Skip (nothing ticked) checks only what was picked; Find duplicates with a ticked folder only; add a folder there, Save, and Settings shows it; leave without Save and it is not kept; Back from the step returns to the picker with its ticks; Back from the results returns to the session list. A saved folder that was since deleted: still listed, the scan finds nothing there (see §13).
+   - (2026-11-30) Results: Mark all suggestions, then the same button reads **Unmark all suggestions** and puts them back to dashed (exact copies stay marked). Set page on a phone narrower than 411 dp: "Accept suggestions" and "Not duplicates" whole (smaller text if needed). Settings → Find Duplicates → Sort sets by: "✓ Space freed" whole, also with large text.
    - The owner's photo test: are the "How alike" levels, same-scene span and burst rules right on real photos (`docs/plans/2026-11-26-deduplicator-plan.md` §13.2)?
 
 Record findings in `CHANGES.md` with the device, Android version and APK; turn each problem into a failing test before fixing it.
@@ -272,7 +277,7 @@ In order. The reason for each position is in brackets.
    - (Quick-settings sheet: replaced by the ⚙ buttons, 2026-11-24.)
 5. **Recycle bin**, if the owner wants it back (decision in `project.md` §2).
 6. **Organizer polish:** (video playback built 2026-11-25, full-screen zoom 2026-11-24); MPEG-TS / MPEG-PS video if wanted (owner 2026-11-26: not for now; `TsExtractor` / `PsExtractor` in `ExoVideoEngine.mediaSources`, measure `classes.dex`); suggestions from 2026-11-24 not built: tap the photo for full screen, keep the screen on while swiping, a video's length on the card, folder drop overlay and "More…" list for many folders (§4.4), first-run gesture tutorial, excluded folders. Found missing in the 2026-11-26 review (spec §4.3–4.4, §4.10): tap the photo for full screen, the folder overflow (C drop overlay, D "More…" list), RAW+JPEG and motion-photo pairs as one item (deleting a JPEG leaves its `.dng`).
-7. **Milestones 6–7, deduplicator: built 2026-11-27/28** on branch `claude/deduplicator-plan` (design [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md), build order [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md), adversarial review fixed in commits 17–19). Open: device check (§11 item 9), the owner's photo test of the thresholds, then what the plan's §8 left out (excluded folders, an editable preferred-folder list, home-card summary, recycle bin).
+7. **Milestones 6–7, deduplicator: built 2026-11-27/28; predefined search locations 2026-11-30** on branch `claude/deduplicator-plan` (design [`docs/plans/2026-11-26-deduplicator-plan.md`](docs/plans/2026-11-26-deduplicator-plan.md), build order [`docs/plans/2026-11-27-deduplicator-implementation.md`](docs/plans/2026-11-27-deduplicator-implementation.md), adversarial review fixed in commits 17–19). Open: device check (§11 item 9), the owner's photo test of the thresholds, then what the plan's §8 left out (excluded folders, an editable preferred-folder list, home-card summary, recycle bin).
 8. **Milestone 8, release:** accessibility pass, final application id, F-Droid submission.
 
 ## 13. Known issues and risks
@@ -307,4 +312,7 @@ In order. The reason for each position is in brackets.
 | The video's surface (a `SurfaceView`) has square corners inside the card's rounded ones | Visible only when a video fills the card's corner | Device check (section 11, video item) |
 | The picker's scan (`NewSessionViewModel.next`) and session write (`start`) catch no exception | A failing MediaStore query or a full database ends the app instead of showing a message | Catch and show a message; test with a library that throws |
 | Libraries can add permissions through manifest merging (Media3 did, 2026-11-25) | Unneeded permissions on the F-Droid page | `PermissionsTest` fails on any; remove with `tools:node="remove"` when unused |
+| A predefined search location that was deleted or renamed since is still offered in the step and in Settings | Ticking it checks nothing there (the listing finds no files); no message says so | Owner to decide: mark missing folders in the step (one `File.isDirectory` per row, off the main thread) or drop them on Save |
+| Unmark all suggestions only acts on suggestions (members proposed as "Delete?"); with Settings → Results → "Mark similar suggestions too" on there are none, so neither Mark all nor Unmark all is offered (as before) | A user with that option on cannot unmark all at once | Owner to decide whether Unmark should also undo the default marks of similar photos |
+| The set page's "Accept suggestions" does not turn into "Unaccept" (only the results bar's button does, as asked 2026-11-30) | Minor inconsistency | Ask the owner after a device try |
 | Application id provisional | Cannot change after the first F-Droid release | Decide before submission |
