@@ -1,7 +1,9 @@
 package org.rafee_m.photo
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -25,6 +27,7 @@ import org.rafee_m.photo.feature.dedup.results.SetDetail
 import org.rafee_m.photo.feature.dedup.results.SetDetailActions
 import org.rafee_m.photo.feature.dedup.sessions.DedupSessionsScreen
 import org.rafee_m.photo.feature.dedup.settings.DedupSettingsScreen
+import org.rafee_m.photo.feature.dedup.settings.DedupSettingsTestTags
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -51,6 +54,26 @@ class DedupScreenshotTest {
             }
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/dedup_settings_light.png")
+    }
+
+    /** A 360 dp phone, at the Results group: each sort choice's label fits beside the selected mark. */
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun settingsResultsSmall() {
+        composeRule.setContent {
+            PhotoTheme(darkTheme = false, dynamicColor = false) {
+                DedupSettingsScreen(
+                    config = DedupConfig(),
+                    savedCount = 18_300,
+                    onBack = {},
+                    onChange = {},
+                    onClearSaved = {},
+                    onReset = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag(DedupSettingsTestTags.MARK_SUGGESTIONS).performScrollTo()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/dedup_settings_results_small.png")
     }
 
     private val noActions = ResultsActions({}, {}, {}, {}, {}, {}, {}, {})

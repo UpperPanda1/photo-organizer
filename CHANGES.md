@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-11-30 — Find Duplicates: predefined search locations, settings fixes, mark/unmark; folder step's Skip](#2026-11-30--find-duplicates-predefined-search-locations-settings-fixes-markunmark-folder-steps-skip)
 - [2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size](#2026-11-28-second-task--find-duplicates-hidden-folder-files-judged-by-their-real-size)
 - [2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)](#2026-11-28--find-duplicates-adversarial-review-ui-engine-performance)
 - [2026-11-27 (second task) — Deduplicator built](#2026-11-27-second-task--deduplicator-built)
@@ -26,6 +27,18 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-11-30 — Find Duplicates: predefined search locations, settings fixes, mark/unmark; folder step's Skip
+
+Owner's task: (1) Find Duplicates settings: shorter "Exact copies" summary; the "Sort sets by" choice "Space freed" ran out of its segment when ticked — give "Date" less room. (2) Predefined search locations: a list in Settings (add, remove, reorder) offered in every new scan in a step of its own (tick, Select all, remove, add, Save; Skip ignores them); in Swipe & Organize, Skip no longer includes the universal folders, the hint saying so goes, and each list's bar gets Select all / Unselect all. (3) Results: "Mark all suggestions" becomes "Unmark all suggestions" once every suggestion shown is marked. (4) Question: what "Not duplicates" and "Accept" do on a set's page.
+
+Owner's answers (asked at the start): the new step comes after the picker, and the picker no longer needs a pick (a scan of only predefined folders); the step shows even with no predefined locations saved.
+
+Baseline on the clean tree (`91b2663`, the owner's merge of the deduplicator branch): `scripts/verify.sh` green, 628 tests, 0 failing, Android Lint 0 issues in every category, release `classes.dex` 4,364,904 bytes.
+
+### Done
+
+- **Settings segments fit their labels** (commit 1). Reproduced at 360 dp (new golden `dedup_settings_results_small.png`): "✓ Space freed" ran into the divider and was not shrunk, although its text has auto-size. Cause, read in Material 3's source (1.4.0, `SegmentedButtonContentMeasurePolicy`): the label is measured with the segment's full width and the check mark's 18 dp + 8 dp are added after, so the text never sees the overflow; the button keeps that room whether selected or not, and centres an unselected label over it. `SettingsSegmented` now measures each label and sizes the segments by `segmentWidths` (`SegmentWidths.kt`): equal while every label fits an equal share with full padding (every other row looks as before), otherwise each segment gets its label and the check mark's room — with full padding if all fit so, else with 2 dp — and the rest is shared equally, so "Date" gives way; with too little room even then, in proportion. A width never depends on the selection, so nothing moves on a tap. The text is told the room it really has (`segmentLabelRoom`), so shrinking works as the last resort. A first version that reserved the full padding for the text made the 320 dp / 1.5× Theme row worse ("Ligh", "Dar"), caught by its golden image; the final rule shows all three whole there. "Exact copies" now reads "Byte-identical files, always found". Tests first: `SegmentWidthsTest` — with equal widths put back on purpose, three of its six fail ("Date gives way: [98.3, 98.3, 98.3]").
 
 ## 2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size
 

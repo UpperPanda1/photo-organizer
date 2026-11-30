@@ -11,7 +11,7 @@
     <string name="dedup_settings_any_size">Any size</string>
     <string name="dedup_settings_what">What to find</string>
     <string name="dedup_settings_exact">Exact copies</string>
-    <string name="dedup_settings_exact_summary">Byte-for-byte identical files, always found</string>
+    <string name="dedup_settings_exact_summary">Byte-identical files, always found</string>
     <string name="dedup_settings_similar">Similar photos</string>
     <string name="dedup_settings_similar_summary">Resized, re-sent and compressed copies</string>
     <string name="dedup_settings_edited">Edited copies</string>
