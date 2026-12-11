@@ -22,6 +22,7 @@ import org.rafee_m.photo.core.dedup.DismissedPair
 import org.rafee_m.photo.core.dedup.DuplicateSet
 import org.rafee_m.photo.core.dedup.Grouping
 import org.rafee_m.photo.core.dedup.MediaFile
+import org.rafee_m.photo.core.dedup.Proposal
 import org.rafee_m.photo.core.dedup.SetKind
 import org.rafee_m.photo.core.dedup.SetMarks
 import org.rafee_m.photo.core.dedup.SimilarityLevel
@@ -184,6 +185,12 @@ class ResultsViewModel(
         choose(shown.flatMap { openSuggestions(it) }.associateWith { false })
     }
 
+    /** Puts every marked suggestion of every set shown back to an open one (the kind filter applies). */
+    fun unmarkAllSuggestions() {
+        val shown = sets.filter { filter == null || it.kind == filter }
+        clear(shown.flatMap { markedSuggestions(it) })
+    }
+
     /** "Not duplicates": the set's photos are never grouped together again, in any session. */
     fun dismiss(key: String) {
         val set = sets.firstOrNull { it.key == key } ?: return
@@ -303,6 +310,22 @@ class ResultsViewModel(
     private fun openSuggestions(set: DuplicateSet): List<String> {
         val marks = marks(set)
         return set.members.map { it.file.path }.filter { marks.isOpenSuggestion(it, chosen) }
+    }
+
+    /** Members only suggested for deletion that the user marked. */
+    private fun markedSuggestions(set: DuplicateSet): List<String> {
+        val marks = marks(set)
+        return set.members.map { it.file.path }
+            .filter { marks.proposals[it] == Proposal.SUGGEST_DELETE && marks.isDeleted(it) }
+    }
+
+    /** Forgets the user's choices for [paths]: each goes back to what was proposed. */
+    private fun clear(paths: List<String>) {
+        if (paths.isEmpty()) return
+        chosen = chosen - paths.toSet()
+        shown.forget(paths)
+        write { deps.store.setMarks(sessionId, paths.associateWith { null }) }
+        publish()
     }
 
     private fun choose(changes: Map<String, Boolean>) {

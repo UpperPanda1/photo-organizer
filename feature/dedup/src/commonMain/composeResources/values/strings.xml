@@ -7,11 +7,13 @@
     <string name="dedup_settings_where">Where to look</string>
     <string name="dedup_settings_hidden">Hidden folders</string>
     <string name="dedup_settings_hidden_summary">Also folders galleries skip, such as WhatsApp Sent</string>
+    <string name="dedup_settings_locations">Predefined search locations</string>
+    <string name="dedup_settings_locations_none">None: each scan checks only what you pick</string>
     <string name="dedup_settings_min_size">Smallest file checked</string>
     <string name="dedup_settings_any_size">Any size</string>
     <string name="dedup_settings_what">What to find</string>
     <string name="dedup_settings_exact">Exact copies</string>
-    <string name="dedup_settings_exact_summary">Byte-for-byte identical files, always found</string>
+    <string name="dedup_settings_exact_summary">Byte-identical files, always found</string>
     <string name="dedup_settings_similar">Similar photos</string>
     <string name="dedup_settings_similar_summary">Resized, re-sent and compressed copies</string>
     <string name="dedup_settings_edited">Edited copies</string>
@@ -121,6 +123,7 @@
     <string name="dedup_more_photos">+%1$d</string>
     <string name="dedup_none_title">No duplicates found</string>
     <string name="dedup_mark_all">Mark all suggestions</string>
+    <string name="dedup_unmark_all">Unmark all suggestions</string>
     <!-- Counts: plural forms. -->
     <plurals name="dedup_sets">
         <item quantity="one">%1$d set</item>
@@ -201,4 +204,20 @@
     <string name="dedup_reason_changed">changed since the scan; scan again</string>
     <string name="dedup_reason_keeper_changed">the photo kept from its set changed or is gone; scan again</string>
     <string name="dedup_reason_refused">not allowed by the system</string>
+    <string name="dedup_locations_title">Predefined search locations</string>
+    <string name="dedup_locations_intro">Offered in every new scan after you choose what to check; tick the ones a scan should include. Changes here do not affect scans already made.</string>
+    <string name="dedup_locations_empty">None yet. Add the folders you check often.</string>
+    <string name="dedup_locations_add">Add folders</string>
+    <string name="dedup_locations_remove">Remove %1$s</string>
+    <string name="dedup_locations_drag">Drag to reorder %1$s</string>
+    <string name="dedup_locations_move_up">Move %1$s up</string>
+    <string name="dedup_locations_move_down">Move %1$s down</string>
+    <string name="dedup_step_intro">Tick the folders to check along with what you picked. Skip checks only what you picked.</string>
+    <string name="dedup_step_intro_nothing_picked">Nothing was picked: tick the folders to check.</string>
+    <string name="dedup_step_section">Locations · %1$d</string>
+    <string name="dedup_step_empty">None saved yet. Add the folders you check often; Save keeps them for every scan.</string>
+    <string name="dedup_step_select_all">Select all</string>
+    <string name="dedup_step_unselect_all">Unselect all</string>
+    <string name="dedup_step_skip">Skip</string>
+    <string name="dedup_step_find">Find duplicates</string>
 </resources>

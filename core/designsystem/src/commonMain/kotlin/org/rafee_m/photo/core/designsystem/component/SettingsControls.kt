@@ -1,11 +1,13 @@
 package org.rafee_m.photo.core.designsystem.component
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -39,11 +41,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -137,28 +141,48 @@ fun <T> SettingsSegmented(
     enabled: Boolean = true,
     optionTag: (T) -> String = { "" },
 ) {
+    val labels = options.map { label(it) }
     SettingsRowSurface(modifier) {
         SettingsRow(title = title, summary = summary, icon = icon, enabled = enabled) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = title }) {
-                options.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = option == selected,
-                        onClick = { onSelect(option) },
-                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                        enabled = enabled,
-                        modifier = Modifier.testTag(optionTag(option)),
-                    ) {
-                        // Shrinks only as far as needed to fit (narrow screen, large text), never grows.
-                        val size = LocalTextStyle.current.fontSize
-                        Text(
-                            label(option),
-                            maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(minFontSize = MinLabelSize, maxFontSize = size),
-                        )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val widths = segmentWidths(labelWidths(labels), maxWidth.value)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { contentDescription = title }) {
+                    options.forEachIndexed { index, option ->
+                        // Placed before the button's own equal weight, so this one counts.
+                        val weight = Modifier.weight(widths[index].coerceAtLeast(1f))
+                        SegmentedButton(
+                            selected = option == selected,
+                            onClick = { onSelect(option) },
+                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                            enabled = enabled,
+                            modifier = weight.testTag(optionTag(option)),
+                        ) {
+                            // The button measures its label without the check mark's room: the text is told what
+                            // is left, so it shrinks only as far as needed to fit (narrow screen, large text).
+                            val room = segmentLabelRoom(widths[index], selected = option == selected).dp
+                            val size = LocalTextStyle.current.fontSize
+                            Text(
+                                labels[index],
+                                maxLines = 1,
+                                autoSize = TextAutoSize.StepBased(minFontSize = MinLabelSize, maxFontSize = size),
+                                modifier = Modifier.widthIn(max = room),
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** Each label's width (dp) in the buttons' text style, at this font scale. */
+@Composable
+private fun labelWidths(labels: List<String>): List<Float> {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val density = LocalDensity.current
+    return remember(labels, style, density) {
+        labels.map { with(density) { measurer.measure(it, style, maxLines = 1).size.width.toDp() }.value }
     }
 }
 

@@ -1,4 +1,4 @@
-package org.rafee_m.photo.feature.organizer.folders
+package org.rafee_m.photo.core.designsystem.component
 
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -25,11 +25,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
-import org.jetbrains.compose.resources.stringResource
-import org.rafee_m.photo.feature.organizer.resources.Res
-import org.rafee_m.photo.feature.organizer.resources.folders_drag
-import org.rafee_m.photo.feature.organizer.resources.folders_move_down
-import org.rafee_m.photo.feature.organizer.resources.folders_move_up
 
 /**
  * Reordering a short column of rows by their drag handles. The dragged row follows the finger and takes the place of
@@ -37,7 +32,7 @@ import org.rafee_m.photo.feature.organizer.resources.folders_move_up
  * the finger lifts, and shown until the data shows it too ([settle]), so the old order never flashes back.
  */
 @Stable
-internal class ColumnReorder<K : Any> {
+class ColumnReorder<K : Any> {
     /** The row being dragged, or null. */
     var dragging by mutableStateOf<K?>(null)
         private set
@@ -110,33 +105,34 @@ internal class ColumnReorder<K : Any> {
 }
 
 @Composable
-internal fun <K : Any> rememberColumnReorder(): ColumnReorder<K> = remember { ColumnReorder() }
+fun <K : Any> rememberColumnReorder(): ColumnReorder<K> = remember { ColumnReorder() }
 
 /**
  * A row's place in a [ColumnReorder]: measured, and drawn on top and following the finger while dragged. Call
  * [ColumnReorder.settle] after composing the rows.
  */
-internal fun <K : Any> Modifier.reorderable(reorder: ColumnReorder<K>, key: K): Modifier = this
+fun <K : Any> Modifier.reorderable(reorder: ColumnReorder<K>, key: K): Modifier = this
     .onPlaced { reorder.placed(key, it.positionInParent().y, it.size.height) }
     .zIndex(if (reorder.dragging == key) 1f else 0f)
     .graphicsLayer { translationY = if (reorder.dragging == key) reorder.offset else 0f }
 
 /**
- * The drag handle (two bars) of row [key], named [name], among [keys] (the data's order, not the order shown during
- * a drag): dragging it reorders the rows and reports the new order to [onReorder] when the finger lifts. TalkBack
- * reads it as "drag to reorder" with "move up" / "move down" actions instead.
+ * The drag handle (two bars) of row [key] among [keys] (the data's order, not the order shown during a drag): dragging
+ * it reorders the rows and reports the new order to [onReorder] when the finger lifts. TalkBack reads [label] (e.g.
+ * "Drag to reorder Family") with the actions [moveUp] / [moveDown] instead.
  */
+@Suppress("LongParameterList") // The row, its list, and the three words TalkBack reads.
 @Composable
-internal fun <K : Any> DragHandle(
+fun <K : Any> DragHandle(
     reorder: ColumnReorder<K>,
     key: K,
     keys: List<K>,
-    name: String,
+    label: String,
+    moveUp: String,
+    moveDown: String,
     onReorder: (List<K>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val moveUp = stringResource(Res.string.folders_move_up, name)
-    val moveDown = stringResource(Res.string.folders_move_down, name)
     val currentKeys by rememberUpdatedState(keys)
     val report by rememberUpdatedState(onReorder)
     val index = keys.indexOf(key)
@@ -176,13 +172,13 @@ internal fun <K : Any> DragHandle(
                 )
             },
     ) {
-        Icon(Icons.Rounded.DragHandle, stringResource(Res.string.folders_drag, name))
+        Icon(Icons.Rounded.DragHandle, label)
     }
 }
 
 /** Settles [reorder] after each composition of rows showing [keys]. */
 @Composable
-internal fun <K : Any> SettleReorder(reorder: ColumnReorder<K>, keys: List<K>) {
+fun <K : Any> SettleReorder(reorder: ColumnReorder<K>, keys: List<K>) {
     SideEffect { reorder.settle(keys) }
 }
 

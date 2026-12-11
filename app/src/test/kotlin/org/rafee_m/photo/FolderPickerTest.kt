@@ -32,6 +32,7 @@ import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
 import org.rafee_m.photo.feature.organizer.folders.FolderBrowserState
 import org.rafee_m.photo.feature.organizer.folders.FolderPicker
 import org.rafee_m.photo.feature.organizer.folders.FolderPickerActions
+import org.rafee_m.photo.feature.organizer.folders.FolderPickerMode
 
 /** The full-screen folder picker: browsing, ticking several folders at once, naming a new one. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -108,20 +109,23 @@ class FolderPickerTest {
 
     private val events = mutableListOf<String>()
 
-    private fun show(state: FolderBrowserState) = composeRule.setContent {
-        PhotoTheme(dynamicColor = false) {
-            FolderPicker(
-                state = state,
-                actions = FolderPickerActions(
-                    onClose = { events += "close" },
-                    onUp = { events += "up" },
-                    onOpen = { events += "open $it" },
-                    onOpenTrail = { events += "trail $it" },
-                    onToggle = { events += "toggle $it" },
-                    onCreate = { events += "create $it" },
-                    onDone = { events += "done" },
-                ),
-            )
+    private fun show(state: FolderBrowserState, mode: FolderPickerMode = FolderPickerMode.TARGETS) {
+        composeRule.setContent {
+            PhotoTheme(dynamicColor = false) {
+                FolderPicker(
+                    state = state,
+                    actions = FolderPickerActions(
+                        onClose = { events += "close" },
+                        onUp = { events += "up" },
+                        onOpen = { events += "open $it" },
+                        onOpenTrail = { events += "trail $it" },
+                        onToggle = { events += "toggle $it" },
+                        onCreate = { events += "create $it" },
+                        onDone = { events += "done" },
+                    ),
+                    mode = mode,
+                )
+            }
         }
     }
 
@@ -130,6 +134,14 @@ class FolderPickerTest {
         folder = "/sd/Pictures",
         subfolders = listOf("/sd/Pictures/Cats", "/sd/Pictures/Dogs"),
     )
+
+    @Test
+    fun choosingPlacesToLookInOffersNoNewFolder() {
+        show(inPictures, FolderPickerMode.LOCATIONS)
+        composeRule.onNodeWithText("Cats").assertExists()
+        composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_PICKER_NEW).assertDoesNotExist()
+        composeRule.onNodeWithText("Tick the folders to look in. You can tick several, in any folder.").assertExists()
+    }
 
     @Test
     fun rowsOpenOrTickAndAddNeedsAChoice() {

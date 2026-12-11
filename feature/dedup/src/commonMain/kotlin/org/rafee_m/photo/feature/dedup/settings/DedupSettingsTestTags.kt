@@ -2,6 +2,7 @@ package org.rafee_m.photo.feature.dedup.settings
 
 /** Tags for Settings → Find Duplicates, one per option. */
 object DedupSettingsTestTags {
+    const val SEARCH_LOCATIONS = "dedup_settings_search_locations"
     const val HIDDEN = "dedup_settings_hidden"
     const val MIN_SIZE = "dedup_settings_min_size"
     const val SIMILAR = "dedup_settings_similar"

@@ -59,4 +59,4 @@ fun PickSourcesRoute(
 }
 
 /** The folder step never shows when only sources are picked. */
-private val NoFolderStep = FolderStepActions({}, {}, {}, {}, {}, {}, {}, {}, {})
+private val NoFolderStep = FolderStepActions({}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> })

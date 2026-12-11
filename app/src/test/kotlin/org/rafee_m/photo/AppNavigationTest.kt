@@ -1,7 +1,11 @@
 package org.rafee_m.photo
 
+import android.Manifest
+import android.os.Build
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +30,7 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
 import org.rafee_m.photo.feature.dedup.DedupTestTags
+import org.rafee_m.photo.feature.dedup.locations.SearchLocationsTestTags
 import org.rafee_m.photo.feature.dedup.settings.DedupSettingsTestTags
 import org.rafee_m.photo.feature.home.HomeTestTags
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
@@ -33,6 +39,7 @@ import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsTestTags
 import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersTestTags
 import org.rafee_m.photo.feature.settings.SettingsTestTags
 import org.rafee_m.photo.feature.settings.ThemeMode
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
@@ -105,6 +112,45 @@ class AppNavigationTest {
         waitForText("No scans yet")
     }
 
+    /**
+     * A new scan: the picker's Next (nothing ticked) opens the predefined search locations; back returns to the
+     * picker; a ticked location alone is checked; the results replace picker and step on the stack.
+     */
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.Q])
+    fun aNewScanCanCheckOnlyAPredefinedLocationTickedInTheStepAfterThePicker() {
+        val app = composeRule.activity.application as PhotoApp
+        // Storage access the Android 10 way: Robolectric cannot answer Android 11's "all files access" check
+        // (`Environment.isExternalStorageManager` throws there). The navigation is the same on every version.
+        shadowOf(app).grantPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        runBlocking { app.dedupSettings.updateSearchLocations { listOf("/sd/Cats") } }
+        composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
+        waitForText("No scans yet")
+        composeRule.onNodeWithTag(DedupTestTags.NEW_SCAN).performClick()
+        waitForText("Choose what to check")
+
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).performClick()
+        waitForTag(SearchLocationsTestTags.row("/sd/Cats"))
+        composeRule.onNodeWithTag(SearchLocationsTestTags.START).assertIsNotEnabled() // nothing to check yet
+        pressSystemBack()
+        waitForText("Choose what to check")
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).performClick()
+        waitForTag(SearchLocationsTestTags.row("/sd/Cats"))
+
+        composeRule.onNodeWithTag(SearchLocationsTestTags.row("/sd/Cats")).performClick()
+        composeRule.onNodeWithTag(SearchLocationsTestTags.START).assertTextEquals("Find duplicates").performClick()
+
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            runBlocking { app.dedup.store.sessions.first() }.map { it.name to it.sources } ==
+                listOf("Cats" to listOf("/sd/Cats"))
+        }
+        waitForTag(DedupTestTags.RESCAN) // the session's results
+        pressSystemBack()
+        waitForTag(DedupTestTags.NEW_SCAN) // the session list: picker and step are gone
+        composeRule.onNodeWithTag(SearchLocationsTestTags.START).assertDoesNotExist()
+    }
+
     @Test
     fun findDuplicatesSettingsOpenFromSettingsAndAChangeIsStored() {
         composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
@@ -121,6 +167,32 @@ class AppNavigationTest {
         }
         pressSystemBack()
         assertOnSettings()
+    }
+
+    @Test
+    fun aPredefinedSearchLocationRemovedInSettingsIsStoredAndAddOpensTheFolderPicker() {
+        val app = composeRule.activity.application as PhotoApp
+        runBlocking { app.dedupSettings.updateSearchLocations { listOf("/sd/Cats", "/sd/Dogs") } }
+        composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
+        assertOnSettings()
+        composeRule.onNodeWithTag(SettingsTestTags.DEDUP_SETTINGS).performScrollTo().performClick()
+        waitForTag(DedupSettingsTestTags.SEARCH_LOCATIONS)
+        composeRule.onNodeWithTag(DedupSettingsTestTags.SEARCH_LOCATIONS).performClick()
+        waitForTag(SearchLocationsTestTags.remove("/sd/Cats"))
+
+        composeRule.onNodeWithTag(SearchLocationsTestTags.remove("/sd/Cats")).performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper() // the write starts from the main thread's queue
+            runBlocking { app.dedupSettings.searchLocations.first() } == listOf("/sd/Dogs")
+        }
+
+        // The organizer's folder picker, handed over by the app; back at its storage roots closes it.
+        composeRule.onNodeWithTag(SearchLocationsTestTags.ADD).performClick()
+        waitForText("Choose folders")
+        pressSystemBack()
+        composeRule.onNodeWithTag(SearchLocationsTestTags.ADD).assertIsDisplayed()
+        pressSystemBack()
+        waitForText("Dogs") // the link on the Find Duplicates page names it
     }
 
     @Test

@@ -47,6 +47,8 @@ data class MemberUi(
     val sharpness: Double?,
     /** Whether the user may mark it for deletion now (the last kept member may not). */
     val canDelete: Boolean,
+    /** Proposed only as a suggestion: dashed until chosen; what Mark all and Unmark all suggestions act on. */
+    val suggested: Boolean,
 )
 
 /** One set as shown: its members in the chosen order, keeper first. */
@@ -61,6 +63,9 @@ data class SetUi(
 ) {
     val keeper: MemberUi get() = members.first { it.isKeeper }
     val openSuggestions: Int get() = members.count { it.state == MarkState.SUGGESTED }
+
+    /** Suggestions the user marked (one by one, or all at once). */
+    val markedSuggestions: Int get() = members.count { it.suggested && it.state == MarkState.DELETE }
 }
 
 /** The grouped results with the user's choices applied. */
@@ -81,4 +86,6 @@ data class Results(
     val markedBytes: Long,
     /** Open suggestions of the sets shown: what "Mark all suggestions" marks. */
     val openSuggestions: Int,
+    /** Marked suggestions of the sets shown: what "Unmark all suggestions" puts back (offered when none is open). */
+    val markedSuggestions: Int,
 )

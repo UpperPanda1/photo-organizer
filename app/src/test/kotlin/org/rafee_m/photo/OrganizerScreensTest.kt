@@ -1,9 +1,11 @@
 package org.rafee_m.photo
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -50,6 +54,8 @@ import org.rafee_m.photo.feature.organizer.picker.NewSessionState
 import org.rafee_m.photo.feature.organizer.picker.PickerStep
 import org.rafee_m.photo.feature.organizer.picker.StepFolder
 import org.rafee_m.photo.feature.organizer.sessions.SessionsScreen
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The organizer's stateless screens: what they show and which callbacks they fire. */
 @RunWith(AndroidJUnit4::class)
@@ -80,9 +86,15 @@ class OrganizerScreensTest {
     /** What the picker shows; tests can change it after [showPicker] (e.g. open another folder). */
     private var pickerState by mutableStateOf(NewSessionState())
 
-    private fun showPicker(state: NewSessionState, hasAccess: Boolean = true, thumbnails: Boolean = false) =
-        composeRule.setContent {
-            pickerState = state
+    private fun showPicker(
+        state: NewSessionState,
+        hasAccess: Boolean = true,
+        thumbnails: Boolean = false,
+        fontScale: Float = 1f,
+    ) = composeRule.setContent {
+        pickerState = state
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
             PhotoTheme(dynamicColor = false) {
                 NewSessionScreen(
                     state = pickerState,
@@ -110,12 +122,14 @@ class OrganizerScreensTest {
                             onSort = { events += "sort $it" },
                             onSaveUniversal = { events += "save" },
                             onAdd = { events += "add folder" },
+                            onTickAll = { universal, ticked -> events += "tick all universal=$universal $ticked" },
                         ),
                         onStart = { events += "start" },
                     ),
                 )
             }
         }
+    }
 
     @Test
     fun emptySessionListInvitesToStartOne() {
@@ -244,7 +258,8 @@ class OrganizerScreensTest {
     @Test
     fun withNothingTickedTheFolderStepSaysSkipAndEachRowReportsItsActions() {
         showPicker(folderStep())
-        composeRule.onNodeWithText("Universal folders are included if “Skip” is selected").assertIsDisplayed()
+        // Skip no longer includes the universal folders, so the note saying it did is gone.
+        composeRule.onNodeWithText("Universal folders are included if “Skip” is selected").assertDoesNotExist()
         composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_SAVE).assertDoesNotExist()
         composeRule.onNodeWithTag(OrganizerTestTags.START_BUTTON).assertTextEquals("Skip").performClick()
         // The checkbox is part of the row's one toggle (one node for TalkBack).
@@ -270,6 +285,30 @@ class OrganizerScreensTest {
     }
 
     @Test
+    fun eachListsBarSelectsOrUnselectsAllOfItsOwnFolders() {
+        showPicker(folderStep("/sd/Trips")) // every universal folder ticked, no selected one
+        composeRule.onNodeWithTag(FolderStepTestTags.selectAll(universal = true))
+            .assertTextEquals("Unselect all")
+            .performClick()
+        composeRule.onNodeWithTag(FolderStepTestTags.selectAll(universal = false))
+            .assertTextEquals("Select all")
+            .performClick()
+        assertEquals(listOf("tick all universal=true false", "tick all universal=false true"), events)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text measuring
+    fun bothBarsKeepSelectAllWholeOnASmallPhoneWithLargeText() {
+        showPicker(folderStep(), fontScale = 1.5f)
+        // Beside a long title it goes on a line of its own, so neither is cut; beside the sort menu, the menu's
+        // label gives way.
+        composeRule.onTextIn(OrganizerTestTags.FOLDER_STEP_UNIVERSAL, "Universal folders · 1").assertTextFits()
+        composeRule.onTextIn(FolderStepTestTags.selectAll(universal = true), "Select all").assertTextFits()
+        composeRule.onTextIn(FolderStepTestTags.selectAll(universal = false), "Select all").assertTextFits()
+    }
+
+    @Test
     fun withAFolderTickedItSaysStartAndUnsavedUniversalChangesOfferSave() {
         showPicker(folderStep("/sd/Cats", stored = listOf("/sd/Trips", "/sd/Family")))
         composeRule.onNodeWithTag(OrganizerTestTags.START_BUTTON).assertTextEquals("Start")
@@ -282,9 +321,11 @@ class OrganizerScreensTest {
         showPicker(folderStep())
         composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_UNIVERSAL).performClick()
         composeRule.onNodeWithTag(FolderStepTestTags.stepFolder("/sd/Trips")).assertDoesNotExist()
-        composeRule.onNodeWithText("Universal folders are included if “Skip” is selected").assertDoesNotExist()
         composeRule.onNodeWithTag(FolderStepTestTags.stepFolder("/sd/Cats")).assertIsDisplayed()
-        composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_SELECTED).performClick()
+        // By its title: the bar's middle holds its buttons (sort, Select all).
+        composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_SELECTED).performTouchInput {
+            click(percentOffset(0.1f, 0.5f))
+        }
         composeRule.onNodeWithTag(FolderStepTestTags.stepFolder("/sd/Cats")).assertDoesNotExist()
         composeRule.onNodeWithTag(OrganizerTestTags.FOLDER_STEP_UNIVERSAL).performClick()
         composeRule.onNodeWithTag(FolderStepTestTags.stepFolder("/sd/Trips")).assertIsDisplayed()

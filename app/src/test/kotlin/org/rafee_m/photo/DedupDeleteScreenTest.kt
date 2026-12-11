@@ -52,7 +52,7 @@ class DedupDeleteScreenTest {
             ResultsScreen(
                 "Camera +1",
                 ResultsState.Ready(results),
-                ResultsActions({}, {}, {}, {}, {}, {}, {}, {}),
+                ResultsActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
                 delete = delete,
                 deleteActions = deleteActions,
             )

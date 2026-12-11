@@ -22,7 +22,7 @@ class NewSessionActions(
     val onNext: () -> Unit,
     /** The folder step's actions. */
     val folders: FolderStepActions,
-    /** Create the session (with nothing ticked: "Skip", every universal folder). */
+    /** Create the session (with nothing ticked: "Skip", a session without folders). */
     val onStart: () -> Unit,
 )
 
@@ -40,4 +40,6 @@ class FolderStepActions(
     val onSaveUniversal: () -> Unit,
     /** Open the folder picker. */
     val onAdd: () -> Unit,
+    /** Tick or untick every folder of one list (universal: true) or of the selected ones (false). */
+    val onTickAll: (universal: Boolean, ticked: Boolean) -> Unit,
 )

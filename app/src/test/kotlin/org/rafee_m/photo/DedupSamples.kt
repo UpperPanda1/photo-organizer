@@ -24,6 +24,7 @@ internal object DedupSamples {
             distance = if (keeper) 0 else 4,
             sharpness = null,
             canDelete = !keeper,
+            suggested = state == MarkState.SUGGESTED,
         )
 
     val exact = SetUi(
@@ -77,6 +78,7 @@ internal object DedupSamples {
         markedCount = 2,
         markedBytes = 6_000_000,
         openSuggestions = 7,
+        markedSuggestions = 0,
     )
 
     fun session(id: Long, name: String, scanned: Boolean, sets: Int = 0, bytes: Long = 0) = DedupSessionInfo(

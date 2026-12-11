@@ -1,4 +1,4 @@
-package org.rafee_m.photo.feature.organizer.folders
+package org.rafee_m.photo.core.designsystem.component
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

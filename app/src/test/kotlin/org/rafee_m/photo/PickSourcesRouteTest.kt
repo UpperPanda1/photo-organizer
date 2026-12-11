@@ -1,6 +1,8 @@
 package org.rafee_m.photo
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -55,9 +57,9 @@ class PickSourcesRouteTest {
     @After
     fun tearDown() = scope.cancel()
 
-    @Test
-    fun theTickedSourcesAreHandedBackWithoutAFolderStep() {
-        val picked = mutableListOf<PickedSources>()
+    private val picked = mutableListOf<PickedSources>()
+
+    private fun show() {
         composeRule.setContent {
             PhotoTheme(dynamicColor = false) {
                 PickSourcesRoute(
@@ -69,14 +71,32 @@ class PickSourcesRouteTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun theTickedSourcesAreHandedBackWithoutAFolderStep() {
+        show()
         composeRule.onNodeWithText("Choose what to check").assertExists()
         composeRule.onNodeWithText("Internal storage").performClick()
         composeRule.onNodeWithTag(OrganizerTestTags.PICKER_CHECKBOX, useUnmergedTree = true).performClick()
 
-        composeRule.onNodeWithText("Find duplicates").performClick()
+        // The predefined search locations come next (Find Duplicates' own step), so the button says Next.
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).assertTextEquals("Next").performClick()
         composeRule.waitForIdle()
 
         assertEquals(listOf(PickedSources("DCIM", listOf("/sd/DCIM"), MediaType.entries.toSet())), picked)
-        composeRule.onNodeWithText("Find duplicates").assertExists() // still the picker: no folder step
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).assertExists() // still the picker: no folder step
+    }
+
+    @Test
+    fun nothingNeedsTickingToGoOnToThePredefinedLocations() {
+        show()
+        composeRule.onNodeWithText("Tick folders or photos to check, or go on to your predefined locations.")
+            .assertExists()
+
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).assertIsEnabled().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(PickedSources("", emptyList(), MediaType.entries.toSet())), picked)
     }
 }

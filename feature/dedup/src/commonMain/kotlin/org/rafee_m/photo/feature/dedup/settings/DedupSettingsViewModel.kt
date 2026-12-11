@@ -27,6 +27,9 @@ class DedupSettingsViewModel(
     val savedCount: StateFlow<Int?> =
         hashes.count.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
+    val searchLocations: StateFlow<List<String>?> =
+        store.searchLocations.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+
     fun change(transform: (DedupConfig) -> DedupConfig) = write { store.update(transform) }
 
     fun reset() = write { store.reset() }

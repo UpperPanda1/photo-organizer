@@ -1,7 +1,12 @@
 package org.rafee_m.photo
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -12,6 +17,10 @@ import org.rafee_m.photo.core.data.ScanStep
 import org.rafee_m.photo.core.dedup.SetKind
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
 import org.rafee_m.photo.feature.dedup.DedupConfig
+import org.rafee_m.photo.feature.dedup.locations.LocationStep
+import org.rafee_m.photo.feature.dedup.locations.LocationStepActions
+import org.rafee_m.photo.feature.dedup.locations.LocationStepState
+import org.rafee_m.photo.feature.dedup.locations.SearchLocationsScreen
 import org.rafee_m.photo.feature.dedup.results.Compare
 import org.rafee_m.photo.feature.dedup.results.DeletePlan
 import org.rafee_m.photo.feature.dedup.results.DeleteState
@@ -25,6 +34,7 @@ import org.rafee_m.photo.feature.dedup.results.SetDetail
 import org.rafee_m.photo.feature.dedup.results.SetDetailActions
 import org.rafee_m.photo.feature.dedup.sessions.DedupSessionsScreen
 import org.rafee_m.photo.feature.dedup.settings.DedupSettingsScreen
+import org.rafee_m.photo.feature.dedup.settings.DedupSettingsTestTags
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -43,6 +53,8 @@ class DedupScreenshotTest {
                 DedupSettingsScreen(
                     config = DedupConfig(),
                     savedCount = 18_300,
+                    searchLocations = emptyList(),
+                    onOpenSearchLocations = {},
                     onBack = {},
                     onChange = {},
                     onClearSaved = {},
@@ -53,7 +65,63 @@ class DedupScreenshotTest {
         composeRule.onRoot().captureRoboImage("src/test/screenshots/dedup_settings_light.png")
     }
 
-    private val noActions = ResultsActions({}, {}, {}, {}, {}, {}, {}, {})
+    /** A 360 dp phone, at the Results group: each sort choice's label fits beside the selected mark. */
+    @Test
+    @Config(qualifiers = "w360dp-h740dp-xxhdpi")
+    fun settingsResultsSmall() {
+        composeRule.setContent {
+            PhotoTheme(darkTheme = false, dynamicColor = false) {
+                DedupSettingsScreen(
+                    config = DedupConfig(),
+                    savedCount = 18_300,
+                    searchLocations = emptyList(),
+                    onOpenSearchLocations = {},
+                    onBack = {},
+                    onChange = {},
+                    onClearSaved = {},
+                    onReset = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag(DedupSettingsTestTags.MARK_SUGGESTIONS).performScrollTo()
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/dedup_settings_results_small.png")
+    }
+
+    @Test
+    fun searchLocationsLight() = capture("dedup_search_locations_light") {
+        SearchLocationsScreen(
+            locations = listOf("/storage/emulated/0/DCIM/Camera", "/storage/emulated/0/Pictures/Screenshots"),
+            onBack = {},
+            onAdd = {},
+            onRemove = {},
+            onReorder = {},
+        )
+    }
+
+    private val stepActions = LocationStepActions({}, {}, {}, {}, {}, {}, {})
+
+    /** Two stored locations, one ticked, a folder added here (not saved yet: Save shows). */
+    private val step = LocationStepState()
+        .withStored(listOf("/storage/emulated/0/DCIM/Camera", "/storage/emulated/0/WhatsApp/Media/WhatsApp Images"))
+        .toggle("/storage/emulated/0/DCIM/Camera")
+        .add(listOf("/storage/emulated/0/Download"))
+
+    @Test
+    fun locationStepLight() = capture("dedup_location_step_light") {
+        LocationStep(step, picked = listOf("/storage/emulated/0/Pictures"), starting = false, actions = stepActions)
+    }
+
+    /** 320 dp wide with 1.5× text: the list's bar puts Select all under its title. */
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun locationStepSmallLargeFont() = capture("dedup_location_step_small_large_font") {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, LARGE_FONT)) {
+            LocationStep(step, picked = emptyList(), starting = false, actions = stepActions)
+        }
+    }
+
+    private val noActions = ResultsActions({}, {}, {}, {}, {}, {}, {}, {}, {})
 
     private fun capture(name: String, dark: Boolean = false, content: @androidx.compose.runtime.Composable () -> Unit) {
         composeRule.setContent { PhotoTheme(darkTheme = dark, dynamicColor = false) { content() } }
@@ -161,3 +229,5 @@ class DedupScreenshotTest {
         ),
     )
 }
+
+private const val LARGE_FONT = 1.5f
