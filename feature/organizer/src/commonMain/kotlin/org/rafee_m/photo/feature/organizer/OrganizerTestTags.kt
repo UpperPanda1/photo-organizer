@@ -23,6 +23,10 @@ object OrganizerTestTags {
     const val SWIPE_FINISHED = "organizer_swipe_finished"
     const val CARD_OPEN_ELSEWHERE = "organizer_card_open_elsewhere"
     const val CARD_FULL_SCREEN = "organizer_card_full_screen"
+
+    /** The folder list a long press on the card opens, and its "Add folders" row when the session has none. */
+    const val CARD_FOLDER_MENU = "organizer_card_folder_menu"
+    const val CARD_FOLDER_ADD = "organizer_card_folder_add"
     const val FULL_SCREEN_VIEWER = "organizer_full_screen_viewer"
     const val FULL_SCREEN_CLOSE = "organizer_full_screen_close"
     const val KEEP_BUTTON = "organizer_keep"
@@ -79,6 +83,9 @@ object OrganizerTestTags {
     fun reviewSelectAll(key: String) = "organizer_review_select_all_$key"
 
     fun folderTile(id: Long) = "organizer_folder_$id"
+
+    /** A folder's row in the card's long-press folder list. */
+    fun cardFolder(id: Long) = "organizer_card_folder_$id"
 
     /** The close button a long-pressed folder tile shows. */
     fun folderRemove(id: Long) = "organizer_folder_remove_$id"

@@ -20,6 +20,7 @@ import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.request.allowHardware
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.Dispatchers
 import org.junit.Before
 import org.junit.Rule
@@ -44,6 +45,7 @@ import org.rafee_m.photo.feature.organizer.review.ReviewSection
 import org.rafee_m.photo.feature.organizer.review.ReviewSelection
 import org.rafee_m.photo.feature.organizer.review.ReviewState
 import org.rafee_m.photo.feature.organizer.swipe.CardActions
+import org.rafee_m.photo.feature.organizer.swipe.FolderMenuUi
 import org.rafee_m.photo.feature.organizer.swipe.FullScreenViewer
 import org.rafee_m.photo.feature.organizer.swipe.StripItem
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
@@ -113,6 +115,8 @@ class SwipeScreenshotTest {
         longPressFolder: Long? = null,
         reorderToward: Pair<Long, Long>? = null,
         video: VideoState? = null,
+        menuFolders: List<TargetFolder>? = null,
+        longPressCardAt: Offset? = null,
     ) {
         val withChrome = trayStyle != null
         composeRule.setContent {
@@ -132,6 +136,7 @@ class SwipeScreenshotTest {
                     onOpenSettings = if (withChrome) ({}) else null,
                     card = if (withChrome) CardActions(onOpenElsewhere = {}, onFullScreen = {}) else null,
                     video = video,
+                    folderMenu = menuFolders?.let { FolderMenuUi(it, onFolder = {}, onAdd = {}) },
                 )
             }
         }
@@ -143,7 +148,16 @@ class SwipeScreenshotTest {
             composeRule.onNodeWithTag(OrganizerTestTags.folderTile(longPressFolder)).performTouchInput { longClick() }
             composeRule.waitForIdle()
         }
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        if (longPressCardAt != null) {
+            composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).performTouchInput {
+                longClick(Offset(width * longPressCardAt.x, height * longPressCardAt.y))
+            }
+            composeRule.waitForIdle()
+            // The folder list is a menu, in a window of its own: the whole screen, not only the root, is captured.
+            captureScreenRoboImage("src/test/screenshots/$name.png")
+        } else {
+            composeRule.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        }
     }
 
     /** Drags the photo onto the folder tile [id] and keeps holding it: the carried preview over the tray. */
@@ -282,6 +296,33 @@ class SwipeScreenshotTest {
     @Test
     fun trayChipsLight() =
         capture("organizer_tray_chips_light", darkTheme = false, stateWithStrip(), TrayStyle.CHIPS)
+
+    /**
+     * The card long-pressed near its top left: the folder list beside the finger, six rows and the rest scrolling;
+     * the two "Screenshots" folders show their parent folders.
+     */
+    @Test
+    fun cardFolderMenuLight() = capture(
+        "organizer_card_folder_menu_light",
+        darkTheme = false,
+        stateWithStrip(),
+        TrayStyle.CHIPS,
+        menuFolders = SampleFolders + listOf(
+            TargetFolder(20, "/sd/DCIM/Screenshots", "Screenshots", 2),
+            TargetFolder(21, "/sd/Pictures/Wallpapers", "Wallpapers", 3),
+        ),
+        longPressCardAt = Offset(0.3f, 0.2f),
+    )
+
+    /** A reopened photo set to move into "Trips 2025": its row has a check. Pressed low: the list opens upwards. */
+    @Test
+    fun cardFolderMenuReopenedDark() = capture(
+        "organizer_card_folder_menu_reopened_dark",
+        darkTheme = true,
+        state(sampleItem().copy(decision = Decision.MOVE, targetFolderId = 2)),
+        menuFolders = SampleFolders.take(4),
+        longPressCardAt = Offset(0.6f, 0.85f),
+    )
 
     /** "Family" long-pressed: highlighted, with its close button. */
     @Test

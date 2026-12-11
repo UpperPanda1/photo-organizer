@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-11 — Swipe card: long-press list of folders](#2026-12-11--swipe-card-long-press-list-of-folders)
 - [2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size](#2026-11-28-second-task--find-duplicates-hidden-folder-files-judged-by-their-real-size)
 - [2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)](#2026-11-28--find-duplicates-adversarial-review-ui-engine-performance)
 - [2026-11-27 (second task) — Deduplicator built](#2026-11-27-second-task--deduplicator-built)
@@ -26,6 +27,32 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-11 — Swipe card: long-press list of folders
+
+**Asked:** another way to put photos into folders: long-press anywhere on the photo for a list of folders (6 at once, scrollable, no colour dot, minimal but distinguishable), a tap on a folder is a move decision, a tap elsewhere on the photo hides the list; battery, speed and correctness checked.
+
+**Owner's decisions** (the recommendations, 2026-12-11): a drag after the long press closes the list and swipes or carries as before; a session without folders shows "Add folders" (opens the folder picker); two folders of the same name show their parent folder; always on, no setting (no recommendation was given on this question, so the smallest change was chosen; a `SwiperConfig` switch is easy to add if wanted).
+
+**Built**
+- `swipe/FolderMenuUi.kt` (new): `FolderMenuUi` (folders, choose, add; given to `SwipeScreen` apart from the tray, so it works with the tray hidden), `CardFolderMenu` (a Material `DropdownMenu` like the app's five other menus, anchored at the finger: names only, `VISIBLE_ROWS` = 6 rows of 48 dp, then it scrolls; parent folder in `bodySmall` / `onSurfaceVariant` only when names clash; the reopened photo's folder has a trailing check and is `selected` for TalkBack; "Add folders" reuses `picker_add_folder`), `opensFolderMenu` (the long press, TalkBack action "Move to folder").
+- `SwipeDeck.kt`: the list's open point lives in `DeckState` and is read through its owner card (`menuOf(id)`, as `offsetOf`), so it can never show over the next card; a drag, a fly-off (buttons too), a move and a new card close it; one `LongPress` haptic when it opens (only with vibration on).
+- `OrganizerRoutes.kt`: one `moveTo` for a tray tap and the list (same fly-off, tick, `viewModel.move`).
+- New string `card_move_to_folder` ("Move to folder"), tags `CARD_FOLDER_MENU`, `CARD_FOLDER_ADD`, `cardFolder(id)`.
+
+**Gesture design (why).** The long press is a second `pointerInput` beside the drag, not part of it: it never consumes movement, so every swipe and carry rule is unchanged (the drag consuming movement past the touch slop cancels the long press). Two bugs were found by the tests and fixed before commit: (1) waiting for the finger in the `Initial` pass handed the same down to `awaitLongPressOrCancellation`, which cancelled on a playing video (its tap area takes the down): it now waits in the main pass, like `tileGestures`; (2) consuming the release after the long press turned a following drag into a cancel (`detectDragGestures` treats a consumed release as one): the handler now lets go once the finger moves past the touch slop and takes only the release of a finger held still (so it is not also a tap that pauses a video or presses a card button). A tap outside the open list and Back are the menu's own: Compose's `PopupLayout.onTouchEvent` dismisses on a touch outside and keeps it, so the tap never reaches the card (read in the 1.12 class, not assumed).
+
+**Battery / speed.** Nothing runs while the finger is held (the long press is a timeout, no frames); the list exists only while open; no work per frame was added to the deck (its layer reads are unchanged). Proven by `holdingTheFingerAfterTheListOpensLetsTheScreenRest`, which ran out of memory (`waitForIdle` never returned) when the code was changed on purpose to ask for frames while the list is open.
+
+**Verified**
+- Tests first: 11 of the 14 new tests failed before the change (behaviour, not compilation); the 3 that passed at once (a tap or swipe never opens it; a tap outside only closes it; no list without `FolderMenuUi`) each failed on a deliberately broken version, as did the drag, video and frame tests (6 mutations, each failing for its intended reason, then restored).
+- `scripts/verify.sh` green: 644 tests, 0 failing (628 before: +13 `CardFolderMenuTest`, +1 `AppNavigationTest` through the real route with the tray hidden, +2 screenshots); Android Lint 0 issues; release `classes.dex` 4,374,064 bytes (+9,160).
+- Screenshots looked at: `organizer_card_folder_menu_light.png` (9 folders, 6 rows shown, "Screenshots / Pictures"), `organizer_card_folder_menu_reopened_dark.png` (opened upwards near the bottom, check on the chosen folder).
+- UI consistency: checklist for this one region (menus 5 of 5 use `DropdownMenu`); checked by the author, not a separate agent.
+
+**Not verified (no device):** the feel and the long-press time; a menu window appearing under a finger that is still down; the real outside tap (Robolectric cannot route it, the test gives it to the menu's window the way Android does); smooth scrolling of a long list; TalkBack reading. Listed in `handoff.md` §11 item 5b.
+
+**Open:** with more than 6 folders nothing shows that the list scrolls (menus have no scrollbar); a half seventh row would hint at it, owner to decide after a device try.
 
 ## 2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size
 

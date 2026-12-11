@@ -322,6 +322,39 @@ class AppNavigationTest {
         composeRule.onNodeWithText("1 left").assertIsDisplayed() // back on the card, still undecided
     }
 
+    /**
+     * The swipe route connects the card's long-press folder list to the session: choosing a folder records a move
+     * into it, also with the tray hidden in the settings.
+     */
+    @Test
+    fun aFolderChosenFromTheCardsLongPressListIsAMoveInTheSession() {
+        val app = composeRule.activity.application as PhotoApp
+        val id = runBlocking {
+            app.swiperSettings.update { it.copy(trayVisible = false) }
+            val id = app.organizer.store.create(
+                SessionSetup("Holiday", listOf("/sd/Holiday")),
+                (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
+            )
+            app.organizer.folders.setSessionFolders(id, listOf(app.organizer.folders.add("/sd/Cats").id))
+            id
+        }
+        composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).performClick()
+        waitForText("3 left of 3")
+        composeRule.onNodeWithTag(OrganizerTestTags.SESSION_CARD).performClick()
+        waitForTag(OrganizerTestTags.SWIPE_CARD)
+        composeRule.onNodeWithTag(OrganizerTestTags.TRAY_HANDLE).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrganizerTestTags.SWIPE_CARD).performTouchInput { longClick() }
+        waitForText("Cats")
+        composeRule.onNodeWithText("Cats").performClick()
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            runBlocking { app.organizer.liveSessions.acquire(id) }!!.let { live ->
+                (live.engine.totals.count(Decision.MOVE) == 1).also { app.organizer.liveSessions.release(live) }
+            }
+        }
+        waitForText("2 left")
+    }
+
     /** The review route connects sorting a group and a batch decision to the session (not just the screen). */
     @Test
     fun reviewSortsAGroupAndAppliesABatchDecisionToTheSession() {

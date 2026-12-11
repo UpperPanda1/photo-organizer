@@ -5,7 +5,7 @@ description: Use before changing the swipe screen's card deck, its gestures or a
 
 # Changing the swipe deck
 
-Code: `feature/organizer/.../swipe/` (`SwipeDeck.kt`, `Carry.kt`, `Hints.kt`, `SwipeOutcome.kt`, `SwipeScreen.kt`) and `folders/` (`FolderTray.kt`, `DropTargets.kt`). Options: `SwiperConfig` (`SUMMARY.md` §9.16). Spec: `project.md` §4.2–4.4. Why things are as they are: `CHANGES.md` 2026-11-16, `docs/performance.md` §1.1.
+Code: `feature/organizer/.../swipe/` (`SwipeDeck.kt`, `FolderMenuUi.kt`, `Carry.kt`, `Hints.kt`, `SwipeOutcome.kt`, `SwipeScreen.kt`) and `folders/` (`FolderTray.kt`, `DropTargets.kt`). Options: `SwiperConfig` (`SUMMARY.md` §9.16). Spec: `project.md` §4.2–4.4. Why things are as they are: `CHANGES.md` 2026-11-16, `docs/performance.md` §1.1.
 
 ## Invariants (each one was a bug)
 
@@ -22,6 +22,7 @@ Code: `feature/organizer/.../swipe/` (`SwipeDeck.kt`, `Carry.kt`, `Hints.kt`, `S
 | When the session finishes, the deck gives up the last card's offset (`DeckState.clear()` in `Finished`). | Undo brings back the card that just flew off, with the same id: it would be drawn at its fly-off offset until the reset effect runs. | `SwipeHandOverTest.undoAfterTheLastPhotoShowsItAtRestFromItsFirstFrame` |
 | Buttons on the card (`CardButtons`) only take taps; they never consume movement. | A drag that starts on a button must still move the card. | `SwipeTest.aSwipeThatStartsOnACardButtonStillSwipes` |
 | Everything that depends on the tray's side reads `config.trayPosition` (deck sets `towardTray`). | Tray on top and at the bottom must mirror each other. | Tests in both positions |
+| The card's long-press folder list never consumes movement, and lets go of the touch once it moves past the touch slop; it takes only the release of a finger held still. Its open state is `DeckState.menuOf(id)` (owner only) and every motion closes it. | A release consumed during a drag cancels the swipe (`detectDragGestures` treats it as a cancel); a released finger on a playing video would pause it; an open list left over a new card. | `CardFolderMenuTest.aDragAfterTheLongPress…`, `…OnAPlayingVideo…` |
 
 ## Rules of the carry gesture
 
