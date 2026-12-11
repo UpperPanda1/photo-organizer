@@ -158,17 +158,20 @@ class CardFolderMenuTest {
     }
 
     @Test
-    fun moreThanSixFoldersShowSixRowsAndTheRestScrollsIntoView() {
+    fun moreThanSixFoldersShowSixAndAHalfRowsAndTheRestScrollsIntoView() {
         val nine = (1L..9L).map { folder(it, "/sd/Folder $it") }
         show(nine)
         longPressCard { _, size -> Offset(size.x * 0.2f, size.y * 0.1f) }
         val rowHeight = tagBounds(OrganizerTestTags.cardFolder(1)).height
         val listHeight = tagBounds(OrganizerTestTags.CARD_FOLDER_MENU).height
-        // Six rows and the menu's own padding (8 dp above and below), not seven.
+        // Six rows, half of the seventh (owner, 2026-12-11: shows that the list scrolls) and the menu's own padding
+        // (8 dp above and below).
         with(composeRule.density) {
-            assertEquals(6 * rowHeight + 16.dp.toPx(), listHeight, 1f)
+            assertEquals(6.5f * rowHeight + 16.dp.toPx(), listHeight, 1f)
             assertEquals(48.dp.toPx(), rowHeight, 1f)
         }
+        composeRule.onNodeWithTag(OrganizerTestTags.cardFolder(7)).assertIsDisplayed() // its top half peeks in
+        composeRule.onNodeWithTag(OrganizerTestTags.cardFolder(8)).assertIsNotDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.cardFolder(9)).assertIsNotDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.cardFolder(9)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.cardFolder(9)).performClick()

@@ -52,7 +52,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 **Not verified (no device):** the feel and the long-press time; a menu window appearing under a finger that is still down; the real outside tap (Robolectric cannot route it, the test gives it to the menu's window the way Android does); smooth scrolling of a long list; TalkBack reading. Listed in `handoff.md` §11 item 5b.
 
-**Open:** with more than 6 folders nothing shows that the list scrolls (menus have no scrollbar); a half seventh row would hint at it, owner to decide after a device try.
+**Follow-up, same day — half a seventh row** (owner's choice: menus have no scrollbar, so nothing showed that a list of more than 6 folders scrolls). `VISIBLE_ROWS` = 6.5: the list is 6½ rows of 48 dp plus its padding (328 dp instead of 304), the seventh row cut through its name. Test first: `moreThanSixFoldersShowSixAndAHalfRowsAndTheRestScrollsIntoView` failed before the change (expected 328, was 304), and now also checks that row 7 is partly in view and row 8 is not. `organizer_card_folder_menu_light.png` re-recorded and looked at ("Work" cut in half under "Recipes"); the dark image (4 folders) is unchanged.
 
 ## 2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size
 

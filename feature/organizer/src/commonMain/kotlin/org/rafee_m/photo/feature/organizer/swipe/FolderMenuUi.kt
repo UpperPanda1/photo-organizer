@@ -52,8 +52,8 @@ class FolderMenuUi(
     val onAdd: () -> Unit,
 )
 
-/** Rows the list shows at once; more scroll inside it. */
-private const val VISIBLE_ROWS = 6
+/** Rows the list shows at once: six and half of the seventh, so a longer list shows that it scrolls. */
+private const val VISIBLE_ROWS = 6.5f
 
 /** A menu row's height (Material's own minimum for a menu item) and the menu's padding above and below its rows. */
 private val RowHeight = 48.dp
