@@ -130,6 +130,7 @@ Changes from the SD Maid screen in the screenshot: the stats pill merges into th
 | How far / how fast **[Built; changed 2026-11-26]** | A swipe counts past the swipe distance (default 30 %, 15–50 %) of the card's width sideways and of its height up and down (or of its width too: "Same distance up and down", off by default), or as a flick faster than the flick speed (default 400 dp/s, 200–1600; owner: an easy flick like SD Maid's) in the direction moved. The drag hints are full exactly at the swipe distance. Changes apply to an open session. |
 | Drag onto a folder tile | Keep + move to that folder |
 | Tap a folder tile | Same, without dragging (faster one-handed) |
+| Long-press the photo **[Built 2026-12-11]** | A list of the session's folders opens beside the finger (six rows and half of the seventh, which shows that the rest scrolls; names only, the parent folder under two of the same name; a check on a reopened photo's folder); tapping one = the same move as tapping its tile, without dragging; a tap elsewhere or Back only closes it; a drag after the long press closes it and swipes as usual. Works with the tray hidden. A session without folders offers "Add folders". Always on (no setting) |
 | Tap photo | Full-screen, pinch to zoom; videos play **[Built 2026-11-25: play button on the card plays in place (tap = pause, seek bar, mute, full screen on the same player); a drag pauses it and shows the still frame]** |
 | Card buttons **[Built 2026-11-24]** | Top left: open in another app ("Open with", the file's MediaStore entry); top right: full screen. Each can be hidden (Settings → Image card) |
 
@@ -314,7 +315,7 @@ Status (2026-11-15, details in `docs/performance.md`): rules 1–7 met by the co
 | Coverage | Kover, threshold on `:core:domain` | every push |
 | Performance | Macrobenchmark (startup, swipe jank) | before release |
 
-**CI/CD (GitHub Actions):** built — one workflow on every push (`scripts/verify.sh`: detekt, lint, tests, screenshots, release build) that also uploads an installable optimized APK (`benchmark`) and the debug APK (`docs/ci.md`). Planned — nightly device tests and benchmarks on an emulator; on a version tag, a signed release APK attached to a GitHub Release (needs the release signing key as secrets).
+**CI/CD (GitHub Actions):** built — one workflow on every push (`scripts/verify.sh`: detekt, lint, tests, screenshots, release build) that also uploads an installable optimized APK (`benchmark`) and the debug APK (`docs/ci.md`). Built 2026-12-12 — on a version tag, a release APK signed with apksigner 34 attached to a GitHub Release (`release.yml`, `RELEASE.md`; needs the release signing key as secrets). Planned — nightly device tests and benchmarks on an emulator.
 
 **Working rules:** test first for domain logic; a bug fix starts with a failing test; no merge with red CI; never disable a test to get green.
 

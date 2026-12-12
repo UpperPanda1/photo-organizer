@@ -27,6 +27,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -37,18 +38,21 @@ import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
@@ -56,6 +60,8 @@ import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.TrayPosition
 import org.rafee_m.photo.feature.organizer.folders.DropTargets
+import org.rafee_m.photo.feature.organizer.resources.Res
+import org.rafee_m.photo.feature.organizer.resources.card_move_to_folder
 import kotlin.math.abs
 
 private const val MAX_ROTATION_DEGREES = 12f
@@ -97,6 +103,7 @@ internal val OnPhoto = Color.White
  * after it (a one-frame flash after every swipe, see `SwipeHandOverTest`).
  */
 @Stable
+@Suppress("TooManyFunctions") // One read per value the top card owns, plus each motion.
 class DeckState internal constructor(private val scope: CoroutineScope) {
     private val offset = Animatable(Offset.Zero, Offset.VectorConverter)
 
@@ -135,6 +142,12 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
     /** Called when the top card starts to move (drag, fly-off): a playing video pauses and shows its still frame. */
     internal var onMotion: () -> Unit = {}
 
+    /** Called when a long press opens the folder list: one haptic tick, if vibration is on. */
+    internal var onMenuOpened: () -> Unit = {}
+
+    /** Where a long press opened the folder list on the [owner] card (card coordinates); null while it is closed. */
+    private var menuAt by mutableStateOf<Offset?>(null)
+
     /** True while a card is flying off; input is ignored until the next card is up. */
     internal var busy = false
         private set
@@ -147,6 +160,16 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
 
     /** How far card [id] has faded into a folder (0 for any card but the owner). */
     internal fun droppingOf(id: Long): Float = if (id == owner) dropping.value else 0f
+
+    /** Where card [id]'s folder list is open (null: closed, and always for any card but the owner). */
+    internal fun menuOf(id: Long): Offset? = if (id == owner) menuAt else null
+
+    /** Opens the owner card's folder list at [at] (not while a card flies off), or closes it (null). */
+    internal fun showMenu(at: Offset?) {
+        if (at != null && busy) return
+        menuAt = at
+        if (at != null) onMenuOpened()
+    }
 
     /** Turns the card into the carried preview, or back; animates only when the state changes. */
     internal fun carry(on: Boolean) {
@@ -176,6 +199,7 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
             busy = true
             onMotion()
         }
+        showMenu(null)
         // A decision or a snap back shows the whole card again.
         carry(false)
         scope.launch {
@@ -193,6 +217,7 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
         if (busy) return
         busy = true
         onMotion()
+        showMenu(null)
         scope.launch {
             if (carrying) {
                 dropping.animateTo(1f, tween(FLY_OFF_MILLIS))
@@ -209,6 +234,7 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
         carry.snapTo(0f)
         dropping.snapTo(0f)
         carrying = false
+        menuAt = null
         owner = id
         busy = false
     }
@@ -247,7 +273,9 @@ fun SwipeDeck(
     onMove: (Long) -> Unit = {},
     card: CardActions? = null,
     video: VideoState? = null,
+    folderMenu: FolderMenuUi? = null,
 ) {
+    val haptics = LocalHapticFeedback.current
     val flingVelocityPx = with(LocalDensity.current) { config.flingVelocityDp.dp.toPx() }
     // Keyed on the whole item: skipping a reopened photo can leave the same photo on top, now undecided.
     LaunchedEffect(current) { deck.reset(current.id) }
@@ -256,6 +284,7 @@ fun SwipeDeck(
         deck.swipeThreshold = config.swipeThreshold
         deck.sameDistanceUpDown = config.sameDistanceUpDown
         deck.onMotion = { video?.hide() }
+        deck.onMenuOpened = { if (config.haptics) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
     }
     // A video plays only on its own card: a new top card (decision, undo, strip) stops it.
     if (video != null) LaunchedEffect(video, current.id) { video.keepOnly(current.id) }
@@ -278,7 +307,17 @@ fun SwipeDeck(
                     video = cardVideo,
                     modifier = if (isTop) {
                         Modifier.testTag(OrganizerTestTags.SWIPE_CARD)
-                            .topCard(item.id, deck, config, canSkip, flingVelocityPx, onOutcome, targets, onMove)
+                            .topCard(
+                                item.id,
+                                deck,
+                                config,
+                                canSkip,
+                                flingVelocityPx,
+                                onOutcome,
+                                targets,
+                                onMove,
+                                menuLabel = folderMenu?.let { stringResource(Res.string.card_move_to_folder) },
+                            )
                     } else {
                         Modifier.graphicsLayer {
                             // Grows to full size as the top card is dragged away.
@@ -297,6 +336,7 @@ fun SwipeDeck(
                 }
             }
         }
+        CardFolderMenu(deck.menuOf(current.id), folderMenu, current, onClose = { deck.showMenu(null) })
     }
 }
 
@@ -314,6 +354,8 @@ private fun Modifier.topCard(
     onOutcome: (SwipeOutcome) -> Unit,
     targets: DropTargets?,
     onMove: (Long) -> Unit,
+    /** With a label, a long press opens the folder list (and TalkBack offers it as an action); null: no list. */
+    menuLabel: String?,
 ): Modifier = pointerInput(config, targets, canSkip) {
     val tracker = VelocityTracker()
     // The gesture keeps its own running position: reading the animated value back could lag behind the finger.
@@ -322,6 +364,8 @@ private fun Modifier.topCard(
     var position = Offset.Zero
     detectDragGestures(
         onDragStart = {
+            // A drag after a long press carries on as a swipe (or a carry to the tray): the list gives way.
+            deck.showMenu(null)
             deck.onMotion()
             tracker.resetTracking()
             position = deck.current
@@ -357,7 +401,7 @@ private fun Modifier.topCard(
             deck.play(SwipeOutcome.NONE) {}
         },
     )
-}.graphicsLayer {
+}.then(if (menuLabel != null) Modifier.opensFolderMenu(deck, menuLabel) else Modifier).graphicsLayer {
     val offset = deck.offsetOf(id)
     val carried = deck.carryOf(id)
     // Carried: a small preview beside the finger, on the side away from the tray (see carriedTopLeft).

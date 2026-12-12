@@ -1,18 +1,24 @@
-Photo Organizer helps you clear out and sort a large photo library quickly.
+Photo Organizer helps you clear out and sort a large photo library quickly, on your phone and without the internet.
 
-This is an early development version.
-
-Swipe & Organize:
-* Pick folders or single photos; several sessions can be open at once
+<b>Swipe & Organize</b>
+* Pick folders or single photos and videos; keep several sessions open at once
 * Swipe right to keep, left to delete, up to skip, down to undo
-* Tap or drag a photo onto a folder to move it there
-* Review every decision before anything is changed on disk, then apply
+* Move a photo into a folder: tap or drag it onto the folder tray, or long-press the photo for a list of folders
+* Zoom in full screen and play videos right on the card
+* Review every decision and change any of them: nothing is moved or deleted until you apply
+* Moves are verified; a failed one is listed and can be retried
 
-Planned:
-* Settings
-* Find exact and similar duplicates
+<b>Find Duplicates</b>
+* Finds exact copies, similar photos (including edited copies) and shots of the same scene
+* Compare photos with one shared zoom
+* Suggests which copies to delete, and you decide; a deletion can be undone for 5 seconds
+* Predefined search locations for the folders you check often; results are saved, and a stopped scan continues where it left off
 
-Permissions:
-* All files access (Android 11+; storage permission on Android 8-10): needed to list your photos and folders, and to move and delete the photos you choose. Nothing is changed until you confirm on the review screen.
+<b>Your way</b>
+* Light, dark or system theme; your wallpaper's colours or one of five palettes; pure black for OLED screens
+* Every swipe and folder option in Settings
 
-No ads, no tracking, no internet permission.
+<b>Permissions</b>
+* All files access (Android 11 and later; the storage permission on Android 8 to 10): needed to list your photos and folders, and to move and delete the ones you choose.
+
+No ads, no tracking, no internet permission. Free and open source (GPL-3.0).

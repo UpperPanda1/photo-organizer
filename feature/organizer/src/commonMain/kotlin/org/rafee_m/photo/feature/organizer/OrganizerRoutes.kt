@@ -47,6 +47,7 @@ import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersScreen
 import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersViewModel
 import org.rafee_m.photo.feature.organizer.swipe.CardActions
 import org.rafee_m.photo.feature.organizer.swipe.DeckState
+import org.rafee_m.photo.feature.organizer.swipe.FolderMenuUi
 import org.rafee_m.photo.feature.organizer.swipe.FullScreenViewer
 import org.rafee_m.photo.feature.organizer.swipe.StripUi
 import org.rafee_m.photo.feature.organizer.swipe.SwipeOutcome
@@ -186,6 +187,13 @@ fun SwipeRoute(
         }
     }
     PreloadUpcoming(screen, deck, config.preloadCount)
+    // A folder tile tapped or a folder chosen from the card's long-press list: the card flies towards the tray.
+    val moveTo: (TargetFolder) -> Unit = { folder ->
+        deck.playMove {
+            tick()
+            viewModel.move(folder.id)
+        }
+    }
     Box {
         SwipeScreen(
             modifier = Modifier.hiddenWhile(adding || fullScreen.item != null),
@@ -206,12 +214,7 @@ fun SwipeRoute(
                     style = trayStyle,
                     expanded = trayExpanded,
                     targets = targets,
-                    onFolder = { folder ->
-                        deck.playMove {
-                            tick()
-                            viewModel.move(folder.id)
-                        }
-                    },
+                    onFolder = moveTo,
                     onAdd = {
                         viewModel.folderBrowser.start()
                     },
@@ -248,6 +251,7 @@ fun SwipeRoute(
                 },
             ),
             video = video,
+            folderMenu = FolderMenuUi(folders, onFolder = moveTo, onAdd = viewModel.folderBrowser::start),
         )
         fullScreen.item?.let { FullScreenViewer(it, onClose = fullScreen.close) }
         FolderDialogs(

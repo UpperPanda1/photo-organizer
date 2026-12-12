@@ -12,7 +12,7 @@ Standing instructions for every session in this repository.
 
 ## What this is
 
-Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply) — and milestone 5's settings (theme, palettes, pure black; every swiper option; universal folders), stored with DataStore, reachable from the session screens; full-screen zoom; video playback on the card and full screen (Media3, `swipe/VideoState.kt`); review restart, per-group sort and batch selection; **Find Duplicates** (milestones 6–7, built 2026-11-27/28: sessions, scan with saved results, exact / similar / same-scene sets, set detail, compare, delete with a 5-second Undo, settings; `:core:dedup`, `:feature:dedup`; 2026-11-30: predefined search locations, offered in a step after the picker). Next: device check of both tools, then the owner's photo test of the deduplicator's thresholds (`handoff.md` §11–§12).
+Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin Multiplatform with Android as the only target for now, Compose + Material 3, distributed through F-Droid. Current state: milestones 0–4 done — the organizer works end to end (sessions, picker with a folder step, swiping, folders per session, review, apply) — and milestone 5's settings (theme, palettes, pure black; every swiper option; universal folders), stored with DataStore, reachable from the session screens; full-screen zoom; video playback on the card and full screen (Media3, `swipe/VideoState.kt`); a long press on the card's photo lists the session's folders to move it into (2026-12-11); review restart, per-group sort and batch selection; **Find Duplicates** (milestones 6–7, built 2026-11-27/28: sessions, scan with saved results, exact / similar / same-scene sets, set detail, compare, delete with a 5-second Undo, settings; `:core:dedup`, `:feature:dedup`; 2026-11-30: predefined search locations, offered in a step after the picker). Next: device check of both tools, then the owner's photo test of the deduplicator's thresholds (`handoff.md` §11–§12).
 
 ## Commands
 
@@ -26,6 +26,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 | Debug APK (slow: never judge speed with it) | `./gradlew :app:assembleDebug` |
 | Optimized APK to install and judge speed (release code, debug key) | `./gradlew :app:assembleBenchmark` |
 | Re-record screenshots (after an intended visual change) | `./gradlew :app:recordRoborazziDebug` |
+| Numbers to compare (tests, Lint per category, `classes.dex`), after `verify.sh` | `scripts/report-metrics.sh` |
 | Fresh container setup | `scripts/setup-android-sdk.sh` (see skill `setup-android-sdk`) |
 
 ## Rules
@@ -80,6 +81,8 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 - **Storage access in Robolectric**: on Android 11+ `Environment.isExternalStorageManager()` throws inside the framework (whatever app-op or uid is set), so the app sees no access. A test that needs it runs on Android 10 (`@Config(sdk = [Build.VERSION_CODES.Q])`) with `WRITE_EXTERNAL_STORAGE` granted (see `AppNavigationTest`).
 - **"Does this label fit?" needs real text measuring**: in the default graphics mode Robolectric does not measure text, and `hasVisualOverflow` is true for any short label (its paragraph is laid out at the full width allowed). Use `assertTextFits` (`TextFits.kt`) under `@GraphicsMode(NATIVE)` on the test alone.
 - **A test run whose build failed leaves the old result files**: read the Gradle output (`e:` lines), not only `build/test-results` XML, before believing a pass or a failure.
+- **A second gesture beside a drag** (the card's long press, 2026-12-11): consuming the pointer's release cancels a running `detectDragGestures` (the swipe springs back), and waiting for the down in the `Initial` pass hands that same down to `awaitLongPressOrCancellation`, which cancels when a child (a video's tap area) took it. Wait in the main pass, consume nothing that moves, let go past the touch slop (`FolderMenuUi.kt`).
+- **Taps outside a menu in Robolectric**: the test rule injects into the screen's window, so a `DropdownMenu` never sees an outside tap; give the touch to its `PopupLayout` window, as Android does (`CardFolderMenuTest.tapOutsideTheMenu`).
 - **The application id is provisional** (`org.rafee_m.photo`). Remind the owner to finalise it before any F-Droid submission.
 
 ## Cloud container notes (not part of the repo)

@@ -3,7 +3,7 @@
 # applicationId is PROVISIONAL: decide the final id before the first F-Droid release.
 app-applicationId = "org.rafee_m.photo"
 app-versionCode = "1"
-app-versionName = "0.1.0"
+app-versionName = "1.0.0"
 android-compileSdk = "37"
 android-targetSdk = "37"
 android-minSdk = "26"

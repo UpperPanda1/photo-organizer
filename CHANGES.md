@@ -4,6 +4,8 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-12 — Review, merge with main, v1.0.0 and F-Droid](#2026-12-12--review-merge-with-main-v100-and-f-droid)
+- [2026-12-11 — Swipe card: long-press list of folders](#2026-12-11--swipe-card-long-press-list-of-folders)
 - [2026-11-30 — Find Duplicates: predefined search locations, settings fixes, mark/unmark; folder step's Skip](#2026-11-30--find-duplicates-predefined-search-locations-settings-fixes-markunmark-folder-steps-skip)
 - [2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size](#2026-11-28-second-task--find-duplicates-hidden-folder-files-judged-by-their-real-size)
 - [2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)](#2026-11-28--find-duplicates-adversarial-review-ui-engine-performance)
@@ -27,6 +29,96 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-12 — Review, merge with main, v1.0.0 and F-Droid
+
+**Asked:** check the last two commits of `claude/gallant-ride-4or2z1` (the card's long-press folder list and its half seventh row), merge the branch with `main` (pull request 6, which GitHub reported as conflicting) keeping the newest lines, prepare release v1.0.0 for F-Droid (structure of the owner's `assist` repository as the reference, current F-Droid documentation), and write the README in the style of the owner's `llmcentral` (screenshots to be added by the owner).
+
+**Container:** the cloud container cannot reach `dl.google.com` (the proxy refuses it), so the Android SDK cannot be installed and no Gradle build runs here. `scripts/verify.sh` runs in CI only; every number below is read from the CI log of the commit named.
+
+### 1. CI prints the numbers to compare against
+
+`scripts/report-metrics.sh` (new) reads the last gate's outputs: tests per module, Android Lint issues per category, release `classes.dex`; CI runs it after the gate, also when it fails. Checked locally on hand-made result files (8 tests, 1 failing, 1 skipped; 2 Lint issues in 2 categories; two dex files and a profile in a zip). It changes no app code, so its CI run is the baseline of the branch's tree.
+
+**Baseline** (CI run of `84bf3fb`, the branch's two commits plus step 1): `scripts/verify.sh` green, 644 tests, 0 failing, Android Lint 0 issues, release `classes.dex` 4,374,064 bytes; the same as `handoff.md` recorded on 2026-12-11.
+
+### Review of the branch's two commits
+
+- **`af86ab0` — long-press the photo for a list of folders.** Correct. The list is anchored where the finger went down, in the card's own coordinates (the gesture sits before `graphicsLayer`, so the tilt and offset of a drag do not move the anchor); the menu's height is `6½ × 48 dp` plus its own 8 dp padding top and bottom; it closes on a drag, a fly-off, undo, reset and a new card (`DeckState.showMenu(null)`); a chosen folder goes through the same `moveTo` as a drop on the tray (`OrganizerRoutes.kt`), so a list move and a tray move cannot drift apart. The gesture waits in the main pass and consumes nothing that moves, so a swipe still works and a video's tap area still gets its tap (the lesson is in `CLAUDE.md`). Tests: `CardFolderMenuTest` (13, real gestures) and `AppNavigationTest`'s route test. One cosmetic point, left as it is: the line under a folder's name shows its parent folder's name, which for a folder at the top of a volume is the volume's own name (for example "0" for `/storage/emulated/0/Pictures`).
+- **`47e504b` — half a seventh row.** Correct: `VISIBLE_ROWS = 6.5f` gives 328 dp, the test checks that height and that row 7 is partly in view and row 8 is not, and the docs say the same. Its CI run was green.
+
+### 2. Merge with `main`
+
+`main` was nine commits ahead (the 2026-11-30 work, merged through pull request 5). Merged `origin/main` (`cf5fac8`) into the branch. Every code file merged on its own; only four documents conflicted, all because both sides added an entry in the same place:
+
+- `CHANGES.md`: both entries kept, newest first (2026-12-12, 2026-12-11, 2026-11-30), in the contents list too.
+- `CLAUDE.md`: both sets of pitfalls kept (main's three on storage access in Robolectric, label fitting and stale test results; the branch's two on a gesture beside a drag and outside taps in Robolectric). The state line now also names the card folder list.
+- `SUMMARY.md`: `AppNavigationTest`'s row keeps main's longer text and adds the branch's route test.
+- `handoff.md`: header and branch line rewritten for the merged state; both sides' known-issue rows kept; the numbers table shows both sides until the merged numbers are measured.
+
+Checked that nothing was lost or doubled: the merged tree's difference to `main`, documents aside, is line for line the branch's own difference to its base (`git diff 91b2663 84bf3fb`; only line offsets differ). `main` touched none of the swipe files; `SwipeScreen`'s new `folderMenu` has a default, the folder picker's new `mode` has a default, and no import, string name or test name is doubled.
+
+Verified (CI run of `c297051`): green, 698 tests, 0 failing (`main`'s 682 plus the branch's 16), Android Lint 0 issues, release `classes.dex` 4,419,720 bytes (`main`'s 4,411,072 + 8,648 for the card folder list; it added 9,160 on its own base).
+
+### 3. Version 1.0.0 and the store listing
+
+- `app-versionName` 1.0.0; `app-versionCode` stays 1, as nothing was released before. `changelogs/1.txt` rewritten for the first release (387 characters of F-Droid's 500).
+- `short_description.txt` (76 of 80 characters) now names both tools. `full_description.txt` (about 1,400 of 4,000) was out of date: it called the app an early development version and listed Settings and duplicate finding as planned. Rewritten from what the code does (`SUMMARY.md` §1), grouped as Swipe & Organize, Find Duplicates, settings, permissions; every point was checked against the feature table, and "no internet permission" against the manifest and `PermissionsTest`.
+- Store icon `images/icon.png` (512×512), drawn by the new `scripts/store-icon.py` from the launcher icon's own shapes and colours (the launcher icon is vector only, so there was no picture to use); looked at: the tilted back card, the front card with the hills and the sun, on the green background with rounded corners.
+
+### 4. Release workflow and `RELEASE.md`
+
+Modelled on LLM Central's release set-up (`assist`: `release.yml`, `RELEASE.md`), adapted to this project and checked against F-Droid's current pages (Inclusion Policy, Quick Start Guide, descriptions and screenshots, Reproducible Builds, Build Metadata Reference; read 2026-12-12).
+
+- `.github/workflows/release.yml`: for a tag `v<versionName>` it checks tag, version (read from the version catalog) and changelog length, builds the unsigned release APK without Gradle's build cache, **builds it a second time from a fresh clone in another folder and requires identical bytes** (new compared with LLM Central, where this was checked by hand), signs with apksigner from build-tools 34 (F-Droid's page: 35 and later make APKs its check cannot verify), runs `apksigcopier compare` and publishes `PhotoOrganizer-<version>.apk` with the changelog, the APK's SHA-256 and the signing certificate's SHA-256 in the release notes. Dry runs from the Actions tab (test or real key) or a pull request into `main` that changes a build file. The version-check step was run locally on the real catalog: a matching tag passes, `v1.0.1` fails with the expected message, a branch passes; every step's script passes `bash -n`.
+- `RELEASE.md`: the to-do list with who does what, store files, signing key and secrets, publishing, F-Droid eligibility, the fdroiddata recipe draft and the fixes to try if F-Droid's build differs. The recipe needs `UpdateCheckData` because the version is in `gradle/libs.versions.toml`, not in `app/build.gradle.kts` where F-Droid looks; its patterns were run against the catalog (they read 1 and 1.0.0) and the recipe parses as YAML.
+- Not added: F-Droid's suggested R8 keep rules for `kotlinx.coroutines` and turning off the resource shrinker or the start-up profile. Nothing has shown them needed (`proguard-rules.pro` takes only what a build proves), and the profile helps start-up; `RELEASE.md` §6 lists them as the fixes for a mismatch.
+- Verified (Release workflow's dry run on pull request 6, at `8341fde`, test key): version check passed; the two unsigned release APKs, built in different folders, were byte-identical; signed with APK Signature Schemes v2 and v3 by apksigner 34; `apksigcopier compare` passed; nothing published. Not verified: that F-Droid's own build server makes the same bytes (it builds on Debian with its own JDK and SDK; `RELEASE.md` §6 has the fixes to try), and a run with the real key (the owner's secrets).
+- Found while reading: the repository is private, and the Inclusion Policy asks for three months of public development (with exceptions); both are in the to-do list.
+
+### 5. README and its badges
+
+- `README.md` (new; the repository had none), laid out like LLM Central's: icon and name, one-line pitch, "Get it on" buttons (GitHub now; F-Droid and Obtainium written but commented out until the app is listed), four chips (Android 8.0+, release, APK size, license), why the app exists, screenshots, features in three groups, download, building, credits, license. Every feature line was checked against the store description and the manifest (the only permission is file access). The screenshots section holds the finished block for `phoneScreenshots/1.png`… in a comment, with "Screenshots are on their way." shown until the owner adds the pictures.
+- `scripts/readme-badges.py` (new) draws the 14 badges in `artwork/readme/` (light and dark). Same shapes, sizes and text positions as LLM Central's generator (`tools/readme-badges/generate.mjs`), rewritten in Python because it needs no npm packages: fontTools (a widely used package, not a project dependency) outlines Inter, since GitHub shows README pictures without loading fonts. Colours are this app's own fixed green scheme (`FallbackColors.kt`), so the badges match the app; version and minimum Android are read from the version catalog. Looked at: all 14 rendered to PNG on a white and on GitHub's dark background, text and logos sharp and inside their shapes.
+
+### 6. A Find Duplicates test that failed once: looked into, not a code fault so far
+
+CI of `455ba4a` (which changed no Kotlin) failed one test, `ResultsViewModelTest.unmarkAllPutsTheMarkedSuggestionsShownBackAndKeepsExactCopiesMarked`, with a timeout (20 s); the same code had passed in the run before, and that run's build was slow (23 minutes, cold cache). Hypothesis from the code: `ResultsViewModel.write` starts each database write in its own coroutine, so a quick Mark all then Unmark all might be stored in the wrong order (the search-locations screen queues its writes behind a fair lock for this reason).
+
+- Tested first: `8341fde` added a test that tapped Mark all and Unmark all 20 times, then Mark all, and required the last choice to be the one stored. It **passed without any fix** (CI: 699 tests, 0 failing), and the test that had failed passed too. So the wrong-order theory is not shown, and no app code was changed.
+- That test and its loop changes are taken out again (this commit), because the project's rule is that a new test must first be seen failing; the failure is recorded in `handoff.md` §13 as a rare flake, with what to try if it comes back.
+
+### Final state (CI of `99ddf4e`)
+
+Green: 698 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 4,419,720 bytes; unsigned release APK 2,597,188 bytes. Against the baseline (644 tests, `classes.dex` 4,374,064): the difference is all `main`'s merged work; steps 3 to 6 changed no app code. Not verified anywhere: the app on a real device (no device or emulator in the cloud).
+
+The next documents-only commit (`70a2853`) failed one other `ResultsViewModelTest` test the same way (a 20 s wait), so that class is flaky in CI; recorded in `handoff.md` §13 with the suspects. Not fixed here: each try needs a CI run, and the cause is not known yet.
+
+## 2026-12-11 — Swipe card: long-press list of folders
+
+**Asked:** another way to put photos into folders: long-press anywhere on the photo for a list of folders (6 at once, scrollable, no colour dot, minimal but distinguishable), a tap on a folder is a move decision, a tap elsewhere on the photo hides the list; battery, speed and correctness checked.
+
+**Owner's decisions** (the recommendations, 2026-12-11): a drag after the long press closes the list and swipes or carries as before; a session without folders shows "Add folders" (opens the folder picker); two folders of the same name show their parent folder; always on, no setting (no recommendation was given on this question, so the smallest change was chosen; a `SwiperConfig` switch is easy to add if wanted).
+
+**Built**
+- `swipe/FolderMenuUi.kt` (new): `FolderMenuUi` (folders, choose, add; given to `SwipeScreen` apart from the tray, so it works with the tray hidden), `CardFolderMenu` (a Material `DropdownMenu` like the app's five other menus, anchored at the finger: names only, `VISIBLE_ROWS` = 6 rows of 48 dp, then it scrolls; parent folder in `bodySmall` / `onSurfaceVariant` only when names clash; the reopened photo's folder has a trailing check and is `selected` for TalkBack; "Add folders" reuses `picker_add_folder`), `opensFolderMenu` (the long press, TalkBack action "Move to folder").
+- `SwipeDeck.kt`: the list's open point lives in `DeckState` and is read through its owner card (`menuOf(id)`, as `offsetOf`), so it can never show over the next card; a drag, a fly-off (buttons too), a move and a new card close it; one `LongPress` haptic when it opens (only with vibration on).
+- `OrganizerRoutes.kt`: one `moveTo` for a tray tap and the list (same fly-off, tick, `viewModel.move`).
+- New string `card_move_to_folder` ("Move to folder"), tags `CARD_FOLDER_MENU`, `CARD_FOLDER_ADD`, `cardFolder(id)`.
+
+**Gesture design (why).** The long press is a second `pointerInput` beside the drag, not part of it: it never consumes movement, so every swipe and carry rule is unchanged (the drag consuming movement past the touch slop cancels the long press). Two bugs were found by the tests and fixed before commit: (1) waiting for the finger in the `Initial` pass handed the same down to `awaitLongPressOrCancellation`, which cancelled on a playing video (its tap area takes the down): it now waits in the main pass, like `tileGestures`; (2) consuming the release after the long press turned a following drag into a cancel (`detectDragGestures` treats a consumed release as one): the handler now lets go once the finger moves past the touch slop and takes only the release of a finger held still (so it is not also a tap that pauses a video or presses a card button). A tap outside the open list and Back are the menu's own: Compose's `PopupLayout.onTouchEvent` dismisses on a touch outside and keeps it, so the tap never reaches the card (read in the 1.12 class, not assumed).
+
+**Battery / speed.** Nothing runs while the finger is held (the long press is a timeout, no frames); the list exists only while open; no work per frame was added to the deck (its layer reads are unchanged). Proven by `holdingTheFingerAfterTheListOpensLetsTheScreenRest`, which ran out of memory (`waitForIdle` never returned) when the code was changed on purpose to ask for frames while the list is open.
+
+**Verified**
+- Tests first: 11 of the 14 new tests failed before the change (behaviour, not compilation); the 3 that passed at once (a tap or swipe never opens it; a tap outside only closes it; no list without `FolderMenuUi`) each failed on a deliberately broken version, as did the drag, video and frame tests (6 mutations, each failing for its intended reason, then restored).
+- `scripts/verify.sh` green: 644 tests, 0 failing (628 before: +13 `CardFolderMenuTest`, +1 `AppNavigationTest` through the real route with the tray hidden, +2 screenshots); Android Lint 0 issues; release `classes.dex` 4,374,064 bytes (+9,160).
+- Screenshots looked at: `organizer_card_folder_menu_light.png` (9 folders, 6 rows shown, "Screenshots / Pictures"), `organizer_card_folder_menu_reopened_dark.png` (opened upwards near the bottom, check on the chosen folder).
+- UI consistency: checklist for this one region (menus 5 of 5 use `DropdownMenu`); checked by the author, not a separate agent.
+
+**Not verified (no device):** the feel and the long-press time; a menu window appearing under a finger that is still down; the real outside tap (Robolectric cannot route it, the test gives it to the menu's window the way Android does); smooth scrolling of a long list; TalkBack reading. Listed in `handoff.md` §11 item 5b.
+
+**Follow-up, same day — half a seventh row** (owner's choice: menus have no scrollbar, so nothing showed that a list of more than 6 folders scrolls). `VISIBLE_ROWS` = 6.5: the list is 6½ rows of 48 dp plus its padding (328 dp instead of 304), the seventh row cut through its name. Test first: `moreThanSixFoldersShowSixAndAHalfRowsAndTheRestScrollsIntoView` failed before the change (expected 328, was 304), and now also checks that row 7 is partly in view and row 8 is not. `organizer_card_folder_menu_light.png` re-recorded and looked at ("Work" cut in half under "Recipes"); the dark image (4 folders) is unchanged.
 
 ## 2026-11-30 — Find Duplicates: predefined search locations, settings fixes, mark/unmark; folder step's Skip
 

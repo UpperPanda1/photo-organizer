@@ -55,6 +55,11 @@ jobs:
       - name: Verify and build APKs
         run: scripts/verify.sh :app:assembleBenchmark :app:assembleDebug
 
+      # The numbers each session compares against (tests, Lint issues per category, release classes.dex), in the log.
+      - name: Report tests, Lint and code size
+        if: ${{ !cancelled() }}
+        run: scripts/report-metrics.sh
+
       - name: Upload the optimized test APK (use this one to judge speed)
         uses: actions/upload-artifact@v7
         with:

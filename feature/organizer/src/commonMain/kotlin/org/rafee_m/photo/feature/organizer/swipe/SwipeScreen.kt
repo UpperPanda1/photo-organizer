@@ -74,7 +74,7 @@ import org.rafee_m.photo.feature.organizer.resources.swipe_undo
  * The swipe screen: compact top bar with the counts, a one-line progress bar, the card deck taking all remaining
  * height, and one row of icon buttons doing the same as the four swipe directions. Stateless.
  * [onOutcome] receives every decision, whether from a swipe or a button. With [video], video cards can be played
- * in place and full screen.
+ * in place and full screen. With [folderMenu], a long press on the card lists the folders to move it into.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,6 +93,7 @@ fun SwipeScreen(
     onOpenSettings: (() -> Unit)? = null,
     card: CardActions? = null,
     video: VideoState? = null,
+    folderMenu: FolderMenuUi? = null,
 ) {
     val state = (screen as? SwipeScreenState.Ready)?.state
     val fullScreen = video?.fullScreen == true
@@ -147,7 +148,7 @@ fun SwipeScreen(
                             // Every photo decided: undo, the strip and the undo swipe still work.
                             Finished(deck, config, state.canUndo, onOutcome, onOpenReview, Modifier.weight(1f))
                         } else {
-                            TrayAndDeck(state, current, config, deck, tray, onOutcome, onMove, card, video)
+                            TrayAndDeck(state, current, config, deck, tray, onOutcome, onMove, card, video, folderMenu)
                         }
                         ActionRow(deck, state.canUndo, state.canSkip, canDecide = current != null, onOutcome)
                     }
@@ -171,6 +172,7 @@ private fun ColumnScope.TrayAndDeck(
     onMove: (Long) -> Unit,
     card: CardActions?,
     video: VideoState?,
+    folderMenu: FolderMenuUi?,
 ) {
     if (tray != null && config.trayPosition == TrayPosition.TOP) Tray(tray, config)
     SwipeDeck(
@@ -186,6 +188,7 @@ private fun ColumnScope.TrayAndDeck(
         onMove = onMove,
         card = card,
         video = video,
+        folderMenu = folderMenu,
     )
     if (tray != null && config.trayPosition == TrayPosition.BOTTOM) Tray(tray, config)
 }
