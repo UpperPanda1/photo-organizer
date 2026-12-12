@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.data.DedupScope
 import org.rafee_m.photo.core.data.DedupSessionInfo
@@ -387,9 +389,17 @@ class ResultsViewModel(
 
     private fun marks(set: DuplicateSet) = SetMarks(set, chosen, (options ?: DedupConfig()).markDefaults)
 
-    /** Writes are not cancelled by leaving the screen. */
+    /**
+     * Choices are written one after another, in the order made (a fair lock), not in a race for the database: each
+     * write switches to the database's threads, so two quick taps (mark, then unmark) could otherwise be stored in
+     * the opposite order and the screen would come back with the earlier one. The lock is queued for on the main
+     * thread, before the first suspension, so the queue keeps the order of the calls. Writes are not cancelled by
+     * leaving the screen.
+     */
+    private val writing = Mutex()
+
     private fun write(block: suspend () -> Unit) {
-        viewModelScope.launch { withContext(NonCancellable) { block() } }
+        viewModelScope.launch { withContext(NonCancellable) { writing.withLock { block() } } }
     }
 
     private fun removedFiles(paths: Collection<String>) {

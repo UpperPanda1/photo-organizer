@@ -1,13 +1,17 @@
 package org.rafee_m.photo
 
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,7 +49,26 @@ class ResultsViewModelTest {
 
     private suspend fun session() = stores.dedup.create("Camera", listOf("/sd"), setOf(MediaType.PHOTO))
 
-    private suspend fun open(id: Long) = ResultsViewModel(deps, id, config)
+    /** Screens opened by the test, closed after it (see [closeScreens]). */
+    private val opened = mutableListOf<ResultsViewModel>()
+
+    private suspend fun open(id: Long) = ResultsViewModel(deps, id, config).also { opened += it }
+
+    /**
+     * Closes every screen the test opened, as leaving them does, and waits for their work to end: a write still
+     * running when the test ends would reach a database Robolectric has already closed and fail the next test.
+     * Writes are not cancelled by leaving the screen, so this also waits for them to land.
+     */
+    @After
+    fun closeScreens() = runBlocking {
+        opened.forEach { it.viewModelScope.cancel() }
+        withTimeout(TIMEOUT) {
+            while (opened.any { !it.viewModelScope.coroutineContext.job.isCompleted }) {
+                ShadowLooper.idleMainLooper()
+                delay(10)
+            }
+        }
+    }
 
     /** Runs the main thread until the screen shows results. */
     private suspend fun ResultsViewModel.ready(): Results = withTimeout(TIMEOUT) {
@@ -66,6 +89,20 @@ class ResultsViewModelTest {
             kotlinx.coroutines.delay(10)
         }
         state.value
+    }
+
+    /**
+     * Reads the store until [check] holds. Runs the main thread meanwhile, as the screen does: a write that waits for
+     * the one before it (they are stored in the order made) continues there.
+     */
+    private suspend fun <T> stored(read: suspend () -> T, check: (T) -> Boolean): T = withTimeout(TIMEOUT) {
+        var value = read()
+        while (!check(value)) {
+            ShadowLooper.idleMainLooper()
+            delay(10)
+            value = read()
+        }
+        value
     }
 
     private fun library() {
@@ -128,17 +165,33 @@ class ResultsViewModelTest {
         // asynchronously but in call order: once a later choice (the barrier) is stored, every earlier one is.
         val barrier = vm.ready().sets.single { it.kind == SetKind.EXACT }.members.last().file.path
         vm.setKeep(barrier, keep = false)
-        val stored = withTimeout(TIMEOUT) {
-            var marks = stores.dedup.marks(id)
-            while (barrier !in marks) {
-                delay(10)
-                marks = stores.dedup.marks(id)
-            }
-            marks
-        }
+        val stored = stored({ stores.dedup.marks(id) }) { barrier in it }
         assertEquals(mapOf(copy to false, barrier to false), stored)
         val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
         assertEquals(listOf(MarkState.KEEP, MarkState.DELETE), reopened.members.map { it.state })
+    }
+
+    @Test
+    fun quickChoicesAreStoredInTheOrderMade() = runBlocking {
+        library()
+        val id = session()
+        val vm = open(id)
+        val results = vm.ready()
+        val copy = results.sets.single { it.kind == SetKind.SIMILAR }.members.last().file.path
+        val barrier = results.sets.single { it.kind == SetKind.EXACT }.members.last().file.path
+
+        // Quick taps with no pause between them: each starts its write at once. Delete, keep, delete, ... ending on
+        // keep, then one choice on another photo. Once that one is stored, every earlier one must be, in order.
+        repeat(QUICK_TAPS) {
+            vm.setKeep(copy, keep = false)
+            vm.setKeep(copy, keep = true)
+        }
+        vm.setKeep(barrier, keep = true)
+
+        val stored = stored({ stores.dedup.marks(id) }) { barrier in it }
+        assertEquals("the last choice is the one stored", mapOf(copy to true, barrier to true), stored)
+        val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
+        assertEquals(listOf(MarkState.KEEP, MarkState.KEEP), reopened.members.map { it.state })
     }
 
     @Test
@@ -184,9 +237,14 @@ class ResultsViewModelTest {
         assertEquals(0, results.markedSuggestions)
         assertEquals("the exact copy stays marked", 1, results.markedCount)
 
-        // The choice is cleared in the store too: reopened, the suggestion is open (dashed) again.
+        // The choice is cleared in the store too: reopened, the suggestion is open (dashed) again. "Not stored" is
+        // also true before Mark all's write lands, so wait for a later choice (the exact copy's, unchanged on screen):
+        // once it is stored, every earlier write is.
         val copy = results.sets.single { it.kind == SetKind.SIMILAR }.members.last().file.path
-        withTimeout(TIMEOUT) { while (copy in stores.dedup.marks(id)) delay(10) }
+        val barrier = results.sets.single { it.kind == SetKind.EXACT }.members.last().file.path
+        vm.setKeep(barrier, keep = false)
+        val stored = stored({ stores.dedup.marks(id) }) { barrier in it }
+        assertEquals(mapOf(barrier to false), stored)
         val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
         assertEquals(listOf(MarkState.KEEP, MarkState.SUGGESTED), reopened.members.map { it.state })
     }
@@ -304,7 +362,7 @@ class ResultsViewModelTest {
         vm.dismiss(similar.key)
         vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.counts?.get(SetKind.SIMILAR) == null }
 
-        withTimeout(TIMEOUT) { while (stores.dedup.dismissed().isEmpty()) delay(10) } // the write lands asynchronously
+        stored({ stores.dedup.dismissed() }) { it.isNotEmpty() } // the write lands asynchronously
         assertEquals(null, open(session()).ready().counts[SetKind.SIMILAR])
     }
 
@@ -369,5 +427,6 @@ class ResultsViewModelTest {
 
     private companion object {
         const val TIMEOUT = 20_000L
+        const val QUICK_TAPS = 100
     }
 }
