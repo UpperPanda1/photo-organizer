@@ -41,6 +41,40 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 `scripts/report-metrics.sh` now also prints, for each failing test, the start of its stack, every frame of the project's own code and each cause, read from the JUnit result files. Checked on a hand-made result file.
 
+### 2. The failure caught with its line
+
+A temporary workflow (`.github/workflows/flaky-probe.yml`, taken out again in the last commit) ran `ResultsViewModelTest` alone 12 times and the whole `:app` suite 3 times on `18258c7` (no app code changed). 2 of the 12 class runs failed `theLastKeptPhotoCannotBeMarkedAndChoicesSurviveReopening` at line 139: the store held the later choice (the barrier) and not the earlier one. Two choices made one after the other had been stored in the opposite order.
+
+### 3. Cause: the choices raced for the database; fix: one after another
+
+`ResultsViewModel.write` started each write in its own coroutine, and each Room call switches to Room's query threads (`Dispatchers.IO` by default), where two writes race for the one writer connection and can commit in either order. For the user: Mark then Unmark, done quickly, could be stored as Mark, and the reopened session showed the earlier choice. For the test that timed out on `main`: when Unmark all's write landed before Mark all's, the copy stayed marked in the store and the wait for it to be cleared never ended.
+
+- **Fix:** writes take a fair lock (`Mutex`), as `SearchLocationsViewModel` already does. Each write queues for it on the main thread before its first suspension, so the queue keeps the order of the calls.
+- **Test first:** `quickChoicesAreStoredInTheOrderMade`: delete then keep the same photo 100 times with no pause, then one choice on another photo (the barrier); once the barrier is stored, the last choice must be stored and the reopened screen must show it. In the probe, with `main`'s `ResultsViewModel.kt` checked out (no fix), it failed in 1 of 6 class runs, twice (20 and 100 rounds), each time with an earlier "delete" stored. It fails only sometimes without the fix because it is a race between threads; a test that always fails would need a way to steer Room's threads. With the fix it has not failed in any run since.
+- **Why the 2026-12-12 test (§6 of the first task) passed without a fix:** it waited for the screen between taps, so its writes never overlapped.
+
+### 4. The unmark-all test's own wait
+
+With the fix, the test failed in a new way (CI of `4b89f09`, and 3 of 17 probe runs): reopened, the copy showed as marked. Its wait, "the copy is not stored", is also true before Mark all's write lands, so the reopened screen could read the store between the two writes. It now waits for a later choice (the exact copy's, which does not change the screen), as the last-kept test does, and checks every stored choice. Not failed since.
+
+### 5. Writes still running after a test ended
+
+CI of `dcaf76c` failed `ReviewTest.eachSectionHasItsOwnSortMenu`: `runTest` reported exceptions left by two earlier `ResultsViewModelTest` tests. Both end right after reopening a session, and the reopened screen's summary write was still running. The exceptions' messages were cut away; inferred, not seen: the write reached the database after Robolectric had closed it between tests.
+
+- `scripts/report-metrics.sh` now also prints suppressed exceptions (how `runTest` reports them).
+- `ResultsViewModelTest` closes each screen it opened after the test, as leaving the screen does (its scope is cancelled), and waits for its work to end. Writes are not cancelled by leaving, so they land first.
+- Store waits run the main thread meanwhile: a write waiting for the lock continues there.
+
+### 6. The stop test: timed out once more, not reproduced since
+
+`aStoppedScanIsNotReplacedByTheLastResultsWhenAnOptionChanges` timed out once in the probe on `dcaf76c` (class run 7 of 15), in its wait for "Scanning" after Scan again (line 321). Reading the code, "Scanning" is set before `rescan()` returns, so the cause is not known. After step 5 the probe ran it 25 times alone and the class 10 times with notes on its states, and the suite twice: no failure. A last round ran the class 30 times and the suite 3 times: the class passed every time, and its notes showed "Scanning" set on the main thread before `rescan()` returned, as the code says. So the stop test passed 65 class runs and 5 suite runs after step 5; recorded in `handoff.md` §13 in case it comes back.
+
+`ApplyTest.aFailedItemKeepsItsDecisionAndIsRetriedByApplyingAgain` (an older known flake in the organizer, not touched here) timed out in CI of `18258c7`, before any change here, and once more in suite run 1 of that last round (`ApplyTest.kt:110`, its 5 s wait for the apply to finish); its `handoff.md` §13 row has the dates.
+
+### Final state (CI of `d6fea6a` and `153d78d`)
+
+Green: 699 tests, 0 failing (434 in `:app`); Android Lint 0 issues; release `classes.dex` 4,419,928 bytes. Against `main` (698 tests, 4,419,720 bytes): one test more, and 208 bytes for the write lock. The last commit takes the probe out and changes no code or test. Not verified: the app on a real device (no device or emulator in the cloud); the write order on a phone, where it is the same code on real threads.
+
 ## 2026-12-12 — Review, merge with main, v1.0.0 and F-Droid
 
 **Asked:** check the last two commits of `claude/gallant-ride-4or2z1` (the card's long-press folder list and its half seventh row), merge the branch with `main` (pull request 6, which GitHub reported as conflicting) keeping the newest lines, prepare release v1.0.0 for F-Droid (structure of the owner's `assist` repository as the reference, current F-Droid documentation), and write the README in the style of the owner's `llmcentral` (screenshots to be added by the owner).
@@ -98,6 +132,7 @@ CI of `455ba4a` (which changed no Kotlin) failed one test, `ResultsViewModelTest
 
 - Tested first: `8341fde` added a test that tapped Mark all and Unmark all 20 times, then Mark all, and required the last choice to be the one stored. It **passed without any fix** (CI: 699 tests, 0 failing), and the test that had failed passed too. So the wrong-order theory is not shown, and no app code was changed.
 - That test and its loop changes are taken out again (this commit), because the project's rule is that a new test must first be seen failing; the failure is recorded in `handoff.md` §13 as a rare flake, with what to try if it comes back.
+- Later the same day the wrong order was shown after all, and fixed: see the second task's entry.
 
 ### Final state (CI of `99ddf4e`)
 
