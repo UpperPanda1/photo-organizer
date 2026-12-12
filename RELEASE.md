@@ -84,7 +84,7 @@ If you choose F-Droid's key instead (to-do 5), skip this section, delete `Binari
 **Every release:**
 1. In `gradle/libs.versions.toml`, raise `app-versionCode` by 1 and set `app-versionName`.
 2. Write `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (at most 500 characters).
-3. Update `CHANGES.md`, and `README.md` if features changed. Merge into `main`; wait for CI to be green.
+3. Update `CHANGES.md`, and `README.md` if features changed; redraw its badges with `python3 scripts/readme-badges.py` (version, APK size). Merge into `main`; wait for CI to be green.
 4. Tag the merged commit on `main`: GitHub → Releases → Draft a new release → tag `v1.0.0` (exactly `v` + versionName) → target `main` → Publish. Or from a terminal: `git tag v1.0.0 && git push origin v1.0.0`.
 5. Watch Actions → Release, then install the APK to check it. Its id is `org.rafee_m.photo` (or the final one), so it sits next to the debug (`.debug`) and benchmark (`.benchmark`) builds.
 

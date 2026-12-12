@@ -75,6 +75,11 @@ Modelled on LLM Central's release set-up (`assist`: `release.yml`, `RELEASE.md`)
 - Not added: F-Droid's suggested R8 keep rules for `kotlinx.coroutines` and turning off the resource shrinker or the start-up profile. Nothing has shown them needed (`proguard-rules.pro` takes only what a build proves), and the profile helps start-up; `RELEASE.md` §6 lists them as the fixes for a mismatch.
 - Found while reading: the repository is private, and the Inclusion Policy asks for three months of public development (with exceptions); both are in the to-do list.
 
+### 5. README and its badges
+
+- `README.md` (new; the repository had none), laid out like LLM Central's: icon and name, one-line pitch, "Get it on" buttons (GitHub now; F-Droid and Obtainium written but commented out until the app is listed), four chips (Android 8.0+, release, APK size, license), why the app exists, screenshots, features in three groups, download, building, credits, license. Every feature line was checked against the store description and the manifest (the only permission is file access). The screenshots section holds the finished block for `phoneScreenshots/1.png`… in a comment, with "Screenshots are on their way." shown until the owner adds the pictures.
+- `scripts/readme-badges.py` (new) draws the 14 badges in `artwork/readme/` (light and dark). Same shapes, sizes and text positions as LLM Central's generator (`tools/readme-badges/generate.mjs`), rewritten in Python because it needs no npm packages: fontTools (a widely used package, not a project dependency) outlines Inter, since GitHub shows README pictures without loading fonts. Colours are this app's own fixed green scheme (`FallbackColors.kt`), so the badges match the app; version and minimum Android are read from the version catalog. Looked at: all 14 rendered to PNG on a white and on GitHub's dark background, text and logos sharp and inside their shapes.
+
 ## 2026-12-11 — Swipe card: long-press list of folders
 
 **Asked:** another way to put photos into folders: long-press anywhere on the photo for a list of folders (6 at once, scrollable, no colour dot, minimal but distinguishable), a tap on a folder is a move decision, a tap elsewhere on the photo hides the list; battery, speed and correctness checked.

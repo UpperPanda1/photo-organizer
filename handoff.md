@@ -120,6 +120,7 @@ Each line exists because of something that happened, or is the project's working
 | `project.md` | The spec: goals, decisions (§2), feature design (§4), technical design and performance rules (§5.6, now nine), quality and CI/CD (§6), milestones (§9) | Scope or a design decision changes |
 | `docs/performance.md` | Performance findings with evidence, what was ruled out, what needs a device, next steps, rules for future work | After a performance change or measurement |
 | `docs/ci.md` | What CI runs and when, which APK to install, the optional shared test signing key, what CD is missing | When the workflow changes |
+| `README.md` | The project's front page: pitch, badges, screenshots, features, download, building | Features, permissions, version (redraw badges: `scripts/readme-badges.py`) or screenshots change |
 | `RELEASE.md` | The release to-do list, store files, signing key and secrets, publishing a version, the F-Droid recipe draft, fixes if F-Droid's build differs | A release step, the signing choice or F-Droid's rules change |
 | `docs/plans/` | Per-milestone implementation plans | A new milestone is planned |
 | `docs/resign-commits.md` | Re-signing cloud commits with the owner's GPG key | — |
@@ -195,7 +196,7 @@ Details: `docs/ci.md`. In short:
 - Dependency-info block disabled in the APK (`app/build.gradle.kts`).
 - "All files access" must be justified in the listing (already in `full_description.txt`). Inclusion policy re-read 2026-12-12 (`CHANGES.md`).
 - **The application id `org.rafee_m.photo` is provisional** and cannot change after the first F-Droid release. Decide it before submitting (`gradle/libs.versions.toml` → `app-applicationId`).
-- Each release: raise `app-versionCode`, set `app-versionName`, add `fastlane/.../changelogs/<versionCode>.txt`.
+- Each release: raise `app-versionCode`, set `app-versionName`, add `fastlane/.../changelogs/<versionCode>.txt`, redraw the README's badges (`python3 scripts/readme-badges.py`).
 
 ## 10. Working rules (short form)
 

@@ -87,12 +87,13 @@ photo-organizer/
 ├── build-logic/              Shared Gradle configuration ("convention plugins")
 ├── config/                   detekt and Android Lint rules
 ├── gradle/                   Version catalog + Gradle wrapper
-├── scripts/                  verify.sh, report-metrics.sh, setup-android-sdk.sh, store-icon.py
+├── scripts/                  verify.sh, report-metrics.sh, setup-android-sdk.sh, store-icon.py, readme-badges.py
 ├── fastlane/                 F-Droid store listing: texts, changelogs, store icon
+├── artwork/readme/           The README's badges (light and dark SVG)
 ├── docs/                     Plans and how-to guides
 ├── .github/workflows/        CI
 ├── .claude/skills/           Reusable procedures for Claude sessions
-└── *.md                      project.md, SUMMARY.md, CHANGES.md, CLAUDE.md
+└── *.md                      README.md, project.md, SUMMARY.md, CHANGES.md, CLAUDE.md, RELEASE.md
 ```
 
 Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`; `:feature:settings` → `:core:designsystem`; `:feature:organizer` → `:core:media`; `:feature:dedup` → `:core:data`, `:core:media`, `:core:designsystem`; `:core:data` → `:core:dedup`. Feature modules never depend on each other or on `:app`.
@@ -477,6 +478,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | `scripts/report-metrics.sh` | Prints the numbers to compare against from the last `verify.sh` outputs: tests per module (failing, skipped), Android Lint issues per category, release APK `classes*.dex` and start-up profile sizes. Reads files only; CI runs it after the gate, so the numbers are in every run's log. |
 | `scripts/generate-palettes.mjs` | Writes the preset colour palettes (`PresetColors.kt`) from seed colours. Development tool only (Node and an npm package in a temporary folder); the build never runs it. |
 | `scripts/store-icon.py` | Draws F-Droid's 512×512 store icon (`fastlane/…/images/icon.png`) from the launcher icon's shapes and colours, copied into the script (Pillow). Run it again after changing the launcher icon. |
+| `scripts/readme-badges.py` | Draws the README's badges (`artwork/readme/*-light.svg`, `*-dark.svg`): "Get it on" GitHub, F-Droid and Obtainium, and the Android, release, APK and license chips. Text is Inter outlined with fontTools (`pip install fonttools`), colours are the app's fixed scheme. Run it after a version or `minSdk` change (`--apk-mb` for the APK size). |
 | `scripts/setup-android-sdk.sh` | One-time setup on a machine without Android Studio: installs SDK command-line tools, the SDK platform and build-tools (accepting their licences), writes `local.properties`. |
 
 ## 8. Documentation and skills
@@ -492,6 +494,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | `docs/resign-commits.md` | How to re-sign cloud-made commits with your GPG key. |
 | `docs/performance.md` | Performance review: findings with evidence, what was checked and found fine, what needs a device, next steps, rules for future work. |
 | `docs/ci.md` | What CI runs and when, which APK to install (benchmark, not debug), the optional shared test signing key, what is not set up yet. |
+| `README.md` | The project's front page on GitHub: pitch, badges (`artwork/readme/`), screenshots (`phoneScreenshots/`, commented out until added), features, download, building, credits, license. |
 | `RELEASE.md` | Releasing: to-do list before the first release, store files, signing key and secrets, publishing a version, F-Droid eligibility and recipe draft, fixes if F-Droid's build differs. |
 | `fastlane/metadata/android/en-US/` | F-Droid listing: title, short description (≤ 80 characters), full description (≤ 4000, simple HTML), per-version changelog (`changelogs/<versionCode>.txt`, ≤ 500), `images/icon.png` (512×512, from `scripts/store-icon.py`); screenshots go in `images/phoneScreenshots/1.png`, `2.png`, … |
 | `.claude/skills/setup-android-sdk/` | Skill: get a fresh cloud container building. |
@@ -510,7 +513,7 @@ After any change run `scripts/verify.sh`.
 | Change | Where |
 |---|---|
 | Application id (provisional `org.rafee_m.photo`) | `gradle/libs.versions.toml` → `app-applicationId`. One line; nothing else needs to change. Decide the final value **before the first F-Droid release** — it cannot change afterwards. |
-| Version | `gradle/libs.versions.toml` → `app-versionCode` (+1 every release) and `app-versionName`. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (≤ 500 characters; `release.yml` checks it). Publishing: `RELEASE.md` §4. |
+| Version | `gradle/libs.versions.toml` → `app-versionCode` (+1 every release) and `app-versionName`. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (≤ 500 characters; `release.yml` checks it). Redraw the README's badges: `python3 scripts/readme-badges.py`. Publishing: `RELEASE.md` §4. |
 | Name under the launcher icon | `app/src/main/res/values/strings.xml` → `app_name`. |
 | Title on the home screen | `feature/home/src/commonMain/composeResources/values/strings.xml` → `home_title`. |
 | Store listing name | `fastlane/metadata/android/en-US/title.txt`. |
