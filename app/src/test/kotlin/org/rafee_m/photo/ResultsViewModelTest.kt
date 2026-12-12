@@ -1,13 +1,17 @@
 package org.rafee_m.photo
 
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,7 +49,26 @@ class ResultsViewModelTest {
 
     private suspend fun session() = stores.dedup.create("Camera", listOf("/sd"), setOf(MediaType.PHOTO))
 
-    private suspend fun open(id: Long) = ResultsViewModel(deps, id, config)
+    /** Screens opened by the test, closed after it (see [closeScreens]). */
+    private val opened = mutableListOf<ResultsViewModel>()
+
+    private suspend fun open(id: Long) = ResultsViewModel(deps, id, config).also { opened += it }
+
+    /**
+     * Closes every screen the test opened, as leaving them does, and waits for their work to end: a write still
+     * running when the test ends would reach a database Robolectric has already closed and fail the next test.
+     * Writes are not cancelled by leaving the screen, so this also waits for them to land.
+     */
+    @After
+    fun closeScreens() = runBlocking {
+        opened.forEach { it.viewModelScope.cancel() }
+        withTimeout(TIMEOUT) {
+            while (opened.any { !it.viewModelScope.coroutineContext.job.isCompleted }) {
+                ShadowLooper.idleMainLooper()
+                delay(10)
+            }
+        }
+    }
 
     /** Runs the main thread until the screen shows results. */
     private suspend fun ResultsViewModel.ready(): Results = withTimeout(TIMEOUT) {
