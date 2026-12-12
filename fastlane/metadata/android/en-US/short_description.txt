@@ -1,1 +1,1 @@
-Swipe through photos to keep, delete or sort them into folders.
+Swipe to keep, delete or sort photos into folders, and clear out duplicates

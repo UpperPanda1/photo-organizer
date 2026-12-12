@@ -93,15 +93,15 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (before the 2026-12-12 merge; the merged numbers replace these once CI has measured them):
+**Numbers to compare against** (2026-12-12, after `main` was merged into the card folder list branch; CI run of `c297051`):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 682 on `main`, 0 failing (417 in `:app`, 89 in `:core:dedup`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`); 644 on the card-folder-list branch (16 of them new) | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
+| Tests | 698, 0 failing (433 in `:app`, 89 in `:core:dedup`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 682 and the card folder list's 16 | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml`, or `scripts/report-metrics.sh` |
-| Release `classes.dex` | 4,411,072 bytes on `main` (2026-11-30: +46 KB, most for the search locations page and step); 4,374,064 on the branch (+9 KB for the card folder list over 4,364,904) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
-| Release APK file | 2,563,904 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
+| Release `classes.dex` | 4,419,720 bytes (`main`'s 4,411,072 + 8.6 KB for the card folder list) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
+| Release APK file | 2,597,188 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
@@ -191,7 +191,7 @@ Details: `docs/ci.md`. In short:
 - No `INTERNET` permission. Coil has no network module on purpose.
 - No binaries in the repository; everything builds from source with Gradle. The bundled SQLite driver is avoided (Android's own SQLite is used). Keystores stay out of the repository (`.gitignore`).
 - Dependency-info block disabled in the APK (`app/build.gradle.kts`).
-- "All files access" must be justified in the listing (already in `full_description.txt`). Re-check the current F-Droid inclusion policy before submission.
+- "All files access" must be justified in the listing (already in `full_description.txt`). Inclusion policy re-read 2026-12-12 (`CHANGES.md`).
 - **The application id `org.rafee_m.photo` is provisional** and cannot change after the first F-Droid release. Decide it before submitting (`gradle/libs.versions.toml` → `app-applicationId`).
 - Each release: raise `app-versionCode`, set `app-versionName`, add `fastlane/.../changelogs/<versionCode>.txt`.
 

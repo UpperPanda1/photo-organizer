@@ -66,7 +66,7 @@ Milestones 0–4 of [`project.md`](project.md) (the app shell and the complete o
 | Decisions saved in batches; sessions survive app kill and reboot (undo log is not kept) | |
 | One short cross-fade for every screen change; back navigation; state survives rotation | |
 | Find Duplicates: several sessions; picker for what to check (ticking optional), then the predefined search locations (Settings page; tick, Select all, add, remove, Save in the step); scan with progress, Stop and saved results (continues where it left off); exact copies, similar photos (incl. edited copies) and same-scene sets; "How alike" levels; set page with Keep / Delete, Compare with shared zoom, Not duplicates; Delete with a question and a 5-second Undo, each file checked just before; its own settings page | Excluded folders, an editable preferred-folder list, similar videos |
-| Lint, detekt, 682 tests, screenshot tests, release build, CI | |
+| Lint, detekt, 698 tests, screenshot tests, release build, CI | |
 
 ## 2. Project map
 
@@ -87,8 +87,8 @@ photo-organizer/
 ├── build-logic/              Shared Gradle configuration ("convention plugins")
 ├── config/                   detekt and Android Lint rules
 ├── gradle/                   Version catalog + Gradle wrapper
-├── scripts/                  verify.sh, report-metrics.sh, setup-android-sdk.sh
-├── fastlane/                 F-Droid store listing text
+├── scripts/                  verify.sh, report-metrics.sh, setup-android-sdk.sh, store-icon.py
+├── fastlane/                 F-Droid store listing: texts, changelogs, store icon
 ├── docs/                     Plans and how-to guides
 ├── .github/workflows/        CI
 ├── .claude/skills/           Reusable procedures for Claude sessions
@@ -475,6 +475,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | `scripts/verify.sh` | **The** verification command: detekt, lint, tests, screenshot comparison, release build. CI runs the same script. |
 | `scripts/report-metrics.sh` | Prints the numbers to compare against from the last `verify.sh` outputs: tests per module (failing, skipped), Android Lint issues per category, release APK `classes*.dex` and start-up profile sizes. Reads files only; CI runs it after the gate, so the numbers are in every run's log. |
 | `scripts/generate-palettes.mjs` | Writes the preset colour palettes (`PresetColors.kt`) from seed colours. Development tool only (Node and an npm package in a temporary folder); the build never runs it. |
+| `scripts/store-icon.py` | Draws F-Droid's 512×512 store icon (`fastlane/…/images/icon.png`) from the launcher icon's shapes and colours, copied into the script (Pillow). Run it again after changing the launcher icon. |
 | `scripts/setup-android-sdk.sh` | One-time setup on a machine without Android Studio: installs SDK command-line tools, the SDK platform and build-tools (accepting their licences), writes `local.properties`. |
 
 ## 8. Documentation and skills
@@ -490,7 +491,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | `docs/resign-commits.md` | How to re-sign cloud-made commits with your GPG key. |
 | `docs/performance.md` | Performance review: findings with evidence, what was checked and found fine, what needs a device, next steps, rules for future work. |
 | `docs/ci.md` | What CI runs and when, which APK to install (benchmark, not debug), the optional shared test signing key, what is not set up yet. |
-| `fastlane/metadata/android/en-US/` | F-Droid listing: title, descriptions, per-version changelog (`changelogs/<versionCode>.txt`). |
+| `fastlane/metadata/android/en-US/` | F-Droid listing: title, short description (≤ 80 characters), full description (≤ 4000, simple HTML), per-version changelog (`changelogs/<versionCode>.txt`, ≤ 500), `images/icon.png` (512×512, from `scripts/store-icon.py`); screenshots go in `images/phoneScreenshots/1.png`, `2.png`, … |
 | `.claude/skills/setup-android-sdk/` | Skill: get a fresh cloud container building. |
 | `.claude/skills/verify-build/` | Skill: run and interpret verification. |
 | `.claude/skills/add-module/` | Skill: add a new `core` or `feature` module. |

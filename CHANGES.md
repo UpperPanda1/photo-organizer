@@ -58,6 +58,14 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 Checked that nothing was lost or doubled: the merged tree's difference to `main`, documents aside, is line for line the branch's own difference to its base (`git diff 91b2663 84bf3fb`; only line offsets differ). `main` touched none of the swipe files; `SwipeScreen`'s new `folderMenu` has a default, the folder picker's new `mode` has a default, and no import, string name or test name is doubled.
 
+Verified (CI run of `c297051`): green, 698 tests, 0 failing (`main`'s 682 plus the branch's 16), Android Lint 0 issues, release `classes.dex` 4,419,720 bytes (`main`'s 4,411,072 + 8,648 for the card folder list; it added 9,160 on its own base).
+
+### 3. Version 1.0.0 and the store listing
+
+- `app-versionName` 1.0.0; `app-versionCode` stays 1, as nothing was released before. `changelogs/1.txt` rewritten for the first release (387 characters of F-Droid's 500).
+- `short_description.txt` (76 of 80 characters) now names both tools. `full_description.txt` (about 1,450 of 4,000) was out of date: it called the app an early development version and listed Settings and duplicate finding as planned. Rewritten from what the code does (`SUMMARY.md` §1), grouped as Swipe & Organize, Find Duplicates, settings, permissions; every point was checked against the feature table, and "no internet permission" against the manifest and `PermissionsTest`.
+- Store icon `images/icon.png` (512×512), drawn by the new `scripts/store-icon.py` from the launcher icon's own shapes and colours (the launcher icon is vector only, so there was no picture to use); looked at: the tilted back card, the front card with the hills and the sun, on the green background with rounded corners.
+
 ## 2026-12-11 — Swipe card: long-press list of folders
 
 **Asked:** another way to put photos into folders: long-press anywhere on the photo for a list of folders (6 at once, scrollable, no colour dot, minimal but distinguishable), a tap on a folder is a move decision, a tap elsewhere on the photo hides the list; battery, speed and correctness checked.
