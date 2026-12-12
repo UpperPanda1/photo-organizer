@@ -93,7 +93,7 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-12-12, `claude/fix-flaky-results-test`: `main` plus the results-test fixes; CI run of `d6fea6a`):
+**Numbers to compare against** (2026-12-12, `claude/fix-results-write-lock-init`: `main` at `087fd2f` with the write lock moved; CI run of `f1e13fd`, the same numbers as `main` and as `claude/fix-flaky-results-test`'s `d6fea6a`):
 
 | Measure | Value | How to get it |
 |---|---|---|
@@ -107,7 +107,7 @@ Each line exists because of something that happened, or is the project's working
 
 **Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
 
-**Branch:** `claude/fix-flaky-results-test` (2026-12-12, from `main` at `0923503`): the Find Duplicates write order and the results tests' waits; its pull request takes it into `main`. Before it, `claude/gallant-ride-4or2z1` (2026-12-11/12): the card folder list in two commits on `91b2663`, then `main` merged into it on 2026-12-12 (`main` then held `claude/wizardly-davinci-gb5stc`, the 2026-11-30 work, through pull request 5); pull request 6 took it into `main`. The earlier branches: `claude/wizardly-davinci-gb5stc` (2026-11-30), `claude/deduplicator-plan` (2026-11-26 to 2026-11-28; the owner merged it as `91b2663`, "Intial deduplicator implementation") and `claude/busy-carson-mpjwll` (merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+**Branch:** `claude/fix-results-write-lock-init` (2026-12-12, from `main` at `087fd2f`): the Find Duplicates write lock declared before the screen's first work (`main`'s CI after pull request 7 failed on it); its pull request takes it into `main`. Before it, `claude/fix-flaky-results-test` (2026-12-12, from `0923503`): the write order and the results tests' waits; pull request 7 took it into `main`. Before that, `claude/gallant-ride-4or2z1` (2026-12-11/12): the card folder list in two commits on `91b2663`, then `main` merged into it on 2026-12-12 (`main` then held `claude/wizardly-davinci-gb5stc`, the 2026-11-30 work, through pull request 5); pull request 6 took it into `main`. The earlier branches: `claude/wizardly-davinci-gb5stc` (2026-11-30), `claude/deduplicator-plan` (2026-11-26 to 2026-11-28; the owner merged it as `91b2663`, "Intial deduplicator implementation") and `claude/busy-carson-mpjwll` (merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
 ## 4. Documents and what each is for
 

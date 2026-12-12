@@ -77,6 +77,19 @@ class ResultsViewModel(
     val delete: StateFlow<DeleteState> = mutableDelete.asStateFlow()
     private var deleting: Job? = null
 
+    /**
+     * Choices are written one after another, in the order made (a fair lock), not in a race for the database: each
+     * write switches to the database's threads, so two quick taps (mark, then unmark) could otherwise be stored in
+     * the opposite order and the screen would come back with the earlier one. The lock is queued for on the main
+     * thread, before the first suspension, so the queue keeps the order of the calls. Writes are not cancelled by
+     * leaving the screen.
+     *
+     * Declared before `init`: Kotlin sets properties in the order written, and the work `init` starts can reach
+     * [write] before the constructor ends (on the main thread, nothing in it has to wait when the database and the
+     * grouping answer at once), so a lock declared later would still be null then.
+     */
+    private val writing = Mutex()
+
     init {
         viewModelScope.launch {
             val found = deps.store.session(sessionId)
@@ -388,15 +401,6 @@ class ResultsViewModel(
     }
 
     private fun marks(set: DuplicateSet) = SetMarks(set, chosen, (options ?: DedupConfig()).markDefaults)
-
-    /**
-     * Choices are written one after another, in the order made (a fair lock), not in a race for the database: each
-     * write switches to the database's threads, so two quick taps (mark, then unmark) could otherwise be stored in
-     * the opposite order and the screen would come back with the earlier one. The lock is queued for on the main
-     * thread, before the first suspension, so the queue keeps the order of the calls. Writes are not cancelled by
-     * leaving the screen.
-     */
-    private val writing = Mutex()
 
     private fun write(block: suspend () -> Unit) {
         viewModelScope.launch { withContext(NonCancellable) { writing.withLock { block() } } }
