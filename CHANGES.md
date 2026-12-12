@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-12 (third task) — Find Duplicates: the write lock set up too late](#2026-12-12-third-task--find-duplicates-the-write-lock-set-up-too-late)
 - [2026-12-12 (second task) — Find Duplicates: the flaky results test](#2026-12-12-second-task--find-duplicates-the-flaky-results-test)
 - [2026-12-12 — Review, merge with main, v1.0.0 and F-Droid](#2026-12-12--review-merge-with-main-v100-and-f-droid)
 - [2026-12-11 — Swipe card: long-press list of folders](#2026-12-11--swipe-card-long-press-list-of-folders)
@@ -30,6 +31,28 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-12 (third task) — Find Duplicates: the write lock set up too late
+
+**Asked:** the same task as the second one (fix the failing test, on a new branch, with a pull request into `main`): `main`'s own CI failed after pull request 7 was merged.
+
+**Starting point:** `main` at `087fd2f` (pull request 7 merged). Its CI (run 48976776403) failed `ReviewTest.eachSectionHasItsOwnSortMenu` with `UncaughtExceptionsBeforeTest`. The exception an earlier test left, printed by the second task's §1: a `NullPointerException` on `Mutex.lock` in `ResultsViewModel.write`, the lock (`writing`) being null, while `ResultsViewModelTest.aHiddenOriginalIsKeptOverASmallerCopyAlsoFromTheSavedResults` opened a screen. The stack ends in the screen's constructor, at the `viewModelScope.launch` of `init`.
+
+### 1. Cause: the lock was declared after `init`
+
+The second task added `private val writing = Mutex()` next to `write`, near the end of the class, below `init`. Kotlin runs property initialisers and `init` blocks in the order written, so while `init` runs, `writing` is still null. `init` starts the screen's work on `Dispatchers.Main.immediate` from the main thread, so the work runs inside the constructor until it has to wait; coroutines started meanwhile are queued on the same thread and run before the outer `launch` returns, still inside the constructor. A switch to another thread (the database's, the grouping's) does not wait when that thread has already finished by the time the main thread checks, which is rare but happens on a busy CI machine. When every switch on the way answers that quickly, the work gets to the summary write (`regroupNow` → `saveSummary` → `write`) before the constructor reaches `writing`, and the lock is null. The second task's CI runs and probes did not hit it; `main`'s run did. The same can happen on a phone, where it would end the app.
+
+The other two locks in the app (`NewSessionViewModel.saving`, `LocationStepViewModel.saving`) are also declared after `init`, but their `init` only collects a stored list and never reaches a save, so they are left as they are. `ResultsViewModel.paused`, also declared after `init`, is set back to `false` by its initialiser, the value the work there gives it anyway.
+
+### 2. Fix: the lock declared before `init`
+
+`writing` and its comment move up, above `init`, with a line saying why it has to stay there. No other change.
+
+**Not test-first:** a test that fails without the change would need every thread switch on the way to answer before the main thread checks. The grouping's switch to `Dispatchers.Default` and the scanner's are fixed in the code, so a test cannot make them answer at once without the screen taking its dispatchers from outside, a larger change than this fix. The evidence is `main`'s CI run 48976776403 and Kotlin's rule on the order of initialisation; the existing tests check that the screen still works.
+
+### Final state
+
+CI_RESULT_PLACEHOLDER
 
 ## 2026-12-12 (second task) — Find Duplicates: the flaky results test
 
