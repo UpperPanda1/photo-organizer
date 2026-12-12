@@ -214,9 +214,14 @@ class ResultsViewModelTest {
         assertEquals(0, results.markedSuggestions)
         assertEquals("the exact copy stays marked", 1, results.markedCount)
 
-        // The choice is cleared in the store too: reopened, the suggestion is open (dashed) again.
+        // The choice is cleared in the store too: reopened, the suggestion is open (dashed) again. "Not stored" is
+        // also true before Mark all's write lands, so wait for a later choice (the exact copy's, unchanged on screen):
+        // once it is stored, every earlier write is.
         val copy = results.sets.single { it.kind == SetKind.SIMILAR }.members.last().file.path
-        stored({ stores.dedup.marks(id) }) { copy !in it }
+        val barrier = results.sets.single { it.kind == SetKind.EXACT }.members.last().file.path
+        vm.setKeep(barrier, keep = false)
+        val stored = stored({ stores.dedup.marks(id) }) { barrier in it }
+        assertEquals(mapOf(barrier to false), stored)
         val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
         assertEquals(listOf(MarkState.KEEP, MarkState.SUGGESTED), reopened.members.map { it.state })
     }
@@ -399,6 +404,6 @@ class ResultsViewModelTest {
 
     private companion object {
         const val TIMEOUT = 20_000L
-        const val QUICK_TAPS = 20
+        const val QUICK_TAPS = 100
     }
 }
