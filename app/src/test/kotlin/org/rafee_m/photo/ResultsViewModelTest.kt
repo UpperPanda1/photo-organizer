@@ -162,6 +162,36 @@ class ResultsViewModelTest {
     }
 
     @Test
+    fun unmarkAllPutsTheMarkedSuggestionsShownBackAndKeepsExactCopiesMarked() = runBlocking {
+        library()
+        val id = session()
+        val vm = open(id)
+        assertEquals("nothing marked to unmark yet", 0, vm.ready().markedSuggestions)
+        vm.acceptAllSuggestions()
+        assertEquals(1, vm.ready().markedSuggestions)
+        assertEquals(2, vm.ready().markedCount)
+
+        // Like Mark all, it acts on the sets shown: exact sets have no suggestions.
+        vm.setFilter(SetKind.EXACT)
+        assertEquals(0, vm.ready().markedSuggestions)
+        vm.unmarkAllSuggestions()
+        assertEquals("the similar suggestion stays marked", 2, vm.ready().markedCount)
+
+        vm.setFilter(null)
+        vm.unmarkAllSuggestions()
+        val results = vm.ready()
+        assertEquals(1, results.openSuggestions)
+        assertEquals(0, results.markedSuggestions)
+        assertEquals("the exact copy stays marked", 1, results.markedCount)
+
+        // The choice is cleared in the store too: reopened, the suggestion is open (dashed) again.
+        val copy = results.sets.single { it.kind == SetKind.SIMILAR }.members.last().file.path
+        withTimeout(TIMEOUT) { while (copy in stores.dedup.marks(id)) delay(10) }
+        val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
+        assertEquals(listOf(MarkState.KEEP, MarkState.SUGGESTED), reopened.members.map { it.state })
+    }
+
+    @Test
     fun stopKeepsTheScreenStoppedAndContinueFinishes() = runBlocking {
         library()
         files.gate = CompletableDeferred()

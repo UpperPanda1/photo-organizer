@@ -7,8 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -23,10 +21,15 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.launch
 import org.rafee_m.photo.PhotoApp
+import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.feature.dedup.DedupLocationStepRoute
 import org.rafee_m.photo.feature.dedup.DedupResultsRoute
+import org.rafee_m.photo.feature.dedup.DedupSearchLocationsRoute
 import org.rafee_m.photo.feature.dedup.DedupSessionsRoute
 import org.rafee_m.photo.feature.dedup.DedupSettingsRoute
+import org.rafee_m.photo.feature.dedup.FolderPickerSlot
 import org.rafee_m.photo.feature.home.HomeScreen
+import org.rafee_m.photo.feature.organizer.FolderPicking
 import org.rafee_m.photo.feature.organizer.NewSessionRoute
 import org.rafee_m.photo.feature.organizer.PickSourcesRoute
 import org.rafee_m.photo.feature.organizer.ReviewRoute
@@ -35,6 +38,7 @@ import org.rafee_m.photo.feature.organizer.SwipeRoute
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.SwiperSettingsRoute
 import org.rafee_m.photo.feature.organizer.UniversalFoldersRoute
+import org.rafee_m.photo.feature.organizer.rememberFolderPicking
 import org.rafee_m.photo.feature.settings.SettingsRoute
 import org.rafee_m.photo.rememberStorageAccess
 
@@ -122,21 +126,32 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             }
             entry<Destination.DedupPick> {
                 val access = rememberStorageAccess()
-                val scope = rememberCoroutineScope()
-                var creating by remember { mutableStateOf(false) }
                 PickSourcesRoute(
                     deps = app.organizer,
                     hasAccess = access.granted,
                     onRequestAccess = access.request,
                     onClose = goBack,
+                    // The picker stays below the step: back returns to it with its choices.
                     onPicked = { picked ->
-                        if (!creating) {
-                            creating = true
-                            scope.launch {
-                                val id = app.dedup.store.create(picked.name, picked.sources, picked.mediaTypes)
-                                // The picker is done once the session exists: its results replace it on the stack.
-                                backStack.replaceTop(Destination.DedupResults(id))
-                            }
+                        backStack.open(
+                            Destination.DedupLocationStep(picked.sources, picked.mediaTypes.map { it.name }),
+                        )
+                    },
+                )
+            }
+            entry<Destination.DedupLocationStep> { step ->
+                val scope = rememberCoroutineScope()
+                DedupLocationStepRoute(
+                    store = app.dedupSettings,
+                    picked = step.sources,
+                    onBack = goBack,
+                    folderPicker = folderPickerSlot(rememberFolderPicking(app.organizer)),
+                    onStart = { name, sources ->
+                        scope.launch {
+                            val types = step.mediaTypes.map(MediaType::valueOf).toSet()
+                            val id = app.dedup.store.create(name, sources, types)
+                            // Picker and step are done once the session exists: its results replace both.
+                            backStack.replaceTop(Destination.DedupResults(id), screens = 2)
                         }
                     },
                 )
@@ -176,11 +191,29 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             }
             entry<Destination.DedupSettings> {
                 val loaded by app.dedupConfigState.collectAsStateWithLifecycle()
-                DedupSettingsRoute(store = app.dedupSettings, hashes = app.hashes, loaded = loaded, onBack = goBack)
+                DedupSettingsRoute(
+                    store = app.dedupSettings,
+                    hashes = app.hashes,
+                    loaded = loaded,
+                    onBack = goBack,
+                    onOpenSearchLocations = { backStack.open(Destination.DedupSearchLocations) },
+                )
+            }
+            entry<Destination.DedupSearchLocations> {
+                DedupSearchLocationsRoute(
+                    store = app.dedupSettings,
+                    onBack = goBack,
+                    folderPicker = folderPickerSlot(rememberFolderPicking(app.organizer)),
+                )
             }
         },
     )
 }
+
+/** The organizer's folder picker, handed to a Find Duplicates screen (features never depend on each other). */
+@Composable
+private fun folderPickerSlot(picking: FolderPicking) =
+    FolderPickerSlot(open = picking.open, start = picking::start) { onPicked -> picking.Picker(onPicked) }
 
 /**
  * Shows [content] with the stored swiper options once they have been read (normally already, see the organizer
@@ -205,9 +238,9 @@ private fun NavBackStack<NavKey>.open(destination: Destination) {
     if (lastOrNull() != destination) add(destination)
 }
 
-/** Replaces the top screen with [destination] (the top one is never the root here). */
-private fun NavBackStack<NavKey>.replaceTop(destination: Destination) {
-    if (size > 1) removeAt(lastIndex)
+/** Replaces the top [screens] screens with [destination] (never the root screen). */
+private fun NavBackStack<NavKey>.replaceTop(destination: Destination, screens: Int = 1) {
+    repeat(screens) { if (size > 1) removeAt(lastIndex) }
     add(destination)
 }
 

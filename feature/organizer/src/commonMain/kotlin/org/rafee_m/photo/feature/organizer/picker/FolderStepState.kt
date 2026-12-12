@@ -28,7 +28,7 @@ data class FolderStepState(
     /** The universal list differs from the stored one: Save is offered. */
     val universalChanged: Boolean get() = universal.map { it.path } != storedUniversal
 
-    /** Nothing ticked: starting is "Skip" and gives every universal folder. */
+    /** Nothing ticked: starting is "Skip", a session without folders (any can be added while swiping). */
     val nothingTicked: Boolean get() = universal.none { it.ticked } && selected.none { it.ticked }
 
     private fun has(path: String) = universal.any { it.path == path } || selected.any { it.path == path }
@@ -59,6 +59,18 @@ data class FolderStepState(
         universal = universal.map { if (it.path == path) it.copy(ticked = !it.ticked) else it },
         selected = selected.map { if (it.path == path) it.copy(ticked = !it.ticked) else it },
     )
+
+    /** Ticks ([ticked]) or unticks every folder of one list: the universal ones, or the selected ones. */
+    fun tickAll(universal: Boolean, ticked: Boolean): FolderStepState = if (universal) {
+        copy(universal = this.universal.map { it.copy(ticked = ticked) })
+    } else {
+        copy(selected = selected.map { it.copy(ticked = ticked) })
+    }
+
+    /** The list has folders and every one is ticked: its bar offers "Unselect all". */
+    fun allTicked(universal: Boolean): Boolean = (if (universal) this.universal else selected).let { list ->
+        list.isNotEmpty() && list.all { it.ticked }
+    }
 
     /** Takes [path] off the screen (a universal one stops being universal when saved). */
     fun remove(path: String) = copy(
@@ -97,12 +109,9 @@ data class FolderStepState(
     /** The universal list as shown is now stored. */
     fun saved() = copy(storedUniversal = universal.map { it.path })
 
-    /**
-     * The new session's folders: the ticked ones, universal ones at [placement]; with nothing ticked ("Skip"), every
-     * universal folder.
-     */
+    /** The new session's folders: exactly the ticked ones, universal ones at [placement] (nothing ticked: none). */
     fun sessionPaths(placement: UniversalPlacement): List<String> {
-        val universalPaths = (if (nothingTicked) universal else universal.filter { it.ticked }).map { it.path }
+        val universalPaths = universal.filter { it.ticked }.map { it.path }
         val own = selected.filter { it.ticked }.map { it.path }
         return when (placement) {
             UniversalPlacement.START -> universalPaths + own

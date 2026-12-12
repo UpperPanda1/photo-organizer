@@ -26,9 +26,23 @@ class DedupSettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { preferences -> preferences.putDedupConfig(transform(preferences.toDedupConfig())) }
     }
 
-    /** Back to the defaults; the app's other settings stay. */
+    /** Back to the defaults; the app's other settings stay, and so do the search locations (a page of their own). */
     suspend fun reset() {
         dataStore.edit { it.putDedupConfig(DedupConfig()) }
+    }
+
+    /**
+     * The predefined search locations (folder paths, in the user's order), then every change; none while the file
+     * cannot be read. Offered, unticked, in every new scan; kept apart from [config], so they never start a rescan.
+     */
+    val searchLocations: Flow<List<String>> = dataStore.data
+        .recoverReadErrors()
+        .map { it.toSearchLocations() }
+        .distinctUntilChanged()
+
+    /** Changes the search locations in one write, from the stored list (never a stale copy of it). */
+    suspend fun updateSearchLocations(transform: (List<String>) -> List<String>) {
+        dataStore.edit { it.putSearchLocations(transform(it.toSearchLocations())) }
     }
 }
 
@@ -47,6 +61,23 @@ private val SortSets = stringPreferencesKey("dedup_sort_sets")
 private val SortInSet = stringPreferencesKey("dedup_sort_in_set")
 private val MarkExact = booleanPreferencesKey("dedup_mark_exact_copies")
 private val MarkSuggestions = booleanPreferencesKey("dedup_mark_suggestions")
+
+private val SearchLocations = stringPreferencesKey("dedup_search_locations")
+
+/** Separates the paths: NUL is the one character no path can hold. */
+private const val PATH_SEPARATOR = '\u0000'
+
+/** The stored search locations; none when nothing (or a value of the wrong type) is stored. */
+internal fun Preferences.toSearchLocations(): List<String> = try {
+    this[SearchLocations]?.split(PATH_SEPARATOR)?.filter { it.isNotEmpty() }.orEmpty()
+} catch (_: ClassCastException) {
+    emptyList()
+}
+
+/** Stores [paths] once each, in order; an empty list removes the key. */
+internal fun MutablePreferences.putSearchLocations(paths: List<String>) {
+    putOrRemove(SearchLocations, paths.distinct().joinToString(PATH_SEPARATOR.toString()), "")
+}
 
 /** Missing, unknown or out-of-choice values read as the default; a value of the wrong type: all defaults. */
 internal fun Preferences.toDedupConfig(): DedupConfig = try {

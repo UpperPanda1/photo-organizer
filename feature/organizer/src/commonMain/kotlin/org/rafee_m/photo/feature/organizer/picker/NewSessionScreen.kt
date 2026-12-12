@@ -71,7 +71,6 @@ import org.rafee_m.photo.feature.organizer.resources.access_title
 import org.rafee_m.photo.feature.organizer.resources.picker_close
 import org.rafee_m.photo.feature.organizer.resources.picker_empty_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_found_nothing
-import org.rafee_m.photo.feature.organizer.resources.picker_nothing_selected
 import org.rafee_m.photo.feature.organizer.resources.picker_photos
 import org.rafee_m.photo.feature.organizer.resources.picker_scanning
 import org.rafee_m.photo.feature.organizer.resources.picker_select_this_folder
@@ -283,7 +282,7 @@ private fun SelectionPanel(state: NewSessionState, actions: NewSessionActions, p
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 12.dp)) {
             if (state.selected.isEmpty()) {
                 Text(
-                    stringResource(Res.string.picker_nothing_selected),
+                    stringResource(purpose.nothingSelected),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -309,7 +308,7 @@ private fun SelectionPanel(state: NewSessionState, actions: NewSessionActions, p
             }
             Button(
                 onClick = actions.onNext,
-                enabled = state.canContinue,
+                enabled = state.canContinue(purpose),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(OrganizerTestTags.NEXT_BUTTON),
             ) {
                 if (state.creating) {

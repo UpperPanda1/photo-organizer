@@ -13,5 +13,7 @@ class ResultsActions(
     val onFilter: (SetKind?) -> Unit,
     val onLevel: (SimilarityLevel) -> Unit,
     val onMarkAllSuggestions: () -> Unit,
+    /** Shown instead of Mark all once no suggestion is open and some are marked. */
+    val onUnmarkAllSuggestions: () -> Unit,
     val onOpenSet: (String) -> Unit,
 )

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flip
+import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoSizeSelectSmall
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -81,6 +82,8 @@ import org.rafee_m.photo.feature.dedup.resources.dedup_settings_hidden_summary
 import org.rafee_m.photo.feature.dedup.resources.dedup_settings_how_alike
 import org.rafee_m.photo.feature.dedup.resources.dedup_settings_keep
 import org.rafee_m.photo.feature.dedup.resources.dedup_settings_level
+import org.rafee_m.photo.feature.dedup.resources.dedup_settings_locations
+import org.rafee_m.photo.feature.dedup.resources.dedup_settings_locations_none
 import org.rafee_m.photo.feature.dedup.resources.dedup_settings_mark_exact
 import org.rafee_m.photo.feature.dedup.resources.dedup_settings_mark_exact_summary
 import org.rafee_m.photo.feature.dedup.resources.dedup_settings_mark_suggestions
@@ -115,13 +118,17 @@ private const val SECONDS_PER_MINUTE = 60
 
 /**
  * Settings → Find Duplicates: every option in five groups, the saved scan data ([savedCount] files; null while
- * unknown) with Clear, and Reset. Each control changes exactly its option.
+ * unknown) with Clear, and Reset. Each control changes exactly its option. [searchLocations] are the predefined search
+ * locations (null while being read); their own page chooses them.
  */
+@Suppress("LongParameterList") // The options, two lists shown and one callback per action.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DedupSettingsScreen(
     config: DedupConfig,
     savedCount: Int?,
+    searchLocations: List<String>?,
+    onOpenSearchLocations: () -> Unit,
     onBack: () -> Unit,
     onChange: DedupConfigChange,
     onClearSaved: () -> Unit,
@@ -143,7 +150,7 @@ fun DedupSettingsScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
-            WhereToLook(config, onChange)
+            WhereToLook(config, searchLocations, onOpenSearchLocations, onChange)
             WhatToFind(config, onChange)
             HowAlike(config, onChange)
             WhichToKeep(config, onChange)
@@ -184,9 +191,23 @@ fun DedupSettingsScreen(
 private enum class Confirm { CLEAR, RESET }
 
 @Composable
-private fun WhereToLook(config: DedupConfig, onChange: DedupConfigChange) {
+private fun WhereToLook(
+    config: DedupConfig,
+    searchLocations: List<String>?,
+    onOpenSearchLocations: () -> Unit,
+    onChange: DedupConfigChange,
+) {
     SettingsHeading(stringResource(Res.string.dedup_settings_where))
     SettingsGroup {
+        SettingsLink(
+            title = stringResource(Res.string.dedup_settings_locations),
+            // Nothing until the list is read, so "None" never shows for a moment.
+            summary = searchLocations?.joinToString { it.substringAfterLast('/') }
+                ?.ifEmpty { stringResource(Res.string.dedup_settings_locations_none) },
+            icon = Icons.Rounded.FolderSpecial,
+            onClick = onOpenSearchLocations,
+            modifier = Modifier.testTag(DedupSettingsTestTags.SEARCH_LOCATIONS),
+        )
         SettingsSwitch(
             title = stringResource(Res.string.dedup_settings_hidden),
             summary = stringResource(Res.string.dedup_settings_hidden_summary),
