@@ -1,6 +1,6 @@
 name: Flaky test probe (temporary)
 
-# Temporary, for this branch only: runs ResultsViewModelTest many times to catch its rare timeout with a stack that
+# Temporary, for this branch only: runs ResultsViewModelTest many times, without the fix and with it, with a stack that
 # names the line. Removed again before the pull request is merged.
 on:
   push:
@@ -23,8 +23,9 @@ jobs:
         with:
           cache-provider: basic
           cache-read-only: true
-      - name: Run the class alone, 12 times, then the whole app suite 3 times
+      - name: Without the fix (the view model from main), then with it
         run: |
+          vm=feature/dedup/src/commonMain/kotlin/org/rafee_m/photo/feature/dedup/results/ResultsViewModel.kt
           fails=0
           run() {
             if ./gradlew --no-daemon -q "$@" --rerun --continue > /tmp/out.txt 2>&1; then
@@ -36,6 +37,12 @@ jobs:
               scripts/report-metrics.sh | sed -n '/^FAILED/,/^Android Lint/p' | grep -v '^Android Lint'
             fi
           }
-          for i in $(seq 1 12); do echo "== class run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest'; done
-          for i in 1 2 3; do echo "== suite run $i"; run :app:testDebugUnitTest; done
-          echo "Failing runs: $fails"
+          git fetch --depth=1 origin main
+          git checkout FETCH_HEAD -- "$vm"
+          for i in $(seq 1 6); do echo "== without the fix, run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest'; done
+          echo "Failing runs without the fix: $fails"
+          git checkout HEAD -- "$vm"
+          fails=0
+          for i in $(seq 1 15); do echo "== with the fix, class run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest'; done
+          for i in 1 2; do echo "== with the fix, suite run $i"; run :app:testDebugUnitTest; done
+          echo "Failing runs with the fix: $fails"

@@ -68,6 +68,20 @@ class ResultsViewModelTest {
         state.value
     }
 
+    /**
+     * Reads the store until [check] holds. Runs the main thread meanwhile, as the screen does: a write that waits for
+     * the one before it (they are stored in the order made) continues there.
+     */
+    private suspend fun <T> stored(read: suspend () -> T, check: (T) -> Boolean): T = withTimeout(TIMEOUT) {
+        var value = read()
+        while (!check(value)) {
+            ShadowLooper.idleMainLooper()
+            delay(10)
+            value = read()
+        }
+        value
+    }
+
     private fun library() {
         files.photo("/sd/DCIM/Camera/a.jpg", photo, content = "same bytes")
         files.photo("/sd/Download/a.jpg", photo, content = "same bytes")
@@ -128,17 +142,33 @@ class ResultsViewModelTest {
         // asynchronously but in call order: once a later choice (the barrier) is stored, every earlier one is.
         val barrier = vm.ready().sets.single { it.kind == SetKind.EXACT }.members.last().file.path
         vm.setKeep(barrier, keep = false)
-        val stored = withTimeout(TIMEOUT) {
-            var marks = stores.dedup.marks(id)
-            while (barrier !in marks) {
-                delay(10)
-                marks = stores.dedup.marks(id)
-            }
-            marks
-        }
+        val stored = stored({ stores.dedup.marks(id) }) { barrier in it }
         assertEquals(mapOf(copy to false, barrier to false), stored)
         val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
         assertEquals(listOf(MarkState.KEEP, MarkState.DELETE), reopened.members.map { it.state })
+    }
+
+    @Test
+    fun quickChoicesAreStoredInTheOrderMade() = runBlocking {
+        library()
+        val id = session()
+        val vm = open(id)
+        val results = vm.ready()
+        val copy = results.sets.single { it.kind == SetKind.SIMILAR }.members.last().file.path
+        val barrier = results.sets.single { it.kind == SetKind.EXACT }.members.last().file.path
+
+        // Quick taps with no pause between them: each starts its write at once. Delete, keep, delete, ... ending on
+        // keep, then one choice on another photo. Once that one is stored, every earlier one must be, in order.
+        repeat(QUICK_TAPS) {
+            vm.setKeep(copy, keep = false)
+            vm.setKeep(copy, keep = true)
+        }
+        vm.setKeep(barrier, keep = true)
+
+        val stored = stored({ stores.dedup.marks(id) }) { barrier in it }
+        assertEquals("the last choice is the one stored", mapOf(copy to true, barrier to true), stored)
+        val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
+        assertEquals(listOf(MarkState.KEEP, MarkState.KEEP), reopened.members.map { it.state })
     }
 
     @Test
@@ -186,7 +216,7 @@ class ResultsViewModelTest {
 
         // The choice is cleared in the store too: reopened, the suggestion is open (dashed) again.
         val copy = results.sets.single { it.kind == SetKind.SIMILAR }.members.last().file.path
-        withTimeout(TIMEOUT) { while (copy in stores.dedup.marks(id)) delay(10) }
+        stored({ stores.dedup.marks(id) }) { copy !in it }
         val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
         assertEquals(listOf(MarkState.KEEP, MarkState.SUGGESTED), reopened.members.map { it.state })
     }
@@ -304,7 +334,7 @@ class ResultsViewModelTest {
         vm.dismiss(similar.key)
         vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.counts?.get(SetKind.SIMILAR) == null }
 
-        withTimeout(TIMEOUT) { while (stores.dedup.dismissed().isEmpty()) delay(10) } // the write lands asynchronously
+        stored({ stores.dedup.dismissed() }) { it.isNotEmpty() } // the write lands asynchronously
         assertEquals(null, open(session()).ready().counts[SetKind.SIMILAR])
     }
 
@@ -369,5 +399,6 @@ class ResultsViewModelTest {
 
     private companion object {
         const val TIMEOUT = 20_000L
+        const val QUICK_TAPS = 20
     }
 }
