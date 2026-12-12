@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints the numbers every session compares against (handoff.md, "Numbers to compare against"), read from the
-# outputs of the last scripts/verify.sh: tests per module, Android Lint issues per category, release classes.dex.
+# outputs of the last scripts/verify.sh: tests per module (and where each failing test failed), Android Lint issues per
+# category, release classes.dex.
 # Reads files only; run it after scripts/verify.sh. CI runs it after the gate so the numbers are in the log.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -23,6 +24,22 @@ for f in glob.glob('**/build/test-results/**/TEST-*.xml', recursive=True):
 print(f"Tests: {sum(tests.values())}, {failed} failing, {skipped} skipped")
 for module, n in sorted(tests.items()):
     print(f"  {module}: {n}")
+
+# Each failure's stack, cut to its first lines, the project's own frames and the causes: Gradle's console shows only
+# "TimeoutCancellationException at CoroutineDebugging.kt:42", and CI's report files can't always be downloaded.
+import xml.etree.ElementTree as ET
+for f in sorted(glob.glob('**/build/test-results/**/TEST-*.xml', recursive=True)):
+    try:
+        cases = ET.parse(f).getroot().iter('testcase')
+    except ET.ParseError:
+        continue
+    for case in cases:
+        for problem in list(case.findall('failure')) + list(case.findall('error')):
+            print(f"FAILED {case.get('classname')}.{case.get('name')}")
+            lines = (problem.text or problem.get('message') or '').splitlines()
+            keep = [l for i, l in enumerate(lines) if i < 3 or 'org.rafee_m' in l or l.startswith('Caused by')]
+            for line in keep[:40]:
+                print('    ' + line.strip())
 
 lint = 'app/build/reports/lint-results-debug.xml'
 try:

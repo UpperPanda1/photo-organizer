@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-12 (second task) — Find Duplicates: the flaky results test](#2026-12-12-second-task--find-duplicates-the-flaky-results-test)
 - [2026-12-12 — Review, merge with main, v1.0.0 and F-Droid](#2026-12-12--review-merge-with-main-v100-and-f-droid)
 - [2026-12-11 — Swipe card: long-press list of folders](#2026-12-11--swipe-card-long-press-list-of-folders)
 - [2026-11-30 — Find Duplicates: predefined search locations, settings fixes, mark/unmark; folder step's Skip](#2026-11-30--find-duplicates-predefined-search-locations-settings-fixes-markunmark-folder-steps-skip)
@@ -29,6 +30,16 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-12 (second task) — Find Duplicates: the flaky results test
+
+**Asked:** make CI print where the failing test stalls, then find the cause and fix it on a new branch, with a pull request into `main`.
+
+**Starting point:** `main` at `0923503` (pull request 6 merged). Its CI failed `ResultsViewModelTest.unmarkAllPutsTheMarkedSuggestionsShownBackAndKeepsExactCopiesMarked` twice (the run and its re-run): a 20 s wait timed out. Gradle's console names only `CoroutineDebugging.kt:42`, and CI's report files cannot be downloaded from this container.
+
+### 1. CI prints where a failing test failed
+
+`scripts/report-metrics.sh` now also prints, for each failing test, the start of its stack, every frame of the project's own code and each cause, read from the JUnit result files. Checked on a hand-made result file.
 
 ## 2026-12-12 — Review, merge with main, v1.0.0 and F-Droid
 

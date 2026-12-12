@@ -475,7 +475,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | File | Role |
 |---|---|
 | `scripts/verify.sh` | **The** verification command: detekt, lint, tests, screenshot comparison, release build. CI runs the same script. |
-| `scripts/report-metrics.sh` | Prints the numbers to compare against from the last `verify.sh` outputs: tests per module (failing, skipped), Android Lint issues per category, release APK `classes*.dex` and start-up profile sizes. Reads files only; CI runs it after the gate, so the numbers are in every run's log. |
+| `scripts/report-metrics.sh` | Prints the numbers to compare against from the last `verify.sh` outputs: tests per module (failing, skipped; for each failing test, the start of its stack, the project's own frames and the causes), Android Lint issues per category, release APK `classes*.dex` and start-up profile sizes. Reads files only; CI runs it after the gate, so the numbers are in every run's log. |
 | `scripts/generate-palettes.mjs` | Writes the preset colour palettes (`PresetColors.kt`) from seed colours. Development tool only (Node and an npm package in a temporary folder); the build never runs it. |
 | `scripts/store-icon.py` | Draws F-Droid's 512×512 store icon (`fastlane/…/images/icon.png`) from the launcher icon's shapes and colours, copied into the script (Pillow). Run it again after changing the launcher icon. |
 | `scripts/readme-badges.py` | Draws the README's badges (`artwork/readme/*-light.svg`, `*-dark.svg`): "Get it on" GitHub, F-Droid and Obtainium, and the Android, release, APK and license chips. Text is Inter outlined with fontTools (`pip install fonttools`), colours are the app's fixed scheme. Run it after a version or `minSdk` change (`--apk-mb` for the APK size). |
