@@ -25,8 +25,9 @@ print(f"Tests: {sum(tests.values())}, {failed} failing, {skipped} skipped")
 for module, n in sorted(tests.items()):
     print(f"  {module}: {n}")
 
-# Each failure's stack, cut to its first lines, the project's own frames and the causes: Gradle's console shows only
-# "TimeoutCancellationException at CoroutineDebugging.kt:42", and CI's report files can't always be downloaded.
+# Each failure's stack, cut to its first lines, the project's own frames, the causes and the suppressed exceptions:
+# Gradle's console shows only "TimeoutCancellationException at CoroutineDebugging.kt:42", and CI's report files can't
+# always be downloaded.
 import xml.etree.ElementTree as ET
 for f in sorted(glob.glob('**/build/test-results/**/TEST-*.xml', recursive=True)):
     try:
@@ -37,8 +38,9 @@ for f in sorted(glob.glob('**/build/test-results/**/TEST-*.xml', recursive=True)
         for problem in list(case.findall('failure')) + list(case.findall('error')):
             print(f"FAILED {case.get('classname')}.{case.get('name')}")
             lines = (problem.text or problem.get('message') or '').splitlines()
-            keep = [l for i, l in enumerate(lines) if i < 3 or 'org.rafee_m' in l or l.startswith('Caused by')]
-            for line in keep[:40]:
+            causes = ('Caused by', 'Suppressed:')
+            keep = [l for i, l in enumerate(lines) if i < 3 or 'org.rafee_m' in l or l.strip().startswith(causes)]
+            for line in keep[:60]:
                 print('    ' + line.strip())
 
 lint = 'app/build/reports/lint-results-debug.xml'
