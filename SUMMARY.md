@@ -464,7 +464,8 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 |---|---|
 | `config/detekt/detekt.yml` | detekt overrides: Composable naming, the `rafee_m` underscore, magic numbers in property declarations, Room DAOs exempt from the function-count rule, formatting on, 120 columns. |
 | `config/lint/lint.xml` | Android Lint overrides: silences "newer version available" checks (versions are pinned deliberately). |
-| `.github/workflows/ci.yml` | The only workflow. On pushes to any branch (and pull requests from forks): `scripts/verify.sh` plus the benchmark and debug APKs in one Gradle run; uploads both APKs, or the reports if it fails. Gradle cache (MIT `basic` provider) saved from pushes to any branch. After the gate it prints the numbers to compare against (`scripts/report-metrics.sh`), even when the gate failed. Optional secret `TEST_SIGNING_KEYSTORE`. Details: `docs/ci.md`. |
+| `.github/workflows/ci.yml` | The gate. On pushes to any branch (and pull requests from forks): `scripts/verify.sh` plus the benchmark and debug APKs in one Gradle run; uploads both APKs, or the reports if it fails. Gradle cache (MIT `basic` provider) saved from pushes to any branch. After the gate it prints the numbers to compare against (`scripts/report-metrics.sh`), even when the gate failed. Optional secret `TEST_SIGNING_KEYSTORE`. Details: `docs/ci.md`. |
+| `.github/workflows/release.yml` | Release. On a tag `v<versionName>` (or a release published on GitHub): checks tag, version and changelog length, builds the unsigned release APK, builds it again from a fresh clone and requires identical bytes, signs it with apksigner from build-tools 34, runs F-Droid's `apksigcopier compare`, publishes `PhotoOrganizer-<version>.apk` with the changelog. Dry runs (publish nothing): Run workflow (key `test` or `real`), or a pull request into `main` changing a build file. Secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`. Details: `RELEASE.md`. |
 
 Lint runs with **warnings treated as errors**. Library modules are linted through `:app` (`checkDependencies = true`).
 
@@ -491,6 +492,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | `docs/resign-commits.md` | How to re-sign cloud-made commits with your GPG key. |
 | `docs/performance.md` | Performance review: findings with evidence, what was checked and found fine, what needs a device, next steps, rules for future work. |
 | `docs/ci.md` | What CI runs and when, which APK to install (benchmark, not debug), the optional shared test signing key, what is not set up yet. |
+| `RELEASE.md` | Releasing: to-do list before the first release, store files, signing key and secrets, publishing a version, F-Droid eligibility and recipe draft, fixes if F-Droid's build differs. |
 | `fastlane/metadata/android/en-US/` | F-Droid listing: title, short description (≤ 80 characters), full description (≤ 4000, simple HTML), per-version changelog (`changelogs/<versionCode>.txt`, ≤ 500), `images/icon.png` (512×512, from `scripts/store-icon.py`); screenshots go in `images/phoneScreenshots/1.png`, `2.png`, … |
 | `.claude/skills/setup-android-sdk/` | Skill: get a fresh cloud container building. |
 | `.claude/skills/verify-build/` | Skill: run and interpret verification. |
@@ -508,7 +510,7 @@ After any change run `scripts/verify.sh`.
 | Change | Where |
 |---|---|
 | Application id (provisional `org.rafee_m.photo`) | `gradle/libs.versions.toml` → `app-applicationId`. One line; nothing else needs to change. Decide the final value **before the first F-Droid release** — it cannot change afterwards. |
-| Version | `gradle/libs.versions.toml` → `app-versionCode` (+1 every release) and `app-versionName`. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. |
+| Version | `gradle/libs.versions.toml` → `app-versionCode` (+1 every release) and `app-versionName`. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (≤ 500 characters; `release.yml` checks it). Publishing: `RELEASE.md` §4. |
 | Name under the launcher icon | `app/src/main/res/values/strings.xml` → `app_name`. |
 | Title on the home screen | `feature/home/src/commonMain/composeResources/values/strings.xml` → `home_title`. |
 | Store listing name | `fastlane/metadata/android/en-US/title.txt`. |

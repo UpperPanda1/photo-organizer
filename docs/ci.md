@@ -50,7 +50,10 @@ Without setup, every CI machine makes its own debug key, so each build's APK has
 
 The workflow then signs the benchmark and debug APKs with it. Keep the keystore out of the repository (`.gitignore` already excludes `*.keystore`). It is only for test builds; F-Droid builds and signs releases itself.
 
+## Releases
+
+`.github/workflows/release.yml` builds, checks, signs and publishes the release APK for a tag `v<versionName>`; how to use it, the four secrets it needs and the F-Droid side are in [`RELEASE.md`](../RELEASE.md). Unlike `ci.yml` it does not reuse Gradle's build cache, and it builds twice to prove the APK is reproducible.
+
 ## Not set up yet
 
-- **Release APKs on GitHub Releases** (`project.md` §6 CD): needs a decision on the release signing key and four repository secrets (keystore, alias, two passwords). F-Droid does not need it: it builds from source and signs with its own key, unless reproducible builds with the developer's signature are chosen.
 - **Device tests on an emulator** and **generating the app's own baseline profile** (both need an emulator; GitHub's Linux runners can run one). See `docs/performance.md`.

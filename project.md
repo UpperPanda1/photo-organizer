@@ -315,7 +315,7 @@ Status (2026-11-15, details in `docs/performance.md`): rules 1–7 met by the co
 | Coverage | Kover, threshold on `:core:domain` | every push |
 | Performance | Macrobenchmark (startup, swipe jank) | before release |
 
-**CI/CD (GitHub Actions):** built — one workflow on every push (`scripts/verify.sh`: detekt, lint, tests, screenshots, release build) that also uploads an installable optimized APK (`benchmark`) and the debug APK (`docs/ci.md`). Planned — nightly device tests and benchmarks on an emulator; on a version tag, a signed release APK attached to a GitHub Release (needs the release signing key as secrets).
+**CI/CD (GitHub Actions):** built — one workflow on every push (`scripts/verify.sh`: detekt, lint, tests, screenshots, release build) that also uploads an installable optimized APK (`benchmark`) and the debug APK (`docs/ci.md`). Built 2026-12-12 — on a version tag, a release APK signed with apksigner 34 attached to a GitHub Release (`release.yml`, `RELEASE.md`; needs the release signing key as secrets). Planned — nightly device tests and benchmarks on an emulator.
 
 **Working rules:** test first for domain logic; a bug fix starts with a failing test; no merge with red CI; never disable a test to get green.
 

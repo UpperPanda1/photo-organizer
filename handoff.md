@@ -120,6 +120,7 @@ Each line exists because of something that happened, or is the project's working
 | `project.md` | The spec: goals, decisions (§2), feature design (§4), technical design and performance rules (§5.6, now nine), quality and CI/CD (§6), milestones (§9) | Scope or a design decision changes |
 | `docs/performance.md` | Performance findings with evidence, what was ruled out, what needs a device, next steps, rules for future work | After a performance change or measurement |
 | `docs/ci.md` | What CI runs and when, which APK to install, the optional shared test signing key, what CD is missing | When the workflow changes |
+| `RELEASE.md` | The release to-do list, store files, signing key and secrets, publishing a version, the F-Droid recipe draft, fixes if F-Droid's build differs | A release step, the signing choice or F-Droid's rules change |
 | `docs/plans/` | Per-milestone implementation plans | A new milestone is planned |
 | `docs/resign-commits.md` | Re-signing cloud commits with the owner's GPG key | — |
 | `fastlane/metadata/android/en-US/` | F-Droid listing text and changelogs | Features, permissions or `versionCode` change |
@@ -145,7 +146,7 @@ Full file-by-file table: `SUMMARY.md` §2–§5. In short:
 | `gradle/libs.versions.toml` | Every version and the app identity (application id, version code/name, SDK levels) |
 | `config/` | detekt and Android Lint rules |
 | `scripts/` | `verify.sh` (the gate; extra Gradle tasks can be appended), `setup-android-sdk.sh` |
-| `.github/workflows/` | `ci.yml`, the only workflow (`docs/ci.md`) |
+| `.github/workflows/` | `ci.yml` on every push (`docs/ci.md`); `release.yml` for version tags and dry runs (`RELEASE.md` §4) |
 
 ## 6. Build, test, lint, measure
 
@@ -183,7 +184,8 @@ Details: `docs/ci.md`. In short:
 - The Gradle cache is saved after pushes to any branch (MIT `basic` provider), so a run with unchanged build files takes about 1.5–2 min instead of about 12.
 - A newer push cancels the running build of the same branch.
 - Optional secret `TEST_SIGNING_KEYSTORE`: one signature for all test APKs, so updates install over each other and keep the app's data. Not set yet.
-- Not set up: device tests and benchmarks on an emulator, and release APKs on GitHub Releases (needs the release signing key as secrets).
+- `release.yml` (2026-12-12, `RELEASE.md` §4): on a tag `v<versionName>` it builds the unsigned release APK twice (must match), signs it with apksigner 34, runs F-Droid's `apksigcopier compare` and publishes it; dry runs from the Actions tab or a pull request into `main` that changes a build file. Needs the four `RELEASE_*` secrets for a real release.
+- Not set up: device tests and benchmarks on an emulator.
 
 ## 9. F-Droid constraints
 
@@ -263,7 +265,7 @@ In order. The reason for each position is in brackets.
 
 1. **Device check** ([section 11](#11-to-check-on-a-device)) with the benchmark APK, and fixes from it. [Nothing has run on a phone; every later step builds on unmeasured behaviour.]
 2. **Performance follow-ups** (`docs/performance.md` §4): app-specific baseline profile and startup/jank benchmarks on an emulator in CI first; the smaller items there only when a measurement points at them. [Gives the numbers that every other performance change must be judged by.]
-3. **CI/CD**: owner adds the `TEST_SIGNING_KEYSTORE` secret if wanted (`docs/ci.md`); decide the release signing key before release APKs on GitHub Releases. [Owner decisions; small work once decided.]
+3. **Release 1.0.0 and F-Droid** (`RELEASE.md` §1): owner decides the application id and how releases are signed, makes the repository public, adds screenshots and the signing secrets, tags `v1.0.0`, then opens the fdroiddata merge request; `TEST_SIGNING_KEYSTORE` for test APKs if wanted (`docs/ci.md`). [Owner decisions and accounts; the repository side is ready.]
 4. **Milestone 5, the rest** (settings built 2026-11-22): [Owner decisions first.]
    - Device check of the settings: theme at a cold start (no flash; splash follows the phone's mode, known issue below), palettes and pure black on a real OLED screen, slider feel, universal folders reaching a new session.
    - ~~Quick-settings sheet~~: replaced 2026-11-24 by ⚙ buttons on the session list and swipe screen opening Swipe & Organize; the open session follows changes live.
