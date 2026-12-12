@@ -1,7 +1,7 @@
 name: Flaky test probe (temporary)
 
-# Temporary, for this branch only: runs ResultsViewModelTest many times, without the fix and with it, with a stack that
-# names the line. Removed again before the pull request is merged.
+# Temporary, for this branch only: runs ResultsViewModelTest many times, with notes on the stop test's states and a stack
+# that names the line. Removed again before the pull request is merged.
 on:
   push:
     branches: ["claude/fix-flaky-results-test"]
@@ -23,9 +23,9 @@ jobs:
         with:
           cache-provider: basic
           cache-read-only: true
-      - name: Without the fix (the view model from main), then with it
+      - name: The stop test alone many times with notes on its states, then the class and the suite
         run: |
-          vm=feature/dedup/src/commonMain/kotlin/org/rafee_m/photo/feature/dedup/results/ResultsViewModel.kt
+          python3 .github/probe/patch_probe.py
           fails=0
           run() {
             if ./gradlew --no-daemon -q "$@" --rerun --continue > /tmp/out.txt 2>&1; then
@@ -35,14 +35,10 @@ jobs:
               echo "FAIL"
               grep -E " FAILED$" /tmp/out.txt || true
               scripts/report-metrics.sh | sed -n '/^FAILED/,/^Android Lint/p' | grep -v '^Android Lint'
+              grep -rh "PROBE" app/build/test-results/ | sort | uniq -c || true
             fi
           }
-          git fetch --depth=1 origin main
-          git checkout FETCH_HEAD -- "$vm"
-          for i in $(seq 1 6); do echo "== without the fix, run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest'; done
-          echo "Failing runs without the fix: $fails"
-          git checkout HEAD -- "$vm"
-          fails=0
-          for i in $(seq 1 15); do echo "== with the fix, class run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest'; done
-          for i in 1 2; do echo "== with the fix, suite run $i"; run :app:testDebugUnitTest; done
-          echo "Failing runs with the fix: $fails"
+          for i in $(seq 1 25); do echo "== stop test run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest.aStoppedScan*'; done
+          for i in $(seq 1 10); do echo "== class run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest'; done
+          for i in 1 2; do echo "== suite run $i"; run :app:testDebugUnitTest; done
+          echo "Failing runs: $fails"
