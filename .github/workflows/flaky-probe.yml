@@ -1,0 +1,41 @@
+name: Flaky test probe (temporary)
+
+# Temporary, for this branch only: runs ResultsViewModelTest many times to catch its rare timeout with a stack that
+# names the line. Removed again before the pull request is merged.
+on:
+  push:
+    branches: ["claude/fix-flaky-results-test"]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
+      - name: Run the class alone, 12 times, then the whole app suite 3 times
+        run: |
+          fails=0
+          run() {
+            if ./gradlew --no-daemon -q "$@" --rerun --continue > /tmp/out.txt 2>&1; then
+              echo "pass"
+            else
+              fails=$((fails + 1))
+              echo "FAIL"
+              grep -E " FAILED$" /tmp/out.txt || true
+              scripts/report-metrics.sh | sed -n '/^FAILED/,/^Android Lint/p' | grep -v '^Android Lint'
+            fi
+          }
+          for i in $(seq 1 12); do echo "== class run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest'; done
+          for i in 1 2 3; do echo "== suite run $i"; run :app:testDebugUnitTest; done
+          echo "Failing runs: $fails"
