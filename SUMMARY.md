@@ -87,7 +87,7 @@ photo-organizer/
 ├── build-logic/              Shared Gradle configuration ("convention plugins")
 ├── config/                   detekt and Android Lint rules
 ├── gradle/                   Version catalog + Gradle wrapper
-├── scripts/                  verify.sh, setup-android-sdk.sh
+├── scripts/                  verify.sh, report-metrics.sh, setup-android-sdk.sh
 ├── fastlane/                 F-Droid store listing text
 ├── docs/                     Plans and how-to guides
 ├── .github/workflows/        CI
@@ -456,7 +456,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 |---|---|
 | `config/detekt/detekt.yml` | detekt overrides: Composable naming, the `rafee_m` underscore, magic numbers in property declarations, Room DAOs exempt from the function-count rule, formatting on, 120 columns. |
 | `config/lint/lint.xml` | Android Lint overrides: silences "newer version available" checks (versions are pinned deliberately). |
-| `.github/workflows/ci.yml` | The only workflow. On pushes to any branch (and pull requests from forks): `scripts/verify.sh` plus the benchmark and debug APKs in one Gradle run; uploads both APKs, or the reports if it fails. Gradle cache (MIT `basic` provider) saved from pushes to any branch. Optional secret `TEST_SIGNING_KEYSTORE`. Details: `docs/ci.md`. |
+| `.github/workflows/ci.yml` | The only workflow. On pushes to any branch (and pull requests from forks): `scripts/verify.sh` plus the benchmark and debug APKs in one Gradle run; uploads both APKs, or the reports if it fails. Gradle cache (MIT `basic` provider) saved from pushes to any branch. After the gate it prints the numbers to compare against (`scripts/report-metrics.sh`), even when the gate failed. Optional secret `TEST_SIGNING_KEYSTORE`. Details: `docs/ci.md`. |
 
 Lint runs with **warnings treated as errors**. Library modules are linted through `:app` (`checkDependencies = true`).
 
@@ -465,6 +465,7 @@ Lint runs with **warnings treated as errors**. Library modules are linted throug
 | File | Role |
 |---|---|
 | `scripts/verify.sh` | **The** verification command: detekt, lint, tests, screenshot comparison, release build. CI runs the same script. |
+| `scripts/report-metrics.sh` | Prints the numbers to compare against from the last `verify.sh` outputs: tests per module (failing, skipped), Android Lint issues per category, release APK `classes*.dex` and start-up profile sizes. Reads files only; CI runs it after the gate, so the numbers are in every run's log. |
 | `scripts/generate-palettes.mjs` | Writes the preset colour palettes (`PresetColors.kt`) from seed colours. Development tool only (Node and an npm package in a temporary folder); the build never runs it. |
 | `scripts/setup-android-sdk.sh` | One-time setup on a machine without Android Studio: installs SDK command-line tools, the SDK platform and build-tools (accepting their licences), writes `local.properties`. |
 

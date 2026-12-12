@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-12 — Review, merge with main, v1.0.0 and F-Droid](#2026-12-12--review-merge-with-main-v100-and-f-droid)
 - [2026-12-11 — Swipe card: long-press list of folders](#2026-12-11--swipe-card-long-press-list-of-folders)
 - [2026-11-28 (second task) — Find Duplicates: hidden-folder files judged by their real size](#2026-11-28-second-task--find-duplicates-hidden-folder-files-judged-by-their-real-size)
 - [2026-11-28 — Find Duplicates: adversarial review (UI, engine, performance)](#2026-11-28--find-duplicates-adversarial-review-ui-engine-performance)
@@ -25,6 +26,18 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-12-12 — Review, merge with main, v1.0.0 and F-Droid
+
+**Asked:** check the last two commits of `claude/gallant-ride-4or2z1` (the card's long-press folder list and its half seventh row), merge the branch with `main` (pull request 6, which GitHub reported as conflicting) keeping the newest lines, prepare release v1.0.0 for F-Droid (structure of the owner's `assist` repository as the reference, current F-Droid documentation), and write the README in the style of the owner's `llmcentral` (screenshots to be added by the owner).
+
+**Container:** the cloud container cannot reach `dl.google.com` (the proxy refuses it), so the Android SDK cannot be installed and no Gradle build runs here. `scripts/verify.sh` runs in CI only; every number below is read from the CI log of the commit named.
+
+### 1. CI prints the numbers to compare against
+
+`scripts/report-metrics.sh` (new) reads the last gate's outputs: tests per module, Android Lint issues per category, release `classes.dex`; CI runs it after the gate, also when it fails. Checked locally on hand-made result files (8 tests, 1 failing, 1 skipped; 2 Lint issues in 2 categories; two dex files and a profile in a zip). It changes no app code, so its CI run is the baseline of the branch's tree.
 
 ---
 

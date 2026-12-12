@@ -26,6 +26,7 @@ Android photo-organizing app (swipe to keep/delete/move, deduplicator). Kotlin M
 | Debug APK (slow: never judge speed with it) | `./gradlew :app:assembleDebug` |
 | Optimized APK to install and judge speed (release code, debug key) | `./gradlew :app:assembleBenchmark` |
 | Re-record screenshots (after an intended visual change) | `./gradlew :app:recordRoborazziDebug` |
+| Numbers to compare (tests, Lint per category, `classes.dex`), after `verify.sh` | `scripts/report-metrics.sh` |
 | Fresh container setup | `scripts/setup-android-sdk.sh` (see skill `setup-android-sdk`) |
 
 ## Rules

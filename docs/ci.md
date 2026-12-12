@@ -13,6 +13,8 @@ Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 A newer push to a branch cancels the older build of that branch.
 
+After the gate, a step **Report tests, Lint and code size** (`scripts/report-metrics.sh`, also when the gate failed) prints the test count per module, Android Lint issues per category and the release `classes.dex` size into the run's log: the numbers `handoff.md` §3 compares against, readable without downloading an artifact.
+
 **Gradle cache**: the MIT-licensed `basic` provider of `gradle/actions/setup-gradle` (the default provider is a proprietary component). It is saved after pushes to any branch here, not only `main`, because the work happens on long-lived branches; pull requests only read it. Measured on 2026-11-15: a cold run took about 12 minutes; the next run with the cache, after a docs-only change, 1 min 23 s.
 
 **The saved cache is frozen until the build files change** (checked 2026-11-16 in run 43843388208): the `basic` provider keys the entry on a hash of the Gradle files; when that key exists it is restored and never saved again ("Entry not saved: entry with key already exists"). New commits therefore reuse the task outputs of the first build with those build files and slowly get fewer cache hits (that run: 195 tasks executed, 126 from cache; 3 min in all). Builds stay correct. If run times creep up, cache `~/.gradle/caches/build-cache-1` separately with `actions/cache`, key `…-${{ github.sha }}` and a `restore-keys` prefix, so every push saves fresh outputs; or touch a build file to start a new entry.
