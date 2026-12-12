@@ -68,6 +68,20 @@ class ResultsViewModelTest {
         state.value
     }
 
+    /** The session's stored choices once no write is pending: unchanged for [QUIET_ROUNDS] looks in a row. */
+    private suspend fun settledMarks(id: Long): Map<String, Boolean> = withTimeout(TIMEOUT) {
+        var last = stores.dedup.marks(id)
+        var quiet = 0
+        while (quiet < QUIET_ROUNDS) {
+            ShadowLooper.idleMainLooper()
+            delay(10)
+            val now = stores.dedup.marks(id)
+            if (now == last) quiet++ else quiet = 0
+            last = now
+        }
+        last
+    }
+
     private fun library() {
         files.photo("/sd/DCIM/Camera/a.jpg", photo, content = "same bytes")
         files.photo("/sd/Download/a.jpg", photo, content = "same bytes")
@@ -131,6 +145,7 @@ class ResultsViewModelTest {
         val stored = withTimeout(TIMEOUT) {
             var marks = stores.dedup.marks(id)
             while (barrier !in marks) {
+                ShadowLooper.idleMainLooper()
                 delay(10)
                 marks = stores.dedup.marks(id)
             }
@@ -186,9 +201,34 @@ class ResultsViewModelTest {
 
         // The choice is cleared in the store too: reopened, the suggestion is open (dashed) again.
         val copy = results.sets.single { it.kind == SetKind.SIMILAR }.members.last().file.path
-        withTimeout(TIMEOUT) { while (copy in stores.dedup.marks(id)) delay(10) }
+        withTimeout(TIMEOUT) {
+            while (copy in stores.dedup.marks(id)) {
+                ShadowLooper.idleMainLooper() // a write waits for the one before it, which finishes on the main thread
+                delay(10)
+            }
+        }
         val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
         assertEquals(listOf(MarkState.KEEP, MarkState.SUGGESTED), reopened.members.map { it.state })
+    }
+
+    @Test
+    fun choicesMadeFasterThanTheyAreStoredAreStoredInTheOrderMade() = runBlocking {
+        library()
+        val id = session()
+        val vm = open(id)
+        val copy = vm.ready().sets.single { it.kind == SetKind.SIMILAR }.members.last().file.path
+
+        // Mark all and Unmark all, tapped faster than the database writes: the last tap (Mark all) must win.
+        repeat(QUICK_TAPS) {
+            vm.acceptAllSuggestions()
+            vm.unmarkAllSuggestions()
+        }
+        vm.acceptAllSuggestions()
+        assertEquals(1, vm.ready().markedSuggestions)
+
+        assertEquals("the stored choice is the last one made", false, settledMarks(id)[copy])
+        val reopened = open(id).ready().sets.single { it.kind == SetKind.SIMILAR }
+        assertEquals(listOf(MarkState.KEEP, MarkState.DELETE), reopened.members.map { it.state })
     }
 
     @Test
@@ -304,7 +344,12 @@ class ResultsViewModelTest {
         vm.dismiss(similar.key)
         vm.waitFor { s -> (s as? ResultsState.Ready)?.results?.counts?.get(SetKind.SIMILAR) == null }
 
-        withTimeout(TIMEOUT) { while (stores.dedup.dismissed().isEmpty()) delay(10) } // the write lands asynchronously
+        withTimeout(TIMEOUT) { // the write lands asynchronously
+            while (stores.dedup.dismissed().isEmpty()) {
+                ShadowLooper.idleMainLooper()
+                delay(10)
+            }
+        }
         assertEquals(null, open(session()).ready().counts[SetKind.SIMILAR])
     }
 
@@ -369,5 +414,7 @@ class ResultsViewModelTest {
 
     private companion object {
         const val TIMEOUT = 20_000L
+        const val QUICK_TAPS = 20
+        const val QUIET_ROUNDS = 50
     }
 }
