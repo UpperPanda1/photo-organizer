@@ -92,6 +92,8 @@ CI of `455ba4a` (which changed no Kotlin) failed one test, `ResultsViewModelTest
 
 Green: 698 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 4,419,720 bytes; unsigned release APK 2,597,188 bytes. Against the baseline (644 tests, `classes.dex` 4,374,064): the difference is all `main`'s merged work; steps 3 to 6 changed no app code. Not verified anywhere: the app on a real device (no device or emulator in the cloud).
 
+The next documents-only commit (`70a2853`) failed one other `ResultsViewModelTest` test the same way (a 20 s wait), so that class is flaky in CI; recorded in `handoff.md` §13 with the suspects. Not fixed here: each try needs a CI run, and the cause is not known yet.
+
 ## 2026-12-11 — Swipe card: long-press list of folders
 
 **Asked:** another way to put photos into folders: long-press anywhere on the photo for a list of folders (6 at once, scrollable, no colour dot, minimal but distinguishable), a tap on a folder is a move decision, a tap elsewhere on the photo hides the list; battery, speed and correctness checked.
