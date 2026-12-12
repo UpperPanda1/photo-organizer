@@ -52,7 +52,7 @@ The other two locks in the app (`NewSessionViewModel.saving`, `LocationStepViewM
 
 ### Final state
 
-CI_RESULT_PLACEHOLDER
+Green (CI of `f1e13fd`, run 48978259345): 699 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 4,419,928 bytes, the same as `main` (the lock only moved). One green run cannot show that the rare failure is gone; the order of initialisation can, as §1 says. Not verified: the app on a real device (no device or emulator in the cloud).
 
 ## 2026-12-12 (second task) — Find Duplicates: the flaky results test
 

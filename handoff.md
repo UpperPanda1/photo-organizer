@@ -93,7 +93,7 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-12-12, `claude/fix-flaky-results-test`: `main` plus the results-test fixes; CI run of `d6fea6a`):
+**Numbers to compare against** (2026-12-12, `claude/fix-results-write-lock-init`: `main` at `087fd2f` with the write lock moved; CI run of `f1e13fd`, the same numbers as `main` and as `claude/fix-flaky-results-test`'s `d6fea6a`):
 
 | Measure | Value | How to get it |
 |---|---|---|
