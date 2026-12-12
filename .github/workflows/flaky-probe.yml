@@ -12,7 +12,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -23,7 +23,7 @@ jobs:
         with:
           cache-provider: basic
           cache-read-only: true
-      - name: The stop test alone many times with notes on its states, then the class and the suite
+      - name: The class 30 times with notes on the stop test's states, then the suite 3 times
         run: |
           python3 .github/probe/patch_probe.py
           fails=0
@@ -38,7 +38,6 @@ jobs:
               grep -rh "PROBE" app/build/test-results/ | sort | uniq -c || true
             fi
           }
-          for i in $(seq 1 25); do echo "== stop test run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest.aStoppedScan*'; done
-          for i in $(seq 1 10); do echo "== class run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest'; done
-          for i in 1 2; do echo "== suite run $i"; run :app:testDebugUnitTest; done
+          for i in $(seq 1 30); do echo "== class run $i"; run :app:testDebugUnitTest --tests '*ResultsViewModelTest'; done
+          for i in 1 2 3; do echo "== suite run $i"; run :app:testDebugUnitTest; done
           echo "Failing runs: $fails"
