@@ -73,6 +73,7 @@ Modelled on LLM Central's release set-up (`assist`: `release.yml`, `RELEASE.md`)
 - `.github/workflows/release.yml`: for a tag `v<versionName>` it checks tag, version (read from the version catalog) and changelog length, builds the unsigned release APK without Gradle's build cache, **builds it a second time from a fresh clone in another folder and requires identical bytes** (new compared with LLM Central, where this was checked by hand), signs with apksigner from build-tools 34 (F-Droid's page: 35 and later make APKs its check cannot verify), runs `apksigcopier compare` and publishes `PhotoOrganizer-<version>.apk` with the changelog, the APK's SHA-256 and the signing certificate's SHA-256 in the release notes. Dry runs from the Actions tab (test or real key) or a pull request into `main` that changes a build file. The version-check step was run locally on the real catalog: a matching tag passes, `v1.0.1` fails with the expected message, a branch passes; every step's script passes `bash -n`.
 - `RELEASE.md`: the to-do list with who does what, store files, signing key and secrets, publishing, F-Droid eligibility, the fdroiddata recipe draft and the fixes to try if F-Droid's build differs. The recipe needs `UpdateCheckData` because the version is in `gradle/libs.versions.toml`, not in `app/build.gradle.kts` where F-Droid looks; its patterns were run against the catalog (they read 1 and 1.0.0) and the recipe parses as YAML.
 - Not added: F-Droid's suggested R8 keep rules for `kotlinx.coroutines` and turning off the resource shrinker or the start-up profile. Nothing has shown them needed (`proguard-rules.pro` takes only what a build proves), and the profile helps start-up; `RELEASE.md` §6 lists them as the fixes for a mismatch.
+- Verified (Release workflow's dry run on pull request 6, at `8341fde`, test key): version check passed; the two unsigned release APKs, built in different folders, were byte-identical; signed with APK Signature Schemes v2 and v3 by apksigner 34; `apksigcopier compare` passed; nothing published. Not verified: that F-Droid's own build server makes the same bytes (it builds on Debian with its own JDK and SDK; `RELEASE.md` §6 has the fixes to try), and a run with the real key (the owner's secrets).
 - Found while reading: the repository is private, and the Inclusion Policy asks for three months of public development (with exceptions); both are in the to-do list.
 
 ### 5. README and its badges
@@ -86,6 +87,10 @@ CI of `455ba4a` (which changed no Kotlin) failed one test, `ResultsViewModelTest
 
 - Tested first: `8341fde` added a test that tapped Mark all and Unmark all 20 times, then Mark all, and required the last choice to be the one stored. It **passed without any fix** (CI: 699 tests, 0 failing), and the test that had failed passed too. So the wrong-order theory is not shown, and no app code was changed.
 - That test and its loop changes are taken out again (this commit), because the project's rule is that a new test must first be seen failing; the failure is recorded in `handoff.md` §13 as a rare flake, with what to try if it comes back.
+
+### Final state (CI of `99ddf4e`)
+
+Green: 698 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 4,419,720 bytes; unsigned release APK 2,597,188 bytes. Against the baseline (644 tests, `classes.dex` 4,374,064): the difference is all `main`'s merged work; steps 3 to 6 changed no app code. Not verified anywhere: the app on a real device (no device or emulator in the cloud).
 
 ## 2026-12-11 — Swipe card: long-press list of folders
 
