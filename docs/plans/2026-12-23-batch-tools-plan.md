@@ -1,6 +1,6 @@
 # Batch tools — research, evaluation and implementation plan
 
-**Status:** step 1 of §8 built 2026-12-23, the rest not (2026-12-23, branch `claude/determined-hawking-2blu8x`). The owner answered §9 on 2026-12-23: tags inside the photos, the user chooses between copies and originals, HEIC is required. Built step by step, on the owner's go for each.
+**Status:** steps 1 and 2 of §8 built 2026-12-23, the rest not (2026-12-23, branch `claude/determined-hawking-2blu8x`). The owner answered §9 on 2026-12-23: tags inside the photos, the user chooses between copies and originals, HEIC is required. Built step by step, on the owner's go for each.
 
 **Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
 
@@ -89,7 +89,7 @@ Fix, in two parts:
 | 4 | **Orientation and colour profile** must stay, or photos turn sideways and colours shift | Always kept, and said so on the screen |
 | 5 | **Motion photos and Ultra HDR** carry a video or a brightness map behind the picture, with metadata of its own | "Everything" removes both and says how many photos lose them. "Location only" leaves such files alone and counts them, because the hidden part could still hold a location |
 | 6 | **RAW + JPEG pairs** (`IMG_1.dng`, `IMG_1.jpg`) and `.xmp` sidecar files belong together by name | Files in one folder with the same base name get the same new name and one number |
-| 7 | **Name clashes** with files not selected, names differing only in letter case, chains (A → B while B → C) | All found in the preview, before anything changes. Clash with a file outside the batch: numbered `name (1).jpg`, as when moving |
+| 7 | **Name clashes** with files not selected, names differing only in letter case, chains (A → B while B → C) | All found in the preview, before anything changes. Numbered `_2` (or ` (2)`), see §6.1 |
 | 8 | **Names Android refuses**: `/ \ : * ? " < > \|`, over 255 bytes; a leading dot hides the photo | Shown on the field while typing; the extension cannot be changed |
 | 9 | **Modified time.** Rewriting a file sets it to now, so galleries sort it to the top | Put back after writing, as our move already does |
 | 10 | **Photos without a date taken** in a date-based name | The preview marks them; they use the modified date (choice: leave them out) |
@@ -164,10 +164,49 @@ Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progr
 ## 6. The tools in detail
 
 ### 6.1 Rename
-- Four starting points: **Date & time** (`20250220_141503`), **Text + number** (`Trip 001`), **Add text** (before or after), **Find & replace** (plain text, optional ignore case). The first two are an editable pattern of parts: text, date, time, number, original name, folder name.
-- Number: start and digits (digits follow the batch size); order chosen with ⇅ (date taken, name, modified, size), since it decides who gets 001.
-- Two photos in the same second: `_2`, `_3`.
-- Left out on purpose: regular expressions, random names, UUID, hash. Could be added to the same parts list.
+
+**Rules built 2026-12-23** (`:core:batch`, step 2); the screen and the renaming itself are steps 3–5.
+
+**What the other tools taught us**
+
+| Seen | Where | Ours |
+|---|---|---|
+| Codes are replaced one after the other in the whole text, so an old name that contains a code is expanded too | ImageToolbox, source | The pattern is read once into parts; a file's name is only ever inserted |
+| Counter set by three separate values (start, padding, step) | PowerRename, Aves, ImageToolbox | **Type the first number as it should look**: `001`, or `010+10` |
+| Counter that restarts per folder or file type | digiKam | Per folder, day or month |
+| Raw and JPEG of one shot get two numbers; in another version unrelated files of one name get the same | Adobe Bridge, forum | A pair needs the same name **and** the right types and dates |
+| Several photos in one second | Lightroom, XnView, forums | Order by milliseconds, then `_2`, `_3` |
+| "Renaming cannot be undone" | ImageToolbox, its own text | The steps run backwards (undo itself: step 3) |
+| Order taken from what the screen shows, a surprise for many | Bridge, forum | The order is part of the rule and the preview is in it |
+
+**Pattern.** One text field: text as typed, and words in braces inserted by chips. One engine covers every way to rename: *Add text* is `{name}` with text around it; *Find & replace* is `{name}` with replacements.
+
+| Word | Gives | Options |
+|---|---|---|
+| `{date}` `{time}` | `20250220` `141503` | `{date:YYYY-MM-DD}`: YYYY YY MMMM MMM MM DD hh mm ss fff in any order (M month, m minute) |
+| `{number}` | 1, 2 … with as many digits as the batch needs | `{number:001}`, `{number:010+10}` |
+| `{name}` | the old name | `{name:5-8}`, `{name:5-}`, `{name:-4}` (last four: keeps the camera's own number) |
+| `{folder}` `{camera}` `{width}` `{height}` `{type}` | folder, model, pixels, IMG or VID | none |
+
+Around it: replacements in the old name, letter case (keep, lower, UPPER, Each Word), `.JPG` → `.jpg`, what to do without a date (use the modified date, or leave the photo out), `_2` or ` (2)` for equal names. A mistake is reported with its place in the text, so the field can mark it. A missing value (no camera known) takes one separator with it: `Trip_{camera}_1` gives `Trip_1`.
+
+**Order** (who gets number 1): date taken, name, modified, size, up or down. Names in natural order (`IMG_2` before `IMG_10`). Ties always fall back to name, then path, so the same photos always get the same numbers.
+
+**Numbers.** Restart: never, per folder, day or month. A number in use is passed over, so a second batch goes on where the first ended. The digits follow the largest number actually given.
+
+**Clashes.** Solved in the plan, before anything is touched:
+- Compared without letter case, as Android's storage does, and **without the type**: `Trip 1.jpg` beside someone else's `Trip 1.mp4` would look like a pair to every program.
+- Checked against every name in the folder. A name given up in the same batch is free again, so names can be swapped.
+- Order of claims: a photo that has the name already, then the first in order; the others get a number. Renaming twice therefore changes nothing.
+- Names: Android's own rule for forbidden characters, 255 **bytes**; a long name is cut in its longest text, never in its number. A leading dot is dropped (it would hide the photo).
+
+**What belongs together** keeps one name: photo + raw (dng), photo + video, two formats of one shot (within 2 seconds), Pixel's `.RAW-01.COVER` pairs. Files no screen shows follow along: `.xmp`, `.aae`, `.thm`, raw types the app does not list, and anything named after the whole file (`IMG_1.jpg.json`). A listed half that was not selected keeps its name, with a note.
+
+**Date.** The camera's clock (EXIF), not the phone's time zone: a photo taken at 14:15 in Tokyo says 14:15. MediaStore's date is an instant, so step 3 must read the EXIF time where the pattern has a date.
+
+**Carrying it out.** Each rename waits for at most one other, so chains run from the free end; a circle, and a change of letter case, goes through a temporary name, visible and of the same type (Android would drop a hidden one from its media index).
+
+**Left out on purpose:** regular expressions (one bad expression can hang the app; replacements and character ranges cover the common cases), random names, UUID, hash, tags in names (with the Tags tool), sorting by hand.
 
 ### 6.2 Remove metadata
 - **Location only**, **Everything**, or **Choose**: location · date and time · camera and serial numbers · author, captions and tags.
@@ -233,7 +272,7 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 | # | Step | Proven by |
 |---|---|---|
 | 1 ✅ | **Apply checks the file is still the same** (§4.1 part 1). Worth having even without batch tools | Test: rename another file onto a path marked "delete"; it must survive |
-| 2 | `:core:batch`: name parts, plan, clashes, pairs | Unit tests: swaps, chains, letter case, 255 bytes, pairs, same second, no date |
+| 2 ✅ | `:core:batch`: name parts, plan, clashes, pairs | Unit tests: swaps, chains, letter case, 255 bytes, pairs, same second, no date |
 | 3 | Journal, running a rename, undo, resume, session paths (database 6) | Migration test; stop after each single step, then resume and undo |
 | 4 | Home card, tool list, picker purpose, navigation | UI and screenshot tests, one test through the real route |
 | 5 | Rename screen, progress, result | UI tests; screenshots light, dark, small with large text |

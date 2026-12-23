@@ -1,0 +1,164 @@
+package org.rafee_m.photo.core.batch
+
+/** Something the user should know about one photo before renaming. */
+enum class RenameNote {
+    /** No date taken: the date it was last changed is in the name. */
+    MODIFIED_DATE_USED,
+
+    /** No date taken, and such photos are left out: it keeps its name. */
+    NO_DATE,
+
+    /** Nothing would be left of its name: it keeps the old one. */
+    EMPTY_NAME,
+
+    /** Another photo has or gets this name, so a number was added. */
+    SAME_NAME,
+
+    /** Cut to the longest name Android takes. */
+    SHORTENED,
+
+    /** A value of the pattern (the camera, say) is not known for it. */
+    VALUE_MISSING,
+
+    /** Its raw file, or another half of a pair, is in the folder but not selected: it will keep the old name. */
+    PARTNER_NOT_SELECTED,
+}
+
+/** What one photo of the batch will be called. [followers] (old name to new) are files renamed along with it. */
+data class RenameItem(
+    val file: RenameFile,
+    val newName: String,
+    val notes: Set<RenameNote>,
+    val followers: List<Pair<String, String>> = emptyList(),
+) {
+    val changes: Boolean get() = newName != file.name || followers.any { (old, new) -> old != new }
+}
+
+/** The new names, in the order that numbers them. */
+data class RenamePlan(val items: List<RenameItem>) {
+    /** How many photos and videos get another name. */
+    val renamed: Int get() = items.count { it.newName != it.file.name }
+}
+
+/**
+ * The files of one batch. Made once per selection; [plan] is then cheap enough to call on every key typed.
+ *
+ * [namesInFolders] is everything in the folders of [files] (path to names), also what is not a photo: without it a
+ * clash with a file outside the batch goes unseen. [localTime] turns milliseconds into the phone's clock time.
+ */
+class RenameBatch(
+    files: List<RenameFile>,
+    namesInFolders: Map<String, Collection<String>>,
+    private val localTime: (Long) -> PhotoTime,
+) {
+    private val groups = PhotoGroups(files, namesInFolders).groups
+    private var ordered: Pair<RenameOrder, List<PhotoGroup>>? = null
+
+    /**
+     * New names for [rule]. Always free of clashes, also with files outside the batch and between names that differ in
+     * letter case only: where two photos would get one name, a counted pattern takes the next free number and any
+     * other adds "_2". Files with the same name but another type count as a clash too, or they would look like a pair.
+     */
+    fun plan(rule: RenameRule): RenamePlan {
+        val usesDate = rule.pattern.usesDate
+        val drafts = inOrder(rule.order).map { draft(it, rule, usesDate) }
+        NameGiver(rule, drafts).giveNames()
+        return RenamePlan(drafts.flatMap { it.items(rule) })
+    }
+
+    /**
+     * How to carry [plan] out: each step renames one path to a free one, so no file is ever replaced, whatever order
+     * the names swap in. Doing them backwards undoes them. [tag] makes the temporary names unique to this batch.
+     */
+    fun steps(plan: RenamePlan, tag: String): List<RenameStep> {
+        val taken = HashSet<String>()
+        plan.items.forEach { item -> taken += listOf(nameKey(item.file.name), nameKey(item.newName)) }
+        groups.mapTo(HashSet()) { it.place }.forEach { taken += it.otherNames }
+        return renameSteps(plan) { number, extension ->
+            generateSequence(0) { it + 1 }
+                .map { again -> "renaming-$tag-$number" + (if (again == 0) "" else "-$again") + extension }
+                .first { nameKey(it) !in taken }
+        }
+    }
+
+    private fun inOrder(order: RenameOrder): List<PhotoGroup> {
+        ordered?.let { (known, groups) -> if (known == order) return groups }
+        val byField: Comparator<PhotoGroup> = when (order.by) {
+            OrderBy.DATE -> compareBy { it.dateMillis }
+            OrderBy.NAME -> compareBy(NaturalOrder) { it.lead.name }
+            OrderBy.MODIFIED -> compareBy { it.lead.modifiedMillis }
+            OrderBy.SIZE -> compareBy { it.lead.sizeBytes }
+        }
+        val sorted = groups.sortedWith(
+            (if (order.ascending) byField else byField.reversed())
+                .then(compareBy(NaturalOrder) { it.lead.name })
+                .then(compareBy(NaturalOrder) { it.lead.path }),
+        )
+        ordered = order to sorted
+        return sorted
+    }
+
+    private fun draft(group: PhotoGroup, rule: RenameRule, usesDate: Boolean): Draft {
+        val dated = group.members.find { it.takenMillis != null }
+        val time by lazy(LazyThreadSafetyMode.NONE) { dated?.takenTime ?: localTime(group.dateMillis) }
+        val draft = Draft(group, newNameOf(rule, group, if (usesDate) time else null))
+        draft.restartKey = when (rule.restart) {
+            NumberRestart.NEVER -> null
+            NumberRestart.FOLDER -> group.place
+            NumberRestart.DAY -> Triple(time.year, time.month, time.day)
+            NumberRestart.MONTH -> time.year to time.month
+        }
+        if (draft.newName.missing) draft.notes += RenameNote.VALUE_MISSING
+        if (group.partnerLeftBehind) draft.notes += RenameNote.PARTNER_NOT_SELECTED
+        if (usesDate && dated == null) {
+            val leftOut = rule.noDate == NoDate.LEAVE_OUT
+            draft.notes += if (leftOut) RenameNote.NO_DATE else RenameNote.MODIFIED_DATE_USED
+            draft.keepsName = leftOut
+        }
+        return draft
+    }
+}
+
+/** One group on its way to a name. */
+internal class Draft(val group: PhotoGroup, val newName: NewName) {
+    val notes = LinkedHashSet<RenameNote>()
+    var restartKey: Any? = null
+    var keepsName = false
+    var stem = ""
+
+    /** Everything after the stem in the names of the group, the longest one: what the stem must leave room for. */
+    private val endingBytes: Int = maxOf(
+        group.members.maxOf { it.name.utf8Size() - stemOf(it.name).utf8Size() },
+        group.followers.maxOfOrNull { it.name.utf8Size() - stemOf(it.owner?.name ?: it.name).utf8Size() } ?: 0,
+    )
+
+    val room: Int get() = MAX_NAME_BYTES - endingBytes
+
+    fun items(rule: RenameRule): List<RenameItem> = group.members.map { file ->
+        val followers = group.followers.filter { it.owner == file || (it.owner == null && file == group.lead) }
+        if (keepsName) {
+            RenameItem(file, file.name, notes)
+        } else {
+            RenameItem(file, nameOf(file, rule), notes, followers.map { it.name to nameOf(it, rule) })
+        }
+    }
+
+    /** Names the group would occupy with [stem], as keys. */
+    fun keysWith(stem: String): List<String> {
+        val key = nameKey(stem)
+        return group.members.map { key + nameKey(it.name.substring(stemOf(it.name).length)) } +
+            group.followers.map { key + nameKey(it.name.substring(stemOf(it.owner?.name ?: it.name).length)) }
+    }
+
+    private fun nameOf(file: RenameFile, rule: RenameRule): String {
+        val ending = file.name.substring(stemOf(file.name).length)
+        return stem + if (rule.lowercaseExtension) ending.lowercase() else ending
+    }
+
+    private fun nameOf(follower: Follower, rule: RenameRule): String =
+        if (follower.owner == null) {
+            stem + follower.name.substring(stemOf(follower.name).length)
+        } else {
+            nameOf(follower.owner, rule) + follower.name.substring(follower.owner.name.length)
+        }
+}

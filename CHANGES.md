@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-23 (fifth task) — Batch rename: the rules](#2026-12-23-fifth-task--batch-rename-the-rules)
 - [2026-12-23 (fourth task) — Apply: only the photo the user decided on](#2026-12-23-fourth-task--apply-only-the-photo-the-user-decided-on)
 - [2026-12-23 (third task) — Batch tools: research and plan](#2026-12-23-third-task--batch-tools-research-and-plan)
 - [2026-12-23 (second task) — Find Duplicates: the camera folder decides only at equal pixels](#2026-12-23-second-task--find-duplicates-the-camera-folder-decides-only-at-equal-pixels)
@@ -35,6 +36,23 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-23 (fifth task) — Batch rename: the rules
+
+**Asked:** research how renaming should work (numbering, clashes, patterns, order, what was missed), make it configurable and easy to understand, and build it accurately and efficiently. Step 2 of the batch tools plan.
+
+**Baseline** (`07a69e4`): `scripts/verify.sh` green, 723 tests, Android Lint 0 issues, `classes.dex` 4,426,204 bytes.
+
+- **Research and design:** plan §6.1. Read: ImageToolbox and Aves (source), PowerRename and digiKam (manuals), Android's rules for file names (MediaProvider source), user reports on Lightroom, Bridge and XnView.
+- **New module `:core:batch`** (pure Kotlin): the pattern language, natural name order, numbering, clash-free names, files that belong together, and a safe order of renaming. The app does not use it yet, so nothing changes for the user and the app's size stays.
+- **Not in the request, now covered:** the camera's clock instead of the phone's time zone; bursts; a second batch going on after the first; names equal but for letter case or type; swapped names; names over 255 bytes; raw, video and XMP files that must follow; renaming twice.
+- **Changed from the plan:** an added number is `_2` rather than `(1)` (or ` (2)`, by choice), since the file outside the batch is the first of that name.
+- **Found by the tests:** the random batches crashed on `{name:5-}` with a name shorter than five characters; fixed, with a test of its own. Breaking the rules on purpose (16 ways) showed one check that could never matter (removed) and two gaps in the tests (closed).
+- **Speed** (this build machine, not a phone): 20,000 photos planned in under 0.1 s also in the worst cases (all one name, every number in use); the steps for one chain of 20,000 in 0.11 s.
+
+**Verified:** `scripts/verify.sh` green: 767 tests (723 + 44), 0 failing; Android Lint 0 issues; `classes.dex` 4,426,204 bytes (unchanged). **Not verified:** nothing was renamed on real storage (step 3). That Pixel names raw pairs `.RAW-01.COVER.jpg` / `.RAW-02.ORIGINAL.dng` is from memory, not from a source; how Google Photos treats such a pair under a new name is unknown.
+
+**Next:** step 3: carry a plan out on real files, with a journal, undo, and the saved sessions' paths brought along.
 
 ## 2026-12-23 (fourth task) — Apply: only the photo the user decided on
 

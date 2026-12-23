@@ -98,9 +98,9 @@ Each line exists because of something that happened, or is the project's working
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 723, 0 failing (454 in `:app`, 92 in `:core:dedup`, 40 in `:core:session`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 699 and 18 new | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
+| Tests | 767, 0 failing (454 in `:app`, 44 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 699 and 18 new | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml`, or `scripts/report-metrics.sh` |
-| Release `classes.dex` | 4,426,204 bytes (`main`'s 4,419,928 + 5,728) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
+| Release `classes.dex` | 4,426,204 bytes (`main`'s 4,419,928 + 6,276) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
 | Release APK file | 2,597,308 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
@@ -281,7 +281,7 @@ Record findings in `CHANGES.md` with the device, Android version and APK; turn e
 | 5 | Application id, signing, screenshots, accessibility pass, then 1.0.0 | Cannot be undone after the first release; 0.x tags for testers until then |
 | 6 | Baseline profile and benchmarks on an emulator in CI | Needs CI work, no user is blocked by it; before large UI changes |
 | 7 | Tutorial, excluded folders, home cards with state, folder library | Useful, no risk in waiting |
-| — | **Batch tools** (rename, remove metadata, tags, fix dates): proposed 2026-12-23, [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md); owner's answers of 2026-12-23 in its §9: tags inside the photos, the user chooses copies or originals, HEIC required; Fix dates still to confirm. Built step by step. Its step 1 (Apply checks the file) is built | Owner's request; place to be decided |
+| — | **Batch tools** (rename, remove metadata, tags, fix dates): proposed 2026-12-23, [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md); owner's answers of 2026-12-23 in its §9: tags inside the photos, the user chooses copies or originals, HEIC required; Fix dates still to confirm. Built step by step. Built: step 1 (Apply checks the file) and step 2 (the rename rules, `:core:batch`, no screen yet). Next: step 3, carrying a rename out, with undo | Owner's request; place to be decided |
 
 In order. The reason for each position is in brackets.
 

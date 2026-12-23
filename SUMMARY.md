@@ -22,6 +22,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [4.8 `:core:media` — showing photos and videos](#48-coremedia--showing-photos-and-videos)
   - [4.9 `:core:dedup` — finding duplicates](#49-corededup--finding-duplicates)
   - [4.10 `:feature:dedup` — Find Duplicates](#410-featurededup--find-duplicates)
+  - [4.11 `:core:batch` — batch rename rules](#411-corebatch--batch-rename-rules)
 - [5. Tests](#5-tests)
 - [6. Quality tooling and CI](#6-quality-tooling-and-ci)
 - [7. Scripts](#7-scripts)
@@ -66,7 +67,7 @@ Milestones 0–4 of [`project.md`](project.md) (the app shell and the complete o
 | Decisions saved in batches; sessions survive app kill and reboot (undo log is not kept) | |
 | One short cross-fade for every screen change; back navigation; state survives rotation | |
 | Find Duplicates: several sessions; picker for what to check (ticking optional), then the predefined search locations (Settings page; tick, Select all, add, remove, Save in the step); scan with progress, Stop and saved results (continues where it left off); exact copies, similar photos (incl. edited copies) and same-scene sets; "How alike" levels; set page with Keep / Delete, Compare with shared zoom, Not duplicates; Delete with a question and a 5-second Undo, each file checked just before; its own settings page | Excluded folders, an editable preferred-folder list, similar videos |
-| Lint, detekt, 723 tests, screenshot tests, release build, CI | |
+| Lint, detekt, 767 tests, screenshot tests, release build, CI | |
 
 ## 2. Project map
 
@@ -74,6 +75,7 @@ Milestones 0–4 of [`project.md`](project.md) (the app shell and the complete o
 photo-organizer/
 ├── app/                      Android application: activity, navigation, manifest, icon, all tests
 ├── core/
+│   ├── batch/                Rules of the batch tools: new names, order of renaming (pure Kotlin; no screen yet)
 │   ├── data/                 Saved sessions: Room database (schemas/ = exported schema per version)
 │   ├── designsystem/         Theme (colours) shared by every screen
 │   ├── dedup/                Finding duplicates: exact stages, hashes, pairs, sets, ORB (pure Kotlin)
@@ -388,6 +390,22 @@ Package `org.rafee_m.photo.feature.dedup`. Applies `photo.kmp.compose`; depends 
 | `locations/LocationStep.kt`, `LocationStepActions.kt`, `LocationStepState.kt`, `LocationStepViewModel.kt` | A new scan's step after the picker: the predefined search locations as stored (unticked), the list's bar (`SectionBarLayout`) with Select all / Unselect all, rows ticked as a whole (one checkbox for TalkBack) with × remove, "Add folders" (the app's folder picker; added ticked), **Save** in the top bar while the list differs from the stored one (ticks are never saved), one button: Find duplicates (something ticked), Skip (nothing ticked: only what was picked) or off (nothing picked or ticked). Rules pure in `LocationStepState` (`commonTest/.../LocationStepStateTest.kt`): a stored change replaces the list only with nothing pending; sources = picked then ticked, each once; `scanName` ("Camera +2"). `DedupLocationStepRoute` in `DedupRoutes.kt`; `:app` creates the session from the name and sources and replaces picker and step with its results. |
 | Tests (`commonTest`) | `DedupSettingsTest` (stored options: defaults, round trip, bad values), `DedupConfigTest` (each option, changed alone, reaches only its own switch of the search, grouping or marks: booleans side by side cannot be swapped unnoticed), `StorageFolderTest` (a folder shown from the storage root), `ResultsPresenterTest` (a cached result equals a fresh one; a tap in 20,000 photos rebuilds only its set: every other set is the same object as before; times printed, not asserted). |
 
+### 4.11 `:core:batch` — batch rename rules
+
+Package `org.rafee_m.photo.core.batch`. Pure Kotlin, no Android, no I/O. **Not used by the app yet** (batch tools plan, steps 3–5). Design and reasons: `docs/plans/2026-12-23-batch-tools-plan.md` §6.1.
+
+| File | Role |
+|---|---|
+| `RenameBatch.kt` | Entry point: `RenameBatch(files, namesInFolders, localTime)`, `plan(rule)` → `RenamePlan` (each photo's new name, notes, files that follow), `steps(plan, tag)` → what to rename in which order. `RenameNote`: what the preview should point out. |
+| `RenameRule.kt` | Every option: pattern, replacements, order, number restart, letter case, no date, style of an added number. |
+| `NamePattern.kt`, `PatternParser.kt`, `TimeFormat.kt` | The pattern language (table in `NamePattern`'s comment), its parts, and what is wrong where (`PatternProblem`). |
+| `NewName.kt` | Fills a pattern with one photo's values, the numbers left open; cuts long names. |
+| `NameGiver.kt` | Free names: numbers in order, or `_2` for equal names; never one in use. |
+| `PhotoGroups.kt`, `RenameFile.kt` | What belongs together (raw, video, XMP …); file kinds, stems and extensions. |
+| `RenameStep.kt` | Safe order: chains from the free end, circles through a temporary name. |
+| `NaturalOrder.kt`, `NameText.kt` | `IMG_2` before `IMG_10`; Android's rules for names, letter case. |
+| Tests (`commonTest`) | `NamePatternTest`, `NaturalOrderTest`, `RenameBatchTest` (order, numbers, clashes, pairs), `RenameStepsTest`: 6,000 random batches (`RandomCase`) on a pretend storage (`Fixtures.kt`): nothing replaced or lost, undone backwards, repeated without change; and 20,000 photos in time. |
+
 ## 5. Tests
 
 UI and integration tests live in `app/src/test` and run on the JVM (no device needed) using Robolectric. Pure-logic tests live in their module's `src/commonTest` (run by `check` through the module's `allTests` task).
@@ -660,6 +678,7 @@ All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults 
 | Card's long-press folder list: rows shown, row look, when it opens or closes | `swipe/FolderMenuUi.kt` (`VISIBLE_ROWS`, `RowHeight`); closing on drag / fly-off / new card in `SwipeDeck.kt` (`DeckState.showMenu(null)`); what choosing does in `OrganizerRoutes.kt` `SwipeRoute` (`moveTo`, shared with the tray's tap) |
 | Review grouping and order of sections | `review/ReviewViewModel.kt` (`group`) |
 | What Apply does to files (rename, copy-verify, name clashes) | `:core:data` `AndroidFileOperations.kt` |
+| How new names are built, numbered and kept apart (batch rename) | `:core:batch`: a word → `PatternParser.kt` + `NewName.kt`; clashes → `NameGiver.kt`; pairs → `PhotoGroups.kt` |
 | When a file counts as changed since it was listed | `:core:dedup` `FileState.matches` (both tools) |
 | How often decisions are saved | `LiveSessions.DEFAULT_SAVE_DELAY_MILLIS` (1.5 s) |
 | Undo depth | `SessionEngine.DEFAULT_UNDO_LIMIT` (50) |
