@@ -47,7 +47,9 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 **Not verified:** nothing of the plan was tried in code or on a phone (plan §10).
 
-**Next:** the owner's answers (plan §9), then step 1.
+**Owner's answers (same day):** tags are written inside the photos; Remove metadata lets the user choose between cleaned copies and replacing the originals (none preselected); HEIC support is a must. The plan now has HEIC in the first version (§7.4, steps 7b and 9b). Removing metadata from HEIC looks moderate; adding tags or dates to it is the riskiest part and needs real sample files. Fix dates was not answered.
+
+**Next:** step 1 of the plan (Apply checks that the file is still the same).
 
 ## 2026-12-23 (second task) — Find Duplicates: the camera folder decides only at equal pixels
 

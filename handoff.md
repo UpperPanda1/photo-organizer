@@ -280,7 +280,7 @@ Record findings in `CHANGES.md` with the device, Android version and APK; turn e
 | 5 | Application id, signing, screenshots, accessibility pass, then 1.0.0 | Cannot be undone after the first release; 0.x tags for testers until then |
 | 6 | Baseline profile and benchmarks on an emulator in CI | Needs CI work, no user is blocked by it; before large UI changes |
 | 7 | Tutorial, excluded folders, home cards with state, folder library | Useful, no risk in waiting |
-| — | **Batch tools** (rename, remove metadata, tags, fix dates): proposed 2026-12-23, [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md); waits for the owner's answers (its §9). Its step 1 (Apply checks the file) belongs before row 1 | Owner's request; place to be decided |
+| — | **Batch tools** (rename, remove metadata, tags, fix dates): proposed 2026-12-23, [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md); owner's answers of 2026-12-23 in its §9: tags inside the photos, the user chooses copies or originals, HEIC required; Fix dates still to confirm. Built step by step. Its step 1 (Apply checks the file) belongs before row 1 | Owner's request; place to be decided |
 
 In order. The reason for each position is in brackets.
 

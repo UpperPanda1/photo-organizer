@@ -1,6 +1,6 @@
 # Batch tools — research, evaluation and implementation plan
 
-**Status:** proposal, nothing built (2026-12-23, branch `claude/determined-hawking-2blu8x`). Needs the owner's answers in §9 before step 1.
+**Status:** nothing built (2026-12-23, branch `claude/determined-hawking-2blu8x`). The owner answered §9 on 2026-12-23: tags inside the photos, the user chooses between copies and originals, HEIC is required. Built step by step, starting with step 1 of §8.
 
 **Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
 
@@ -32,7 +32,7 @@
 | Later, if wanted | Resize / compress, convert (HEIC → JPEG), lossless rotate, sort into year/month folders |
 | Not for this app | Watermarks, filters, PDF, AI tools, and the rest of ImageToolbox: photo editing is a non-goal (`project.md` §1) |
 | Must be fixed first | A saved "delete" decision is applied **by path, unchecked**. A batch rename could make it delete a different photo (§4.1) |
-| Largest limit | HEIC, AVIF, RAW and video metadata cannot be written in the first version. Those files are counted and left alone, never silently skipped. Rename works for every type |
+| Formats | JPEG, PNG, WebP and **HEIC** (required by the owner) in the first version. RAW and video metadata are not written: those files are counted and left alone, never silently skipped. Rename works for every type |
 
 ## 2. What other software offers
 
@@ -58,7 +58,7 @@ Judged by: does it organize a photo library; does it keep the picture itself unc
 |---|---|---|
 | **Rename** | Build, first | Core of organizing; all file types; content untouched; can be undone |
 | **Remove metadata** | Build | Privacy fits the app (no internet permission). Picture data copied unchanged for JPEG, PNG, WebP |
-| **Tags** | Build, after a decision (§9 Q1) | Useful only if other programs can read them, so they belong in the file |
+| **Tags** | Build (owner: inside the photo) | Useful only if other programs can read them, so they belong in the file |
 | **Fix dates** | Build (my addition) | Photos from messengers and downloads often have no date taken, so they sort wrongly everywhere, also in our own "date taken" order. Same code as the two above |
 | Rotate without quality loss | Later | Only changes the orientation value: small once the writer exists |
 | Sort into year/month folders | Later; my suggestion, not from the research | The move code already exists; close to the app's purpose |
@@ -84,7 +84,7 @@ Fix, in two parts:
 | # | Gap | Proposed handling |
 |---|---|---|
 | 1 | **Undo.** ImageToolbox has none after renaming | Every rename batch is written to the database before the first file is touched. "Undo" on the result screen and later from the tool; a batch cut off by a killed app can be finished or undone |
-| 2 | **Metadata removal cannot be undone** | Default: **save cleaned copies**, originals untouched. "Replace the originals" is a choice that asks first (§9 Q2) |
+| 2 | **Metadata removal cannot be undone** | The user chooses each time between **cleaned copies** and **replacing the originals**; replacing asks first (§9 Q2) |
 | 3 | **EXIF is not the only place.** Location, names and dates also sit in XMP, IPTC, comments, maker notes, the embedded thumbnail and C2PA records. The Android EXIF library replaces only EXIF and XMP and copies the rest | The tool is called "Remove metadata" and handles every block; the result is read again and checked before it counts as done |
 | 4 | **Orientation and colour profile** must stay, or photos turn sideways and colours shift | Always kept, and said so on the screen |
 | 5 | **Motion photos and Ultra HDR** carry a video or a brightness map behind the picture, with metadata of its own | "Everything" removes both and says how many photos lose them. "Location only" leaves such files alone and counts them, because the hidden part could still hold a location |
@@ -141,10 +141,10 @@ Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progr
 │ ○ Choose…                   │   │ Add a tag ____________         │
 │ Kept: rotation, colours     │   │ Used before                    │
 │ ── Save ──────────────────  │   │ [Trip] [Mum] [Garden]          │
-│ ● Cleaned copies in         │   │                                │
-│   Pictures/Cleaned    ▸     │   │ 3 HEIC files can't hold tags   │
-│ ○ Replace the originals     │   │ yet and are left alone         │
-│ 31 with location · 3 HEIC   │   │                                │
+│ ○ Cleaned copies in         │   │                                │
+│   Pictures/Cleaned    ▸     │   │ 3 videos can't hold tags       │
+│ ○ Replace the originals     │   │ and are left alone             │
+│ 31 with location · 3 videos │   │                                │
 │ left alone                  │   │                                │
 │ [     Clean 35 photos     ] │   │ [     Save tags on 35     ]    │
 └─────────────────────────────┘   └────────────────────────────────┘
@@ -154,11 +154,12 @@ Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progr
 
 - **The main button says exactly what happens** ("Rename 212 photos"), and is off while nothing would change.
 - **A question appears only when something cannot be undone** (replacing originals). Rename has Undo instead.
+- **Copies or originals is the user's choice**: neither is preselected and the main button waits for it; the choice is not remembered, so originals are never replaced by habit.
 - **Files a tool cannot handle are counted before the start**, on the options screen, not only in the result.
 - **Plain words**: chips such as "Date", never raw codes such as `\d{yyyy}`.
 - Third home card: `secondaryContainer`, the first card's shape. Lists, rows and dialogs come from `:core:designsystem`; result and failure lists follow Apply's.
 - Every tool: TalkBack labels, small phone with large text, dark theme, each with a screenshot test.
-- The last options of each tool are remembered (one DataStore file, as today). No settings page until there is something to set.
+- The other options of each tool are remembered (one DataStore file, as today). No settings page until there is something to set.
 
 ## 6. The tools in detail
 
@@ -170,18 +171,18 @@ Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progr
 
 ### 6.2 Remove metadata
 - **Location only**, **Everything**, or **Choose**: location · date and time · camera and serial numbers · author, captions and tags.
-- Formats: JPEG, PNG, WebP. The compressed picture is copied byte for byte, so quality is unchanged.
+- Formats: JPEG, PNG, WebP, HEIC (AVIF has the same file structure and comes with it). The compressed picture is copied byte for byte, so quality is unchanged.
 - Check after writing: read again, nothing left of what was to go, picture bytes identical; otherwise the file is thrown away and reported.
 
 ### 6.3 Tags
 - Written to the photo as standard keywords (XMP `dc:subject`; IPTC keywords too where the photo already has them, as Aves does), the field digiKam and Lightroom work with.
 - Shows the tags already on the selection with their count; add to all, or remove. Everything else in the XMP is kept as it was.
-- JPEG, PNG, WebP. Undo: the tags before are stored with the batch.
+- JPEG, PNG, WebP, HEIC. Undo: the tags before are stored with the batch.
 - No tag browser or search: that is a gallery (non-goal). Honest limit: phone galleries may not show these tags; one user reports Samsung's search ignores embedded keywords.
 
 ### 6.4 Fix dates
 - **From the file name** (`IMG-20250220-WA0003`, `Screenshot_2025-02-20-14-15-03`, `PXL_…`), **shift** by days/hours/minutes (camera clock wrong), or **set** one date.
-- Preview old → new. Default: only photos with no date taken.
+- Preview old → new. Default: only photos with no date taken. Same formats as tags.
 
 ## 7. Technical design
 
@@ -203,13 +204,27 @@ Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progr
 | `androidx.exifinterface` alone (Apache-2.0) | Small and maintained; writes JPEG, PNG, WebP; cannot remove IPTC, comments, C2PA or hidden trailing data | Not enough alone |
 | **Own block cleaner + `androidx.exifinterface` 1.4.2 for single EXIF values** | Cleaner is a few hundred lines (ImageToolbox's JPEG/PNG/WebP one is 336) and pure Kotlin, so well testable | **Chosen** |
 | PixyMeta fork, as Aves uses | Handles IPTC and XMP; a fork served from JitPack, no WebP | No |
-| Copy ImageToolbox's library, incl. HEIC/AVIF/TIFF | Licence fits (Apache-2.0 into GPL-3.0, with notice); about 14,000 lines to maintain | Not now; the way to HEIC later |
+| Copy ImageToolbox's library, incl. HEIC/AVIF/TIFF | Licence fits (Apache-2.0 into GPL-3.0, with notice); about 14,000 lines to maintain | Not whole; its HEIC part is the reference for §7.4 |
 
 ### 7.3 Safety of each write
 - **Rename:** plan checked → journal saved → rename (through temporary names only where names overlap) → sessions updated → system index told. No atomic step spans files and database, so the journal is what makes an interrupted batch recoverable.
 - **Rewrite:** temporary file in the same folder → write, flush → re-read and check → put in place → restore the modified time. The original is replaced only by a checked file (extends `publishCopy`).
 - **Media index:** on Android 11+ a rename by an app with all-files access updates the existing entry (MediaProvider source, `renameFileForFuse`), so favourites should stay. On 8–10 the file is scanned as new.
 - No new permission. New dependency: `androidx.exifinterface` only; free, no network.
+
+### 7.4 HEIC (required by the owner, 2026-12-23)
+
+A HEIC file is a set of boxes: a table lists the items (picture tiles, EXIF, XMP) and where each lies in the file. `androidx.exifinterface` reads it but cannot write it.
+
+| Need | How | Difficulty |
+|---|---|---|
+| Remove metadata | Overwrite the metadata items with zeros and take them out of the table, keeping its size, so nothing in the file moves and the picture is untouched. ImageToolbox does this for HEIC and AVIF (`clearIsoBmffMetadata`, with a test) | Moderate |
+| Change a value that is there (location only, a wrong date) | Edit inside the EXIF or XMP item when the new content is not longer | Moderate |
+| **Add** a tag or a date where there was none | A new item: put its content at the end of the file and rebuild the table. A larger table moves the picture data, so every stored position must be corrected | **Hard: the riskiest part of the plan** |
+
+- Rotation in HEIC is stored outside EXIF, and the colour profile too: both survive removal.
+- Written as our own small reader and writer in `:core:batch`, with ImageToolbox as reference (notice kept for any code adapted). Every result is re-read before it counts; anything unusual in a file means it is left alone and reported.
+- Needs real HEIC samples from several makers (Samsung, iPhone, Pixel), without private content. None are in the repository yet; the owner can help here.
 
 ## 8. Build order
 
@@ -225,8 +240,10 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 | | *Usable on its own: device check here* | |
 | 6 | JPEG/PNG/WebP cleaner | Unit tests on built files: every block type, progressive JPEG, damaged files, identical picture bytes |
 | 7 | Safe rewrite in place or as copies; location-only | Tests on full storage, failed check, modified time |
+| 7b | **HEIC: read and remove** (§7.4) | Unit tests on built files, then real samples; picture bytes identical, still opens |
 | 8 | Remove metadata screen | As 5 |
 | 9 | Tags: keyword edit, then screen (two commits) | Other XMP content unchanged; read back with a second reader |
+| 9b | **HEIC: add tags and dates** (§7.4) | As 7b, and every item's content unchanged after the table is rebuilt |
 | 10 | Fix dates: rules, then screen (two commits) | Table of real file-name patterns |
 | 11 | Review of the whole, performance figures, docs | `docs/performance.md` entry |
 
@@ -234,17 +251,20 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 
 ## 9. Decisions for the owner
 
-| # | Question | Recommendation |
-|---|---|---|
-| Q1 | **What are the tags for?** In the photo itself (other programs on a computer can read them; the file is rewritten), or only inside this app (instant, all formats; needs a tag browser and is lost with the app)? | In the photo |
-| Q2 | Remove metadata: cleaned copies by default, or replace the originals? | Copies by default |
-| Q3 | Add **Fix dates**? | Yes, last |
-| Q4 | HEIC in the first version? | No: count and leave alone. Change this if the photos are mostly HEIC |
+Answered by the owner on 2026-12-23, except Q3.
+
+| # | Question | Recommendation | Owner's answer |
+|---|---|---|---|
+| Q1 | **What are the tags for?** In the photo itself (other programs on a computer can read them; the file is rewritten), or only inside this app (instant, all formats; needs a tag browser and is lost with the app)? | In the photo | **Inside the photos** |
+| Q2 | Remove metadata: cleaned copies by default, or replace the originals? | Copies by default | **The user decides**: both offered, none preselected (how the choice is shown is my reading) |
+| Q3 | Add **Fix dates**? | Yes, last | Not answered; stays last, to be confirmed before step 10 |
+| Q4 | HEIC in the first version? | No | **Yes, a must** (§7.4) |
 
 My calls, open to change: one home card; Rename first; no regular expressions; RAW + JPEG pairs renamed together; unsupported files reported before the start.
 
 ## 10. Not verified
 
+- HEIC writing: read in ImageToolbox's code, never tried; no real samples yet.
 - Nothing was run: this is reading of code and documentation. No device here.
 - That favourites survive a rename on real phones (read in the current MediaProvider source only; makers and older versions may differ).
 - Which phone galleries show embedded keywords. Samsung: one user's report. Google Photos: no source found.
