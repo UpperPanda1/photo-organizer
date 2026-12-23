@@ -44,6 +44,10 @@ A report per working session, newest first. Each entry says what changed, why, h
 - **`AppNavigationTest` hung for good** (recorded 2026-11-30; again today, in `aPredefinedSearchLocationRemovedInSettings…`). A thread dump shows the test's main thread parked in `runBlocking { settings.update… }` with every other thread idle: what the write waits for can only be queued on the main thread it blocks. Which step inside DataStore that is was not found. The class now runs such blocks with `onMain`, which keeps the main thread's queue running and gives up after 5 s. The app never blocks its main thread this way. It hung in 1 of about 6 runs today, so later green runs are weak evidence; the dump is the reason for the fix.
 - **`NewSessionViewModelTest.backWhileTheSessionIsBeingCreatedIsIgnored`** raced the database (seen again today). It now holds the main dispatcher, so the write cannot report back before the check. Seen failing with the guard in `up()` removed.
 
+### 2. Find Duplicates: the outcome was shown before the deleted photos left the results
+
+The baseline's failing test found a real ordering fault: "Deleted" was published while the regroup that takes the photos out was still running on another thread, so the list behind it still held them, marked. Now the regroup ends first. Test first: `theOutcomeIsShownOnlyOnceTheDeletedPhotosHaveLeftTheResults` looks at the results in the moment the outcome appears.
+
 ## 2026-12-12 (third task) — Find Duplicates: the write lock set up too late
 
 **Asked:** the same task as the second one (fix the failing test, on a new branch, with a pull request into `main`): `main`'s own CI failed after pull request 7 was merged.

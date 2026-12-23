@@ -4,6 +4,8 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -103,6 +105,21 @@ class ResultsDeleteTest {
         assertEquals(setOf(exactCopy, similarCopy), operations.announced.toSet())
         assertEquals("both sets are gone", emptyList<Any>(), screen.ready().sets)
         assertEquals("their rows are forgotten", 2, stores.hashes.count.first())
+    }
+
+    @Test
+    fun theOutcomeIsShownOnlyOnceTheDeletedPhotosHaveLeftTheResults() = runBlocking {
+        val screen = open()
+        screen.confirmBoth()
+        // Unconfined: looks at the results in the very moment the outcome appears.
+        val setsAtOutcome = async(Dispatchers.Unconfined) {
+            screen.delete.first { it is DeleteState.Finished }
+            (screen.state.value as ResultsState.Ready).results.sets
+        }
+        pass(5)
+        screen.finished()
+
+        assertEquals(emptyList<Any>(), setsAtOutcome.await())
     }
 
     @Test

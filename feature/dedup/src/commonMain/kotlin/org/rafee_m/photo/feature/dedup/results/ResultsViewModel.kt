@@ -406,10 +406,12 @@ class ResultsViewModel(
         viewModelScope.launch { withContext(NonCancellable) { writing.withLock { block() } } }
     }
 
-    private fun removedFiles(paths: Collection<String>) {
+    /** Returns once the results no longer show them, so the outcome never stands over photos already gone. */
+    private suspend fun removedFiles(paths: Collection<String>) {
         removed += paths
         chosen = chosen - paths.toSet()
-        regroup()
+        grouping?.cancel()
+        regroupNow()
     }
 
     private companion object {
