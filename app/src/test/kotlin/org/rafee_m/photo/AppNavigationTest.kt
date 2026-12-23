@@ -17,8 +17,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -59,6 +62,23 @@ class AppNavigationTest {
             composeRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    /**
+     * [block]'s result, run on the main thread as the app does, with that thread's queue kept running until it is done.
+     * `runBlocking` here blocked the very thread a settings write can be waiting for: the test hung for good now and
+     * then (`CHANGES.md` 2026-12-23).
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> onMain(block: suspend CoroutineScope.() -> T): T {
+        val result = CoroutineScope(Dispatchers.Main.immediate).async(block = block)
+        val end = System.nanoTime() + DATABASE_TIMEOUT_MILLIS * 1_000_000
+        while (!result.isCompleted) {
+            check(System.nanoTime() < end) { "no answer from the store or the settings" }
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(1)
+        }
+        return result.getCompleted()
     }
 
     private fun assertOnHome() {
@@ -123,7 +143,7 @@ class AppNavigationTest {
         // Storage access the Android 10 way: Robolectric cannot answer Android 11's "all files access" check
         // (`Environment.isExternalStorageManager` throws there). The navigation is the same on every version.
         shadowOf(app).grantPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        runBlocking { app.dedupSettings.updateSearchLocations { listOf("/sd/Cats") } }
+        onMain { app.dedupSettings.updateSearchLocations { listOf("/sd/Cats") } }
         composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
         waitForText("No scans yet")
         composeRule.onNodeWithTag(DedupTestTags.NEW_SCAN).performClick()
@@ -142,7 +162,7 @@ class AppNavigationTest {
 
         composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
             ShadowLooper.idleMainLooper()
-            runBlocking { app.dedup.store.sessions.first() }.map { it.name to it.sources } ==
+            onMain { app.dedup.store.sessions.first() }.map { it.name to it.sources } ==
                 listOf("Cats" to listOf("/sd/Cats"))
         }
         waitForTag(DedupTestTags.RESCAN) // the session's results
@@ -172,7 +192,7 @@ class AppNavigationTest {
     @Test
     fun aPredefinedSearchLocationRemovedInSettingsIsStoredAndAddOpensTheFolderPicker() {
         val app = composeRule.activity.application as PhotoApp
-        runBlocking { app.dedupSettings.updateSearchLocations { listOf("/sd/Cats", "/sd/Dogs") } }
+        onMain { app.dedupSettings.updateSearchLocations { listOf("/sd/Cats", "/sd/Dogs") } }
         composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
         assertOnSettings()
         composeRule.onNodeWithTag(SettingsTestTags.DEDUP_SETTINGS).performScrollTo().performClick()
@@ -183,7 +203,7 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(SearchLocationsTestTags.remove("/sd/Cats")).performClick()
         composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
             ShadowLooper.idleMainLooper() // the write starts from the main thread's queue
-            runBlocking { app.dedupSettings.searchLocations.first() } == listOf("/sd/Dogs")
+            onMain { app.dedupSettings.searchLocations.first() } == listOf("/sd/Dogs")
         }
 
         // The organizer's folder picker, handed over by the app; back at its storage roots closes it.
@@ -212,7 +232,7 @@ class AppNavigationTest {
     @Test
     fun swipingInASessionIsSavedAndShowsInTheSessionList() {
         val store = (composeRule.activity.application as PhotoApp).organizer.store
-        runBlocking {
+        onMain {
             store.create(
                 SessionSetup("Holiday", listOf("/sd/Holiday")),
                 (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
@@ -236,7 +256,7 @@ class AppNavigationTest {
     @Test
     fun storedSwiperOptionsReachTheSwipeScreen() {
         val app = composeRule.activity.application as PhotoApp
-        runBlocking {
+        onMain {
             app.organizer.store.create(
                 SessionSetup("Holiday", listOf("/sd/Holiday")),
                 (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
@@ -264,7 +284,7 @@ class AppNavigationTest {
     @Test
     fun swiperSettingsOpenFromTheSessionListAndAnOpenSessionFollowsThem() {
         val app = composeRule.activity.application as PhotoApp
-        runBlocking {
+        onMain {
             app.organizer.store.create(
                 SessionSetup("Holiday", listOf("/sd/Holiday")),
                 (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
@@ -299,7 +319,7 @@ class AppNavigationTest {
     @Test
     fun theFullScreenViewerOpensFromTheCardAndBackReturnsToTheSameCard() {
         val app = composeRule.activity.application as PhotoApp
-        runBlocking {
+        onMain {
             app.organizer.store.create(
                 SessionSetup("Holiday", listOf("/sd/Holiday")),
                 (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
@@ -329,7 +349,7 @@ class AppNavigationTest {
     @Config(qualifiers = "w411dp-h891dp")
     fun aChangedSwipeDistanceOptionAppliesToTheOpenSession() {
         val app = composeRule.activity.application as PhotoApp
-        runBlocking {
+        onMain {
             app.swiperSettings.update { it.copy(stripVisible = false, trayVisible = false) }
             app.organizer.store.create(
                 SessionSetup("Holiday", listOf("/sd/Holiday")),
@@ -374,7 +394,7 @@ class AppNavigationTest {
     @Test
     fun theCardsFullScreenButtonOpensAVideoInThePlayer() {
         val app = composeRule.activity.application as PhotoApp
-        runBlocking {
+        onMain {
             app.organizer.store.create(
                 SessionSetup("Clips", listOf("/sd/Clips")),
                 listOf(SessionItem(0, "/sd/Clips/1.mp4", "1.mp4", 1, 1, 1, MediaType.VIDEO)),
@@ -401,7 +421,7 @@ class AppNavigationTest {
     @Test
     fun aFolderChosenFromTheCardsLongPressListIsAMoveInTheSession() {
         val app = composeRule.activity.application as PhotoApp
-        val id = runBlocking {
+        val id = onMain {
             app.swiperSettings.update { it.copy(trayVisible = false) }
             val id = app.organizer.store.create(
                 SessionSetup("Holiday", listOf("/sd/Holiday")),
@@ -420,7 +440,7 @@ class AppNavigationTest {
         composeRule.onNodeWithText("Cats").performClick()
         composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
             ShadowLooper.idleMainLooper()
-            runBlocking { app.organizer.liveSessions.acquire(id) }!!.let { live ->
+            onMain { app.organizer.liveSessions.acquire(id) }!!.let { live ->
                 (live.engine.totals.count(Decision.MOVE) == 1).also { app.organizer.liveSessions.release(live) }
             }
         }
@@ -431,7 +451,7 @@ class AppNavigationTest {
     @Test
     fun reviewSortsAGroupAndAppliesABatchDecisionToTheSession() {
         val app = composeRule.activity.application as PhotoApp
-        val id = runBlocking {
+        val id = onMain {
             app.organizer.store.create(
                 SessionSetup("Holiday", listOf("/sd/Holiday")),
                 (1..3).map {
@@ -455,7 +475,7 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(OrganizerTestTags.BATCH_KEEP).performClick()
         composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
             ShadowLooper.idleMainLooper()
-            runBlocking { app.organizer.liveSessions.acquire(id) }!!.let { live ->
+            onMain { app.organizer.liveSessions.acquire(id) }!!.let { live ->
                 (live.engine.totals.count(Decision.KEEP) == 1).also { app.organizer.liveSessions.release(live) }
             }
         }
@@ -464,7 +484,7 @@ class AppNavigationTest {
     @Test
     fun theTrayLayoutChosenWithItsHandleSurvivesASettingsVisitThatLeftTheLayoutAlone() {
         val app = composeRule.activity.application as PhotoApp
-        runBlocking {
+        onMain {
             app.organizer.store.create(
                 SessionSetup("Holiday", listOf("/sd/Holiday")),
                 (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
@@ -493,7 +513,7 @@ class AppNavigationTest {
     @Test
     fun aReplacedHandleChoiceDoesNotComeBackWithTheOldSetting() {
         val app = composeRule.activity.application as PhotoApp
-        runBlocking {
+        onMain {
             app.organizer.store.create(
                 SessionSetup("Holiday", listOf("/sd/Holiday")),
                 (1..3).map { SessionItem(0, "/sd/Holiday/$it.jpg", "$it.jpg", 1, it.toLong(), 1, MediaType.PHOTO) },
@@ -547,7 +567,7 @@ class AppNavigationTest {
     @Test
     fun aUniversalFolderRemovedInSettingsIsStored() {
         val app = composeRule.activity.application as PhotoApp
-        val (cats, dogs) = runBlocking {
+        val (cats, dogs) = onMain {
             val folders = app.organizer.folders
             listOf(folders.add("/sd/Cats"), folders.add("/sd/Dogs")).also { list ->
                 folders.setUniversalPaths(list.map { it.path })
@@ -565,7 +585,7 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(UniversalFoldersTestTags.remove(cats.id)).performClick()
         composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
             ShadowLooper.idleMainLooper() // the write starts from the main thread's queue
-            runBlocking { app.organizer.folders.universalFolders() }.map { it.id } == listOf(dogs.id)
+            onMain { app.organizer.folders.universalFolders() }.map { it.id } == listOf(dogs.id)
         }
         pressSystemBack()
         waitForText("Dogs") // the link on the Swipe & Organize page names it

@@ -5,8 +5,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -322,6 +324,9 @@ class NewSessionViewModelTest {
     @Test
     fun backWhileTheSessionIsBeingCreatedIsIgnored() {
         toFolderStep()
+        // The main thread is held: the write cannot report back, so the session is surely still being created.
+        val main = StandardTestDispatcher()
+        Dispatchers.setMain(main)
         val created = CompletableDeferred<Long>()
         viewModel.start { created.complete(it) }
         assertTrue(viewModel.state.value.creating)
@@ -329,7 +334,14 @@ class NewSessionViewModelTest {
         viewModel.up()
 
         assertEquals(PickerStep.FOLDERS, viewModel.state.value.step)
-        runBlocking { withTimeout(TIMEOUT_MILLIS) { created.await() } }
+        runBlocking {
+            withTimeout(TIMEOUT_MILLIS) {
+                while (!created.isCompleted) {
+                    main.scheduler.runCurrent()
+                    delay(5)
+                }
+            }
+        }
     }
 
     @Test

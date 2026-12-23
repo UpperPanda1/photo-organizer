@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-23 — Audit: app state, sorting, deduplicator, UI/UX; fixes](#2026-12-23--audit-app-state-sorting-deduplicator-uiux-fixes)
 - [2026-12-12 (third task) — Find Duplicates: the write lock set up too late](#2026-12-12-third-task--find-duplicates-the-write-lock-set-up-too-late)
 - [2026-12-12 (second task) — Find Duplicates: the flaky results test](#2026-12-12-second-task--find-duplicates-the-flaky-results-test)
 - [2026-12-12 — Review, merge with main, v1.0.0 and F-Droid](#2026-12-12--review-merge-with-main-v100-and-f-droid)
@@ -31,6 +32,17 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-23 — Audit: app state, sorting, deduplicator, UI/UX; fixes
+
+**Asked:** analyse the state of the app (structure, correctness, UI/UX) and whether the organizing logic, the sort options and the deduplicator are well designed, fast and easy on the battery; plan step by step, fix, verify; criticise the roadmap.
+
+**Baseline** (clean tree, `7ff5628`, built in the cloud container, which could reach every download this time): `scripts/verify.sh` **red**: 699 tests, 1 failing (`ResultsDeleteTest.confirmShowsWhatGoesPerKind…`, §2); Android Lint 0 issues; release `classes.dex` 4,419,928 bytes. Maven Central answered 404 once, so the approved container-local mirror was used.
+
+### 1. Two tests that stopped the gate at random
+
+- **`AppNavigationTest` hung for good** (recorded 2026-11-30; again today, in `aPredefinedSearchLocationRemovedInSettings…`). A thread dump shows the test's main thread parked in `runBlocking { settings.update… }` with every other thread idle: what the write waits for can only be queued on the main thread it blocks. Which step inside DataStore that is was not found. The class now runs such blocks with `onMain`, which keeps the main thread's queue running and gives up after 5 s. The app never blocks its main thread this way. It hung in 1 of about 6 runs today, so later green runs are weak evidence; the dump is the reason for the fix.
+- **`NewSessionViewModelTest.backWhileTheSessionIsBeingCreatedIsIgnored`** raced the database (seen again today). It now holds the main dispatcher, so the write cannot report back before the check. Seen failing with the guard in `up()` removed.
 
 ## 2026-12-12 (third task) — Find Duplicates: the write lock set up too late
 
