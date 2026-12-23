@@ -59,6 +59,10 @@ The baseline's failing test found a real ordering fault: "Deleted" was published
 
 `project.md` §4.7 promises it. The shuffle started from the items' ids, but a new session is shuffled before the store gives it ids, and the ids then follow the shuffled order: Restart shuffled the shuffled list. It now starts from the paths. A session already in a random order keeps the order it has until it is restarted. Test first: `aRandomOrderIsTheSameBeforeAndAfterTheItemsGetTheirIds`.
 
+### 5. Review offered the folders of every session
+
+Folders belong to a session (owner, 2026-11-21), but the review's Move menu and the change dialog listed the whole library, in library order. They now list the session's folders in tray order, and the groups follow that order. A move already set into a folder of another session keeps its name and is still applied. Test first. `ApplyTest` waited for the library to load; it now waits for the group of the folder.
+
 ## 2026-12-12 (third task) — Find Duplicates: the write lock set up too late
 
 **Asked:** the same task as the second one (fix the failing test, on a new branch, with a pull request into `main`): `main`'s own CI failed after pull request 7 was merged.

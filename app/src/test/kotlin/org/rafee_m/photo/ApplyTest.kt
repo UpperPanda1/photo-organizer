@@ -100,7 +100,7 @@ class ApplyTest {
         val vm = ReviewViewModel(sessions, stores.folders, stores.sessions, files, id)
         runBlocking {
             withTimeout(TIMEOUT) {
-                vm.state.first { it is ReviewScreenState.Ready && it.state.folders.isNotEmpty() }
+                vm.state.first { it is ReviewScreenState.Ready && it.state.sections.any { s -> s.folder != null } }
             }
         }
         return vm

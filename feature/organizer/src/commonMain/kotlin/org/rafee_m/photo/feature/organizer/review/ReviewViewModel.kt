@@ -47,6 +47,7 @@ data class ReviewState(
     val name: String,
     /** Delete, then one section per target folder, then keep, then undecided; empty sections left out. */
     val sections: List<ReviewSection>,
+    /** The session's folders, in tray order: what a photo can be moved into here. */
     val folders: List<TargetFolder>,
     val deleteCount: Int,
     val moveCount: Int,
@@ -113,9 +114,12 @@ class ReviewViewModel(
             }
             live = session
             // Regroup on every change (here or on the swipe screen), on folder changes and on a section's new order.
-            combine(session.revision, folderStore.folders, sorts) { _, folders, sorts ->
-                group(session, folders, sorts)
-            }
+            combine(
+                session.revision,
+                folderStore.sessionFolders(sessionId),
+                folderStore.folders,
+                sorts,
+            ) { _, own, all, sorts -> group(session, own, all, sorts) }
                 .collect { state ->
                     // Photos applied (gone from the session) leave the selection too.
                     if (mutableSelection.value.isNotEmpty()) {
@@ -176,7 +180,9 @@ class ReviewViewModel(
     fun startApply() {
         val session = live ?: return
         if (applying?.isActive == true) return
-        val folders = (state.value as? ReviewScreenState.Ready)?.state?.folders.orEmpty().associate { it.id to it.path }
+        // From the sections, not the session's folders: a move into a folder of another session is applied too.
+        val folders = (state.value as? ReviewScreenState.Ready)?.state?.sections.orEmpty()
+            .mapNotNull { it.folder }.associate { it.id to it.path }
         val engine = session.engine
         val work = (0 until engine.size).map(engine::itemAt)
             .filter { it.decision == Decision.DELETE || it.decision == Decision.MOVE }
@@ -239,10 +245,14 @@ class ReviewViewModel(
     }
 }
 
-/** One pass over the session: O(items), plus O(n log n) for each section with its own order ([sorts], by key). */
+/**
+ * One pass over the session: O(items), plus O(n log n) for each section with its own order ([sorts], by key). [own]:
+ * the session's folders, in tray order; [all]: every folder known, for the names of moves set into any other.
+ */
 internal fun group(
     session: LiveSession,
-    folders: List<TargetFolder>,
+    own: List<TargetFolder>,
+    all: List<TargetFolder>,
     sorts: Map<String, SortChoice> = emptyMap(),
 ): ReviewState {
     val engine: SessionEngine = session.engine
@@ -257,6 +267,7 @@ internal fun group(
             byDecision.getValue(item.decision) += entry
         }
     }
+    val folders = (own + all).distinctBy { it.id }
     val known = folders.associateBy { it.id }
     fun section(decision: Decision, items: List<ReviewItem>, folder: TargetFolder? = null): ReviewSection {
         val plain = ReviewSection(decision, items, items.sumOf { it.item.sizeBytes }, folder)
@@ -265,7 +276,7 @@ internal fun group(
     }
     val sections = buildList {
         add(section(Decision.DELETE, byDecision.getValue(Decision.DELETE)))
-        // Moves in tray order; a folder that no longer exists comes last.
+        // Moves in tray order, then into folders of other sessions; a folder that no longer exists comes last.
         folders.forEach { folder -> byFolder[folder.id]?.let { add(section(Decision.MOVE, it, folder)) } }
         byFolder.filterKeys { it !in known }.values.forEach { add(section(Decision.MOVE, it)) }
         add(section(Decision.KEEP, byDecision.getValue(Decision.KEEP)))
@@ -275,7 +286,7 @@ internal fun group(
     return ReviewState(
         name = session.info.setup.name,
         sections = sections,
-        folders = folders,
+        folders = own,
         deleteCount = totals.count(Decision.DELETE),
         moveCount = totals.count(Decision.MOVE),
         freedBytes = totals.bytes(Decision.DELETE),

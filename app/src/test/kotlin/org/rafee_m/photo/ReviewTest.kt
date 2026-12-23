@@ -104,6 +104,32 @@ class ReviewTest {
         }
     }
 
+    /** Folders belong to a session (owner, 2026-11-21): the ones used by other sessions are not offered here. */
+    @Test
+    fun onlyTheSessionsFoldersAreOfferedInItsOrderAndAMoveElsewhereKeepsItsName() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val stores = openStores(ApplicationProvider.getApplicationContext(), inMemory = true)
+            val sessions = LiveSessions(stores.sessions, MainScope())
+            val id = runBlocking {
+                val old = stores.folders.add("/sd/Other session")
+                val cats = stores.folders.add("/sd/Cats")
+                val trips = stores.folders.add("/sd/Trips")
+                val moves = listOf(old, cats, trips).mapIndexed { i, f -> item(i + 1, Decision.MOVE, f.id) }
+                stores.sessions.create(SessionSetup("s", listOf("/sd")), moves)
+                    .also { stores.folders.setSessionFolders(it, listOf(trips.id, cats.id)) }
+            }
+            val review = ReviewViewModel(sessions, stores.folders, stores.sessions, NoFiles, id)
+
+            val state = awaitReady(review) { it.folders.isNotEmpty() && it.sections.all { s -> s.folder != null } }
+
+            assertEquals(listOf("Trips", "Cats"), state.folders.map { it.name })
+            assertEquals(listOf("Trips", "Cats", "Other session"), state.sections.map { it.folder?.name })
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test
     fun restartClearsEveryDecisionAndSwipingStartsAgainFromTheFirst() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
