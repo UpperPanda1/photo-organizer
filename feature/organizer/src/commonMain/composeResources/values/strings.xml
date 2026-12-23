@@ -166,6 +166,8 @@
     <string name="failure_not_allowed">not allowed by the system</string>
     <string name="failure_copy_mismatch">copy did not match, original kept</string>
     <string name="failure_no_target_folder">target folder could not be created</string>
+    <string name="failure_no_space">not enough space in the target folder’s storage</string>
+    <string name="failure_no_storage">its storage is not connected</string>
     <string name="failure_unknown_folder">target folder was removed</string>
 
     <string name="sort_newest">Newest first</string>

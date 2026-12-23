@@ -279,7 +279,7 @@ Dependencies point inward only: feature → domain → model; data and platform 
 
 ### 5.5 Storage and file operations
 - Listing through MediaStore queries; no directory walking in the normal path.
-- Move on the same volume = rename (instant); across volumes = copy, verify size/hash, then delete source.
+- Move on the same volume = rename (instant); across volumes = copy, flush, verify size/hash, then delete source. A photo on storage that is not connected keeps its decision.
 - Recycle bin: system media trash vs an app-managed folder — **[Verify]** which works silently with all-files access.
 - After every change, tell the media scanner so gallery apps stay correct.
 - Every apply step is recorded before and after, so an interrupted batch resumes safely.

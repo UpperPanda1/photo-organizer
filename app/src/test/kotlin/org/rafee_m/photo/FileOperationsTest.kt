@@ -5,6 +5,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -14,6 +15,7 @@ import org.rafee_m.photo.core.data.FileResult
 import org.rafee_m.photo.core.data.numberedName
 import org.rafee_m.photo.core.data.testFileOperations
 import java.io.File
+import java.io.RandomAccessFile
 import java.nio.file.Files
 
 /** Deleting and moving real files in a temporary folder, including repeats after an interruption. */
@@ -110,6 +112,42 @@ class FileOperationsTest {
         assertFalse(photo.exists())
         assertEquals(content, File(folder("Card/Cats/big.jpg")).readText())
         assertTrue("no temporary file left behind", File(folder("Card/Cats")).list()!!.none { it.endsWith(".part") })
+    }
+
+    /** The temporary copy's name leads to a device that is always full: the first write fails, as on a full card. */
+    @Test
+    fun aCopyThatFailsLeavesNoPartialFileAndKeepsTheOriginal() = runBlocking {
+        assumeTrue("needs Linux's /dev/full", File("/dev/full").exists())
+        val photo = file("DCIM/big.jpg", "photo".repeat(50_000))
+        val card = File(temp.root, "Card").apply { mkdirs() }
+        Files.createSymbolicLink(File(card, ".big.jpg.part").toPath(), File("/dev/full").toPath())
+
+        val result = copyingOps.move(photo.path, card.path)
+
+        assertEquals(FileResult.Failed(FailureReason.NOT_ALLOWED), result)
+        assertTrue("the original stays", photo.exists())
+        assertEquals("nothing left in the target folder", emptyList<String>(), card.list()!!.toList())
+    }
+
+    @Test
+    fun aFileLargerThanTheSpaceLeftIsNotCopiedAtAll() = runBlocking {
+        val video = File(temp.root, "huge.mp4")
+        // Sparse: its length is more than the disk has left, but it takes no space.
+        RandomAccessFile(video, "rw").use { it.setLength(temp.root.usableSpace + (1L shl 30)) }
+
+        val result = copyingOps.move(video.path, folder("Card"))
+
+        assertEquals(FileResult.Failed(FailureReason.NO_SPACE), result)
+        assertTrue(video.exists())
+        assertEquals(emptyList<String>(), File(folder("Card")).list()!!.toList())
+    }
+
+    /** An ejected card takes its folder under /storage with it: its photos are not deleted, only out of reach. */
+    @Test
+    fun aFileOnStorageThatIsNotConnectedIsNeverCountedAsDone() = runBlocking {
+        val onCard = "/storage/0000-TEST/DCIM/a.jpg"
+        assertEquals(FileResult.Failed(FailureReason.NO_STORAGE), ops.delete(onCard))
+        assertEquals(FileResult.Failed(FailureReason.NO_STORAGE), ops.move(onCard, folder("Cats")))
     }
 
     @Test

@@ -22,6 +22,12 @@ enum class FailureReason {
     /** The target folder could not be created. */
     NO_TARGET_FOLDER,
 
+    /** The target folder's storage has less space left than the file needs; the original was kept. */
+    NO_SPACE,
+
+    /** The file's storage is not connected (an SD card taken out): the file may still exist there. */
+    NO_STORAGE,
+
     /** The target folder was removed from the app. */
     UNKNOWN_FOLDER,
 }
@@ -31,7 +37,7 @@ enum class FailureReason {
  * Nothing here asks for confirmation; callers only pass decisions the user confirmed.
  */
 interface FileOperations {
-    /** Deletes permanently. A file that is already gone counts as done. */
+    /** Deletes permanently. A file that is already gone counts as done, unless its whole storage is gone. */
     suspend fun delete(path: String): FileResult
 
     /**

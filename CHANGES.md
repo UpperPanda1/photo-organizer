@@ -48,6 +48,13 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 The baseline's failing test found a real ordering fault: "Deleted" was published while the regroup that takes the photos out was still running on another thread, so the list behind it still held them, marked. Now the regroup ends first. Test first: `theOutcomeIsShownOnlyOnceTheDeletedPhotosHaveLeftTheResults` looks at the results in the moment the outcome appears.
 
+### 3. Files: a taken-out card, a full card, a copy not yet written
+
+- **Deletes on an ejected SD card counted as done.** "File not there" was taken as "already deleted", so the photos left the session (or were reported as freed by Find Duplicates) although they still exist on the card. A file whose whole volume is gone (`/storage/<name>` missing) is now a failure, "its storage is not connected", and keeps its decision.
+- **A failed copy left its hidden `.part` file** in the target folder: on a full card, one per photo, filling it further. It is removed whatever the reason, and a file larger than the space left is not copied at all ("not enough space").
+- **The original was deleted while the copy could still be only in memory** (the check reads it back from the cache): a card pulled out just after "Done" could lose the photo. The copy is now flushed to the storage first (`fd.sync`). This part cannot be tested here.
+- Tests first (a link to `/dev/full` gives a real "no space left" error); the space check seen failing with another reason returned. **Not verified on a phone:** that Android removes `/storage/<name>` on eject on every version.
+
 ## 2026-12-12 (third task) — Find Duplicates: the write lock set up too late
 
 **Asked:** the same task as the second one (fix the failing test, on a new branch, with a pull request into `main`): `main`'s own CI failed after pull request 7 was merged.

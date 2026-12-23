@@ -175,6 +175,21 @@ class ResultsDeleteTest {
         assertTrue("the copy still exists", exactCopy !in files.deleted)
     }
 
+    /** An ejected card: its photos cannot be seen, but they are not deleted. The file operations tell them apart. */
+    @Test
+    fun aPhotoOutOfReachIsNotCountedAsDeleted() = runBlocking {
+        val screen = open()
+        screen.confirmBoth()
+
+        files.deleted += similarCopy // not there any more, as the scan's file access sees it
+        operations.refused += similarCopy // but its storage is not connected
+        pass(5)
+
+        val result = screen.finished()
+        assertEquals(1, result.deleted)
+        assertEquals(listOf(NotDeleted(similarCopy, NotDeletedReason.REFUSED)), result.notDeleted)
+    }
+
     @Test
     fun aRefusedDeleteCanBeRetriedWithoutWaitingAgain() = runBlocking {
         val screen = open()

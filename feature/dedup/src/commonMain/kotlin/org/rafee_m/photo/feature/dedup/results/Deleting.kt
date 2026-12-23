@@ -66,10 +66,10 @@ internal suspend fun DedupDependencies.deleteChecked(victim: Victim): NotDeleted
         sameFile = files::sameFile,
     )
     when (check) {
-        DeleteCheck.GONE -> null
         DeleteCheck.CHANGED -> NotDeletedReason.CHANGED
         DeleteCheck.NO_KEEPER -> NotDeletedReason.KEEPER_CHANGED
-        DeleteCheck.OK -> when (fileOperations.delete(victim.file.path)) {
+        // Gone: the file operations still tell a deleted file (done) from one whose storage is not connected.
+        DeleteCheck.OK, DeleteCheck.GONE -> when (fileOperations.delete(victim.file.path)) {
             is FileResult.Done -> null
             is FileResult.Failed -> NotDeletedReason.REFUSED
         }

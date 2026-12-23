@@ -22,7 +22,8 @@ class AndroidFileOperations internal constructor(
     override suspend fun delete(path: String): FileResult = withContext(Dispatchers.IO) {
         val file = File(path)
         when {
-            !file.exists() -> FileResult.Done()
+            !file.exists() ->
+                if (storageGone(file)) FileResult.Failed(FailureReason.NO_STORAGE) else FileResult.Done()
             file.delete() -> FileResult.Done()
             else -> FileResult.Failed(FailureReason.NOT_ALLOWED)
         }
@@ -42,6 +43,7 @@ class AndroidFileOperations internal constructor(
         val sameName = File(folder, source.name)
         return when {
             source.parentFile?.canonicalPath == folder.canonicalPath -> FileResult.Done(source.path)
+            !source.exists() && storageGone(source) -> FileResult.Failed(FailureReason.NO_STORAGE)
             // Repeating an interrupted apply: the file may already be in place.
             !source.exists() ->
                 if (sameName.exists()) FileResult.Done(sameName.path) else FileResult.Failed(FailureReason.MISSING)
@@ -60,7 +62,7 @@ class AndroidFileOperations internal constructor(
             target.exists() ->
                 if (source.delete()) FileResult.Done(target.path) else FileResult.Failed(FailureReason.NOT_ALLOWED)
             allowRename && source.renameTo(target) -> FileResult.Done(target.path)
-            else -> copyVerifyDelete(source, target)
+            else -> copyVerifyDelete(source, folder, target)
         }
     }
 
@@ -74,20 +76,32 @@ class AndroidFileOperations internal constructor(
         }
     }
 
-    /** Across volumes: copy to a temporary name, compare size and hash, then publish and remove the original. */
-    private fun copyVerifyDelete(source: File, target: File): FileResult {
-        val partial = File(target.parentFile, ".${target.name}.part")
-        val sourceHash = source.inputStream().use { input ->
-            partial.outputStream().use { output -> copyHashing(input, output) }
+    /** Across volumes: a checked copy (see [publishCopy]), then the original goes. */
+    private fun copyVerifyDelete(source: File, folder: File, target: File): FileResult = when {
+        folder.usableSpace < source.length() -> FileResult.Failed(FailureReason.NO_SPACE)
+        !publishCopy(source, folder, target) -> FileResult.Failed(FailureReason.COPY_MISMATCH)
+        source.delete() -> FileResult.Done(target.path)
+        // The copy is complete and verified; the original could not be removed: a retry removes it.
+        else -> FileResult.Failed(FailureReason.NOT_ALLOWED)
+    }
+
+    /**
+     * Copies [source] under a temporary name, waits until the copy is on the storage itself (not only in memory: the
+     * original is deleted next), compares size and hash, and only then gives it its name. False when they differ. A
+     * copy that fails, whatever the reason, leaves nothing behind.
+     */
+    private fun publishCopy(source: File, folder: File, target: File): Boolean {
+        val partial = File(folder, ".${target.name}.part")
+        try {
+            val sourceHash = source.inputStream().use { input ->
+                partial.outputStream().use { output -> copyHashing(input, output).also { output.fd.sync() } }
+            }
+            val same = partial.length() == source.length() && hash(partial).contentEquals(sourceHash)
+            return (same && partial.renameTo(target))
+                .also { published -> if (published) target.setLastModified(source.lastModified()) }
+        } finally {
+            partial.delete() // renamed when published: then there is nothing to delete
         }
-        val copyOk = partial.length() == source.length() && hash(partial).contentEquals(sourceHash)
-        if (!copyOk || !partial.renameTo(target)) {
-            partial.delete()
-            return FileResult.Failed(FailureReason.COPY_MISMATCH)
-        }
-        target.setLastModified(source.lastModified())
-        // The copy is complete and verified; if the original cannot be removed, report it (retry removes it).
-        return if (source.delete()) FileResult.Done(target.path) else FileResult.Failed(FailureReason.NOT_ALLOWED)
     }
 
     override fun announce(paths: Collection<String>) {
@@ -98,6 +112,14 @@ class AndroidFileOperations internal constructor(
 
     private companion object {
         const val BUFFER = 64 * 1024
+        const val VOLUMES = "/storage/"
+
+        /** Android mounts each volume at `/storage/<name>` and takes that folder away with the volume. */
+        fun storageGone(file: File): Boolean {
+            val path = file.absolutePath
+            if (!path.startsWith(VOLUMES)) return false
+            return !File(VOLUMES, path.removePrefix(VOLUMES).substringBefore('/')).exists()
+        }
 
         /** One file on disk (same device and inode), however each path reaches it. */
         fun isSameFile(a: File, b: File): Boolean = try {

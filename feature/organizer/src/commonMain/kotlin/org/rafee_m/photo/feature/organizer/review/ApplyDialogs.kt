@@ -35,6 +35,8 @@ import org.rafee_m.photo.feature.organizer.resources.apply_stopped_body
 import org.rafee_m.photo.feature.organizer.resources.apply_stopped_title
 import org.rafee_m.photo.feature.organizer.resources.failure_copy_mismatch
 import org.rafee_m.photo.feature.organizer.resources.failure_missing
+import org.rafee_m.photo.feature.organizer.resources.failure_no_space
+import org.rafee_m.photo.feature.organizer.resources.failure_no_storage
 import org.rafee_m.photo.feature.organizer.resources.failure_no_target_folder
 import org.rafee_m.photo.feature.organizer.resources.failure_not_allowed
 import org.rafee_m.photo.feature.organizer.resources.failure_unknown_folder
@@ -124,6 +126,8 @@ private fun FailureReason.label(): StringResource = when (this) {
     FailureReason.NOT_ALLOWED -> Res.string.failure_not_allowed
     FailureReason.COPY_MISMATCH -> Res.string.failure_copy_mismatch
     FailureReason.NO_TARGET_FOLDER -> Res.string.failure_no_target_folder
+    FailureReason.NO_SPACE -> Res.string.failure_no_space
+    FailureReason.NO_STORAGE -> Res.string.failure_no_storage
     FailureReason.UNKNOWN_FOLDER -> Res.string.failure_unknown_folder
 }
 
