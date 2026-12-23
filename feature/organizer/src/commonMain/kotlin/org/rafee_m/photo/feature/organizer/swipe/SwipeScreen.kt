@@ -141,7 +141,13 @@ fun SwipeScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         )
                         if (strip != null) {
-                            PreviewStrip(state.strip, strip.expanded, config, strip.onToggleExpanded, strip.onJump)
+                            PreviewStrip(
+                                state.strip,
+                                strip.expanded,
+                                config,
+                                strip.onToggleExpanded,
+                                onJump = { index -> deck.whenSettled { strip.onJump(index) } },
+                            )
                         }
                         val current = state.current
                         if (current == null) {
@@ -300,7 +306,7 @@ private fun ActionRow(
             stringResource(Res.string.swipe_undo),
             OrganizerTestTags.UNDO_BUTTON,
             enabled = canUndo,
-        ) { onOutcome(SwipeOutcome.UNDO) }
+        ) { deck.whenSettled { onOutcome(SwipeOutcome.UNDO) } }
         ActionButton(
             Icons.Rounded.SkipNext,
             stringResource(Res.string.swipe_skip),

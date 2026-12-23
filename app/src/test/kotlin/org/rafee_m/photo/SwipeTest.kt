@@ -160,6 +160,26 @@ class SwipeTest {
         assertEquals(listOf(SwipeOutcome.UNDO, SwipeOutcome.KEEP), outcomes)
     }
 
+    /**
+     * The decision of a card that is flying off is made when it is gone. An undo or a jump in between would act on the
+     * photo before, or cancel the flight and lose the decision.
+     */
+    @Test
+    fun undoAndTheStripWaitUntilTheCardFlyingOffIsGone() {
+        val strip = List(3) { StripItem(it, item(it + 1L), isCurrent = it == 0) }
+        show(state().copy(strip = strip))
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag(OrganizerTestTags.KEEP_BUTTON).performClick()
+        composeRule.mainClock.advanceTimeBy(60) // of 180 ms
+
+        composeRule.onNodeWithTag(OrganizerTestTags.UNDO_BUTTON).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.stripItem(2)).performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(listOf(SwipeOutcome.KEEP), outcomes)
+        assertEquals(emptyList<Int>(), jumps)
+    }
+
     @Test
     fun skippingTheOnlyPhotoLeftLeavesItOnScreenAndTheDeckUsable() {
         // Nothing else is undecided, so a skip changes nothing and no other card replaces this one.

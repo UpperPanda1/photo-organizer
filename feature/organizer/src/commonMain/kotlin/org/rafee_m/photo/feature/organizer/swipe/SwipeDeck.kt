@@ -152,6 +152,14 @@ class DeckState internal constructor(private val scope: CoroutineScope) {
     internal var busy = false
         private set
 
+    /**
+     * Runs [action] unless a card is flying off: its decision is made when it is gone, so anything that changes the
+     * top card before that (undo, a jump from the strip) would act on the wrong photo and lose the decision.
+     */
+    internal fun whenSettled(action: () -> Unit) {
+        if (!busy) action()
+    }
+
     /** The offset of card [id]: the dragged or flying offset for its owner, at rest for any other card. */
     internal fun offsetOf(id: Long): Offset = if (id == owner) offset.value else Offset.Zero
 
