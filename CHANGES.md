@@ -69,6 +69,10 @@ Folders belong to a session (owner, 2026-11-21), but the review's Move menu and 
 - Both result dialogs built one text line per failure at once: 3,000 for 3,000 failures (a card taken out). They build only the lines on screen now.
 - Tests first; the "both" case seen failing with its label swapped. No golden image changed.
 
+### 7. Find Duplicates missed picks inside a hidden folder
+
+A `.nomedia` hides everything below it, but the walk only looked for one from the picked folder down. Picking `Backup/2020` with the `.nomedia` in `Backup`, or a single photo in there, found nothing, although "Hidden folders" was on. The folders above are looked at too. Test first.
+
 ## 2026-12-12 (third task) — Find Duplicates: the write lock set up too late
 
 **Asked:** the same task as the second one (fix the failing test, on a new branch, with a pull request into `main`): `main`'s own CI failed after pull request 7 was merged.

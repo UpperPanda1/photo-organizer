@@ -53,6 +53,20 @@ class DedupListingTest {
         assertEquals(setOf("WhatsApp/Media/WhatsApp Images/Sent/IMG-1.jpg", "Hidden/Deeper/IMG-2.png"), listed(true))
     }
 
+    /** The user can pick a folder, or a single photo, whose `.nomedia` is in a folder above it. */
+    @Test
+    fun aPickBelowTheNomediaFolderIsListedToo() = runBlocking {
+        library()
+        fun picked(source: String, hidden: Boolean = true) = runBlocking {
+            files.list(DedupScope(listOf(temp.root.resolve(source).path), setOf(MediaType.PHOTO), hidden))
+                .map { it.path.removePrefix(temp.root.path + "/") }
+        }
+        assertEquals(listOf("Hidden/Deeper/IMG-2.png"), picked("Hidden/Deeper"))
+        assertEquals(listOf("Hidden/Deeper/IMG-2.png"), picked("Hidden/Deeper/IMG-2.png"))
+        assertEquals("only photos were asked for", emptyList<String>(), picked("Hidden/clip.mp4"))
+        assertEquals("hidden folders are off", emptyList<String>(), picked("Hidden/Deeper", hidden = false))
+    }
+
     @Test
     fun theyAreNotListedWhenHiddenFoldersAreOff() {
         library()

@@ -31,6 +31,10 @@ internal class DedupListing(private val resolver: ContentResolver) {
             folders.forEach { folder ->
                 hiddenMedia(File(folder), scope.mediaTypes) { indexed.putIfAbsent(it.path, it) }
             }
+            files.map(::File).filter { it.path !in indexed && it.isFile && it.isUnderNoMedia() }.forEach { file ->
+                val type = mediaTypeOf(file.name)?.takeIf { it in scope.mediaTypes } ?: return@forEach
+                indexed[file.path] = file.toMediaFile(type)
+            }
         }
         return indexed.values.toList()
     }
@@ -49,8 +53,12 @@ internal class DedupListing(private val resolver: ContentResolver) {
                 }
             }
         }
-        walk(root, hidden = false)
+        walk(root, hidden = root.isUnderNoMedia())
     }
+
+    /** A folder above this file or folder has a `.nomedia` (what was picked can be deep inside a hidden folder). */
+    private fun File.isUnderNoMedia(): Boolean =
+        generateSequence(parentFile) { it.parentFile }.any { File(it, NO_MEDIA).exists() }
 
     private fun File.isAppPrivate(): Boolean =
         absolutePath.endsWith("/Android/data") || absolutePath.endsWith("/Android/obb")
