@@ -300,7 +300,8 @@ object DedupEngine {
 /**
  * [files] with the size the decode read from each file's header where the listing knew none (files found only in
  * hidden folders have no index entry): "More pixels" and the sizes shown then judge them by their real size, not
- * by 0. A unit's files are byte-identical, so its one fingerprint holds for all of them.
+ * by 0. A unit's files are byte-identical, so its one fingerprint holds for all of them; where nothing was decoded (a
+ * video, only exact copies searched) the size listed for one of them does.
  */
 private fun withFullSizes(
     files: List<MediaFile>,
@@ -309,11 +310,14 @@ private fun withFullSizes(
 ): List<MediaFile> {
     val out = files.toMutableList()
     units.forEachIndexed { unit, members ->
-        val print = prints[unit]?.takeIf { it.fullWidth > 0 && it.fullHeight > 0 } ?: return@forEachIndexed
+        val decoded = prints[unit]?.takeIf { it.fullWidth > 0 && it.fullHeight > 0 }
+            ?.let { it.fullWidth to it.fullHeight }
+        val listed = members.firstOrNull { files[it].pixels > 0 }?.let { files[it].width to files[it].height }
+        val (width, height) = decoded ?: listed ?: return@forEachIndexed
         for (i in members) {
             val file = files[i]
             if (file.width <= 0 || file.height <= 0) {
-                out[i] = file.copy(width = print.fullWidth, height = print.fullHeight)
+                out[i] = file.copy(width = width, height = height)
             }
         }
     }

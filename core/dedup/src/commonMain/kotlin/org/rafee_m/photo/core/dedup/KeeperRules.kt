@@ -3,12 +3,13 @@ package org.rafee_m.photo.core.dedup
 import kotlin.math.floor
 import kotlin.math.ln
 
-/** What makes one copy better than another, after the camera-folder preference. */
+/** What makes one copy better than another. */
 enum class KeeperRule { MORE_PIXELS, SHARPER, CAMERA_ORIGINAL, LARGER_FILE, OLDER }
 
 /**
- * Which copy of a set is kept: one in a camera folder first (when [preferCameraFolder]), then [first], then the
- * other rules in their default order. The user chooses the first rule; the rest stay sensible.
+ * Which copy of a set is kept: by [first], then by the other rules in their default order. With [preferCameraFolder]
+ * a copy in a camera folder wins between photos of equal pixel count, right after the pixels are compared and never
+ * before (owner, 2026-12-23): a small copy in `DCIM` would otherwise be kept over the full-size photo.
  */
 data class KeeperPolicy(val preferCameraFolder: Boolean = true, val first: KeeperRule = KeeperRule.MORE_PIXELS) {
     val order: List<KeeperRule> get() = listOf(first) + (KeeperRule.entries - first)
@@ -27,12 +28,11 @@ object KeeperRules {
 
     /** Best first; equal on every rule → by path, so the order never depends on how files were listed. */
     fun comparator(policy: KeeperPolicy): Comparator<Candidate> {
-        val folder = if (policy.preferCameraFolder) {
-            compareByDescending<Candidate> { it.file.inCameraFolder }
-        } else {
-            Comparator { _, _ -> 0 }
-        }
-        return policy.order.fold(folder) { acc, rule -> acc.then(rule.comparator()) }.thenBy { it.file.path }
+        val folder = compareByDescending<Candidate> { it.file.inCameraFolder }
+        return policy.order.fold(Comparator<Candidate> { _, _ -> 0 }) { order, rule ->
+            val next = order.then(rule.comparator())
+            if (rule == KeeperRule.MORE_PIXELS && policy.preferCameraFolder) next.then(folder) else next
+        }.thenBy { it.file.path }
     }
 
     /**

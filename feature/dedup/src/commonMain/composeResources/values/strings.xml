@@ -38,8 +38,8 @@
     <string name="dedup_minutes">%1$d min</string>
     <string name="dedup_settings_keep">Which copy to keep</string>
     <string name="dedup_settings_camera_folder">Prefer the camera folder</string>
-    <string name="dedup_settings_camera_folder_summary">Keep the copy in DCIM when there is one</string>
-    <string name="dedup_settings_first_rule">Then prefer</string>
+    <string name="dedup_settings_camera_folder_summary">At equal pixels, keep the copy in DCIM</string>
+    <string name="dedup_settings_first_rule">Prefer first</string>
     <string name="dedup_rule_pixels">Most pixels</string>
     <string name="dedup_rule_sharper">Sharpest</string>
     <string name="dedup_rule_original">Camera original</string>

@@ -223,6 +223,25 @@ class DedupEngineTest {
         assertEquals(1600 to 1200, copy.width to copy.height, "a size the listing knew stays as it was")
     }
 
+    /**
+     * Identical bytes have identical pixels: a copy listed without a size (a hidden folder, a video not indexed yet)
+     * must not lose the camera-folder preference to one listed with it. Nothing is decoded here to learn the size.
+     */
+    @Test
+    fun ofIdenticalCopiesTheCameraFoldersIsKeptAlsoWhenItsSizeIsUnknown() = runTest {
+        val library = Library().apply {
+            photo("/Download/a.jpg", photo, content = "same")
+            photo("/DCIM/Camera/a.jpg", photo, content = "same", width = 0, height = 0)
+        }
+        val exactOnly = AnalysisOptions(similar = false, edited = false, scene = false)
+
+        val set = Grouping.group(DedupEngine.analyze(library.files, library.reader(), exactOnly), GroupingOptions())
+            .single()
+
+        assertEquals("/DCIM/Camera/a.jpg", set.keeper.file.path)
+        assertEquals(library.files.first().pixels, set.keeper.file.pixels)
+    }
+
     @Test
     fun eachPhotosKeypointsAreReadOnceWhateverTheListingOrder() = runTest {
         // A camera folder listed out of time order (a restored backup): the same-scene pairs are still judged in time

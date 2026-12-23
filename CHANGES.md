@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-23 (second task) — Find Duplicates: the camera folder decides only at equal pixels](#2026-12-23-second-task--find-duplicates-the-camera-folder-decides-only-at-equal-pixels)
 - [2026-12-23 — Audit: app state, sorting, deduplicator, UI/UX; fixes](#2026-12-23--audit-app-state-sorting-deduplicator-uiux-fixes)
 - [2026-12-12 (third task) — Find Duplicates: the write lock set up too late](#2026-12-12-third-task--find-duplicates-the-write-lock-set-up-too-late)
 - [2026-12-12 (second task) — Find Duplicates: the flaky results test](#2026-12-12-second-task--find-duplicates-the-flaky-results-test)
@@ -32,6 +33,23 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-23 (second task) — Find Duplicates: the camera folder decides only at equal pixels
+
+**Asked:** the audit's open question, answered by the owner: look at `DCIM` only when the pixels are equal.
+
+**Baseline** (`e144ff3`): `scripts/verify.sh` green, 714 tests, Android Lint 0, `classes.dex` 4,425,388 bytes.
+
+- **Before:** the folder came before every rule, so a 1600 × 1200 copy in `DCIM` was proposed as the keeper over the full-size photo elsewhere, which got "Delete?".
+- **Now** (`KeeperRules.comparator`): the user's first rule, then the others in their fixed order, with the folder right after the pixels are compared. With the default first rule: most pixels → `DCIM` → sharper → camera original → larger → older. "Equal" is the exact pixel count, whichever way the photo is turned.
+- **A first rule the user picked still comes first.** With "Sharpest", a sharper copy elsewhere now wins over an equally large one in `DCIM`; before, the folder overrode the choice. Putting pixels before every choice was tried and dropped: it made the other first rules nearly useless (`theUsersFirstRuleDecides` failed).
+- **Unknown sizes:** of byte-identical copies, one listed without a size (a video not indexed, a hidden folder when only exact copies are searched) would now lose as "0 pixels". It takes the size listed for its twin (`DedupEngine.withFullSizes`); no file is read for it.
+- **Settings text:** "At equal pixels, keep the copy in DCIM"; "Then prefer" is now "Prefer first", as that is the order. One golden image re-recorded and looked at (`dedup_settings_results_small.png`).
+- Saved scan results stay valid; sets are only grouped anew. Choices already made in a session stay, so a photo the user marked before is still marked, also where the proposed keeper changes: check old sessions before deleting.
+
+**Verified:** `scripts/verify.sh` green: 717 tests, 0 failing; Android Lint 0 issues; `classes.dex` 4,425,656 bytes (+268). Every new test seen failing: against the old rule, with the folder left out, or without the shared size. The consistency test now also covers mixed sizes and folders, with the option on and off. **Not verified:** on a phone, with real photos.
+
+**Next:** the device check (`handoff.md` §11, item 10 first).
 
 ## 2026-12-23 — Audit: app state, sorting, deduplicator, UI/UX; fixes
 

@@ -98,10 +98,10 @@ Each line exists because of something that happened, or is the project's working
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 714, 0 failing (448 in `:app`, 89 in `:core:dedup`, 40 in `:core:session`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 699 and 15 new | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
+| Tests | 717, 0 failing (448 in `:app`, 92 in `:core:dedup`, 40 in `:core:session`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 699 and 18 new | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml`, or `scripts/report-metrics.sh` |
-| Release `classes.dex` | 4,425,388 bytes (`main`'s 4,419,928 + 5,460) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
-| Release APK file | 2,597,304 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
+| Release `classes.dex` | 4,425,656 bytes (`main`'s 4,419,928 + 5,728) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
+| Release APK file | 2,597,308 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
@@ -262,6 +262,7 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
     - **SD card** (copies only): decide deletes on a card, take the card out, Apply: each photo must fail with "its storage is not connected" and keep its decision; put it back, Apply again: done. The same in Find Duplicates ("not allowed by the system", Try again).
     - Move photos to a card and pull it out right after "Done": they are readable on a computer. Move something larger than the card's free space: "not enough space", nothing hidden left in the folder.
     - Review → Move lists only this session's folders; applying only moves asks "Move", without the red warning.
+    - Find Duplicates: a small copy in `DCIM` and the full-size photo elsewhere: the full-size one is "Suggested keep"; two equal copies: the one in `DCIM`.
     - Keep, then Undo as fast as you can: does the ignored tap (180 ms) feel wrong?
 
 Record findings in `CHANGES.md` with the device, Android version and APK; turn each problem into a failing test before fixing it.
@@ -273,7 +274,7 @@ Record findings in `CHANGES.md` with the device, Android version and APK; turn e
 | # | Step | Why there |
 |---|---|---|
 | 1 | Device check, data first: Apply (delete, move, SD card), Find Duplicates' delete, then feel and speed (§11) | The only untested part is the one that can lose photos |
-| 2 | Owner's photo test of the deduplicator's levels, and the camera-folder rule (§13) | All thresholds are provisional; the rule can propose deleting the better photo |
+| 2 | Owner's photo test of the deduplicator's levels | All thresholds are provisional |
 | 3 | Recycle bin, at least "deleted photos stay N days" (whether the system trash of Android 11+ works without asking each time is still open, `project.md` §5.5) | The one missing safety net. The 5-second Undo exists in Find Duplicates only; Apply has none |
 | 4 | RAW + JPEG and motion-photo pairs as one item | Changes what a session item is: cheaper before users have sessions |
 | 5 | Application id, signing, screenshots, accessibility pass, then 1.0.0 | Cannot be undone after the first release; 0.x tags for testers until then |
@@ -342,7 +343,6 @@ In order. The reason for each position is in brackets.
 | Unmark all suggestions only acts on suggestions (members proposed as "Delete?"); with Settings → Results → "Mark similar suggestions too" on there are none, so neither Mark all nor Unmark all is offered (as before) | A user with that option on cannot unmark all at once | Owner to decide whether Unmark should also undo the default marks of similar photos |
 | The set page's "Accept suggestions" does not turn into "Unaccept" (only the results bar's button does, as asked 2026-11-30) | Minor inconsistency | Ask the owner after a device try |
 | Application id provisional | Cannot change after the first F-Droid release | Decide before submission |
-| **The camera-folder rule beats quality** (default on): a smaller copy anywhere under `DCIM/` (also `DCIM/Facebook`, `DCIM/Screenshots`) is proposed as the keeper over a larger original elsewhere, which then gets "Delete?" | "Mark all suggestions" can delete the better photo. Exact copies are not affected | Owner to decide (recommended): let the folder decide only between photos of equal pixel count, or count only `DCIM/Camera` and `DCIM/1xx…` as camera folders |
 | Swipe & Organize cannot sort a folder hidden by `.nomedia`: the picker shows its photos, the session finds none ("No photos or videos found in your selection.") | Confusing: the photos were just on screen | Walk hidden folders as Find Duplicates does (`DedupListing.hiddenMedia`), or say why; owner to decide |
 | RAW + JPEG pairs and motion photos are separate items (spec §4.10): deleting one half leaves the other | Orphaned `.dng` files, space not freed | Decide before 1.0; needs a design (one card, one decision) |
 | Apply runs only while the app lives: no foreground service, and gallery apps are told at the end | Leaving the app during a long move to a card can pause or end it (nothing is lost: apply again continues); on Android 8–10 a gallery can show deleted photos until a rescan if the app was killed | Measure on a device; a foreground service only if long moves are common |

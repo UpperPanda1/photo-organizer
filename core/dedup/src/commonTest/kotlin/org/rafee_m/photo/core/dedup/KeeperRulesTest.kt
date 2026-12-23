@@ -22,8 +22,15 @@ class KeeperRulesTest {
             Candidate(file(path, size = size, dateTaken = (i % 4) * 1_000L), sharpness)
         }
         assertConsistent("quality", KeeperRules.quality, candidates)
-        KeeperRule.entries.forEach { rule ->
-            assertConsistent(rule.name, KeeperRules.comparator(KeeperPolicy(first = rule)), candidates)
+        // The same photos, some smaller, some in the camera folder.
+        val mixed = candidates.mapIndexed { i, c ->
+            val folder = if (i % 2 == 0) "/DCIM/Camera" else ""
+            Candidate(c.file.copy(path = folder + c.file.path, width = 1000 * (1 + i % 3)), c.sharpness)
+        }
+        for (rule in KeeperRule.entries) for (preferred in listOf(true, false)) {
+            val order = KeeperRules.comparator(KeeperPolicy(preferred, rule))
+            assertConsistent("${rule.name} $preferred", order, candidates)
+            assertConsistent("${rule.name} $preferred, mixed", order, mixed)
         }
     }
 
@@ -45,12 +52,41 @@ class KeeperRulesTest {
     private val original = Candidate(file("/DCIM/Camera/a.jpg", size = 3_000_000, dateTaken = 1_000), 50.0)
     private val whatsApp = Candidate(file("/WhatsApp/Sent/a.jpg", size = 300_000, width = 1600, height = 1200), 49.0)
 
+    /** Owner, 2026-12-23: the folder decides only between photos of equal pixel count. */
     @Test
-    fun theCameraFolderComesFirstWhenPreferred() {
-        val bigDownload = Candidate(file("/Download/a.jpg", size = 9_000_000, width = 8000, height = 6000), 50.0)
+    fun aSmallerCopyInTheCameraFolderIsNeverKeptForItsFolder() {
+        val small = Candidate(file("/DCIM/Camera/a.jpg", width = 1600, height = 1200), 50.0)
+        val full = Candidate(file("/Download/a.jpg"), 50.0)
 
-        assertEquals("/DCIM/Camera/a.jpg", best(KeeperPolicy(), original, bigDownload))
-        assertEquals("/Download/a.jpg", best(KeeperPolicy(preferCameraFolder = false), original, bigDownload))
+        KeeperRule.entries.forEach { rule ->
+            assertEquals("/Download/a.jpg", best(KeeperPolicy(first = rule), small, full), rule.name)
+        }
+    }
+
+    @Test
+    fun atEqualPixelsTheCameraFolderDecidesBeforeTheRulesAfterPixels() {
+        // Better by every rule but pixels; turned, so only the pixel count is equal, not the sides.
+        val better = Candidate(
+            file("/Download/a.jpg", size = 9_000_000, dateTaken = 1, width = 3000, height = 4000),
+            90.0,
+        )
+        val camera = Candidate(file("/DCIM/Camera/a.jpg", size = 3_000_000), 50.0)
+
+        assertEquals("/DCIM/Camera/a.jpg", best(KeeperPolicy(), better, camera))
+        assertEquals("/Download/a.jpg", best(KeeperPolicy(preferCameraFolder = false), better, camera))
+        KeeperRule.entries.filter { it != KeeperRule.MORE_PIXELS }.forEach { rule ->
+            assertEquals("/Download/a.jpg", best(KeeperPolicy(first = rule), better, camera), "the user's ${rule.name}")
+        }
+    }
+
+    @Test
+    fun ofIdenticalCopiesTheCameraFoldersIsKeptWhateverTheFirstRule() {
+        val download = Candidate(file("/A/a.jpg"), 50.0)
+        val camera = Candidate(file("/DCIM/Camera/a.jpg"), 50.0)
+
+        KeeperRule.entries.forEach { rule ->
+            assertEquals("/DCIM/Camera/a.jpg", best(KeeperPolicy(first = rule), download, camera), rule.name)
+        }
     }
 
     @Test
