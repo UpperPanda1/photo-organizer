@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-23 (third task) — Batch tools: research and plan](#2026-12-23-third-task--batch-tools-research-and-plan)
 - [2026-12-23 (second task) — Find Duplicates: the camera folder decides only at equal pixels](#2026-12-23-second-task--find-duplicates-the-camera-folder-decides-only-at-equal-pixels)
 - [2026-12-23 — Audit: app state, sorting, deduplicator, UI/UX; fixes](#2026-12-23--audit-app-state-sorting-deduplicator-uiux-fixes)
 - [2026-12-12 (third task) — Find Duplicates: the write lock set up too late](#2026-12-12-third-task--find-duplicates-the-write-lock-set-up-too-late)
@@ -33,6 +34,20 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-23 (third task) — Batch tools: research and plan
+
+**Asked:** a new home-screen item for batch renaming, tagging and EXIF removal; research other apps (ImageToolbox in particular), judge what is useful, propose the implementation and the UI flow, look for what was missed.
+
+**Baseline** (`3de61eb`): `scripts/verify.sh` green, 717 tests, Android Lint 0 issues, `classes.dex` 4,425,656 bytes (Maven Central answered 429, so the approved container-local mirror was used).
+
+- **Result:** [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md): one home card "Batch tools" opening a list; Rename, Remove metadata, Tags, and Fix dates (added); ten more steps after a safety fix. No app code changed.
+- **Found while researching:** Apply deletes and moves by stored path without checking that the file is still the one decided on (`ReviewViewModel.applyOne`). A file renamed onto that path since, by any app, would be deleted in its place. Not fixed yet: step 1 of the plan, `handoff.md` §13.
+- **Read:** ImageToolbox and Aves from source, Android's MediaProvider and `androidx.exifinterface` from source, other products from their own pages (plan §11).
+
+**Not verified:** nothing of the plan was tried in code or on a phone (plan §10).
+
+**Next:** the owner's answers (plan §9), then step 1.
 
 ## 2026-12-23 (second task) — Find Duplicates: the camera folder decides only at equal pixels
 

@@ -1,0 +1,266 @@
+# Batch tools — research, evaluation and implementation plan
+
+**Status:** proposal, nothing built (2026-12-23, branch `claude/determined-hawking-2blu8x`). Needs the owner's answers in §9 before step 1.
+
+**Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
+
+**Read this first if you are a new session:** §1 is the answer in one page, §4 lists the hazards the design must handle, §8 is the build order.
+
+## Contents
+
+- [1. Summary](#1-summary)
+- [2. What other software offers](#2-what-other-software-offers)
+- [3. Which tools to build](#3-which-tools-to-build)
+- [4. What the request did not mention](#4-what-the-request-did-not-mention)
+- [5. UI and UX](#5-ui-and-ux)
+- [6. The tools in detail](#6-the-tools-in-detail)
+- [7. Technical design](#7-technical-design)
+- [8. Build order](#8-build-order)
+- [9. Decisions for the owner](#9-decisions-for-the-owner)
+- [10. Not verified](#10-not-verified)
+- [11. Sources](#11-sources)
+
+---
+
+## 1. Summary
+
+| Question | Answer |
+|---|---|
+| Home screen | **One new card, "Batch tools"**, opening a list of the tools (§5.1) |
+| Build | **Rename**, **Remove metadata**, **Tags** (asked for), plus one addition: **Fix dates** |
+| Order | Safety fix → Rename → Remove metadata → Tags → Fix dates. Rename first: it never touches a photo's content and can be undone |
+| Later, if wanted | Resize / compress, convert (HEIC → JPEG), lossless rotate, sort into year/month folders |
+| Not for this app | Watermarks, filters, PDF, AI tools, and the rest of ImageToolbox: photo editing is a non-goal (`project.md` §1) |
+| Must be fixed first | A saved "delete" decision is applied **by path, unchecked**. A batch rename could make it delete a different photo (§4.1) |
+| Largest limit | HEIC, AVIF, RAW and video metadata cannot be written in the first version. Those files are counted and left alone, never silently skipped. Rename works for every type |
+
+## 2. What other software offers
+
+Read from source code where possible (✔ = seen in code), otherwise from the product's own page.
+
+| Software | Batch operations relevant to us |
+|---|---|
+| **ImageToolbox** ✔ (Android, Apache-2.0) | **Batch Rename**: a pattern with tokens (original name, prefix/suffix, date, counter with start:step:padding, width/height/ratio, parent folder, file size, random, UUID, extension) and a preview of the names; refuses duplicate, empty and over-long names; swaps names through temporary ones and rolls back on failure; tells the user it **cannot be undone** afterwards. **Delete EXIF**: presets All / Privacy / Location only / Keep date and copyright / Custom, or replace with made-up values. Also: resize, compress to a target size, convert, watermark, filters, checksums. No keyword/tag tool found in its code |
+| **Aves** ✔ (Android gallery, BSD-3) | On a selection: move, copy, delete, rename (pattern: name, date, counter, metadata field, tags, width, height, hash), rotate/flip, edit date, location, title/description, rating, **tags**, remove metadata, convert. Edit date offers: set, copy from another date, **take from the file name**, **shift**. Tags go to XMP, and to IPTC when the file already has it. Metadata removal: JPEG and TIFF only |
+| **EXIF Remove** (F-Droid) | Location, date, camera/author, other: each keep or remove; saved templates; cleans JPEG/PNG/WebP without re-encoding; converts HEIC/AVIF to JPEG; keeps the colour profile; removes the video of motion photos and the HDR gain map, because each can carry its own location; **a report per file and a re-check of the result** |
+| **digiKam** (desktop) | Queue of steps on many files; metadata tools: labels, rating, templates (author, copyright), translate; writes tags so that other programs read them |
+| **XnConvert** (desktop) | 80+ chained actions: metadata, rotate, crop, resize, colour, watermark, format conversion |
+| **Bulk Rename Utility, Advanced Renamer** (desktop) | Find and replace, insert, remove characters, case, numbering, date taken from EXIF, **preview, undo** |
+| **MediaDateFix** (F-Droid) | Sets a missing date taken from the file name |
+
+**What they agree on.** Every renamer has a pattern, a counter, the date taken and a preview; the desktop ones add undo. Every metadata remover separates "location only" from "everything". The metadata tools treat *date* as something to repair as well as remove.
+
+## 3. Which tools to build
+
+Judged by: does it organize a photo library; does it keep the picture itself unchanged; cost; new dependency.
+
+| Tool | Verdict | Why |
+|---|---|---|
+| **Rename** | Build, first | Core of organizing; all file types; content untouched; can be undone |
+| **Remove metadata** | Build | Privacy fits the app (no internet permission). Picture data copied unchanged for JPEG, PNG, WebP |
+| **Tags** | Build, after a decision (§9 Q1) | Useful only if other programs can read them, so they belong in the file |
+| **Fix dates** | Build (my addition) | Photos from messengers and downloads often have no date taken, so they sort wrongly everywhere, also in our own "date taken" order. Same code as the two above |
+| Rotate without quality loss | Later | Only changes the orientation value: small once the writer exists |
+| Sort into year/month folders | Later; my suggestion, not from the research | The move code already exists; close to the app's purpose |
+| Resize / compress | Later, separate decision | Frees space, but loses quality for good; needs its own quality preview |
+| Convert HEIC → JPEG | Later, separate decision | Useful for sharing; loses quality |
+| Set location, rating, title | Not now | Needs a map or manual coordinates; niche |
+| Replace EXIF with invented values | No | Produces false records; no organizing use |
+| Watermark, crop, filters, PDF, AI, collage | No | Photo editing; ImageToolbox does it well |
+| Batch move, delete | Exists | Swipe & Organize, including its batch selection in the review |
+
+## 4. What the request did not mention
+
+### 4.1 Renaming can make a saved decision delete the wrong photo (must be fixed first)
+
+A swipe session stores each photo's **path**. Apply calls `files.delete(item.path)` with no check that the file there is still the same one (`ReviewViewModel.applyOne`; Find Duplicates does check). Example: a session says "delete `IMG_1.jpg`"; a batch rename turns that photo into `Trip_1.jpg` and another one into `IMG_1.jpg`; Apply then deletes the second photo for good. Any other app that renames files can already cause this today.
+
+Fix, in two parts:
+1. Apply compares size and modified time with what the session stored, as Find Duplicates does; a changed file fails with "changed since you decided" and keeps its decision.
+2. Our own tools update the paths (and size and date) of stored sessions, so decisions follow the photo.
+
+### 4.2 The other gaps
+
+| # | Gap | Proposed handling |
+|---|---|---|
+| 1 | **Undo.** ImageToolbox has none after renaming | Every rename batch is written to the database before the first file is touched. "Undo" on the result screen and later from the tool; a batch cut off by a killed app can be finished or undone |
+| 2 | **Metadata removal cannot be undone** | Default: **save cleaned copies**, originals untouched. "Replace the originals" is a choice that asks first (§9 Q2) |
+| 3 | **EXIF is not the only place.** Location, names and dates also sit in XMP, IPTC, comments, maker notes, the embedded thumbnail and C2PA records. The Android EXIF library replaces only EXIF and XMP and copies the rest | The tool is called "Remove metadata" and handles every block; the result is read again and checked before it counts as done |
+| 4 | **Orientation and colour profile** must stay, or photos turn sideways and colours shift | Always kept, and said so on the screen |
+| 5 | **Motion photos and Ultra HDR** carry a video or a brightness map behind the picture, with metadata of its own | "Everything" removes both and says how many photos lose them. "Location only" leaves such files alone and counts them, because the hidden part could still hold a location |
+| 6 | **RAW + JPEG pairs** (`IMG_1.dng`, `IMG_1.jpg`) and `.xmp` sidecar files belong together by name | Files in one folder with the same base name get the same new name and one number |
+| 7 | **Name clashes** with files not selected, names differing only in letter case, chains (A → B while B → C) | All found in the preview, before anything changes. Clash with a file outside the batch: numbered `name (1).jpg`, as when moving |
+| 8 | **Names Android refuses**: `/ \ : * ? " < > \|`, over 255 bytes; a leading dot hides the photo | Shown on the field while typing; the extension cannot be changed |
+| 9 | **Modified time.** Rewriting a file sets it to now, so galleries sort it to the top | Put back after writing, as our move already does |
+| 10 | **Photos without a date taken** in a date-based name | The preview marks them; they use the modified date (choice: leave them out) |
+| 11 | **Tagging or cleaning changes the file**, so two exact copies are no longer exact, and a cloud backup will probably upload it again | One line of text in the tool; advise finding duplicates first |
+| 12 | **Free space and full cards** | Same checks as moving: enough space first, temporary file removed on failure, flushed before the original is replaced |
+| 13 | **Large batches** | Progress with Stop; failures listed with Try again. Runs while the app is open, as Apply does today |
+| 14 | **Folders hidden by `.nomedia`** | Same limit as Swipe & Organize today (`handoff.md` §13); to be solved for both together |
+
+## 5. UI and UX
+
+### 5.1 Home screen: options considered
+
+| Option | For | Against |
+|---|---|---|
+| A. One home card per tool | One tap less | 5–6 cards. On a small phone with large text two cards already fill the screen (`home_small_large_font.png`); minor tools would look as important as the main two |
+| **B. One card "Batch tools" → list of tools** (recommended) | Home stays three clear choices; new tools need no home change; matches Settings, which lists tools on their own page | One tap more |
+| C. Pick photos first, then choose the action | Several actions on one selection | The user cannot see what the feature does until photos are picked; formats differ per tool, so what can be done is known only after the choice |
+
+B, with one thing taken from C: the result screen offers "Use another tool on these photos", so nothing has to be picked twice.
+
+### 5.2 Flow (the same for every tool)
+
+```
+Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progress ─▶ Result
+        (choose tool)  (exists)   one main button           Stop        Undo / Try again /
+                                                                        another tool on these photos
+```
+
+```
+┌ Batch tools ────────────────┐   ┌ Rename · 214 photos ───────────┐
+│ ←  Batch tools              │   │ ←  Rename                 ⇅    │
+│                             │   │ (Date & time)(Text + number)   │
+│ ✎  Rename                   │   │ (Add text)(Find & replace)     │
+│    Names from date, text,   │   │ ┌ Name ───────────────────┐    │
+│    numbers                  │   │ │ [Date] _ [Time]         │    │
+│ ⌫  Remove metadata          │   │ └─────────────────────────┘    │
+│    Location, camera, dates  │   │ + Date + Number + Name + Folder│
+│ #  Tags                     │   │ ── Preview ──────────────────  │
+│    Keywords other apps read │   │ ▣ IMG_0041.jpg                 │
+│ ◷  Fix dates                │   │   → 20250220_141503.jpg        │
+│    Missing or wrong dates   │   │ ▣ signal-99.jpg   ⚠ no date    │
+│                             │   │   → 20250221_090000.jpg        │
+│ Last: 214 renamed   [Undo]  │   │ [      Rename 212 photos     ] │
+└─────────────────────────────┘   └────────────────────────────────┘
+
+┌ Remove metadata · 38 photos ┐   ┌ Tags · 38 photos ──────────────┐
+│ ○ Location only             │   │ On these photos                │
+│ ● Everything                │   │ [Family 38 ✕] [Beach 12 +✕]    │
+│ ○ Choose…                   │   │ Add a tag ____________         │
+│ Kept: rotation, colours     │   │ Used before                    │
+│ ── Save ──────────────────  │   │ [Trip] [Mum] [Garden]          │
+│ ● Cleaned copies in         │   │                                │
+│   Pictures/Cleaned    ▸     │   │ 3 HEIC files can't hold tags   │
+│ ○ Replace the originals     │   │ yet and are left alone         │
+│ 31 with location · 3 HEIC   │   │                                │
+│ left alone                  │   │                                │
+│ [     Clean 35 photos     ] │   │ [     Save tags on 35     ]    │
+└─────────────────────────────┘   └────────────────────────────────┘
+```
+
+### 5.3 Rules
+
+- **The main button says exactly what happens** ("Rename 212 photos"), and is off while nothing would change.
+- **A question appears only when something cannot be undone** (replacing originals). Rename has Undo instead.
+- **Files a tool cannot handle are counted before the start**, on the options screen, not only in the result.
+- **Plain words**: chips such as "Date", never raw codes such as `\d{yyyy}`.
+- Third home card: `secondaryContainer`, the first card's shape. Lists, rows and dialogs come from `:core:designsystem`; result and failure lists follow Apply's.
+- Every tool: TalkBack labels, small phone with large text, dark theme, each with a screenshot test.
+- The last options of each tool are remembered (one DataStore file, as today). No settings page until there is something to set.
+
+## 6. The tools in detail
+
+### 6.1 Rename
+- Four starting points: **Date & time** (`20250220_141503`), **Text + number** (`Trip 001`), **Add text** (before or after), **Find & replace** (plain text, optional ignore case). The first two are an editable pattern of parts: text, date, time, number, original name, folder name.
+- Number: start and digits (digits follow the batch size); order chosen with ⇅ (date taken, name, modified, size), since it decides who gets 001.
+- Two photos in the same second: `_2`, `_3`.
+- Left out on purpose: regular expressions, random names, UUID, hash. Could be added to the same parts list.
+
+### 6.2 Remove metadata
+- **Location only**, **Everything**, or **Choose**: location · date and time · camera and serial numbers · author, captions and tags.
+- Formats: JPEG, PNG, WebP. The compressed picture is copied byte for byte, so quality is unchanged.
+- Check after writing: read again, nothing left of what was to go, picture bytes identical; otherwise the file is thrown away and reported.
+
+### 6.3 Tags
+- Written to the photo as standard keywords (XMP `dc:subject`; IPTC keywords too where the photo already has them, as Aves does), the field digiKam and Lightroom work with.
+- Shows the tags already on the selection with their count; add to all, or remove. Everything else in the XMP is kept as it was.
+- JPEG, PNG, WebP. Undo: the tags before are stored with the batch.
+- No tag browser or search: that is a gallery (non-goal). Honest limit: phone galleries may not show these tags; one user reports Samsung's search ignores embedded keywords.
+
+### 6.4 Fix dates
+- **From the file name** (`IMG-20250220-WA0003`, `Screenshot_2025-02-20-14-15-03`, `PXL_…`), **shift** by days/hours/minutes (camera clock wrong), or **set** one date.
+- Preview old → new. Default: only photos with no date taken.
+
+## 7. Technical design
+
+### 7.1 Modules
+
+| Module | Content |
+|---|---|
+| `:core:batch` (new, pure Kotlin) | Name parts and patterns, rename plan (pairs, clashes, order of steps), date from file name, JPEG/PNG/WebP block reader and cleaner, XMP keyword edit. All tested without Android |
+| `:core:data` | Runs a plan: rename and safe rewrite in `AndroidFileOperations`; batch journal and session path updates in Room (**database version 5 → 6**, with migration) |
+| `:feature:batch` (new) | Tool list, options, progress, result |
+| `:feature:organizer` | New `PickerPurpose` for the existing `PickSourcesRoute`, as Find Duplicates did |
+| `:feature:home`, `:app` | Third card; destinations and routes |
+
+### 7.2 Approaches considered for writing metadata
+
+| Approach | Trade-off | Verdict |
+|---|---|---|
+| Decode and save the picture again | Simple, all formats; loses quality, colour depth and HDR | No |
+| `androidx.exifinterface` alone (Apache-2.0) | Small and maintained; writes JPEG, PNG, WebP; cannot remove IPTC, comments, C2PA or hidden trailing data | Not enough alone |
+| **Own block cleaner + `androidx.exifinterface` 1.4.2 for single EXIF values** | Cleaner is a few hundred lines (ImageToolbox's JPEG/PNG/WebP one is 336) and pure Kotlin, so well testable | **Chosen** |
+| PixyMeta fork, as Aves uses | Handles IPTC and XMP; a fork served from JitPack, no WebP | No |
+| Copy ImageToolbox's library, incl. HEIC/AVIF/TIFF | Licence fits (Apache-2.0 into GPL-3.0, with notice); about 14,000 lines to maintain | Not now; the way to HEIC later |
+
+### 7.3 Safety of each write
+- **Rename:** plan checked → journal saved → rename (through temporary names only where names overlap) → sessions updated → system index told. No atomic step spans files and database, so the journal is what makes an interrupted batch recoverable.
+- **Rewrite:** temporary file in the same folder → write, flush → re-read and check → put in place → restore the modified time. The original is replaced only by a checked file (extends `publishCopy`).
+- **Media index:** on Android 11+ a rename by an app with all-files access updates the existing entry (MediaProvider source, `renameFileForFuse`), so favourites should stay. On 8–10 the file is scanned as new.
+- No new permission. New dependency: `androidx.exifinterface` only; free, no network.
+
+## 8. Build order
+
+One step = one commit, each with tests first, `scripts/verify.sh` green, screenshots looked at, docs updated.
+
+| # | Step | Proven by |
+|---|---|---|
+| 1 | **Apply checks the file is still the same** (§4.1 part 1). Worth having even without batch tools | Test: rename another file onto a path marked "delete"; it must survive |
+| 2 | `:core:batch`: name parts, plan, clashes, pairs | Unit tests: swaps, chains, letter case, 255 bytes, pairs, same second, no date |
+| 3 | Journal, running a rename, undo, resume, session paths (database 6) | Migration test; stop after each single step, then resume and undo |
+| 4 | Home card, tool list, picker purpose, navigation | UI and screenshot tests, one test through the real route |
+| 5 | Rename screen, progress, result | UI tests; screenshots light, dark, small with large text |
+| | *Usable on its own: device check here* | |
+| 6 | JPEG/PNG/WebP cleaner | Unit tests on built files: every block type, progressive JPEG, damaged files, identical picture bytes |
+| 7 | Safe rewrite in place or as copies; location-only | Tests on full storage, failed check, modified time |
+| 8 | Remove metadata screen | As 5 |
+| 9 | Tags: keyword edit, then screen (two commits) | Other XMP content unchanged; read back with a second reader |
+| 10 | Fix dates: rules, then screen (two commits) | Table of real file-name patterns |
+| 11 | Review of the whole, performance figures, docs | `docs/performance.md` entry |
+
+**Place in the roadmap:** the audit of 2026-12-23 puts the first device check before new features, because nothing has run on a phone. Step 1 belongs before that check; the rest can follow it or run in parallel, but adds to what is unproven.
+
+## 9. Decisions for the owner
+
+| # | Question | Recommendation |
+|---|---|---|
+| Q1 | **What are the tags for?** In the photo itself (other programs on a computer can read them; the file is rewritten), or only inside this app (instant, all formats; needs a tag browser and is lost with the app)? | In the photo |
+| Q2 | Remove metadata: cleaned copies by default, or replace the originals? | Copies by default |
+| Q3 | Add **Fix dates**? | Yes, last |
+| Q4 | HEIC in the first version? | No: count and leave alone. Change this if the photos are mostly HEIC |
+
+My calls, open to change: one home card; Rename first; no regular expressions; RAW + JPEG pairs renamed together; unsupported files reported before the start.
+
+## 10. Not verified
+
+- Nothing was run: this is reading of code and documentation. No device here.
+- That favourites survive a rename on real phones (read in the current MediaProvider source only; makers and older versions may differ).
+- Which phone galleries show embedded keywords. Samsung: one user's report. Google Photos: no source found.
+- Speed of rewriting: each photo is read and written whole, so thousands of photos take a while. To be measured on a phone in step 7.
+- Products other than ImageToolbox and Aves were judged from their own pages, not used.
+
+## 11. Sources
+
+- ImageToolbox `b0bca90` — `feature/batch-rename`, `feature/delete-exif`, `lib/exif` — https://github.com/T8RIN/ImageToolbox
+- Aves `d9cf3ea` — `naming_pattern.dart`, `entry_set.dart`, `metadata_edition.dart`, `MimeTypes.kt` — https://github.com/deckerst/aves
+- EXIF Remove — https://f-droid.org/en/packages/si.jakobkreft.exifremove/
+- MediaDateFix — https://f-droid.org/en/packages/com.srkovnar.mediadatefix/
+- digiKam batch metadata tools — https://docs.digikam.org/en/batch_queue/metadata_tools.html; metadata settings — https://docs.digikam.org/en/setup_application/metadata_settings.html
+- XnConvert — https://www.xnview.com/en/xnconvert/
+- Bulk Rename Utility — https://www.bulkrenameutility.co.uk/ · Advanced Renamer — https://www.advancedrenamer.com
+- `androidx.exifinterface` releases — https://developer.android.com/jetpack/androidx/releases/exifinterface (source read: `saveJpegAttributes`)
+- MediaProvider source, `renameForFuse` — https://android.googlesource.com/platform/packages/providers/MediaProvider/
+- Motion Photo format — https://developer.android.com/media/platform/motion-photo-format · Ultra HDR — https://developer.android.com/media/platform/hdr-image-format
+- Samsung gallery keywords, a user's report — https://r1.community.samsung.com/t5/discussion/samsung-galaxy-app-meta-data-help-please/m-p/30762088/highlight/true

@@ -280,6 +280,7 @@ Record findings in `CHANGES.md` with the device, Android version and APK; turn e
 | 5 | Application id, signing, screenshots, accessibility pass, then 1.0.0 | Cannot be undone after the first release; 0.x tags for testers until then |
 | 6 | Baseline profile and benchmarks on an emulator in CI | Needs CI work, no user is blocked by it; before large UI changes |
 | 7 | Tutorial, excluded folders, home cards with state, folder library | Useful, no risk in waiting |
+| — | **Batch tools** (rename, remove metadata, tags, fix dates): proposed 2026-12-23, [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md); waits for the owner's answers (its §9). Its step 1 (Apply checks the file) belongs before row 1 | Owner's request; place to be decided |
 
 In order. The reason for each position is in brackets.
 
@@ -309,6 +310,7 @@ In order. The reason for each position is in brackets.
 
 | Item | Risk | What to do |
 |---|---|---|
+| **Apply acts on the stored path without checking the file** (`ReviewViewModel.applyOne`; found 2026-12-23 by reading). If another app renamed files since, the path can hold a different photo | A photo nobody decided on is deleted for good | Compare size and modified time first, as Find Duplicates does (`ApplyCheck`): step 1 of the batch tools plan. Test first |
 | System thumbnails (`MediaThumbnail`) tested only against a fake MediaStore | Blurry or missing previews on some devices, videos or SD cards | Check on a device (section 11, item 7); the file-decode fallback stays in place |
 | CI APKs signed with a new key each run (no `TEST_SIGNING_KEYSTORE` yet) | Updating needs an uninstall, which deletes the app's sessions | Add the secret (`docs/ci.md`) |
 | Review regrouping is O(items) on the main thread per change | Lag on very large sessions | Measure with 10 000+ items before optimising |
