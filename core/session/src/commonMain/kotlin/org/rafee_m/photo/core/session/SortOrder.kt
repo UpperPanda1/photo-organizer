@@ -9,10 +9,11 @@ data class SortOrder(val field: SortField = SortField.DATE_TAKEN, val ascending:
 
 /**
  * Returns the items in [order]. Ties are broken by id so the result never depends on the input order.
- * [seed] makes [SortField.RANDOM] repeatable: the same items and seed always give the same order.
+ * [seed] makes [SortField.RANDOM] repeatable: the same items and seed always give the same order. It shuffles from the
+ * order of their paths, not ids: a new session is shuffled before the store gives its items ids, in the shuffled order.
  */
 fun List<SessionItem>.sortedFor(order: SortOrder, seed: Long): List<SessionItem> {
-    if (order.field == SortField.RANDOM) return sortedWith(byId).shuffled(Random(seed))
+    if (order.field == SortField.RANDOM) return sortedBy { it.path }.shuffled(Random(seed))
     return sortedWith(order.comparator())
 }
 

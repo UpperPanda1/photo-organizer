@@ -36,4 +36,14 @@ class SortOrderTest {
         assertNotEquals(many.sortedFor(order, 42), many.sortedFor(order, 43))
         assertNotEquals(many, many.sortedFor(order, 42))
     }
+
+    /** A new session is shuffled before the store gives its items ids; Restart shuffles the stored items again. */
+    @Test
+    fun aRandomOrderIsTheSameBeforeAndAfterTheItemsGetTheirIds() {
+        val order = SortOrder(SortField.RANDOM)
+        val started = (1L..50).map { item(0, "$it.jpg", it, it, it) }.sortedFor(order, 42)
+        val stored = started.mapIndexed { place, item -> item.copy(id = place + 1L) }
+
+        assertEquals(stored.map { it.path }, stored.sortedFor(order, 42).map { it.path })
+    }
 }

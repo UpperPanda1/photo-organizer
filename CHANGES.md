@@ -55,6 +55,10 @@ The baseline's failing test found a real ordering fault: "Deleted" was published
 - **The original was deleted while the copy could still be only in memory** (the check reads it back from the cache): a card pulled out just after "Done" could lose the photo. The copy is now flushed to the storage first (`fd.sync`). This part cannot be tested here.
 - Tests first (a link to `/dev/full` gives a real "no space left" error); the space check seen failing with another reason returned. **Not verified on a phone:** that Android removes `/storage/<name>` on eject on every version.
 
+### 4. Restart did not bring a random order back as it started
+
+`project.md` §4.7 promises it. The shuffle started from the items' ids, but a new session is shuffled before the store gives it ids, and the ids then follow the shuffled order: Restart shuffled the shuffled list. It now starts from the paths. A session already in a random order keeps the order it has until it is restarted. Test first: `aRandomOrderIsTheSameBeforeAndAfterTheItemsGetTheirIds`.
+
 ## 2026-12-12 (third task) — Find Duplicates: the write lock set up too late
 
 **Asked:** the same task as the second one (fix the failing test, on a new branch, with a pull request into `main`): `main`'s own CI failed after pull request 7 was merged.
