@@ -1,7 +1,18 @@
 package org.rafee_m.photo.core.dedup
 
 /** A file's size and date changed as read just before deleting; null when it no longer exists. */
-data class FileState(val sizeBytes: Long, val modifiedMillis: Long)
+data class FileState(val sizeBytes: Long, val modifiedMillis: Long) {
+    /**
+     * Whether this is still the file listed with this size and date. Dates compare to the second: MediaStore stores
+     * seconds, the file system milliseconds.
+     */
+    fun matches(listedBytes: Long, listedModifiedMillis: Long): Boolean =
+        sizeBytes == listedBytes && modifiedMillis / MILLIS_PER_SECOND == listedModifiedMillis / MILLIS_PER_SECOND
+
+    private companion object {
+        const val MILLIS_PER_SECOND = 1_000L
+    }
+}
 
 enum class DeleteCheck {
     OK,
@@ -16,13 +27,8 @@ enum class DeleteCheck {
     NO_KEEPER,
 }
 
-/**
- * The last check before a permanent delete (results can be hours old). Dates compare to the second: MediaStore
- * stores seconds, the file system milliseconds.
- */
+/** The last check before a permanent delete (results can be hours old). */
 object ApplyCheck {
-    private const val MILLIS_PER_SECOND = 1_000L
-
     fun check(
         victim: MediaFile,
         now: FileState?,
@@ -36,7 +42,6 @@ object ApplyCheck {
         else -> DeleteCheck.OK
     }
 
-    private fun unchanged(file: MediaFile, state: FileState?): Boolean = state != null &&
-        state.sizeBytes == file.sizeBytes &&
-        state.modifiedMillis / MILLIS_PER_SECOND == file.modifiedMillis / MILLIS_PER_SECOND
+    private fun unchanged(file: MediaFile, state: FileState?): Boolean =
+        state != null && state.matches(file.sizeBytes, file.modifiedMillis)
 }

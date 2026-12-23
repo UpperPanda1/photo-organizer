@@ -28,15 +28,26 @@ enum class FailureReason {
     /** The file's storage is not connected (an SD card taken out): the file may still exist there. */
     NO_STORAGE,
 
+    /** The file at this path is not the one the user decided on: changed, or replaced by another one, since. */
+    CHANGED,
+
     /** The target folder was removed from the app. */
     UNKNOWN_FOLDER,
 }
 
 /**
  * Deletes and moves files. Every operation is safe to repeat: an interrupted apply can simply run again.
- * Nothing here asks for confirmation; callers only pass decisions the user confirmed.
+ * Nothing here asks for confirmation; callers only pass decisions the user confirmed, and check first that the path
+ * still holds the file the user saw ([isChanged]; Find Duplicates: `ApplyCheck`).
  */
 interface FileOperations {
+    /**
+     * Whether something else than the file listed with [sizeBytes] and [modifiedMillis] is at [path] now: the file was
+     * edited, or another one took its name. False when nothing is there: [delete] and [move] tell a file already
+     * dealt with from one whose storage is gone.
+     */
+    suspend fun isChanged(path: String, sizeBytes: Long, modifiedMillis: Long): Boolean
+
     /** Deletes permanently. A file that is already gone counts as done, unless its whole storage is gone. */
     suspend fun delete(path: String): FileResult
 

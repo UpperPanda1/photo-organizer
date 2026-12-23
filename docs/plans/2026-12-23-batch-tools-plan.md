@@ -1,6 +1,6 @@
 # Batch tools — research, evaluation and implementation plan
 
-**Status:** nothing built (2026-12-23, branch `claude/determined-hawking-2blu8x`). The owner answered §9 on 2026-12-23: tags inside the photos, the user chooses between copies and originals, HEIC is required. Built step by step, starting with step 1 of §8.
+**Status:** step 1 of §8 built 2026-12-23, the rest not (2026-12-23, branch `claude/determined-hawking-2blu8x`). The owner answered §9 on 2026-12-23: tags inside the photos, the user chooses between copies and originals, HEIC is required. Built step by step, on the owner's go for each.
 
 **Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
 
@@ -232,7 +232,7 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 
 | # | Step | Proven by |
 |---|---|---|
-| 1 | **Apply checks the file is still the same** (§4.1 part 1). Worth having even without batch tools | Test: rename another file onto a path marked "delete"; it must survive |
+| 1 ✅ | **Apply checks the file is still the same** (§4.1 part 1). Worth having even without batch tools | Test: rename another file onto a path marked "delete"; it must survive |
 | 2 | `:core:batch`: name parts, plan, clashes, pairs | Unit tests: swaps, chains, letter case, 255 bytes, pairs, same second, no date |
 | 3 | Journal, running a rename, undo, resume, session paths (database 6) | Migration test; stop after each single step, then resume and undo |
 | 4 | Home card, tool list, picker purpose, navigation | UI and screenshot tests, one test through the real route |

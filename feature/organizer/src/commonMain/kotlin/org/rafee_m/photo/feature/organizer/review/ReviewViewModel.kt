@@ -234,8 +234,10 @@ class ReviewViewModel(
         if (mutableApply.value is ApplyState.Finished) mutableApply.value = ApplyState.Idle
     }
 
-    private suspend fun applyOne(item: SessionItem, folders: Map<Long, String>): FileResult = when (item.decision) {
-        Decision.DELETE -> files.delete(item.path)
+    /** Only the photo the user saw: a session can be weeks old, and another file can have its name by now. */
+    private suspend fun applyOne(item: SessionItem, folders: Map<Long, String>): FileResult = when {
+        files.isChanged(item.path, item.sizeBytes, item.dateModified) -> FileResult.Failed(FailureReason.CHANGED)
+        item.decision == Decision.DELETE -> files.delete(item.path)
         else -> folders[item.targetFolderId]?.let { files.move(item.path, it) }
             ?: FileResult.Failed(FailureReason.UNKNOWN_FOLDER)
     }

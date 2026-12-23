@@ -171,6 +171,7 @@
     <string name="failure_no_target_folder">target folder could not be created</string>
     <string name="failure_no_space">not enough space in the target folder’s storage</string>
     <string name="failure_no_storage">its storage is not connected</string>
+    <string name="failure_changed">changed since this session began, left as it is</string>
     <string name="failure_unknown_folder">target folder was removed</string>
 
     <string name="sort_newest">Newest first</string>

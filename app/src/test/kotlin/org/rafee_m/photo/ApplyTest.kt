@@ -48,6 +48,8 @@ class ApplyTest {
             if (++calls > passing) awaitCancellation()
         }
 
+        override suspend fun isChanged(path: String, sizeBytes: Long, modifiedMillis: Long) = false
+
         override suspend fun delete(path: String): FileResult {
             gate()
             log += "delete $path"

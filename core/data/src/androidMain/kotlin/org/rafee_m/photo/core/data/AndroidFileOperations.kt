@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.rafee_m.photo.core.dedup.FileState
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -18,6 +19,13 @@ class AndroidFileOperations internal constructor(
     private val allowRename: Boolean,
 ) : FileOperations {
     constructor(context: Context) : this(context.applicationContext, allowRename = true)
+
+    override suspend fun isChanged(path: String, sizeBytes: Long, modifiedMillis: Long): Boolean =
+        withContext(Dispatchers.IO) {
+            val file = File(path)
+            file.exists() &&
+                !(file.isFile && FileState(file.length(), file.lastModified()).matches(sizeBytes, modifiedMillis))
+        }
 
     override suspend fun delete(path: String): FileResult = withContext(Dispatchers.IO) {
         val file = File(path)

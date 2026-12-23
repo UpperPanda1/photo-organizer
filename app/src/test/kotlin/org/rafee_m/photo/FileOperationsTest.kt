@@ -43,6 +43,18 @@ class FileOperationsTest {
     }
 
     @Test
+    fun aFileIsChangedWhenItsSizeOrSecondDiffersOrAFolderTookItsPlace() = runBlocking {
+        val photo = file("a.jpg", "photo").apply { check(setLastModified(1_700_000_000_789)) }
+        assertFalse("to the second", ops.isChanged(photo.path, 5, 1_700_000_000_000))
+        assertTrue("size", ops.isChanged(photo.path, 6, 1_700_000_000_000))
+        assertTrue("date", ops.isChanged(photo.path, 5, 1_700_000_001_000))
+        check(photo.delete())
+        assertFalse("gone is not changed", ops.isChanged(photo.path, 5, 1_700_000_000_000))
+        check(photo.mkdir())
+        assertTrue("a folder", ops.isChanged(photo.path, 5, 1_700_000_000_000))
+    }
+
+    @Test
     fun moveCreatesTheFolderAndRenames() = runBlocking {
         val photo = file("DCIM/a.jpg", "photo")
         val result = ops.move(photo.path, folder("Cats/New"))

@@ -282,6 +282,7 @@ Dependencies point inward only: feature → domain → model; data and platform 
 - Move on the same volume = rename (instant); across volumes = copy, flush, verify size/hash, then delete source. A photo on storage that is not connected keeps its decision.
 - Recycle bin: system media trash vs an app-managed folder — **[Verify]** which works silently with all-files access.
 - After every change, tell the media scanner so gallery apps stay correct.
+- **[Built 2026-12-23]** A decision is about the photo the user saw: just before a delete or move, the file must still have the size and modified time (to the second) it was listed with; otherwise it is left as it is, reported, and keeps its decision.
 - Every apply step is recorded before and after, so an interrupted batch resumes safely.
 
 ### 5.5.1 File formats [Checked 2026-11-24, from the code; not on a device]

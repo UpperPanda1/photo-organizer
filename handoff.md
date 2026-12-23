@@ -98,9 +98,9 @@ Each line exists because of something that happened, or is the project's working
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 717, 0 failing (448 in `:app`, 92 in `:core:dedup`, 40 in `:core:session`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 699 and 18 new | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
+| Tests | 723, 0 failing (454 in `:app`, 92 in `:core:dedup`, 40 in `:core:session`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 699 and 18 new | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml`, or `scripts/report-metrics.sh` |
-| Release `classes.dex` | 4,425,656 bytes (`main`'s 4,419,928 + 5,728) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
+| Release `classes.dex` | 4,426,204 bytes (`main`'s 4,419,928 + 5,728) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
 | Release APK file | 2,597,308 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
@@ -264,6 +264,7 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
     - Review → Move lists only this session's folders; applying only moves asks "Move", without the red warning.
     - Find Duplicates: a small copy in `DCIM` and the full-size photo elsewhere: the full-size one is "Suggested keep"; two equal copies: the one in `DCIM`.
     - Keep, then Undo as fast as you can: does the ignored tap (180 ms) feel wrong?
+    - **Apply checks each file** (copies only): decide deletes and moves on the phone and on an SD card, Apply: nothing is refused that was not touched. Then mark a photo, edit it in another app, Apply: "changed since this session began, left as it is".
 
 Record findings in `CHANGES.md` with the device, Android version and APK; turn each problem into a failing test before fixing it.
 
@@ -280,7 +281,7 @@ Record findings in `CHANGES.md` with the device, Android version and APK; turn e
 | 5 | Application id, signing, screenshots, accessibility pass, then 1.0.0 | Cannot be undone after the first release; 0.x tags for testers until then |
 | 6 | Baseline profile and benchmarks on an emulator in CI | Needs CI work, no user is blocked by it; before large UI changes |
 | 7 | Tutorial, excluded folders, home cards with state, folder library | Useful, no risk in waiting |
-| — | **Batch tools** (rename, remove metadata, tags, fix dates): proposed 2026-12-23, [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md); owner's answers of 2026-12-23 in its §9: tags inside the photos, the user chooses copies or originals, HEIC required; Fix dates still to confirm. Built step by step. Its step 1 (Apply checks the file) belongs before row 1 | Owner's request; place to be decided |
+| — | **Batch tools** (rename, remove metadata, tags, fix dates): proposed 2026-12-23, [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md); owner's answers of 2026-12-23 in its §9: tags inside the photos, the user chooses copies or originals, HEIC required; Fix dates still to confirm. Built step by step. Its step 1 (Apply checks the file) is built | Owner's request; place to be decided |
 
 In order. The reason for each position is in brackets.
 
@@ -310,7 +311,8 @@ In order. The reason for each position is in brackets.
 
 | Item | Risk | What to do |
 |---|---|---|
-| **Apply acts on the stored path without checking the file** (`ReviewViewModel.applyOne`; found 2026-12-23 by reading). If another app renamed files since, the path can hold a different photo | A photo nobody decided on is deleted for good | Compare size and modified time first, as Find Duplicates does (`ApplyCheck`): step 1 of the batch tools plan. Test first |
+| Apply refuses a file changed since the session began (2026-12-23), and the session never learns its new size or date | A photo edited meanwhile, also from the card's "Open with", cannot be deleted or moved in that session: only a new session can. An SD card whose times shift (FAT cards, after a time-zone change) could refuse every photo on it | By design the safe side. If it bothers on a phone: let the review show the changed photo and take a new decision |
+| A marked photo that another app **renamed** is "gone" at its path, so Apply counts it as deleted although it still exists under its new name (as before) | The count overstates; no photo is lost | Batch rename will carry the session's paths along (batch tools plan §4.1 part 2) |
 | System thumbnails (`MediaThumbnail`) tested only against a fake MediaStore | Blurry or missing previews on some devices, videos or SD cards | Check on a device (section 11, item 7); the file-decode fallback stays in place |
 | CI APKs signed with a new key each run (no `TEST_SIGNING_KEYSTORE` yet) | Updating needs an uninstall, which deletes the app's sessions | Add the secret (`docs/ci.md`) |
 | Review regrouping is O(items) on the main thread per change | Lag on very large sessions | Measure with 10 000+ items before optimising |

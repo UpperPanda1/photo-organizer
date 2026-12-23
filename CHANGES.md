@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-23 (fourth task) — Apply: only the photo the user decided on](#2026-12-23-fourth-task--apply-only-the-photo-the-user-decided-on)
 - [2026-12-23 (third task) — Batch tools: research and plan](#2026-12-23-third-task--batch-tools-research-and-plan)
 - [2026-12-23 (second task) — Find Duplicates: the camera folder decides only at equal pixels](#2026-12-23-second-task--find-duplicates-the-camera-folder-decides-only-at-equal-pixels)
 - [2026-12-23 — Audit: app state, sorting, deduplicator, UI/UX; fixes](#2026-12-23--audit-app-state-sorting-deduplicator-uiux-fixes)
@@ -34,6 +35,22 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-23 (fourth task) — Apply: only the photo the user decided on
+
+**Asked:** step 1 of the batch tools plan.
+
+**Baseline** (`aa9333d`): `scripts/verify.sh` green, 717 tests, Android Lint 0 issues, `classes.dex` 4,425,656 bytes.
+
+- **Reproduced first**, on real files and the real store: `IMG_1` marked for deletion, renamed by another app, `IMG_2` given its old name. Apply deleted `IMG_2` for good. A move took the wrong photo the same way.
+- **Now** Apply compares size and modified time (to the second) with what the session listed, right before each delete or move. A file that differs is left as it is, keeps its decision and is listed as "changed since this session began, left as it is"; the others go on. A file already gone still counts as done, so an interrupted Apply can be repeated.
+- **One rule for both tools:** `FileState.matches`, used by Find Duplicates' `ApplyCheck` (unchanged in effect) and the new `FileOperations.isChanged`.
+- **Cost:** one look at the file's size and date per photo; nothing is read.
+- **Limits** (`handoff.md` §13): two photos of equal size and second cannot be told apart; a photo edited since needs a new session; cards that shift their times could refuse photos.
+
+**Verified:** `scripts/verify.sh` green: 723 tests (717 + 6), 0 failing; Android Lint 0 issues; `classes.dex` 4,426,204 bytes (+548); no golden image changed. Each of the six new tests seen failing: four against the old code, all rules again with the seconds, the date, the "gone" case or the message broken on purpose. **Not verified:** on a phone, above all that MediaStore's size and date match the file's on an SD card (`handoff.md` §11 item 10).
+
+**Next:** step 2 of the plan (the rename rules, `:core:batch`).
 
 ## 2026-12-23 (third task) — Batch tools: research and plan
 

@@ -16,6 +16,8 @@ internal class FakeFileOperations(private val files: FakeDedupFiles) : FileOpera
 
     @Volatile var started = 0
 
+    override suspend fun isChanged(path: String, sizeBytes: Long, modifiedMillis: Long) = error("not used")
+
     override suspend fun delete(path: String): FileResult {
         started++
         gate?.await()

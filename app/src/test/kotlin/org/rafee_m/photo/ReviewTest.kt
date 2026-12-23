@@ -224,6 +224,8 @@ class ReviewTest {
     }
 
     private object NoFiles : FileOperations {
+        override suspend fun isChanged(path: String, sizeBytes: Long, modifiedMillis: Long) = false
+
         override suspend fun delete(path: String) = error("not used")
         override suspend fun move(path: String, targetFolder: String) = error("not used")
         override fun announce(paths: Collection<String>) = Unit
@@ -318,6 +320,14 @@ class ReviewTest {
         val lines = composeRule.onAllNodesWithText("its storage is not connected", substring = true)
             .fetchSemanticsNodes().size
         assertTrue("$lines lines built", lines in 1..100)
+    }
+
+    @Test
+    fun aPhotoChangedSinceIsListedWithTheReason() {
+        val failure = ApplyFailure(item(1, Decision.DELETE), FailureReason.CHANGED)
+        show(sampleState(), ApplyState.Finished(applied = 0, failures = listOf(failure), stopped = false))
+        composeRule.onNodeWithText("${failure.item.name}: changed since this session began, left as it is")
+            .assertIsDisplayed()
     }
 
     @Test
