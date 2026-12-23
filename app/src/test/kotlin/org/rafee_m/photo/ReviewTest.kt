@@ -8,8 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,6 +29,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -278,6 +281,45 @@ class ReviewTest {
         composeRule.onNodeWithTag(OrganizerTestTags.reviewItem(1)).assertExists()
     }
 
+    private fun askToApply(deletes: Int, moves: Int) {
+        show(sampleState().copy(deleteCount = deletes, moveCount = moves))
+        composeRule.onNodeWithTag(OrganizerTestTags.APPLY_BUTTON).performClick()
+    }
+
+    @Test
+    fun applyingOnlyMovesDoesNotWarnAboutDeleting() {
+        askToApply(deletes = 0, moves = 5)
+        composeRule.onNodeWithText("5 will be moved into their folders. Nothing is deleted.").assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.CONFIRM_APPLY).assertTextEquals("Move").performClick()
+        assertEquals(1, applied)
+    }
+
+    @Test
+    fun applyingOnlyDeletesDoesNotSpeakOfMoving() {
+        askToApply(deletes = 3, moves = 0)
+        composeRule.onNodeWithText("3 will be deleted permanently. Deleted photos and videos cannot be recovered.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.CONFIRM_APPLY).assertTextEquals("Delete")
+    }
+
+    @Test
+    fun applyingBothNamesBoth() {
+        askToApply(deletes = 3, moves = 5)
+        composeRule.onNodeWithText("3 will be deleted permanently and 5 moved", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrganizerTestTags.CONFIRM_APPLY).assertTextEquals("Delete and move")
+    }
+
+    /** An ejected card fails every photo on it: only the lines on screen may be built, or the result freezes. */
+    @Test
+    fun aResultWithThousandsOfFailuresBuildsOnlyTheLinesOnScreen() {
+        val failures = (1..3_000).map { ApplyFailure(item(it, Decision.DELETE), FailureReason.NO_STORAGE) }
+        show(sampleState(), ApplyState.Finished(applied = 0, failures = failures, stopped = false))
+
+        val lines = composeRule.onAllNodesWithText("its storage is not connected", substring = true)
+            .fetchSemanticsNodes().size
+        assertTrue("$lines lines built", lines in 1..100)
+    }
+
     @Test
     fun eachSectionHasItsOwnSortMenu() {
         show(sampleState().let { it.copy(sections = it.sections.map { s -> s.copy(sort = SortChoice.LARGEST) }) })
@@ -388,8 +430,7 @@ class ReviewTest {
         composeRule.onNodeWithTag(OrganizerTestTags.APPLY_BUTTON).assertIsEnabled().performClick()
         assertEquals("nothing happens before confirming", 0, applied)
         composeRule.onNodeWithText(
-            "1 will be deleted permanently and 0 moved into their folders. " +
-                "Deleted photos and videos cannot be recovered.",
+            "1 will be deleted permanently. Deleted photos and videos cannot be recovered.",
         ).assertIsDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.CONFIRM_APPLY).performClick()
         assertEquals(1, applied)

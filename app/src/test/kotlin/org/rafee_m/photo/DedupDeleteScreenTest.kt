@@ -7,11 +7,13 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,6 +133,18 @@ class DedupDeleteScreenTest {
         composeRule.onNodeWithTag(DedupTestTags.DELETE_CLOSE).performClick()
 
         assertEquals(listOf("retry", "close"), reported)
+    }
+
+    /** An ejected card refuses every photo on it: only the lines on screen may be built, or the outcome freezes. */
+    @Test
+    fun anOutcomeWithThousandsOfRefusalsBuildsOnlyTheLinesOnScreen() {
+        val refused = (1..3_000).map { NotDeleted("/sd/$it.jpg", NotDeletedReason.REFUSED) }
+        delete = DeleteState.Finished(deleted = 0, freedBytes = 0, notDeleted = refused, stopped = false)
+        show()
+
+        val lines = composeRule.onAllNodesWithText("not allowed by the system", substring = true)
+            .fetchSemanticsNodes().size
+        assertTrue("$lines lines built", lines in 1..100)
     }
 
     @Test

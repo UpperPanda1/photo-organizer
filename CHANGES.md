@@ -63,6 +63,12 @@ The baseline's failing test found a real ordering fault: "Deleted" was published
 
 Folders belong to a session (owner, 2026-11-21), but the review's Move menu and the change dialog listed the whole library, in library order. They now list the session's folders in tray order, and the groups follow that order. A move already set into a folder of another session keeps its name and is still applied. Test first. `ApplyTest` waited for the library to load; it now waits for the group of the folder.
 
+### 6. The Apply question, and long lists of failures
+
+- Applying only moves asked "0 will be deleted permanently and 5 moved … Deleted photos and videos cannot be recovered" with a red "Delete and move". It now names only what will happen: "5 will be moved into their folders. Nothing is deleted." / **Move**; deletes alone: **Delete**; both: as before. The old test's sentence for one delete and no move changed with it.
+- Both result dialogs built one text line per failure at once: 3,000 for 3,000 failures (a card taken out). They build only the lines on screen now.
+- Tests first; the "both" case seen failing with its label swapped. No golden image changed.
+
 ## 2026-12-12 (third task) — Find Duplicates: the write lock set up too late
 
 **Asked:** the same task as the second one (fix the failing test, on a new branch, with a pull request into `main`): `main`'s own CI failed after pull request 7 was merged.

@@ -153,6 +153,9 @@
 
     <string name="apply_confirm_title">Apply these changes?</string>
     <string name="apply_confirm_body">%1$s will be deleted permanently and %2$s moved into their folders. Deleted photos and videos cannot be recovered.</string>
+    <string name="apply_confirm_body_delete">%1$s will be deleted permanently. Deleted photos and videos cannot be recovered.</string>
+    <string name="apply_confirm_body_move">%1$s will be moved into their folders. Nothing is deleted.</string>
+    <string name="apply_confirm_button_move">Move</string>
     <string name="apply_confirm_button">Delete and move</string>
     <string name="apply_running">Applying… %1$s of %2$s</string>
     <string name="apply_stop">Stop</string>

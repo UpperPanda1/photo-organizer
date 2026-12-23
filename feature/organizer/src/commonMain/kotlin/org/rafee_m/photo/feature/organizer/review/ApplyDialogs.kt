@@ -1,11 +1,9 @@
 package org.rafee_m.photo.feature.organizer.review
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -24,7 +23,10 @@ import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.resources.Res
 import org.rafee_m.photo.feature.organizer.resources.apply_close
 import org.rafee_m.photo.feature.organizer.resources.apply_confirm_body
+import org.rafee_m.photo.feature.organizer.resources.apply_confirm_body_delete
+import org.rafee_m.photo.feature.organizer.resources.apply_confirm_body_move
 import org.rafee_m.photo.feature.organizer.resources.apply_confirm_button
+import org.rafee_m.photo.feature.organizer.resources.apply_confirm_button_move
 import org.rafee_m.photo.feature.organizer.resources.apply_confirm_title
 import org.rafee_m.photo.feature.organizer.resources.apply_done_body
 import org.rafee_m.photo.feature.organizer.resources.apply_done_title
@@ -41,20 +43,37 @@ import org.rafee_m.photo.feature.organizer.resources.failure_no_target_folder
 import org.rafee_m.photo.feature.organizer.resources.failure_not_allowed
 import org.rafee_m.photo.feature.organizer.resources.failure_unknown_folder
 import org.rafee_m.photo.feature.organizer.resources.organizer_cancel
+import org.rafee_m.photo.feature.organizer.resources.review_delete
 import org.rafee_m.photo.feature.organizer.resources.review_restart_body
 import org.rafee_m.photo.feature.organizer.resources.review_restart_confirm
 import org.rafee_m.photo.feature.organizer.resources.review_restart_title
 
-/** Asks before anything is deleted or moved; says that deletion is permanent. */
+/** Asks before anything is deleted or moved: only about what will happen, and that deletion is permanent. */
 @Composable
 internal fun ConfirmApplyDialog(state: ReviewState, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val deletes = state.deleteCount > 0
+    val moves = state.moveCount > 0
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.apply_confirm_title)) },
-        text = { Text(stringResource(Res.string.apply_confirm_body, state.deleteCount, state.moveCount)) },
+        text = {
+            Text(
+                when {
+                    !moves -> stringResource(Res.string.apply_confirm_body_delete, state.deleteCount)
+                    !deletes -> stringResource(Res.string.apply_confirm_body_move, state.moveCount)
+                    else -> stringResource(Res.string.apply_confirm_body, state.deleteCount, state.moveCount)
+                },
+            )
+        },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag(OrganizerTestTags.CONFIRM_APPLY)) {
-                Text(stringResource(Res.string.apply_confirm_button), color = MaterialTheme.colorScheme.error)
+                val label = when {
+                    !moves -> Res.string.review_delete
+                    !deletes -> Res.string.apply_confirm_button_move
+                    else -> Res.string.apply_confirm_button
+                }
+                // Red only when something is deleted for good.
+                Text(stringResource(label), color = if (deletes) MaterialTheme.colorScheme.error else Color.Unspecified)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.organizer_cancel)) } },
@@ -94,22 +113,27 @@ internal fun ApplyProgress(apply: ApplyState, onStop: () -> Unit, onClose: () ->
     }
 }
 
+/** Lazy: every photo of a card that was taken out can be in the list. */
 @Composable
 private fun ApplyResult(result: ApplyState.Finished) {
-    Column(Modifier.verticalScroll(rememberScrollState())) {
-        Text(
-            stringResource(
-                if (result.stopped) Res.string.apply_stopped_body else Res.string.apply_done_body,
-                result.applied,
-            ),
-        )
-        if (result.failures.isNotEmpty()) {
-            Spacer(Modifier.size(12.dp))
+    LazyColumn {
+        item {
             Text(
-                stringResource(Res.string.apply_failures, result.failures.size),
-                color = MaterialTheme.colorScheme.error,
+                stringResource(
+                    if (result.stopped) Res.string.apply_stopped_body else Res.string.apply_done_body,
+                    result.applied,
+                ),
             )
-            result.failures.forEach { failure ->
+        }
+        if (result.failures.isNotEmpty()) {
+            item {
+                Text(
+                    stringResource(Res.string.apply_failures, result.failures.size),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+            items(result.failures) { failure ->
                 Text(
                     "${failure.item.name}: ${stringResource(failure.reason.label())}",
                     style = MaterialTheme.typography.bodySmall,

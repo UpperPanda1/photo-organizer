@@ -3,9 +3,10 @@ package org.rafee_m.photo.feature.dedup.results
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -112,26 +113,28 @@ private fun DeleteResultDialog(result: DeleteState.Finished, actions: DeleteActi
             )
         },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    pluralStringResource(
-                        Res.plurals.dedup_deleted_body,
-                        result.deleted,
-                        result.deleted,
-                        formatSize(result.freedBytes),
-                    ),
-                )
-                if (result.notDeleted.isNotEmpty()) {
-                    Spacer(Modifier.size(12.dp))
+            // Lazy: every photo of a card that was taken out can be in the list.
+            LazyColumn {
+                item {
                     Text(
                         pluralStringResource(
-                            Res.plurals.dedup_not_deleted,
-                            result.notDeleted.size,
-                            result.notDeleted.size,
+                            Res.plurals.dedup_deleted_body,
+                            result.deleted,
+                            result.deleted,
+                            formatSize(result.freedBytes),
                         ),
-                        color = MaterialTheme.colorScheme.error,
                     )
-                    result.notDeleted.forEach { item ->
+                }
+                if (result.notDeleted.isNotEmpty()) {
+                    val count = result.notDeleted.size
+                    item {
+                        Text(
+                            pluralStringResource(Res.plurals.dedup_not_deleted, count, count),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+                    items(result.notDeleted) { item ->
                         Text(
                             "${item.path.substringAfterLast('/')}: ${stringResource(item.reason.label)}",
                             style = MaterialTheme.typography.bodySmall,
