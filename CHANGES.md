@@ -81,6 +81,19 @@ A scan runs each time a session is opened. For "Same scene" each photo pair's sa
 
 A decision counts when its card is gone (180 ms). An Undo tapped before that undid the photo *before* it, and the decision just made was lost; a tapped thumbnail lost it too. Both now wait for the card (the tap is ignored while it flies), as every other button already did. Test first: `undoAndTheStripWaitUntilTheCardFlyingOffIsGone`.
 
+### 10. What the audit found and left as it is
+
+- **Structure:** sound. Features never depend on each other, rules are pure Kotlin with tests, screens are stateless, writes are batched. Largest production file 564 lines.
+- **Organizing and sorting:** O(1) per swipe, batched saves, an interrupted Apply can be repeated. Ties (same second) keep the listing's order. Names sort by character ("IMG_10" before "IMG_2"): camera names are padded, so it was left.
+- **Deduplicator:** well staged (size → both ends → whole file; one decode per photo, saved; pairs of hashes; ORB only where needed); every file is checked again just before it is deleted. The thresholds are untested on real photos.
+- **For the owner** (`handoff.md` §13): the camera-folder rule can prefer a smaller copy; hidden folders in the organizer; RAW + JPEG pairs; Apply when leaving the app. Roadmap: `handoff.md` §12, recommended order.
+
+### Final state
+
+`scripts/verify.sh` green on every commit of the branch: 714 tests at the last (699 + 15 new), 0 failing; Android Lint 0 issues; release `classes.dex` 4,425,388 bytes (+5,460); no golden image changed. Each new test was seen failing without its change. **Not verified:** anything on a phone (none here): the SD-card behaviour, the flush before deleting, and every speed figure (build machine only).
+
+**Next:** the device check (`handoff.md` §11, item 10 first).
+
 ## 2026-12-12 (third task) — Find Duplicates: the write lock set up too late
 
 **Asked:** the same task as the second one (fix the failing test, on a new branch, with a pull request into `main`): `main`'s own CI failed after pull request 7 was merged.
