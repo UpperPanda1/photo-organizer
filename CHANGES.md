@@ -73,6 +73,10 @@ Folders belong to a session (owner, 2026-11-21), but the review's Move menu and 
 
 A `.nomedia` hides everything below it, but the walk only looked for one from the picked folder down. Picking `Backup/2020` with the `.nomedia` in `Backup`, or a single photo in there, found nothing, although "Hidden folders" was on. The folders above are looked at too. Test first.
 
+### 8. A scan with nothing new spent its time asking the database about pairs
+
+A scan runs each time a session is opened. For "Same scene" each photo pair's saved verdict was one query. Measured with a temporary test (2,000 unchanged photos 5 s apart, 8 neighbours each: the densest case the rules allow; this build machine): about 900 ms, against 65 ms without "Same scene". The verdicts are now read together when the first pair is judged, and kept by position (two numbers), not by path: about 130 ms. The first scan's own verdicts are reused within the scan too. Details: `docs/performance.md` §1.5. A saved verdict still counts only while both photos are unchanged (`aSavedVerdictHoldsOnlyWhileBothPhotosAreUnchanged`, seen failing with the check removed).
+
 ## 2026-12-12 (third task) — Find Duplicates: the write lock set up too late
 
 **Asked:** the same task as the second one (fix the failing test, on a new branch, with a pull request into `main`): `main`'s own CI failed after pull request 7 was merged.

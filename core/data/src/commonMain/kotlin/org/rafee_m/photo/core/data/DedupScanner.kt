@@ -32,7 +32,7 @@ class DedupScanner(private val files: DedupFiles, private val cache: HashCache) 
     ): ScanResult {
         progress(ScanProgress(ScanStep.LISTING))
         val listed = files.list(scope).filter { it.sizeBytes >= scope.minSizeBytes }
-        val reader = CachedReader(files, cache, cache.rows(listed.map { it.path }))
+        val reader = CachedReader(files, cache, listed, cache.rows(listed.map { it.path }))
         val analysis = try {
             // Fingerprints, keypoints and comparisons are CPU work: never on the caller's (the screen's main) thread.
             // File reads switch to the IO threads inside the reader. [progress] is called from these threads.

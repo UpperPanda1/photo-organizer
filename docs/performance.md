@@ -1,4 +1,4 @@
-# Performance review — 2026-11-15, updated 2026-11-16
+# Performance review — 2026-11-15, updated 2026-12-23
 
 The owner found the app slow and stuttery on a phone: start-up, screen changes, the picker, swiping, buttons on the review screen. They had installed the **debug** APK from CI. This file records what was checked, what was found (with evidence), what was changed, and what is left. The rules at the end apply to all future work; the `performance` skill (`.claude/skills/performance/SKILL.md`) is the short checklist.
 
@@ -73,6 +73,15 @@ Checklist of the `performance` skill run over the deduplicator's screens and dat
 | T | Decoding | Same-scene pairs were judged in unit (listing) order while ORB keypoints are cached for 32 photos: a folder listed out of capture order decoded each photo's keypoints about five times on the first scan. | `DedupEngineTest.eachPhotosKeypointsAreReadOnceWhateverTheListingOrder`: 298 keypoint reads for 60 photos | Pairs judged in time order per folder, as found (`LinkedHashMap`): 60 reads. The same-scene step is still one photo at a time: see §4. |
 
 Checked and fine: thumbnails in cards and rows use `thumbnailModel` (full size only for the detail's preview and Compare); `app.dedup` is read only inside navigation entries; list keys are paths (strings); file and database work is `suspend` on IO or Room's threads (the CPU work was not: finding S); the scan stops between files when the screen's scope ends and reuses saved results (measured 237 B per photo).
+
+### 1.5 Find Duplicates: opening a scanned session, 2026-12-23
+
+| # | Area | Finding | Evidence | Fix |
+|---|---|---|---|---|
+| U | Battery, waiting | A scan runs every time a session is opened. With nothing new to read, over 90 % of it went to one database query per same-scene pair. | Temporary test, build machine, 2,000 unchanged photos 5 s apart (8 pairs each, the most the rules allow): 876–952 ms with "Same scene", 63–95 ms without, no decode | The scan's verdicts are read together (400 paths per query) when the first pair is judged: 126–208 ms. Not measured on a phone. |
+| V | Main thread | The result dialogs of Apply and Delete built a line per failure at once. | `ReviewTest.aResultWithThousandsOfFailures…`, `DedupDeleteScreenTest.anOutcomeWithThousandsOfRefusals…`: 3,000 lines built | Lazy lists |
+
+Checked and fine: comparing every pair of hashes takes 0.24–0.38 s for 50,000 photos on the build machine (four workers), so an index would add code for nothing.
 
 ## 2. Checked and found fine
 

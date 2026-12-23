@@ -11,13 +11,15 @@ import org.rafee_m.photo.core.dedup.OrbFeatures
 import org.rafee_m.photo.core.dedup.PerceptualHash
 
 /**
- * [DedupReader] over [files] with [cache]: a result saved for an unchanged file is returned without touching the
- * file; new results are saved in batches (`project.md` §5.6 rule 6). Safe from several coroutines at once.
+ * [DedupReader] over [files] with [cache], for a scan of [listed]: a result saved for an unchanged file is returned
+ * without touching the file; new results are saved in batches (`project.md` §5.6 rule 6). Safe from several coroutines
+ * at once.
  */
 @Suppress("TooManyFunctions") // the reader's six operations plus their cache helpers
 internal class CachedReader(
     private val files: DedupFiles,
     private val cache: HashCache,
+    private val listed: List<MediaFile>,
     saved: Map<String, FileHashEntity>,
 ) : DedupReader {
     private val lock = Mutex()
@@ -25,6 +27,9 @@ internal class CachedReader(
     private val pending = LinkedHashMap<String, FileHashEntity>()
     private val verdicts = ArrayList<PairVerdictEntity>()
     private val reusedPaths = HashSet<String>()
+
+    /** Read when the first pair is judged (many scans judge none), then kept up to date with this scan's own. */
+    private var savedVerdicts: SavedVerdicts? = null
 
     /** Files whose saved results were used instead of reading them. */
     val reused: Int get() = reusedPaths.size
@@ -71,12 +76,17 @@ internal class CachedReader(
         return Orb.features(decoded.grey.scaledToFit(DedupParameters.DECODE_SIDE))
     }
 
-    override suspend fun verdict(a: MediaFile, b: MediaFile): Int? = cache.verdict(a, b)
+    override suspend fun verdict(a: MediaFile, b: MediaFile): Int? = lock.withLock { savedVerdicts()[a, b] }
+
+    /** Call with [lock] held. */
+    private suspend fun savedVerdicts(): SavedVerdicts =
+        savedVerdicts ?: cache.verdicts(listed).also { savedVerdicts = it }
 
     /** Kept with the other results and written in their batches (one transaction, not one per pair). */
     override suspend fun saveVerdict(a: MediaFile, b: MediaFile, inliers: Int) {
         val full = lock.withLock {
             verdicts += verdictRow(a, b, inliers)
+            savedVerdicts()[a, b] = inliers
             pending.size + verdicts.size >= BATCH
         }
         if (full) flush()

@@ -82,4 +82,18 @@ class DedupScanCacheTest {
 
         assertEquals("fingerprints and the verdict came from the saved results", 0, files.decodes)
     }
+
+    @Test
+    fun aSavedVerdictHoldsOnlyWhileBothPhotosAreUnchanged() = runBlocking {
+        files.photo("/sd/DCIM/1.jpg", FakeDedupFiles.picture(seed = 31), taken = 1_000_000L)
+        files.photo("/sd/DCIM/2.jpg", FakeDedupFiles.picture(seed = 32), taken = 1_020_000L)
+        scanner.scan(scope, AnalysisOptions())
+
+        for (changed in listOf("/sd/DCIM/1.jpg", "/sd/DCIM/2.jpg")) {
+            files.change(changed)
+            files.decodes = 0
+            scanner.scan(scope, AnalysisOptions())
+            assertEquals("$changed: one fingerprint, then the keypoints of both", 3, files.decodes)
+        }
+    }
 }

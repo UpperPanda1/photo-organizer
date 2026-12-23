@@ -33,12 +33,14 @@ class HashCache internal constructor(private val db: PhotoDatabase) {
         }
     }
 
-    internal suspend fun verdict(a: MediaFile, b: MediaFile): Int? {
-        val (first, second) = ordered(a, b)
-        val row = dao.verdict(first.path, second.path) ?: return null
-        val valid = row.sizeA == first.sizeBytes && row.modifiedA == first.modifiedMillis &&
-            row.sizeB == second.sizeBytes && row.modifiedB == second.modifiedMillis
-        return row.inliers.takeIf { valid }
+    /**
+     * The saved verdicts between any two of [files], read together: one query per pair took over 90 % of a scan that
+     * had nothing to read (`docs/performance.md` §1.5).
+     */
+    internal suspend fun verdicts(files: List<MediaFile>): SavedVerdicts {
+        val saved = SavedVerdicts(files)
+        files.map { it.path }.chunked(MAX_PATHS).forEach { dao.verdictsFrom(it).forEach(saved::add) }
+        return saved
     }
 
     /** Files under [sources] (folders and files) with saved results that [listed] does not have. */
@@ -59,13 +61,43 @@ class HashCache internal constructor(private val db: PhotoDatabase) {
         }
     }
 
-    private fun ordered(a: MediaFile, b: MediaFile) = if (a.path <= b.path) a to b else b to a
-
     private suspend fun <T> write(block: suspend () -> T): T =
         db.useWriterConnection { connection -> connection.immediateTransaction { block() } }
 
     private companion object {
         const val MAX_PATHS = 400
+    }
+}
+
+/**
+ * ORB verdicts of one scan's [files], by pair. Kept by position, not by path: a camera folder can have a verdict for
+ * each photo and its eight neighbours, and paths are long. Not thread-safe.
+ */
+internal class SavedVerdicts(private val files: List<MediaFile>) {
+    private val positions = HashMap<String, Int>().apply { files.forEachIndexed { i, file -> put(file.path, i) } }
+    private val inliers = HashMap<Long, Int>()
+
+    operator fun get(a: MediaFile, b: MediaFile): Int? = key(a.path, b.path)?.let(inliers::get)
+
+    operator fun set(a: MediaFile, b: MediaFile, value: Int) {
+        key(a.path, b.path)?.let { inliers[it] = value }
+    }
+
+    /** Takes a stored row when both its files are listed and unchanged since. */
+    fun add(row: PairVerdictEntity) {
+        val key = key(row.pathA, row.pathB) ?: return
+        val a = files[positions.getValue(row.pathA)]
+        val b = files[positions.getValue(row.pathB)]
+        val valid = row.sizeA == a.sizeBytes && row.modifiedA == a.modifiedMillis &&
+            row.sizeB == b.sizeBytes && row.modifiedB == b.modifiedMillis
+        if (valid) inliers[key] = row.inliers
+    }
+
+    /** Both positions in one number, the smaller first; null when a path is not listed. */
+    private fun key(a: String, b: String): Long? {
+        val i = positions[a]
+        val j = positions[b]
+        return if (i == null || j == null) null else (minOf(i, j).toLong() shl Int.SIZE_BITS) or maxOf(i, j).toLong()
     }
 }
 

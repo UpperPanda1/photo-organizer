@@ -26,8 +26,9 @@ internal interface DedupDao {
     @Query("DELETE FROM file_hash")
     suspend fun clearHashes()
 
-    @Query("SELECT * FROM pair_verdict WHERE pathA = :a AND pathB = :b")
-    suspend fun verdict(a: String, b: String): PairVerdictEntity?
+    /** Every verdict whose first photo is one of [paths] (the start of the table's key: an index lookup each). */
+    @Query("SELECT * FROM pair_verdict WHERE pathA IN (:paths)")
+    suspend fun verdictsFrom(paths: List<String>): List<PairVerdictEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun putVerdicts(rows: List<PairVerdictEntity>)
