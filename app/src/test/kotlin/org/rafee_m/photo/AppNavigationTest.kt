@@ -614,7 +614,7 @@ class AppNavigationTest {
     @Test
     fun leavingAScreenFinishesWithinTheSharedTransitionTime() {
         composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).performClick()
-        composeRule.waitForIdle()
+        assertOnSettings()
         composeRule.mainClock.autoAdvance = false
 
         composeRule.onNodeWithContentDescription("Back").performClick()
