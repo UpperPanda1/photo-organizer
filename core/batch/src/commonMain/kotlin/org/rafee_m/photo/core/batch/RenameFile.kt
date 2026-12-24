@@ -56,7 +56,10 @@ internal fun followsBaseName(extension: String): Boolean = extension.lowercase()
 internal fun stemOf(name: String): String = name.lastIndexOf('.').let { if (it <= 0) name else name.substring(0, it) }
 
 /** "IMG_1.jpg" → "jpg", empty when there is none. */
-internal fun extensionOf(name: String): String = name.substring(stemOf(name).length).removePrefix(".")
+internal fun extensionOf(name: String): String = endingOf(name).removePrefix(".")
+
+/** "IMG_1.jpg" → ".jpg", empty when there is none. */
+internal fun endingOf(name: String): String = name.substring(stemOf(name).length)
 
 /** Shared storage ignores letter case: two names with the same key are one file. */
 internal fun nameKey(name: String): String = name.lowercase()

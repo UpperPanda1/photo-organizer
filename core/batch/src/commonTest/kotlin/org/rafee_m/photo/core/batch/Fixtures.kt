@@ -42,14 +42,45 @@ fun renames(rule: RenameRule, files: List<RenameFile>, others: List<String> = em
 class FakeStorage(paths: Collection<String>) {
     /** Path as spelled, to the file that was there at first. */
     private val files = paths.associateTo(HashMap()) { it.lowercase() to (it to it) }
+    private var added = 0
 
-    fun run(step: RenameStep) {
+    /** [anySpelling]: the letter case of [RenameStep.from] need not be right, which real storage does not mind. */
+    fun run(step: RenameStep, anySpelling: Boolean = false) {
         val (path, content) = files.remove(step.from.lowercase()) ?: error("nothing at ${step.from}")
-        check(path == step.from) { "$path is spelled ${step.from}" }
+        check(anySpelling || path == step.from) { "$path is spelled ${step.from}" }
         check(step.to.lowercase() !in files) { "$step would replace a file" }
         files[step.to.lowercase()] = step.to to content
     }
 
     /** Where each file is now, by its first path. */
     fun places(): Map<String, String> = files.values.associate { (path, content) -> content to path }
+
+    fun isTaken(path: String): Boolean = path.lowercase() in files
+
+    /** The first path of the file that is at [path] now. */
+    fun contentAt(path: String): String? = files[path.lowercase()]?.second
+
+    /** Not one that another app put there since. */
+    fun holdsAFirstFile(path: String): Boolean = contentAt(path)?.startsWith("/") == true
+
+    /** Another app's new file. */
+    fun add(path: String) = check(files.put(path.lowercase(), path to "new ${++added}") == null) { "$path is taken" }
+
+    fun delete(path: String) {
+        files.remove(path.lowercase()) ?: error("nothing at $path")
+    }
+}
+
+/** Which of the files [first] each of [steps] renames. */
+class FileTrail(val first: Set<String>, steps: List<RenameStep>) {
+    private val moved: List<String>
+
+    init {
+        val now = first.associateByTo(HashMap()) { it.lowercase() }
+        moved = steps.map { step ->
+            now.remove(step.from.lowercase())!!.also { now[step.to.lowercase()] = it }
+        }
+    }
+
+    fun of(index: Int): String = moved[index]
 }

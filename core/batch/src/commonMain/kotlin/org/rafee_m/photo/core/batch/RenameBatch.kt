@@ -68,16 +68,14 @@ class RenameBatch(
 
     /**
      * How to carry [plan] out: each step renames one path to a free one, so no file is ever replaced, whatever order
-     * the names swap in. Doing them backwards undoes them. [tag] makes the temporary names unique to this batch.
+     * the names swap in. [wayBack] undoes them. [tag] makes the temporary names unique to this batch.
      */
     fun steps(plan: RenamePlan, tag: String): List<RenameStep> {
         val taken = HashSet<String>()
         plan.items.forEach { item -> taken += listOf(nameKey(item.file.name), nameKey(item.newName)) }
         groups.mapTo(HashSet()) { it.place }.forEach { taken += it.otherNames }
-        return renameSteps(plan) { number, extension ->
-            generateSequence(0) { it + 1 }
-                .map { again -> "renaming-$tag-$number" + (if (again == 0) "" else "-$again") + extension }
-                .first { nameKey(it) !in taken }
+        return inSafeOrder(plan.moves()) { _, number, extension ->
+            temporaryName(tag, number, extension) { nameKey(it) in taken }
         }
     }
 
@@ -146,18 +144,18 @@ internal class Draft(val group: PhotoGroup, val newName: NewName) {
     /** Names the group would occupy with [stem], as keys. */
     fun keysWith(stem: String): List<String> {
         val key = nameKey(stem)
-        return group.members.map { key + nameKey(it.name.substring(stemOf(it.name).length)) } +
+        return group.members.map { key + nameKey(endingOf(it.name)) } +
             group.followers.map { key + nameKey(it.name.substring(stemOf(it.owner?.name ?: it.name).length)) }
     }
 
     private fun nameOf(file: RenameFile, rule: RenameRule): String {
-        val ending = file.name.substring(stemOf(file.name).length)
+        val ending = endingOf(file.name)
         return stem + if (rule.lowercaseExtension) ending.lowercase() else ending
     }
 
     private fun nameOf(follower: Follower, rule: RenameRule): String =
         if (follower.owner == null) {
-            stem + follower.name.substring(stemOf(follower.name).length)
+            stem + endingOf(follower.name)
         } else {
             nameOf(follower.owner, rule) + follower.name.substring(follower.owner.name.length)
         }

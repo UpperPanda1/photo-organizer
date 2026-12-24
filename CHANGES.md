@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-24 — Batch rename: carried out, with undo](#2026-12-24--batch-rename-carried-out-with-undo)
 - [2026-12-23 (fifth task) — Batch rename: the rules](#2026-12-23-fifth-task--batch-rename-the-rules)
 - [2026-12-23 (fourth task) — Apply: only the photo the user decided on](#2026-12-23-fourth-task--apply-only-the-photo-the-user-decided-on)
 - [2026-12-23 (third task) — Batch tools: research and plan](#2026-12-23-third-task--batch-tools-research-and-plan)
@@ -36,6 +37,30 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-24 — Batch rename: carried out, with undo
+
+**Asked:** check the rename tool's rules against the plan and the research, find what is complete and what is not (step 3 of the batch tools plan had been cut short), plan the rest and build it.
+
+**Baseline** (`1b0a0f5`): `scripts/verify.sh` **red**: 767 tests, 1 failing (§1); Android Lint 0 issues; `classes.dex` 4,426,204 bytes.
+
+### 1. A test that failed at random
+
+`AppNavigationTest.leavingAScreenFinishesWithinTheSharedTransitionTime` looked for the settings screen's back arrow without waiting for the settings file. Home is composed before the file is read (only drawing waits), so the click can come first. Shown by slowing the store down on purpose: the old test fails at the same line, the corrected one passes. The app is not affected: nothing is drawn, and nothing can be tapped, before the file is read.
+
+### 2. The check of steps 1 and 2
+
+- **Complete and sound:** the rules of step 2. Their random test was run with 300,000 folders instead of 6,000: nothing lost, everything where the plan said, back to the start.
+- **Not started:** all of step 3; no trace of it was in the repository. Steps 4 and 5 (screens) neither.
+- **Undo as planned was not enough.** "The steps run backwards" holds only while nothing else happens. If one photo of a swap is deleted or edited before Undo, running backwards leaves the other at `renaming-…-1.jpg`. The way back is now worked out from where the files are (`wayBack`).
+- **Android 11 loses favourites.** The plan said the media index follows a rename from Android 11 on. MediaProvider's source says otherwise: for an app with all-files access it does so only from Android 12, and only if the app targets it (ours does); on 11 the index is bypassed.
+- **Pixel's raw pairs** are named `PXL_….RAW-01.COVER.jpg` and `….RAW-02.ORIGINAL.dng`: from memory until now, now seen in a public set of photos.
+
+### 3. The way back, and how far a batch got (`:core:batch`)
+
+- `wayBack` plans an undo from any point. A file edited or replaced since, or whose first name is taken, keeps its name; so does one that waits for that name. Nothing is left at a temporary name.
+- `stepsDone` finds out after a killed app how many steps were done, from what is on the storage. A change of letter case looks the same before and after; it is judged by the steps after it. The random test found this: the first version stopped there.
+- 900,000 random interruptions passed once; 18,000 stay in the tests. The rules broken on purpose in nine ways: eight noticed, the ninth (a finished swap) got its own test.
 
 ## 2026-12-23 (fifth task) — Batch rename: the rules
 

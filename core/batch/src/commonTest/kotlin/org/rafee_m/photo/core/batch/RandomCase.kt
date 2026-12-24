@@ -16,7 +16,7 @@ class RandomCase(private val random: Random) {
         sameName = SameNameStyle.entries.random(random),
         lowercaseExtension = random.nextBoolean(),
     )
-    private val paths = List(random.nextInt(1, 14)) { "${Stems.random(random)}.${Extensions.random(random)}" }
+    val paths = List(random.nextInt(1, 14)) { "${Stems.random(random)}.${Extensions.random(random)}" }
         .distinctBy { it.lowercase() }.map { pick(DIR, "/sd/Cats") + "/" + it }
     val others: List<String>
     val files: List<RenameFile>

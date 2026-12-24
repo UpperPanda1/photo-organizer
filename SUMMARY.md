@@ -402,9 +402,10 @@ Package `org.rafee_m.photo.core.batch`. Pure Kotlin, no Android, no I/O. **Not u
 | `NewName.kt` | Fills a pattern with one photo's values, the numbers left open; cuts long names. |
 | `NameGiver.kt` | Free names: numbers in order, or `_2` for equal names; never one in use. |
 | `PhotoGroups.kt`, `RenameFile.kt` | What belongs together (raw, video, XMP …); file kinds, stems and extensions. |
-| `RenameStep.kt` | Safe order: chains from the free end, circles through a temporary name. |
+| `RenameStep.kt` | Safe order, both ways: chains from the free end, circles through a temporary name. |
+| `WayBack.kt` | `wayBack`: the steps that give a batch its first names back, from wherever it got to; files deleted, edited or replaced since are left out, and none keeps a temporary name. `stepsDone`: how far a batch cut off by a killed app got, read from the storage. |
 | `NaturalOrder.kt`, `NameText.kt` | `IMG_2` before `IMG_10`; Android's rules for names, letter case. |
-| Tests (`commonTest`) | `NamePatternTest`, `NaturalOrderTest`, `RenameBatchTest` (order, numbers, clashes, pairs), `RenameStepsTest`: 6,000 random batches (`RandomCase`) on a pretend storage (`Fixtures.kt`): nothing replaced or lost, undone backwards, repeated without change; and 20,000 photos in time. |
+| Tests (`commonTest`) | `NamePatternTest`, `NaturalOrderTest`, `RenameBatchTest` (order, numbers, clashes, pairs), `RenameStepsTest`: 6,000 random batches (`RandomCase`) on a pretend storage (`Fixtures.kt`): nothing replaced or lost, undone backwards, repeated without change; and 20,000 photos in time. `WayBackTest`: undone from any point, with other apps deleting, editing and adding files in between; recovery at any point. |
 
 ## 5. Tests
 
