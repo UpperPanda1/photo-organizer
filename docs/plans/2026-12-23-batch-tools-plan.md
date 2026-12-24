@@ -240,7 +240,7 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 | Module | Content |
 |---|---|
 | `:core:batch` (new, pure Kotlin) | Name parts and patterns, rename plan (pairs, clashes, order of steps), date from file name, JPEG/PNG/WebP block reader and cleaner, XMP keyword edit. All tested without Android |
-| `:core:data` | Runs a plan: rename and safe rewrite in `AndroidFileOperations`; batch journal and session path updates in Room (**database version 5 → 6**, with migration) |
+| `:core:data` | Built: runs a rename (`BatchRenamer`, `AndroidRenameFiles`), its journal and the paths that follow in Room (**database version 6**), reads the photos (`RenameLibrary`). To come: the safe rewrite for the other tools |
 | `:feature:batch` (new) | Tool list, options, progress, result |
 | `:feature:organizer` | New `PickerPurpose` for the existing `PickSourcesRoute`, as Find Duplicates did |
 | `:feature:home`, `:app` | Third card; destinations and routes |
@@ -314,7 +314,7 @@ My calls, open to change: one home card; Rename first; no regular expressions; R
 ## 10. Not verified
 
 - HEIC writing: read in ImageToolbox's code, never tried; no real samples yet.
-- Nothing was run: this is reading of code and documentation. No device here.
+- Steps 6 to 10 are reading of code and documentation only. Steps 1 to 3 are built and tested, but not on a device.
 - That favourites survive a rename on real phones with Android 12+ (read in the current MediaProvider source only; makers and older versions may differ).
 - Renaming on a real phone at all: speed per file, an SD card, a killed app. Tested on a computer's disk only.
 - Which phone galleries show embedded keywords. Samsung: one user's report. Google Photos: no source found.

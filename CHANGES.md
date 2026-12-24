@@ -87,7 +87,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 **Not verified:** nothing ran on a phone: the time per rename, an SD card, a real kill in the middle, that favourites stay on Android 12+.
 
-**Next:** step 4 of the plan (home card, tool list, picker, navigation), then step 5 (rename screen); both on the owner's go.
+**Next:** step 4 of the plan (home card, tool list, picker, navigation), then step 5 (rename screen), in a new session (owner). Where to start: `handoff.md` §12.1. Afterwards all docs were checked against the code: the state in `CLAUDE.md`, `project.md`, `SUMMARY.md` §1 and the handoff brought up to date.
 
 ## 2026-12-23 (fifth task) — Batch rename: the rules
 
