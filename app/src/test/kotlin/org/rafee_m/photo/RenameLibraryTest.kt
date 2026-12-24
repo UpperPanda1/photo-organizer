@@ -43,14 +43,8 @@ class RenameLibraryTest {
         AndroidMediaLibraryTest.FakeMediaProvider.instance = AndroidMediaLibraryTest.FakeMediaProvider(rows.toList())
     }
 
-    /** The smallest file Android's `ExifInterface` takes for a JPEG, with [tags] in it. */
     private fun jpeg(name: String, vararg tags: Pair<String, String>): RenameFile {
-        val file = File(temp.root, name)
-        file.writeBytes(intArrayOf(0xFF, 0xD8, 0xFF, 0xDA, 0, 2, 0xFF, 0xD9).map { it.toByte() }.toByteArray())
-        ExifInterface(file.path).apply {
-            tags.forEach { (tag, value) -> setAttribute(tag, value) }
-            saveAttributes()
-        }
+        val file = File(temp.root, name).writeJpegWithExif(*tags)
         return RenameFile(file.path, file.length(), 0)
     }
 

@@ -2,6 +2,7 @@ package org.rafee_m.photo
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,7 +64,21 @@ class NewSessionViewModelTest {
             gate?.await()
             return tree[folder].orEmpty()
         }
-        override suspend fun scan(setup: SessionSetup) = found.also { scanned = setup }
+
+        /** While set, a scan waits for it. */
+        var scanGate: CompletableDeferred<Unit>? = null
+        var scanStopped = false
+
+        override suspend fun scan(setup: SessionSetup): List<SessionItem> {
+            scanned = setup
+            try {
+                scanGate?.await()
+            } catch (stop: CancellationException) {
+                scanStopped = true
+                throw stop
+            }
+            return found
+        }
     }
 
     private val library = FakeLibrary()
@@ -319,6 +334,45 @@ class NewSessionViewModelTest {
         viewModel.removeFolder("/sd/Trips")
         assertEquals(listOf("Family"), trayOf(start()))
         assertEquals(listOf("Family", "Trips"), universalNames())
+    }
+
+    /** Photos without a date in the index are opened: with thousands of them a scan can take a while. */
+    @Test
+    fun backStopsTheScanAndStaysInTheFolder() {
+        viewModel.openRoot(library.roots().single())
+        viewModel.toggle(folder("/sd/DCIM"))
+        library.scanGate = CompletableDeferred()
+        viewModel.next()
+        assertTrue(viewModel.state.value.creating)
+
+        assertTrue(viewModel.up())
+
+        assertTrue("the reading stops too", library.scanStopped)
+        val state = viewModel.state.value
+        assertEquals(false to PickerStep.SOURCES, state.creating to state.step)
+        assertEquals("/sd" to listOf("/sd/DCIM"), state.folder to state.selected.map { it.path })
+        library.scanGate = null
+        viewModel.next()
+        assertEquals(PickerStep.FOLDERS, viewModel.state.value.step)
+    }
+
+    /** Going on with the old choice would make a session of something the user just unticked. */
+    @Test
+    fun anotherChoiceStopsTheScan() {
+        val changes = listOf<NewSessionViewModel.() -> Unit>(
+            { toggle(folder("/sd/Pics")) },
+            { setMediaType(MediaType.VIDEO, included = false) },
+        )
+        viewModel.toggle(folder("/sd/DCIM"))
+        for (change in changes) {
+            library.scanGate = CompletableDeferred()
+            library.scanStopped = false
+            viewModel.next()
+            viewModel.change()
+            assertTrue(library.scanStopped)
+            assertFalse(viewModel.state.value.creating)
+            assertEquals(PickerStep.SOURCES, viewModel.state.value.step)
+        }
     }
 
     @Test

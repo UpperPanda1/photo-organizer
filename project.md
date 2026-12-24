@@ -175,6 +175,7 @@ Other folder behaviour:
 
 ### 4.5 Ordering and filtering
 - Sort by **name, date taken, date modified, size** — each ascending or descending — plus **random** (seed stored in the session so order survives a restart).
+- **[Built 2026-12-24]** Date taken: from Android's index; where it has none, from the photo itself (EXIF); else the date changed.
 - Filter: photos / videos / both; by source folder.
 - **[Decided 2026-11-24, built]** Picker thumbnails (Settings → Swipe & Organize → New sessions, off by default): photos and videos show a small preview, read from the system's thumbnails or the EXIF thumbnail (decoded from the file only when neither exists), kept in the memory cache only; the app writes no thumbnail to disk (owner's choice of option C over a disk cache, which would duplicate the system's cache and keep previews of deleted photos).
 - **[Decided 2026-11-24]** A new session starts in the order set in Settings (Starting order) and is re-sorted on the swipe screen. The picker's ⇅ menu orders only its own list (name, date changed, size; folders first), reset to name A–Z each time it opens: one order control per screen, each for what that screen shows.

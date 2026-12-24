@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-24 (second task) — Sorting: photos copied from a camera by the day they were taken](#2026-12-24-second-task--sorting-photos-copied-from-a-camera-by-the-day-they-were-taken)
 - [2026-12-24 — Batch rename: carried out, with undo](#2026-12-24--batch-rename-carried-out-with-undo)
 - [2026-12-23 (fifth task) — Batch rename: the rules](#2026-12-23-fifth-task--batch-rename-the-rules)
 - [2026-12-23 (fourth task) — Apply: only the photo the user decided on](#2026-12-23-fourth-task--apply-only-the-photo-the-user-decided-on)
@@ -37,6 +38,25 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-24 (second task) — Sorting: photos copied from a camera by the day they were taken
+
+**Asked:** fix the date order in Swipe & Organize (found in the entry below), with a sound plan, and verify it.
+
+**Baseline** (`0a5f85b`): `scripts/verify.sh` green, 811 tests, Android Lint 0 issues, `classes.dex` 4,430,120 bytes.
+
+- **Before:** Android's index has no date taken for a photo that names no time zone or GPS time and whose file is more than a day younger. A session then used the date changed, so a photo of 20 February, copied on 5 March, was sorted and shown under 5 March. Reproduced first in a test.
+- **Now** the scan reads the date from such a photo itself (EXIF, camera's clock in the phone's time zone), as batch rename does; both share `CameraData.kt`. A date the index has is kept; videos are not opened; a photo without any date still counts by the date changed.
+- **Whatever order the session starts in:** the date is copied into the session once, and the order can be changed later. So sorting, sorting again, Restart and the date on the card are all right with this one change. No database change.
+- **A scan can now take a moment, so it can be stopped.** Back during a scan was ignored; it now stops it and stays in the folder. A folder ticked or unticked, or photos/videos changed, during a scan stops it too: it went on with the old choice.
+- **Cost** (temporary test, this build machine, 2,000 undated photos of 4 MB, second and third run): JPEG 0.05 to 0.12 s, PNG 0.3 s; the headers are read, not the pictures. Nothing where the index has every date. `docs/performance.md` §1.6.
+- **Not changed:** sessions made before keep their dates; a new session on the same folder has the right ones. Find Duplicates' "Same scene" still leaves such photos out (`handoff.md` §13).
+
+**Verified:** the tests of the touched classes, detekt of the touched modules, and eight deliberate faults, each noticed by a test. **The full `scripts/verify.sh` had not finished when this was committed (owner asked to commit): run it first in the next session**; the counts in `handoff.md` §3 (818 tests) are expected, not measured, and `classes.dex` there is from before.
+
+**Not verified:** on a phone: that the index leaves the date out as its source says, and how long a scan takes with thousands of messenger photos (`handoff.md` §11 item 11).
+
+**Next:** the batch rename's screens (`handoff.md` §12.1).
 
 ## 2026-12-24 — Batch rename: carried out, with undo
 

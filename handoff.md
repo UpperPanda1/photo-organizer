@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-12-24, after step 3 of the batch tools plan (a batch rename is carried out, resumed and undone; no screen yet; `CHANGES.md` 2026-12-24). Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
+Everything a new session needs to start working. Last updated 2026-12-24, after two tasks (`CHANGES.md`): step 3 of the batch tools plan (a batch rename is carried out, resumed and undone; no screen yet), and Swipe & Organize sorting photos copied from a camera by the day they were taken. Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -100,7 +100,7 @@ Each line exists because of something that happened, or is the project's working
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 811, 0 failing (484 in `:app`, 58 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 699 and 112 new | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
+| Tests | 818, 0 failing (489 in `:app`, 58 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 699 and 119 new | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml`, or `scripts/report-metrics.sh` |
 | Release `classes.dex` | 4,430,120 bytes (`main`'s 4,419,928 + 10,192) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
 | Release APK file | 2,597,336 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
@@ -269,6 +269,10 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
     - Keep, then Undo as fast as you can: does the ignored tap (180 ms) feel wrong?
     - **Apply checks each file** (copies only): decide deletes and moves on the phone and on an SD card, Apply: nothing is refused that was not touched. Then mark a photo, edit it in another app, Apply: "changed since this session began, left as it is".
 
+11. **Date order (2026-12-24):**
+    - Copy a photo from a camera (or one of last year that has no location) to the phone, so that its file is dated today. New session, newest first: it comes at the day it was taken, and the card shows that day.
+    - New session on a folder with thousands of messenger photos: how long does "Scanning" show? Back during it stops it at once and stays in the folder.
+
 Record findings in `CHANGES.md` with the device, Android version and APK; turn each problem into a failing test before fixing it.
 
 ## 12. Upcoming to-do
@@ -326,7 +330,8 @@ The task line for the start prompt: *"Build the batch rename's screens: steps 4 
 |---|---|---|
 | Apply refuses a file changed since the session began (2026-12-23), and the session never learns its new size or date | A photo edited meanwhile, also from the card's "Open with", cannot be deleted or moved in that session: only a new session can. An SD card whose times shift (FAT cards, after a time-zone change) could refuse every photo on it | By design the safe side. If it bothers on a phone: let the review show the changed photo and take a new decision |
 | A marked photo that another app **renamed** is "gone" at its path, so Apply counts it as deleted although it still exists under its new name (as before) | The count overstates; no photo is lost | Our own batch rename carries the paths along (2026-12-24); for other apps nothing is planned |
-| Swipe & Organize sorts photos copied from a camera by the day they were copied: Android's index has no date taken for a photo without a time zone or GPS time whose file is more than a day younger (MediaProvider source, `parseOptionalDateTaken`; read 2026-12-24, not seen on a phone), and the app then uses the date changed. Find Duplicates' "Same scene" misses such photos | Wrong order by date taken; the same photos sort right in galleries that read EXIF | Read EXIF for items without a date (`AndroidRenameLibrary` does); costs opening those files once per new session. Owner to decide |
+| Sessions made before 2026-12-24 keep the date changed for photos copied from a camera (new ones read the date from the photo) | Such a session sorts them by the day they were copied | A new session on the same folder. Correcting old ones would mean opening their photos once: only if it bothers |
+| Find Duplicates' "Same scene" leaves out photos the index has no date taken for, also those with a date inside (MediaProvider source, `parseOptionalDateTaken`; not seen on a phone); they are also labelled as having no camera date | Series copied from a camera are not found as one scene | Read EXIF for them in the scan (`CameraData.kt`) and keep it with the saved results; owner to decide |
 | Batch rename, app killed within the last 200 renames, two photos of exactly equal size and second that just traded names: continuing trades them again | Two look-alike files (an uncompressed burst) have each other's name; nothing is lost | Accepted; a write per rename would avoid it and cost as much as the renames |
 | Renaming a favourite on Android 11 loses the star (the index is bypassed there; kept on 12+ by MediaProvider's source) | Favourites in the gallery app | Say so in the tool on Android 11, or set the star again through MediaStore: decide with step 5 |
 | System thumbnails (`MediaThumbnail`) tested only against a fake MediaStore | Blurry or missing previews on some devices, videos or SD cards | Check on a device (section 11, item 7); the file-decode fallback stays in place |

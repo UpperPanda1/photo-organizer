@@ -20,7 +20,7 @@ import java.nio.file.attribute.BasicFileAttributes
 
 /**
  * Lists folders through the file system (cheap: one directory at a time) and builds sessions from the
- * MediaStore index, so no file is opened to learn its size or date.
+ * MediaStore index. Only photos the index has no date taken for are opened, to read it from their EXIF.
  */
 class AndroidMediaLibrary(context: Context) : MediaLibrary {
     private val app = context.applicationContext
@@ -76,17 +76,27 @@ class AndroidMediaLibrary(context: Context) : MediaLibrary {
     override suspend fun scan(setup: SessionSetup): List<SessionItem> = withContext(Dispatchers.IO) {
         val (folders, files) = setup.sources.partition { File(it).isDirectory }
         val types = setup.mediaTypes.map { it.mediaStoreType() }
-        val byPath = LinkedHashMap<String, SessionItem>()
+        val byPath = LinkedHashMap<String, IndexedItem>()
         // Bounded number of SQL arguments per query (SQLite allows 999).
         (folders.map { it to true } + files.map { it to false }).chunked(MAX_PATHS_PER_QUERY).forEach { chunk ->
             val (folderChunk, fileChunk) = chunk.partition { it.second }
             val paths = pathSelection(folderChunk.map { it.first }, fileChunk.map { it.first })
             val clause = "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (${types.joinToString()}) AND ${paths.clause}"
             resolver.query(filesUri(), Projection, clause, paths.args.toTypedArray(), null)?.use { cursor ->
-                cursor.forEachItem { item -> byPath.putIfAbsent(item.path, item) }
+                cursor.forEachItem { found -> byPath.putIfAbsent(found.item.path, found) }
             }
         }
-        byPath.values.toList().sortedFor(setup.sort, setup.seed)
+        byPath.values.toList().withDatesFromPhotos().sortedFor(setup.sort, setup.seed)
+    }
+
+    /**
+     * The index has no date taken for a photo that names no time zone and whose file is more than a day younger, such
+     * as any copied from a camera. Most photos without one have none (messengers remove it), but only the photo tells.
+     */
+    private suspend fun List<IndexedItem>.withDatesFromPhotos(): List<SessionItem> {
+        val undated = filter { !it.dated && it.item.type == MediaType.PHOTO }.map { it.item.path }
+        val dates = undated.zip(undated.mapReadingFiles { exifOf(it)?.clock()?.inPhoneZone() }).toMap()
+        return map { (item, _) -> dates[item.path]?.let { item.copy(dateTaken = it) } ?: item }
     }
 
     private fun filesUri() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -94,6 +104,9 @@ class AndroidMediaLibrary(context: Context) : MediaLibrary {
     } else {
         MediaStore.Files.getContentUri("external")
     }
+
+    /** [dated]: the index has the date taken; else [item] has the date changed in its place. */
+    private data class IndexedItem(val item: SessionItem, val dated: Boolean)
 
     private companion object {
         const val MAX_PATHS_PER_QUERY = 400
@@ -115,7 +128,7 @@ class AndroidMediaLibrary(context: Context) : MediaLibrary {
         }
 
         /** Maps rows to items; rows without a path are skipped. Dates are milliseconds. */
-        fun Cursor.forEachItem(action: (SessionItem) -> Unit) {
+        fun Cursor.forEachItem(action: (IndexedItem) -> Unit) {
             val path = getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATA)
             val name = getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME)
             val size = getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)
@@ -125,18 +138,17 @@ class AndroidMediaLibrary(context: Context) : MediaLibrary {
             while (moveToNext()) {
                 val filePath = getString(path) ?: continue
                 val modifiedMillis = getLong(modified) * MILLIS_PER_SECOND
-                action(
-                    SessionItem(
-                        id = 0,
-                        path = filePath,
-                        name = getString(name) ?: File(filePath).name,
-                        sizeBytes = getLong(size),
-                        // Date taken is missing for many screenshots and downloads; fall back to modified.
-                        dateTaken = getLong(taken).takeIf { it > 0 } ?: modifiedMillis,
-                        dateModified = modifiedMillis,
-                        type = if (getInt(type) == VIDEO) MediaType.VIDEO else MediaType.PHOTO,
-                    ),
+                val takenMillis = getLong(taken).takeIf { it > 0 }
+                val item = SessionItem(
+                    id = 0,
+                    path = filePath,
+                    name = getString(name) ?: File(filePath).name,
+                    sizeBytes = getLong(size),
+                    dateTaken = takenMillis ?: modifiedMillis,
+                    dateModified = modifiedMillis,
+                    type = if (getInt(type) == VIDEO) MediaType.VIDEO else MediaType.PHOTO,
                 )
+                action(IndexedItem(item, dated = takenMillis != null))
             }
         }
     }

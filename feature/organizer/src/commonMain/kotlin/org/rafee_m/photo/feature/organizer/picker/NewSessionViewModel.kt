@@ -91,6 +91,7 @@ class NewSessionViewModel(
 
     /** The scan behind the folder step: what the session will hold. Kept out of the state (it can be large). */
     private var scanned: Pair<SessionSetup, List<SessionItem>>? = null
+    private var scanning: Job? = null
 
     init {
         viewModelScope.launch {
@@ -124,13 +125,14 @@ class NewSessionViewModel(
     }
 
     /**
-     * From the folder step back to the sources; otherwise up one folder. Returns false when already at the list of
-     * roots (the screen should close).
+     * From the folder step back to the sources; stops a scan; otherwise up one folder. Returns false when already at
+     * the list of roots (the screen should close).
      */
     fun up(): Boolean {
         val current = state.value
         val folder = current.folder
         when {
+            stopScan() -> Unit
             current.creating -> Unit // the session is being saved: it opens next; going back now would only flash
             current.step == PickerStep.FOLDERS -> {
                 scanned = null
@@ -146,7 +148,8 @@ class NewSessionViewModel(
         return true
     }
 
-    fun toggle(entry: FolderEntry) = mutableState.update { state ->
+    /** A choice made during a scan stops it: it would go on with the old one. */
+    fun toggle(entry: FolderEntry) = choose { state ->
         val selected = if (state.isSelected(entry.path)) {
             state.selected.filterNot { it.path == entry.path }
         } else {
@@ -162,8 +165,21 @@ class NewSessionViewModel(
         toggle(FolderEntry(folder, folder.substringAfterLast('/'), type = null))
     }
 
-    fun setMediaType(type: MediaType, included: Boolean) = mutableState.update {
+    fun setMediaType(type: MediaType, included: Boolean) = choose {
         it.copy(mediaTypes = if (included) it.mediaTypes + type else it.mediaTypes - type, foundNothing = false)
+    }
+
+    private fun choose(change: (NewSessionState) -> NewSessionState) {
+        stopScan()
+        mutableState.update(change)
+    }
+
+    /** False when no scan is running. */
+    private fun stopScan(): Boolean {
+        val running = scanning?.takeIf { it.isActive } ?: return false
+        running.cancel()
+        mutableState.update { it.copy(creating = false) }
+        return true
     }
 
     /** Sorts the open folder's list now (on the main thread, once per change) and every folder opened after. */
@@ -174,7 +190,7 @@ class NewSessionViewModel(
         val current = state.value
         if (!current.canContinue) return
         mutableState.update { it.copy(creating = true, foundNothing = false) }
-        viewModelScope.launch {
+        scanning = viewModelScope.launch {
             val setup = SessionSetup(
                 name = sessionName(current.selected),
                 sources = current.selected.map { it.path },

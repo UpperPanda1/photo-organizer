@@ -83,6 +83,10 @@ Checked and fine: thumbnails in cards and rows use `thumbnailModel` (full size o
 
 Checked and fine: comparing every pair of hashes takes 0.24–0.38 s for 50,000 photos on the build machine (four workers), so an index would add code for nothing.
 
+### 1.6 New session: photos opened for their date, 2026-12-24
+
+The scan opens photos the index has no date taken for (`CHANGES.md` 2026-12-24, second task): 4 at a time, headers only, and it stops when the user goes back. Temporary test, build machine, 2,000 photos of 4 MB, runs 2 and 3: all dated in the index 10 to 12 ms (none opened); undated JPEG 53 to 116 ms; undated PNG 275 to 300 ms (all its blocks are walked). A phone's storage layer is slower: to be measured (`handoff.md` §11 item 11). If a folder of many thousand messenger photos takes too long, show how far the scan is, or remember which files have no date.
+
 ## 2. Checked and found fine
 
 - **Swipe deck**: dragging, rotation, the card underneath growing, the hint icons and the carried preview change only the graphics layer (no recomposition per frame). The next card is composed under a stable key, so its image is ready; three more are preloaded into the memory cache at card size. (The 2026-11-15 note that a hand-over blink was "ruled out" was wrong: see finding G.)

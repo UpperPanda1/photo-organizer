@@ -29,7 +29,8 @@ interface MediaLibrary {
 
     /**
      * The photos/videos in [SessionSetup.sources] (folders include their sub-folders) of the chosen media types,
-     * each once, in the setup's sort order. Item ids are 0; the store assigns them.
+     * each once, in the setup's sort order. Item ids are 0; the store assigns them. Can take a while with thousands of
+     * photos the system knows no date for: they are opened. Cancelling stops it.
      */
     suspend fun scan(setup: SessionSetup): List<SessionItem>
 }
