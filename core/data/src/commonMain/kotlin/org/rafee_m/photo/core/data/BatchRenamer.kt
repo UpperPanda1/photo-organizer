@@ -165,8 +165,8 @@ class BatchRenamer(
         } finally {
             withContext(NonCancellable) {
                 save()
-                val moved = whereFilesAre(steps.subList(from, at).map { it.step }).filter { it.from != it.to }
-                files.announce(moved.flatMapTo(LinkedHashSet()) { listOf(it.from, it.to) })
+                // From the first step on: an app that was killed told nobody.
+                files.announce(steps.subList(0, at).flatMapTo(LinkedHashSet()) { listOf(it.step.from, it.step.to) })
             }
         }
     }

@@ -140,6 +140,23 @@ class BatchRenamerTest {
         files.allowed = Int.MAX_VALUE
     }
 
+    /** A killed app told nobody: whoever goes on, in either direction, tells of the renames before too. */
+    @Test
+    fun galleriesHearOfRenamesFromBeforeTheCutOff() {
+        val names = listOf("a.jpg", "b.jpg", "c.jpg").onEach { folder.add(it) }.toTypedArray()
+        cutOff(folder.batch(*names), number, stopped = 1, more = 1)
+        files.announced.clear()
+        resume()
+        val all = (names.toList() + listOf("1.jpg", "2.jpg", "3.jpg")).map(folder::path).toSet()
+        assertEquals(all, files.announced.toSet())
+
+        undo()
+        cutOff(folder.batch(*names), number, stopped = 1, more = 1)
+        files.announced.clear()
+        undo()
+        assertEquals(all - setOf("c.jpg", "3.jpg").map(folder::path).toSet(), files.announced.toSet())
+    }
+
     /** Undo itself can be cut off, any number of times: "Continue" goes on with undoing, never forward again. */
     @Test
     fun anUndoThatIsCutOffGoesOnUndoing() {
