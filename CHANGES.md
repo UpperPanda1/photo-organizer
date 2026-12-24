@@ -83,7 +83,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ### Final state
 
-`scripts/verify.sh` green on every commit: 811 tests at the last (767 + 44), 0 failing; Android Lint 0 issues; release `classes.dex` 4,430,120 bytes (+3,916: the journal's tables; the rest is not reached by a screen yet); no golden image changed. New tests seen failing: without the code, or with the rules broken on purpose (31 ways in all, each noticed by a test).
+`scripts/verify.sh` green three times: after the first two commits together, after the third, and after the last two together: 811 tests then (767 + 44), 0 failing; Android Lint 0 issues; release `classes.dex` 4,430,120 bytes (+3,916: the journal's tables; the rest is not reached by a screen yet); no golden image changed. New tests seen failing: without the code, or with the rules broken on purpose (31 ways in all, each noticed by a test).
 
 **Not verified:** nothing ran on a phone: the time per rename, an SD card, a real kill in the middle, that favourites stay on Android 12+.
 
