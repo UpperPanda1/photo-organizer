@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import okio.IOException
 import org.rafee_m.photo.core.batch.RenameOrder
 import org.rafee_m.photo.core.batch.Replacement
 import org.rafee_m.photo.core.data.putOrRemove
@@ -25,11 +26,15 @@ class RenameSettingsStore(private val dataStore: DataStore<Preferences>) {
     /** What the last rename was made with; the defaults before the first. */
     suspend fun last(): RenameForm = data.first().toRenameForm()
 
-    /** Remembers [form]: a rename with it began. */
+    /** Remembers [form]: a rename with it began. A full phone forgets it; the rename goes on. */
     suspend fun used(form: RenameForm) {
-        dataStore.edit {
-            it.putRenameForm(form)
-            it.putRecentPattern(form.pattern)
+        try {
+            dataStore.edit {
+                it.putRenameForm(form)
+                it.putRecentPattern(form.pattern)
+            }
+        } catch (_: IOException) {
+            // Only a convenience is lost.
         }
     }
 }

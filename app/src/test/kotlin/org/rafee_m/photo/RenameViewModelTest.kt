@@ -1,5 +1,8 @@
 package org.rafee_m.photo
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CompletableDeferred
@@ -7,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -26,6 +30,7 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.batch.RenameRun
 import org.rafee_m.photo.feature.batch.StopCause
 import org.rafee_m.photo.feature.batch.rename.RenameForm
+import org.rafee_m.photo.feature.batch.rename.RenameSettingsStore
 import org.rafee_m.photo.feature.batch.rename.RenameState
 import org.rafee_m.photo.feature.batch.rename.RenameViewModel
 import java.io.File
@@ -135,6 +140,19 @@ class RenameViewModelTest {
             withTimeout(TIMEOUT) { batch.settings.recent.first { it == listOf("Trip_{number:01}") } }
             assertEquals("Trip_{number:01}", batch.settings.last().pattern)
         }
+    }
+
+    /** On a full phone the choices cannot be stored. That is no reason to end the app in the middle of a rename. */
+    @Test
+    fun choicesThatCannotBeRememberedDoNoHarm() {
+        open()
+        val full = object : DataStore<Preferences> {
+            override val data = flowOf(emptyPreferences())
+
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                throw IOException("no space left on device")
+        }
+        runBlocking { RenameSettingsStore(full).used(byName) }
     }
 
     /** Android's index can be behind; asking it again gave the same old list, and the rename never started. */

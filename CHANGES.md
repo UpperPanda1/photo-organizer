@@ -68,11 +68,14 @@ The rules, carrying out, undo and resume were complete. No screen existed. Build
 - **A dialog that never came to rest.** Text fields in a dialog of the platform's width lay themselves out again and again in tests on any screen wider than 320 dp: the window is measured at 320 dp and at its final width in turn, and each new width asks for another layout. Avoided here; three older dialogs have the same shape (`handoff.md` §13). Not known: whether a phone does it.
 - **Two texts were wrong on screen** though right in the file: `\"` and `%%` are not unescaped by Compose resources. Found by a test that reads them.
 - **The note "files changed" was placed at the top of a list** that is scrolled down when the button is tapped. It is beside the button now.
+- **A full phone would have ended the app** as a rename began: the write that remembers the choices failed with nobody to catch it. Found on rereading; the rename goes on now. The other settings stores have the same gap (`handoff.md` §13).
 - `adjustResize` set for the activity, so the keyboard does not cover the list on Android 8–10.
 
 ### Final state
 
-`scripts/verify.sh` green: 883 tests, 0 failing; Android Lint 0 issues in every category; release `classes.dex` 4,657,060 bytes (+226,940: the tool is now reached). Golden images: 12 new, 2 changed (home, third card), all looked at. 17 deliberate faults: 13 noticed at once, 4 showed gaps in the tests, closed since. One new test failed once in a run it had nothing to do with; it depended on the scroll position and was rewritten, then passed three times in a row.
+`scripts/verify.sh` green: 884 tests, 0 failing; Android Lint 0 issues in every category; release `classes.dex` 4,657,084 bytes (+226,964: the tool is now reached). Golden images: 12 new, 2 changed (home, third card), all looked at. 17 deliberate faults: 13 noticed at once, 4 showed gaps in the tests, closed since. One new test failed once in a run it had nothing to do with; it depended on the scroll position and was rewritten, then passed three times in a row.
+
+The last full run before that failed in one test, `ResultsViewModelTest.aStoppedScanIsNotReplacedByTheLastResultsWhenAnOptionChanges`: the known random one of Find Duplicates, not touched here (`handoff.md` §13). It passed three times alone, and the full run after it was green.
 
 **Not verified:** nothing ran on a phone. Most open: typing with real keyboards, the time for thousands of files, an SD card, a killed app (`handoff.md` §11 item 12).
 
