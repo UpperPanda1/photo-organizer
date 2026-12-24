@@ -45,6 +45,36 @@ class RenameBatchTest {
         assertEquals(listOf("c.jpg", "b.jpg", "a.jpg"), batch(files).plan(number).items.map { it.file.name })
     }
 
+    /** Folders in natural order whatever the direction; without it, photos of all folders are mixed by date. */
+    @Test
+    fun foldersCanBeNumberedOneAfterTheOther() {
+        val files = listOf(
+            photo("c.jpg", at = 1, dir = "/sd/Day 10"),
+            photo("b.jpg", at = 0, dir = "/sd/Day 2"),
+            photo("a.jpg", at = 2, dir = "/sd/Day 2"),
+        )
+        fun order(order: RenameOrder) = batch(files).plan(number.copy(order = order)).items.map { it.file.name }
+
+        assertEquals(listOf("b.jpg", "c.jpg", "a.jpg"), order(RenameOrder()))
+        assertEquals(listOf("b.jpg", "a.jpg", "c.jpg"), order(RenameOrder(byFolder = true)))
+        assertEquals(listOf("a.jpg", "b.jpg", "c.jpg"), order(RenameOrder(ascending = false, byFolder = true)))
+    }
+
+    /** Its place, and so its number, comes from a date the user may not expect. */
+    @Test
+    fun aPhotoPlacedByItsModifiedDateIsPointedOut() {
+        val files = listOf(photo("a.jpg", at = 1), photo("b.jpg", at = null))
+        fun notes(rule: RenameRule) = batch(files).plan(rule).items.associate { it.file.name to it.notes }
+        val pointedOut = mapOf("b.jpg" to setOf(RenameNote.PLACED_BY_MODIFIED), "a.jpg" to emptySet())
+
+        assertEquals(pointedOut, notes(number))
+        val byName = number.copy(order = RenameOrder(OrderBy.NAME))
+        assertEquals(setOf(emptySet()), notes(byName).values.toSet())
+        assertEquals(pointedOut, notes(byName.copy(restart = NumberRestart.DAY)), "the day decides its number")
+        assertEquals(setOf(emptySet()), notes(rule("{name} x")).values.toSet(), "no number, no place")
+        assertEquals(setOf(RenameNote.MODIFIED_DATE_USED), notes(rule("{date}{number}"))["b.jpg"], "said once")
+    }
+
     @Test
     fun theBatchDecidesTheDigits() {
         val hundred = (1..100).map { photo("$it.jpg", at = it) }

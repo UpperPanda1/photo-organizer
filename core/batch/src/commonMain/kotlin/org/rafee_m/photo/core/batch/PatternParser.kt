@@ -16,6 +16,21 @@ internal class PatternParser(private val text: String) {
         return problem ?: PatternResult.Valid(create(parts))
     }
 
+    /** The words in the text that are sound, whatever is around them. */
+    fun words(): List<PatternWord> {
+        val words = mutableListOf<PatternWord>()
+        var at = 0
+        while (at < text.length) {
+            val end = tokenEnd(at)
+            val token = text.substring(at, end)
+            if (token.startsWith('{') && isSound(token) && partOf(token) != null) {
+                words += PatternWord(at, end, wordOf(token), optionOf(token))
+            }
+            at = end
+        }
+        return words
+    }
+
     /** Just after the braces that open at [at], or after the text up to the next brace. */
     private fun tokenEnd(at: Int): Int {
         val next = text.indexOfAny(Braces, if (text[at] == '{') at + 1 else at)
@@ -48,9 +63,8 @@ internal class PatternParser(private val text: String) {
 
     private fun partOf(token: String): NamePart? {
         if (!token.startsWith('{')) return NamePart.Text(token)
-        val content = token.substring(1, token.length - 1)
-        val word = content.substringBefore(':').trim().lowercase()
-        val option = if (':' in content) content.substringAfter(':').trim() else null
+        val word = wordOf(token)
+        val option = optionOf(token)
         return when (word) {
             "date" -> TimeFormat.parse(option ?: "YYYYMMDD")?.let(NamePart::Time)
             "time" -> TimeFormat.parse(option ?: "hhmmss")?.let(NamePart::Time)
@@ -59,6 +73,11 @@ internal class PatternParser(private val text: String) {
             else -> FileField.entries.find { it.word == word && option == null }?.let(NamePart::Field)
         }
     }
+
+    private fun wordOf(token: String) = token.removeSurrounding("{", "}").substringBefore(':').trim().lowercase()
+
+    private fun optionOf(token: String): String? =
+        if (':' in token) token.removeSurrounding("{", "}").substringAfter(':').trim() else null
 
     private fun numberOf(option: String): NamePart.Number? = NumberOption.matchEntire(option)?.let { match ->
         val (first, step) = match.destructured

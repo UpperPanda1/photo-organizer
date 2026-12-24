@@ -5,6 +5,9 @@ enum class RenameNote {
     /** No date taken: the date it was last changed is in the name. */
     MODIFIED_DATE_USED,
 
+    /** No date taken: its number comes from the date it was last changed. */
+    PLACED_BY_MODIFIED,
+
     /** No date taken, and such photos are left out: it keeps its name. */
     NO_DATE,
 
@@ -87,8 +90,10 @@ class RenameBatch(
             OrderBy.MODIFIED -> compareBy { it.lead.modifiedMillis }
             OrderBy.SIZE -> compareBy { it.lead.sizeBytes }
         }
+        val byFolder: Comparator<PhotoGroup> =
+            if (order.byFolder) compareBy(NaturalOrder) { it.place.path } else Comparator { _, _ -> 0 }
         val sorted = groups.sortedWith(
-            (if (order.ascending) byField else byField.reversed())
+            byFolder.then(if (order.ascending) byField else byField.reversed())
                 .then(compareBy(NaturalOrder) { it.lead.name })
                 .then(compareBy(NaturalOrder) { it.lead.path }),
         )
@@ -112,6 +117,8 @@ class RenameBatch(
             val leftOut = rule.noDate == NoDate.LEAVE_OUT
             draft.notes += if (leftOut) RenameNote.NO_DATE else RenameNote.MODIFIED_DATE_USED
             draft.keepsName = leftOut
+        } else if (dated == null && rule.numbersByDate) {
+            draft.notes += RenameNote.PLACED_BY_MODIFIED
         }
         return draft
     }

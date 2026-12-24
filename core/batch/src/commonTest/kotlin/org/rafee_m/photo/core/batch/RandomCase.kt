@@ -9,7 +9,7 @@ class RandomCase(private val random: Random) {
     val rule = RenameRule(
         pattern = pattern(Patterns.random(random)),
         replacements = List(random.nextInt(2)) { Replacement(pick("a", "_2", "1"), pick("", "b", "2")) },
-        order = RenameOrder(OrderBy.entries.random(random), random.nextBoolean()),
+        order = RenameOrder(OrderBy.entries.random(random), random.nextBoolean(), random.nextBoolean()),
         restart = NumberRestart.entries.random(random),
         letterCase = LetterCase.entries.random(random),
         noDate = NoDate.entries.random(random),

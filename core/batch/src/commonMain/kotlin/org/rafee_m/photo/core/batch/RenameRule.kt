@@ -3,7 +3,12 @@ package org.rafee_m.photo.core.batch
 /** What decides who is numbered first. */
 enum class OrderBy { DATE, NAME, MODIFIED, SIZE }
 
-data class RenameOrder(val by: OrderBy = OrderBy.DATE, val ascending: Boolean = true)
+/** [byFolder]: one folder after the other (by name, always A to Z), and [by] within each. */
+data class RenameOrder(
+    val by: OrderBy = OrderBy.DATE,
+    val ascending: Boolean = true,
+    val byFolder: Boolean = false,
+)
 
 /** When [NamePart.Number] starts again at its first number. */
 enum class NumberRestart { NEVER, FOLDER, DAY, MONTH }
@@ -46,13 +51,18 @@ data class RenameRule(
     val lowercaseExtension: Boolean = false,
 )
 
+private val RenameRule.restartsByDate get() = restart == NumberRestart.DAY || restart == NumberRestart.MONTH
+
+/** Whether a photo's number depends on its date. */
+internal val RenameRule.numbersByDate: Boolean
+    get() = pattern.usesNumber && (order.by == OrderBy.DATE || restartsByDate)
+
 /**
  * Whether [file] has to be opened for this rule: for the camera's clock or name, or since the system's index has no
  * date taken for it, which says little (Android leaves out many a date that is in the photo). Videos hold neither.
  */
 fun RenameRule.needsCameraData(file: RenameFile): Boolean {
-    val byDay = restart == NumberRestart.DAY || restart == NumberRestart.MONTH
-    val always = pattern.usesDate || pattern.usesCamera || byDay
+    val always = pattern.usesDate || pattern.usesCamera || restartsByDate
     val forOrder = order.by == OrderBy.DATE && file.takenMillis == null
     return (always || forOrder) && kindOf(extensionOf(file.name)) != FileKind.VIDEO
 }

@@ -40,6 +40,14 @@ class NamePatternTest {
         assertEquals("05-02.jpg", name("{date:mm-MM}"), "small m is the minute")
     }
 
+    /** For showing what a choice looks like. */
+    @Test
+    fun aDateFormatCanBeTriedOnATime() {
+        val time = PhotoTime(2025, 2, 20, 14, 15, 3)
+        assertEquals("20 February 2025", TimeFormat.parse("DD MMMM YYYY")?.write(time))
+        assertEquals(null, TimeFormat.parse("DD/MM"))
+    }
+
     @Test
     fun theFirstNumberIsWrittenAsItShouldLook() {
         val three = listOf(photo("a.jpg", 1), photo("b.jpg", 2), photo("c.jpg", 3))

@@ -5,7 +5,7 @@ package org.rafee_m.photo.core.batch
  * language, so names sort the same everywhere.
  */
 class TimeFormat private constructor(private val text: String, private val pieces: List<Any>) {
-    internal fun write(time: PhotoTime): String =
+    fun write(time: PhotoTime): String =
         pieces.joinToString("") { if (it is Unit) it.write(time) else it.toString() }
 
     override fun equals(other: Any?) = other is TimeFormat && other.text == text
@@ -43,7 +43,7 @@ class TimeFormat private constructor(private val text: String, private val piece
         )
 
         /** Null when [text] has no date in it, a letter that means nothing, or a sign not allowed in names. */
-        internal fun parse(text: String): TimeFormat? {
+        fun parse(text: String): TimeFormat? {
             val pieces = mutableListOf<Any>()
             var at = 0
             while (at < text.length) {
