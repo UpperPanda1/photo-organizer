@@ -71,7 +71,23 @@ A report per working session, newest first. Each entry says what changed, why, h
 - **Only the last batch can be undone**, and a half-done batch has to be finished or undone before another starts; else files could stay at temporary names.
 - **Written every 200 renames**, not after each. What the last ones did is read from the storage after a killed app.
 - **Found by the tests:** photos of equal size and second (an uncompressed burst) confused the recovery. The names in use now decide where they can. One case is left: such a pair that traded names within the last 200 renames before a kill trades them again; no file is lost.
+- **Found on rereading:** galleries are told of the renames at the end of a run, so those from before a kill were never told; whoever goes on now tells of them too (matters on Android 8–11, where the index does not follow by itself).
 - **Speed** (this build machine): everything around the renames of 5,000 photos, with a session and marks for all of them, about 0.4 s.
+
+### 5. Reading the photos (`RenameLibrary`)
+
+- Photos and videos from the system's index, every name in their folders, and, only where the rule needs it, the camera's clock and model from EXIF (4 files at a time).
+- **Photos with a date that Android does not report.** MediaProvider leaves the date taken empty when the photo holds no time zone or GPS time and its file is more than a day younger: any photo copied from a camera. "By date taken" would have numbered these by the day they were copied. The date is now read from the photo. **Swipe & Organize has the same gap** (it falls back to the date changed): not touched here, `handoff.md` §13.
+- Dates of zeros or that do not exist (30 February) are no date. Portrait photos give width and height as shown.
+- Folders hidden from galleries are left out, as in Swipe & Organize: renaming inside another app's folder would break that app.
+
+### Final state
+
+`scripts/verify.sh` green on every commit: 811 tests at the last (767 + 44), 0 failing; Android Lint 0 issues; release `classes.dex` 4,430,120 bytes (+3,916: the journal's tables; the rest is not reached by a screen yet); no golden image changed. New tests seen failing: without the code, or with the rules broken on purpose (31 ways in all, each noticed by a test).
+
+**Not verified:** nothing ran on a phone: the time per rename, an SD card, a real kill in the middle, that favourites stay on Android 12+.
+
+**Next:** step 4 of the plan (home card, tool list, picker, navigation), then step 5 (rename screen); both on the owner's go.
 
 ## 2026-12-23 (fifth task) — Batch rename: the rules
 

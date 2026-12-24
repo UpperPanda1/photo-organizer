@@ -45,3 +45,14 @@ data class RenameRule(
     /** ".JPG" becomes ".jpg". The type itself never changes. */
     val lowercaseExtension: Boolean = false,
 )
+
+/**
+ * Whether [file] has to be opened for this rule: for the camera's clock or name, or since the system's index has no
+ * date taken for it, which says little (Android leaves out many a date that is in the photo). Videos hold neither.
+ */
+fun RenameRule.needsCameraData(file: RenameFile): Boolean {
+    val byDay = restart == NumberRestart.DAY || restart == NumberRestart.MONTH
+    val always = pattern.usesDate || pattern.usesCamera || byDay
+    val forOrder = order.by == OrderBy.DATE && file.takenMillis == null
+    return (always || forOrder) && kindOf(extensionOf(file.name)) != FileKind.VIDEO
+}

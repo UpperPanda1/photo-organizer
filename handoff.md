@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-12-23, after an audit of the whole app (organizing, sorting, deduplicator, UI/UX, roadmap) and nine fixes from it (`CHANGES.md` 2026-12-23; branch `claude/determined-hawking-2blu8x`). Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
+Everything a new session needs to start working. Last updated 2026-12-24, after step 3 of the batch tools plan (a batch rename is carried out, resumed and undone; no screen yet; `CHANGES.md` 2026-12-24). Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -91,17 +91,19 @@ Each line exists because of something that happened, or is the project's working
 
 **2026-11-30 (not run on a phone):** Find Duplicates' **predefined search locations** (Settings → Find Duplicates → Where to look: add, remove, reorder; a new scan: picker, where ticking is optional → **Next** → a step listing them unticked, Select all, remove, add, Save → Find duplicates / Skip); results bar **Mark all ↔ Unmark all suggestions**; "Exact copies" summary "Byte-identical files, always found"; settings segments sized to their labels ("Space freed" fits); the bar labels "Accept suggestions" / "Mark all suggestions" shrink to fit instead of being cut. Organizer folder step: **Skip** (nothing ticked) now starts a session without folders, no longer every universal folder; **Select all / Unselect all** on each list's bar. `ColumnReorder` and `SectionBarLayout` moved to `:core:designsystem`.
 
+**Also built (2026-12-23/24, no screen, not run on a phone):** the batch rename's rules (`:core:batch`) and carrying them out (`:core:data` `BatchRenamer`, `RenameLibrary`; database version 6): undo and resume after a killed app; decisions, marks and scan results follow each renamed photo. Plan: `docs/plans/2026-12-23-batch-tools-plan.md`.
+
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-12-23, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container):
+**Numbers to compare against** (2026-12-24, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 767, 0 failing (454 in `:app`, 44 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 699 and 18 new | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
+| Tests | 811, 0 failing (484 in `:app`, 58 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules): `main`'s 699 and 112 new | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml`, or `scripts/report-metrics.sh` |
-| Release `classes.dex` | 4,426,204 bytes (`main`'s 4,419,928 + 6,276) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
-| Release APK file | 2,597,308 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
+| Release `classes.dex` | 4,430,120 bytes (`main`'s 4,419,928 + 10,192) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
+| Release APK file | 2,597,336 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
@@ -135,7 +137,8 @@ Full file-by-file table: `SUMMARY.md` §2–§5. In short:
 |---|---|
 | `app/` | `MainActivity`, `PhotoApp` (shared objects created on first use, image loader with system thumbnails), `StorageAccess.kt` (permission), `navigation/` (destinations, back stack, screen transition), manifest, all Robolectric and screenshot tests (`src/test`), golden images (`src/test/screenshots`) |
 | `core/session/` | Pure-Kotlin rules: `SessionEngine` (decide, skip, undo, re-sort, remove), `SortOrder`, models |
-| `core/data/` | Room database (`schemas/` = exported schema per version), `SessionStore`, `FolderStore`, `LiveSession(s)` (shared in-memory session, batched saving), `MediaLibrary` (MediaStore + folders), `FileOperations` (delete/move) |
+| `core/data/` | Room database (`schemas/` = exported schema per version), `SessionStore`, `FolderStore`, `LiveSession(s)` (shared in-memory session, batched saving), `MediaLibrary` (MediaStore + folders), `FileOperations` (delete/move), `BatchRenamer` (batch rename with journal, undo, resume) |
+| `core/batch/` | Pure-Kotlin rules of the batch rename: patterns, order, numbers, clashes, what belongs together, safe order of steps, the way back |
 | `core/dedup/` | Pure-Kotlin deduplicator search: exact stages, pHash and quality, pair search, sets, keeper rules, ORB, `DedupEngine` (all reading, once) and `Grouping` (per choice), marks, the last check before deleting |
 | `core/media/` | Showing media for both tools: thumbnails (system thumbnails, EXIF fallback), image models, size/date formatting, zoom math |
 | `core/designsystem/` | `PhotoTheme`, fallback palette, folder colours |
@@ -281,7 +284,7 @@ Record findings in `CHANGES.md` with the device, Android version and APK; turn e
 | 5 | Application id, signing, screenshots, accessibility pass, then 1.0.0 | Cannot be undone after the first release; 0.x tags for testers until then |
 | 6 | Baseline profile and benchmarks on an emulator in CI | Needs CI work, no user is blocked by it; before large UI changes |
 | 7 | Tutorial, excluded folders, home cards with state, folder library | Useful, no risk in waiting |
-| — | **Batch tools** (rename, remove metadata, tags, fix dates): proposed 2026-12-23, [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md); owner's answers of 2026-12-23 in its §9: tags inside the photos, the user chooses copies or originals, HEIC required; Fix dates still to confirm. Built step by step. Built: step 1 (Apply checks the file) and step 2 (the rename rules, `:core:batch`, no screen yet). Next: step 3, carrying a rename out, with undo | Owner's request; place to be decided |
+| — | **Batch tools** (rename, remove metadata, tags, fix dates): proposed 2026-12-23, [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md); owner's answers of 2026-12-23 in its §9: tags inside the photos, the user chooses copies or originals, HEIC required; Fix dates still to confirm. Built step by step. Built: step 1 (Apply checks the file), step 2 (the rename rules) and step 3 (carrying a rename out, with undo and resume; 2026-12-24). Next: steps 4 and 5, the screens; what they must handle is in the plan §6.1 | Owner's request; place to be decided |
 
 In order. The reason for each position is in brackets.
 
@@ -312,7 +315,10 @@ In order. The reason for each position is in brackets.
 | Item | Risk | What to do |
 |---|---|---|
 | Apply refuses a file changed since the session began (2026-12-23), and the session never learns its new size or date | A photo edited meanwhile, also from the card's "Open with", cannot be deleted or moved in that session: only a new session can. An SD card whose times shift (FAT cards, after a time-zone change) could refuse every photo on it | By design the safe side. If it bothers on a phone: let the review show the changed photo and take a new decision |
-| A marked photo that another app **renamed** is "gone" at its path, so Apply counts it as deleted although it still exists under its new name (as before) | The count overstates; no photo is lost | Batch rename will carry the session's paths along (batch tools plan §4.1 part 2) |
+| A marked photo that another app **renamed** is "gone" at its path, so Apply counts it as deleted although it still exists under its new name (as before) | The count overstates; no photo is lost | Our own batch rename carries the paths along (2026-12-24); for other apps nothing is planned |
+| Swipe & Organize sorts photos copied from a camera by the day they were copied: Android's index has no date taken for a photo without a time zone or GPS time whose file is more than a day younger (MediaProvider source, `parseOptionalDateTaken`; read 2026-12-24, not seen on a phone), and the app then uses the date changed. Find Duplicates' "Same scene" misses such photos | Wrong order by date taken; the same photos sort right in galleries that read EXIF | Read EXIF for items without a date (`AndroidRenameLibrary` does); costs opening those files once per new session. Owner to decide |
+| Batch rename, app killed within the last 200 renames, two photos of exactly equal size and second that just traded names: continuing trades them again | Two look-alike files (an uncompressed burst) have each other's name; nothing is lost | Accepted; a write per rename would avoid it and cost as much as the renames |
+| Renaming a favourite on Android 11 loses the star (the index is bypassed there; kept on 12+ by MediaProvider's source) | Favourites in the gallery app | Say so in the tool on Android 11, or set the star again through MediaStore: decide with step 5 |
 | System thumbnails (`MediaThumbnail`) tested only against a fake MediaStore | Blurry or missing previews on some devices, videos or SD cards | Check on a device (section 11, item 7); the file-decode fallback stays in place |
 | CI APKs signed with a new key each run (no `TEST_SIGNING_KEYSTORE` yet) | Updating needs an uninstall, which deletes the app's sessions | Add the secret (`docs/ci.md`) |
 | Review regrouping is O(items) on the main thread per change | Lag on very large sessions | Measure with 10 000+ items before optimising |

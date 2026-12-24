@@ -1,6 +1,6 @@
 # Batch tools — research, evaluation and implementation plan
 
-**Status:** steps 1 and 2 of §8 built 2026-12-23, the rest not (2026-12-23, branch `claude/determined-hawking-2blu8x`). The owner answered §9 on 2026-12-23: tags inside the photos, the user chooses between copies and originals, HEIC is required. Built step by step, on the owner's go for each.
+**Status:** steps 1 to 3 of §8 built (2026-12-23/24, branch `claude/determined-hawking-2blu8x`): the rename tool works underneath, without a screen. Next: steps 4 and 5. The owner answered §9 on 2026-12-23: tags inside the photos, the user chooses between copies and originals, HEIC is required. Built step by step, on the owner's go for each.
 
 **Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
 
@@ -165,7 +165,7 @@ Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progr
 
 ### 6.1 Rename
 
-**Rules built 2026-12-23** (`:core:batch`, step 2); the screen and the renaming itself are steps 3–5.
+**Rules built 2026-12-23** (`:core:batch`, step 2), **the renaming itself 2026-12-24** (`:core:data`, step 3); the screens are steps 4 and 5.
 
 **What the other tools taught us**
 
@@ -176,7 +176,7 @@ Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progr
 | Counter that restarts per folder or file type | digiKam | Per folder, day or month |
 | Raw and JPEG of one shot get two numbers; in another version unrelated files of one name get the same | Adobe Bridge, forum | A pair needs the same name **and** the right types and dates |
 | Several photos in one second | Lightroom, XnView, forums | Order by milliseconds, then `_2`, `_3` |
-| "Renaming cannot be undone" | ImageToolbox, its own text | The steps run backwards (undo itself: step 3) |
+| "Renaming cannot be undone" | ImageToolbox, its own text | Undo, also days later and after a killed app; worked out from where the files are then |
 | Order taken from what the screen shows, a surprise for many | Bridge, forum | The order is part of the rule and the preview is in it |
 
 **Pattern.** One text field: text as typed, and words in braces inserted by chips. One engine covers every way to rename: *Add text* is `{name}` with text around it; *Find & replace* is `{name}` with replacements.
@@ -202,9 +202,19 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 
 **What belongs together** keeps one name: photo + raw (dng), photo + video, two formats of one shot (within 2 seconds), Pixel's `.RAW-01.COVER` pairs. Files no screen shows follow along: `.xmp`, `.aae`, `.thm`, raw types the app does not list, and anything named after the whole file (`IMG_1.jpg.json`). A listed half that was not selected keeps its name, with a note.
 
-**Date.** The camera's clock (EXIF), not the phone's time zone: a photo taken at 14:15 in Tokyo says 14:15. MediaStore's date is an instant, so step 3 must read the EXIF time where the pattern has a date.
+**Date.** The camera's clock (EXIF), not the phone's time zone: a photo taken at 14:15 in Tokyo says 14:15. MediaStore's date is an instant, so the EXIF time is read where the pattern has a date (`RenameLibrary.withCameraData`).
+
+**Order by date needs the photo too** (found 2026-12-24 in MediaProvider's source, `parseOptionalDateTaken`): Android reports no date taken for a photo that has one but no time zone or GPS time, when its file is more than a day younger, such as any photo copied from a camera. Without reading it, such a photo would be numbered by the day it was copied. `RenameRule.needsCameraData` says which photos to open; the others are not touched.
 
 **Carrying it out.** Each rename waits for at most one other, so chains run from the free end; a circle, and a change of letter case, goes through a temporary name, visible and of the same type (Android would drop a hidden one from its media index).
+
+**Built in step 3** (`BatchRenamer`): the plan is checked against the storage, written down, then carried out; it stops at the first file that fails, and can be continued or undone. Decisions, marks and scan results follow each photo. Only the last batch can be undone. For the screen (step 5):
+- `Outdated`: read the folder again and show the new preview; nothing was renamed.
+- `Stopped`: name the file and the reason, offer Try again and Undo.
+- `last` unfinished on opening the tool: offer Continue and Undo before anything else.
+- An undo's `left`: these photos keep their new names, since they or their old names changed.
+- A failing database (full storage) is thrown and must be shown.
+- Worth one line of text: other apps that remember a file by its name (a messenger's chat pictures) lose it, and a cloud backup may upload it again.
 
 **Left out on purpose:** regular expressions (one bad expression can hang the app; replacements and character ranges cover the common cases), random names, UUID, hash, tags in names (with the Tags tool), sorting by hand.
 
@@ -248,7 +258,7 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 ### 7.3 Safety of each write
 - **Rename:** plan checked → journal saved → rename (through temporary names only where names overlap) → sessions updated → system index told. No atomic step spans files and database, so the journal is what makes an interrupted batch recoverable.
 - **Rewrite:** temporary file in the same folder → write, flush → re-read and check → put in place → restore the modified time. The original is replaced only by a checked file (extends `publishCopy`).
-- **Media index:** on Android 11+ a rename by an app with all-files access updates the existing entry (MediaProvider source, `renameFileForFuse`), so favourites should stay. On 8–10 the file is scanned as new.
+- **Media index:** on Android 12+ a rename by an app with all-files access that targets 12+ updates the existing entry, so favourites should stay (MediaProvider source, `renameForFuse`, `LocalCallingIdentity.shouldBypassDatabase`). On 8–11 the file is scanned as new; **on Android 11 a favourite is lost by renaming** (8–10 have none). Corrected 2026-12-24: this said 11+ before.
 - No new permission. New dependency: `androidx.exifinterface` only; free, no network.
 
 ### 7.4 HEIC (required by the owner, 2026-12-23)
@@ -273,7 +283,7 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 |---|---|---|
 | 1 ✅ | **Apply checks the file is still the same** (§4.1 part 1). Worth having even without batch tools | Test: rename another file onto a path marked "delete"; it must survive |
 | 2 ✅ | `:core:batch`: name parts, plan, clashes, pairs | Unit tests: swaps, chains, letter case, 255 bytes, pairs, same second, no date |
-| 3 | Journal, running a rename, undo, resume, session paths (database 6) | Migration test; stop after each single step, then resume and undo |
+| 3 ✅ | Journal, running a rename, undo, resume, session paths (database 6); reading the photos (index, folder, EXIF) | Migration test; stop after each single step, then resume and undo |
 | 4 | Home card, tool list, picker purpose, navigation | UI and screenshot tests, one test through the real route |
 | 5 | Rename screen, progress, result | UI tests; screenshots light, dark, small with large text |
 | | *Usable on its own: device check here* | |
@@ -305,7 +315,8 @@ My calls, open to change: one home card; Rename first; no regular expressions; R
 
 - HEIC writing: read in ImageToolbox's code, never tried; no real samples yet.
 - Nothing was run: this is reading of code and documentation. No device here.
-- That favourites survive a rename on real phones (read in the current MediaProvider source only; makers and older versions may differ).
+- That favourites survive a rename on real phones with Android 12+ (read in the current MediaProvider source only; makers and older versions may differ).
+- Renaming on a real phone at all: speed per file, an SD card, a killed app. Tested on a computer's disk only.
 - Which phone galleries show embedded keywords. Samsung: one user's report. Google Photos: no source found.
 - Speed of rewriting: each photo is read and written whole, so thousands of photos take a while. To be measured on a phone in step 7.
 - Products other than ImageToolbox and Aves were judged from their own pages, not used.
@@ -320,6 +331,6 @@ My calls, open to change: one home card; Rename first; no regular expressions; R
 - XnConvert — https://www.xnview.com/en/xnconvert/
 - Bulk Rename Utility — https://www.bulkrenameutility.co.uk/ · Advanced Renamer — https://www.advancedrenamer.com
 - `androidx.exifinterface` releases — https://developer.android.com/jetpack/androidx/releases/exifinterface (source read: `saveJpegAttributes`)
-- MediaProvider source, `renameForFuse` — https://android.googlesource.com/platform/packages/providers/MediaProvider/
+- MediaProvider source, `renameForFuse`, `shouldBypassDatabase`, `parseOptionalDateTaken` (read 2026-12-24) — https://android.googlesource.com/platform/packages/providers/MediaProvider/
 - Motion Photo format — https://developer.android.com/media/platform/motion-photo-format · Ultra HDR — https://developer.android.com/media/platform/hdr-image-format
 - Samsung gallery keywords, a user's report — https://r1.community.samsung.com/t5/discussion/samsung-galaxy-app-meta-data-help-please/m-p/30762088/highlight/true

@@ -216,6 +216,23 @@ class RenameBatchTest {
         assertEquals(emptySet(), batch(listOf(photo("a.jpg", at = null))).plan(rule("x")).items.single().notes)
     }
 
+    /** Opening thousands of photos takes a while: only when the new names or their order depend on it. */
+    @Test
+    fun photosAreReadOnlyWhenTheRuleNeedsIt() {
+        val dated = photo("a.jpg")
+        val undated = photo("b.jpg", at = null)
+        fun needs(rule: RenameRule) = listOf(dated, undated).map(rule::needsCameraData)
+        val byName = RenameOrder(OrderBy.NAME)
+
+        assertEquals(listOf(true, true), needs(rule("{date}").copy(order = byName)), "the camera's own clock")
+        assertEquals(listOf(true, true), needs(rule("{camera}").copy(order = byName)))
+        assertEquals(listOf(false, true), needs(number), "ordered by a date the index may not have")
+        assertEquals(listOf(false, false), needs(number.copy(order = byName)))
+        assertEquals(listOf(true, true), needs(number.copy(order = byName, restart = NumberRestart.DAY)))
+        assertEquals(listOf(false, false), needs(number.copy(order = byName, restart = NumberRestart.FOLDER)))
+        assertEquals(false, rule("{date}").needsCameraData(photo("clip.mp4")), "videos have no such data")
+    }
+
     // Pairs
 
     @Test
