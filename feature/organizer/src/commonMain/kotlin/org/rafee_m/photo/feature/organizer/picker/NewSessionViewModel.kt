@@ -282,11 +282,11 @@ class NewSessionViewModel(
 
     /**
      * What was picked for a tool that takes sources only: a name, the paths, the media types; nothing ticked is
-     * allowed (no name, no paths: the tool adds its own). Null when not ready (no media type, busy).
+     * allowed where [purpose] says so (no name, no paths: the tool adds its own). Null when not ready (no media type).
      */
-    fun pickedSources(): PickedSources? {
+    fun pickedSources(purpose: PickerPurpose): PickedSources? {
         val current = state.value
-        return if (current.canContinue(PickerPurpose.FIND_DUPLICATES)) {
+        return if (current.canContinue(purpose)) {
             val name = if (current.selected.isEmpty()) "" else sessionName(current.selected)
             PickedSources(name, current.selected.map { it.path }, current.mediaTypes)
         } else {

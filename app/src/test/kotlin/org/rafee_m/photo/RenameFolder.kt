@@ -8,6 +8,7 @@ import org.rafee_m.photo.core.batch.RenameFile
 import org.rafee_m.photo.core.batch.RenameRule
 import org.rafee_m.photo.core.data.RenameFiles
 import org.rafee_m.photo.core.data.testRenameFiles
+import org.rafee_m.photo.core.dedup.FileState
 import java.io.File
 
 /** A real folder of small files whose content says which one it is, and batches made from it. */
@@ -47,6 +48,7 @@ internal class WatchedRenameFiles(private val real: RenameFiles = testRenameFile
     var allowed = Int.MAX_VALUE
     var connected = true
     var beforeRename: () -> Unit = {}
+    var beforeLook: () -> Unit = {}
     val announced = mutableListOf<String>()
 
     override fun rename(from: String, to: String): Boolean {
@@ -54,7 +56,10 @@ internal class WatchedRenameFiles(private val real: RenameFiles = testRenameFile
         return allowed-- > 0 && real.rename(from, to)
     }
 
-    override fun state(path: String) = if (connected) real.state(path) else null
+    override fun state(path: String): FileState? {
+        beforeLook()
+        return if (connected) real.state(path) else null
+    }
 
     override fun isConnected(path: String) = connected
 

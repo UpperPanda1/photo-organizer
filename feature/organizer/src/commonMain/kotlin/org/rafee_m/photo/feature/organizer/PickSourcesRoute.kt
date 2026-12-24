@@ -17,12 +17,13 @@ import org.rafee_m.photo.feature.organizer.picker.PickerPurpose
 
 /**
  * The organizer's picker for another tool: the same browsing, ticking and media choice, but its main button hands
- * the picked sources to [onPicked] instead of starting a session (Find Duplicates).
+ * the picked sources to [onPicked] instead of starting a session. [purpose]: whose picker it is.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun PickSourcesRoute(
     deps: OrganizerDependencies,
+    purpose: PickerPurpose,
     hasAccess: Boolean,
     onRequestAccess: () -> Unit,
     onClose: () -> Unit,
@@ -39,7 +40,7 @@ fun PickSourcesRoute(
         state = state,
         hasAccess = hasAccess,
         showThumbnails = showThumbnails,
-        purpose = PickerPurpose.FIND_DUPLICATES,
+        purpose = purpose,
         actions = NewSessionActions(
             onClose = onClose,
             onUp = { viewModel.up() },
@@ -51,7 +52,7 @@ fun PickSourcesRoute(
             onToggleCurrentFolder = viewModel::toggleCurrentFolder,
             onMediaType = viewModel::setMediaType,
             onSort = viewModel::setSort,
-            onNext = { viewModel.pickedSources()?.let(onPicked) },
+            onNext = { viewModel.pickedSources(purpose)?.let(onPicked) },
             folders = NoFolderStep,
             onStart = {},
         ),

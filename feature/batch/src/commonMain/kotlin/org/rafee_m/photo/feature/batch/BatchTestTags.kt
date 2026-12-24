@@ -1,0 +1,58 @@
+package org.rafee_m.photo.feature.batch
+
+/** Tags for the batch tools' interactive elements. */
+object BatchTestTags {
+    const val RENAME_TOOL = "batch_rename_tool"
+    const val LAST_UNDO = "batch_last_undo"
+    const val LAST_CONTINUE = "batch_last_continue"
+    const val CONFIRM_UNDO = "batch_confirm_undo"
+
+    const val RUN_STOP = "batch_run_stop"
+    const val RUN_CLOSE = "batch_run_close"
+    const val RUN_UNDO = "batch_run_undo"
+    const val RUN_CONTINUE = "batch_run_continue"
+
+    const val LIST = "rename_list"
+    const val HELP = "rename_help"
+    const val PATTERN = "rename_pattern"
+    const val RECENT = "rename_recent"
+    const val ORDER = "rename_order"
+    const val TO_CHECK = "rename_to_check"
+    const val ADD_REPLACEMENT = "rename_add_replacement"
+    const val OPTIONS = "rename_options"
+    const val RENAME = "rename_button"
+    const val SUMMARY = "rename_summary"
+    const val PREVIEW_ROW = "rename_preview_row"
+
+    const val RESTART = "rename_restart"
+    const val BY_FOLDER = "rename_by_folder"
+    const val EXTENSION = "rename_extension"
+    const val NO_DATE = "rename_no_date"
+
+    const val WORD_OK = "rename_word_ok"
+    const val WORD_FORMAT = "rename_word_format"
+    const val NUMBER_AUTO = "rename_number_auto"
+    const val NUMBER_FIRST = "rename_number_first"
+    const val NUMBER_STEP = "rename_number_step"
+    const val SLICE_FROM = "rename_slice_from"
+    const val SLICE_TO = "rename_slice_to"
+    const val SLICE_COUNT = "rename_slice_count"
+
+    /** A starting point, by its `StartPoint` name. */
+    fun start(name: String) = "rename_start_$name"
+
+    /** The chip that inserts `{word}`. */
+    fun insert(word: String) = "rename_insert_$word"
+
+    /** The row with the options of the [index]-th word of the pattern. */
+    fun word(index: Int) = "rename_word_$index"
+
+    fun find(index: Int) = "rename_find_$index"
+
+    fun replaceWith(index: Int) = "rename_replace_with_$index"
+
+    fun removeReplacement(index: Int) = "rename_remove_replacement_$index"
+
+    /** One choice of an option, by its enum name. */
+    fun choice(name: String) = "rename_choice_$name"
+}

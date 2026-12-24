@@ -17,7 +17,6 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.SdCard
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
@@ -25,16 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.data.StorageRoot
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
@@ -90,19 +83,6 @@ internal fun Breadcrumb(trail: List<String>, onOpenTrail: (Int) -> Unit, modifie
         }
     }
 }
-
-/** A spinner that appears only if loading takes a noticeable time, so quick folders do not flash it. */
-@Composable
-internal fun DelayedProgress() {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(PROGRESS_DELAY_MILLIS)
-        visible = true
-    }
-    if (visible) CircularProgressIndicator()
-}
-
-private const val PROGRESS_DELAY_MILLIS = 150L
 
 /** "N selected" and a chip per chosen item ([key] to its name); a chip's tap removes it. */
 @Composable

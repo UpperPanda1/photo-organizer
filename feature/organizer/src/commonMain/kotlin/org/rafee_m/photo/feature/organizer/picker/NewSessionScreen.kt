@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.data.FolderEntry
+import org.rafee_m.photo.core.designsystem.component.DelayedProgress
 import org.rafee_m.photo.core.media.formatSize
 import org.rafee_m.photo.core.media.thumbnailModel
 import org.rafee_m.photo.core.session.MediaType

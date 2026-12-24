@@ -22,6 +22,8 @@ import androidx.navigation3.ui.NavDisplay
 import kotlinx.coroutines.launch
 import org.rafee_m.photo.PhotoApp
 import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.feature.batch.BatchToolsRoute
+import org.rafee_m.photo.feature.batch.RenameRoute
 import org.rafee_m.photo.feature.dedup.DedupLocationStepRoute
 import org.rafee_m.photo.feature.dedup.DedupResultsRoute
 import org.rafee_m.photo.feature.dedup.DedupSearchLocationsRoute
@@ -38,6 +40,7 @@ import org.rafee_m.photo.feature.organizer.SwipeRoute
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.SwiperSettingsRoute
 import org.rafee_m.photo.feature.organizer.UniversalFoldersRoute
+import org.rafee_m.photo.feature.organizer.picker.PickerPurpose
 import org.rafee_m.photo.feature.organizer.rememberFolderPicking
 import org.rafee_m.photo.feature.settings.SettingsRoute
 import org.rafee_m.photo.rememberStorageAccess
@@ -70,6 +73,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 HomeScreen(
                     onOpenOrganizer = { backStack.open(Destination.Organizer) },
                     onOpenDeduplicator = { backStack.open(Destination.Deduplicator) },
+                    onOpenBatchTools = { backStack.open(Destination.BatchTools) },
                     onOpenSettings = { backStack.open(Destination.Settings) },
                 )
             }
@@ -128,6 +132,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 val access = rememberStorageAccess()
                 PickSourcesRoute(
                     deps = app.organizer,
+                    purpose = PickerPurpose.FIND_DUPLICATES,
                     hasAccess = access.granted,
                     onRequestAccess = access.request,
                     onClose = goBack,
@@ -163,6 +168,37 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     config = app.dedupSettings.config,
                     onBack = goBack,
                     onOpenSettings = { backStack.open(Destination.DedupSettings) },
+                )
+            }
+            entry<Destination.BatchTools> {
+                BatchToolsRoute(
+                    deps = app.batch,
+                    onBack = goBack,
+                    onRename = { backStack.open(Destination.RenamePick) },
+                )
+            }
+            entry<Destination.RenamePick> {
+                val access = rememberStorageAccess()
+                PickSourcesRoute(
+                    deps = app.organizer,
+                    purpose = PickerPurpose.RENAME,
+                    hasAccess = access.granted,
+                    onRequestAccess = access.request,
+                    onClose = goBack,
+                    // The picker stays below: back returns to it with its choices.
+                    onPicked = { picked ->
+                        backStack.open(Destination.Rename(picked.sources, picked.mediaTypes.map { it.name }))
+                    },
+                )
+            }
+            entry<Destination.Rename> { rename ->
+                RenameRoute(
+                    deps = app.batch,
+                    sources = rename.sources,
+                    mediaTypes = rename.mediaTypes.map(MediaType::valueOf).toSet(),
+                    onBack = goBack,
+                    // What was picked has other names now: back to the tools' list, which offers Undo.
+                    onDone = { backStack.popTo(Destination.BatchTools) },
                 )
             }
             entry<Destination.Settings> {
@@ -242,6 +278,11 @@ private fun NavBackStack<NavKey>.open(destination: Destination) {
 private fun NavBackStack<NavKey>.replaceTop(destination: Destination, screens: Int = 1) {
     repeat(screens) { if (size > 1) removeAt(lastIndex) }
     add(destination)
+}
+
+/** Closes every screen above [destination]; does nothing when it is not on the stack. */
+private fun NavBackStack<NavKey>.popTo(destination: Destination) {
+    if (destination in this) while (last() != destination) removeAt(lastIndex)
 }
 
 /** Leaves the current screen but never removes the root screen. */

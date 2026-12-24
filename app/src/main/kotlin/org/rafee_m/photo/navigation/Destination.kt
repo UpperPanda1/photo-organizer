@@ -47,6 +47,18 @@ sealed interface Destination : NavKey {
     @Serializable
     data class DedupResults(val sessionId: Long) : Destination
 
+    /** The batch tools' list. */
+    @Serializable
+    data object BatchTools : Destination
+
+    /** The picker choosing what to rename. */
+    @Serializable
+    data object RenamePick : Destination
+
+    /** Renaming what the picker handed over: [sources], and `MediaType` names. */
+    @Serializable
+    data class Rename(val sources: List<String>, val mediaTypes: List<String>) : Destination
+
     /** The app's settings. */
     @Serializable
     data object Settings : Destination

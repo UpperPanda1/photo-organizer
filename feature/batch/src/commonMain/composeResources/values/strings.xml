@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The tools' list -->
+    <string name="batch_title">Batch tools</string>
+    <string name="batch_back">Back</string>
+    <string name="batch_cancel">Cancel</string>
+    <string name="batch_ok">OK</string>
+    <string name="batch_close">Close</string>
+    <string name="batch_rename">Rename</string>
+    <string name="batch_rename_summary">New names from dates, text and numbers</string>
+    <string name="batch_rename_note">Only names change, never the photos. You can undo the last rename here at any time.</string>
+    <string name="batch_rename_note_others">An app that remembers a photo by its name, such as a chat, may no longer find it. A cloud backup may upload renamed photos again.</string>
+    <string name="batch_rename_note_favourites">On Android 11, renamed photos lose their favourite star in the gallery.</string>
+    <string name="batch_last_rename">Last rename</string>
+    <string name="batch_last_summary">%1$s, %2$s</string>
+    <plurals name="batch_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="batch_undo">Undo</string>
+    <string name="batch_continue">Continue</string>
+    <string name="batch_unfinished_title">The last rename is half done</string>
+    <string name="batch_unfinished_body">Continue it, or undo it to get the first names back. After that you can rename again.</string>
+    <string name="batch_unfinished_undo_title">The last undo is half done</string>
+    <string name="batch_unfinished_undo_body">Continue it to get the other first names back. After that you can rename again.</string>
+    <string name="batch_undo_title">Undo the last rename?</string>
+    <plurals name="batch_undo_body">
+        <item quantity="one">%1$d file gets its first name back.</item>
+        <item quantity="other">%1$d files get their first names back.</item>
+    </plurals>
+
+    <!-- A running rename and its result -->
+    <string name="run_renaming">Renaming… %1$d %</string>
+    <string name="run_undoing">Undoing… %1$d %</string>
+    <string name="run_stop">Stop</string>
+    <string name="run_done">Done</string>
+    <plurals name="run_renamed">
+        <item quantity="one">%1$d file has its new name.</item>
+        <item quantity="other">%1$d files have their new names.</item>
+    </plurals>
+    <string name="run_undone_title">Undone</string>
+    <string name="run_undone_body">The files have their first names back.</string>
+    <plurals name="run_undone_left">
+        <item quantity="one">%1$d file keeps its new name, as it was changed since or its first name is taken:</item>
+        <item quantity="other">%1$d files keep their new names, as they were changed since or their first names are taken:</item>
+    </plurals>
+    <string name="run_stopped_title">Stopped</string>
+    <string name="run_stopped_at">%1$s: %2$s.</string>
+    <string name="run_stopped_not_saved">The app could not write its records. The phone’s storage may be full: free some space first.</string>
+    <string name="run_stopped_earlier">The rename before this one is still half done.</string>
+    <string name="run_stopped_rename">Some files have their new names, the others their old ones. Continue, or undo to get the first names back.</string>
+    <string name="run_stopped_undo">Some files have their first names back. Continue for the others.</string>
+    <string name="run_later">Later</string>
+    <string name="run_not_started_title">Nothing was renamed</string>
+    <string name="run_not_started_body">The app could not write down the rename, which it needs for undoing. The phone’s storage may be full: free some space and try again.</string>
+    <string name="failure_missing">file not found</string>
+    <string name="failure_changed">changed since the preview was made</string>
+    <string name="failure_name_taken">another file has its new name by now</string>
+    <string name="failure_not_allowed">not allowed by the system</string>
+    <string name="failure_no_storage">its storage is not connected</string>
+
+    <!-- Rename -->
+    <string name="rename_title">Rename</string>
+    <string name="rename_help">What the words mean</string>
+    <string name="rename_nothing_title">Nothing to rename</string>
+    <string name="rename_nothing_body">No photos or videos found in your selection. Folders hidden from galleries are left out: other apps look for their files by name.</string>
+    <string name="rename_files_changed">Some files changed in the meantime, so nothing was renamed. The preview is up to date again.</string>
+    <string name="rename_start_from">Start from</string>
+    <string name="start_date_time">Date and time</string>
+    <string name="start_text_number">Text and number</string>
+    <string name="start_folder_number">Folder and number</string>
+    <string name="start_add_text">Add text</string>
+    <string name="start_replace">Find and replace</string>
+    <string name="rename_sample_text">Trip</string>
+    <string name="rename_pattern">New name</string>
+    <string name="rename_recent">Used lately</string>
+    <string name="rename_example">%1$s → %2$s</string>
+    <string name="problem_empty">Type a name, or tap a word below.</string>
+    <string name="problem_forbidden">A file name can’t contain %1$s</string>
+    <string name="problem_unpaired">A word needs both braces, as in {date}</string>
+    <string name="problem_unknown">There is no word %1$s</string>
+    <string name="problem_option">%1$s can’t be read. Tap ? to see how it is written.</string>
+    <string name="rename_insert">Insert %1$s</string>
+    <string name="word_date">Date</string>
+    <string name="word_time">Time</string>
+    <string name="word_number">Number</string>
+    <string name="word_name">Old name</string>
+    <string name="word_folder">Folder</string>
+    <string name="word_camera">Camera</string>
+    <string name="word_width">Width</string>
+    <string name="word_height">Height</string>
+    <string name="word_type">IMG or VID</string>
+    <string name="rename_find_replace">Find and replace in the old name</string>
+    <string name="rename_find">Find</string>
+    <string name="rename_replace_with">Replace with</string>
+    <string name="rename_ignore_case">Ignore letter case</string>
+    <string name="rename_remove_replacement">Remove this replacement</string>
+    <string name="rename_add_replacement">Add another</string>
+    <string name="rename_options">More options</string>
+    <string name="rename_options_summary">Numbering, letter case, equal names, missing dates</string>
+    <string name="rename_preview">Preview</string>
+    <string name="rename_order">Order: %1$s</string>
+    <string name="rename_to_check">To check: %1$d</string>
+    <string name="rename_becomes">becomes</string>
+    <string name="rename_with_it">With it: %1$s</string>
+    <string name="rename_reading">Reading the photos’ dates… %1$d of %2$d</string>
+    <string name="rename_not_valid">The new name has to be corrected first.</string>
+    <string name="rename_none_change">Every file has this name already.</string>
+    <string name="rename_some_change">%1$d of %2$d get a new name. You can undo it.</string>
+    <string name="rename_button_idle">Rename</string>
+    <plurals name="rename_button">
+        <item quantity="one">Rename %1$d file</item>
+        <item quantity="other">Rename %1$d files</item>
+    </plurals>
+    <string name="note_modified_date">No date taken: the name has the date it was last changed</string>
+    <string name="note_placed_by_modified">No date taken: numbered by the date it was last changed</string>
+    <string name="note_no_date">No date taken: keeps its name</string>
+    <string name="note_empty_name">Nothing would be left of its name: keeps it</string>
+    <string name="note_same_name">Name taken: a number was added</string>
+    <string name="note_shortened">Too long for Android: shortened</string>
+    <string name="note_value_missing">A value is not known for it and was left out</string>
+    <string name="note_partner">Its other half (raw file or video) is not selected and keeps the old name</string>
+    <string name="rename_keeps_name">Keeps its name</string>
+
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_name_az">Name A–Z</string>
+    <string name="sort_name_za">Name Z–A</string>
+    <string name="sort_modified_oldest">Least recently changed first</string>
+    <string name="sort_modified_newest">Recently changed first</string>
+    <string name="sort_smallest">Smallest first</string>
+    <string name="sort_largest">Largest first</string>
+
+    <!-- Rename: more options -->
+    <string name="options_numbers">Numbers</string>
+    <string name="options_restart">Start again at the first number</string>
+    <string name="restart_never">Never</string>
+    <string name="restart_folder">For each folder</string>
+    <string name="restart_day">For each day</string>
+    <string name="restart_month">For each month</string>
+    <string name="options_by_folder">One folder after the other</string>
+    <string name="options_by_folder_summary">Off: photos of all folders are mixed in one order</string>
+    <string name="options_letters">Letters</string>
+    <string name="options_case">Letter case</string>
+    <string name="case_keep">As is</string>
+    <string name="case_lower">abc</string>
+    <string name="case_upper">ABC</string>
+    <string name="case_words">Abc</string>
+    <string name="options_extension">File type in small letters</string>
+    <string name="options_extension_summary">.JPG becomes .jpg</string>
+    <string name="options_special">Special cases</string>
+    <string name="options_same_name">Files that would get the same name</string>
+    <string name="options_same_name_summary">The second one gets a number</string>
+    <string name="same_underscore">name_2</string>
+    <string name="same_brackets">name (2)</string>
+    <string name="options_no_date">Photos without a date taken</string>
+    <string name="no_date_modified">Use the date last changed</string>
+    <string name="no_date_leave">Keep their names</string>
+
+    <!-- Rename: a word's own options -->
+    <string name="word_format">Written as</string>
+    <string name="word_format_bad">Use YYYY, YY, MMMM, MMM, MM, DD, hh, mm, ss, fff and signs between them, but none of / \\ : * ? " &lt; &gt; |</string>
+    <string name="number_auto">Automatic</string>
+    <string name="number_auto_summary">1, 2, 3 … with as many digits as needed</string>
+    <string name="number_first">First number, as it should look</string>
+    <string name="number_step">Count by</string>
+    <string name="number_series">%1$s, %2$s, %3$s …</string>
+    <string name="number_bad">Up to 9 digits, counting by 1 or more</string>
+    <string name="slice_all">All of it</string>
+    <string name="slice_last">Only the last characters</string>
+    <string name="slice_range">Only from one character to another</string>
+    <string name="slice_count">How many</string>
+    <string name="slice_from">From character</string>
+    <string name="slice_to">To character (empty: the end)</string>
+    <string name="slice_bad">Whole numbers from 1 to 999, the first not above the second</string>
+
+    <!-- Rename: help -->
+    <string name="help_intro">Type any text. Words in braces are filled in for each photo:</string>
+    <string name="help_date">the day it was taken, by the camera’s clock. {date:YYYY-MM-DD} writes it another way.</string>
+    <string name="help_time">the time it was taken. {time:hh.mm} leaves out the seconds.</string>
+    <string name="help_number">its place in the order. {number:001} starts there, {number:010+10} counts by ten. Numbers already used in the folder are passed over.</string>
+    <string name="help_name">the old name. {name:-4} is its last four characters, {name:5-8} the fifth to the eighth.</string>
+    <string name="help_folder">the folder it is in</string>
+    <string name="help_camera">the camera’s model</string>
+    <string name="help_size">its size in pixels</string>
+    <string name="help_type">IMG for a photo, VID for a video</string>
+    <string name="help_pairs">A photo, its raw file and its video keep one common name. The file type never changes.</string>
+</resources>

@@ -32,7 +32,7 @@ class HomeScreenScreenshotTest {
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 // Fixed palette: wallpaper colours would make the image depend on the machine.
                 PhotoTheme(darkTheme = darkTheme, dynamicColor = false) {
-                    HomeScreen(onOpenOrganizer = {}, onOpenDeduplicator = {}, onOpenSettings = {})
+                    HomeScreen({}, {}, {}, {})
                 }
             }
         }

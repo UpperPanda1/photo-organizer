@@ -93,15 +93,23 @@ fun SettingsLink(
     summary: String? = null,
     icon: ImageVector? = null,
     opensPage: Boolean = true,
+    enabled: Boolean = true,
 ) {
     SettingsRowSurface {
         SettingsRow(
             title = title,
             summary = summary,
             icon = icon,
-            modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+            enabled = enabled,
+            modifier = modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             trailing = if (opensPage) {
-                { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) }
+                {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = if (enabled) Modifier else Modifier.alpha(DISABLED_VALUE_ALPHA),
+                    )
+                }
             } else {
                 null
             },

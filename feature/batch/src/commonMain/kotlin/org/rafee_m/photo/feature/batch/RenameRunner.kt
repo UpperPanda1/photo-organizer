@@ -1,0 +1,123 @@
+package org.rafee_m.photo.feature.batch
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.rafee_m.photo.core.batch.RenameBatch
+import org.rafee_m.photo.core.batch.RenamePlan
+import org.rafee_m.photo.core.data.BatchRenamer
+import org.rafee_m.photo.core.data.RenameFailure
+import org.rafee_m.photo.core.data.RenameOutcome
+import org.rafee_m.photo.core.data.RenameRecord
+
+/** A rename, or its undo, as a screen shows it. */
+sealed interface RenameRun {
+    data object Idle : RenameRun
+
+    /** [fraction] of the work is done (0 to 1). */
+    data class Running(val undoing: Boolean, val fraction: Float) : RenameRun
+
+    data class Renamed(val files: Int) : RenameRun
+
+    /** The first names are back, except for the files at [left]: they or their first names changed since. */
+    data class Undone(val left: List<String>) : RenameRun
+
+    /** Half done: it can be continued, or undone unless it already is an undo ([undoing]). */
+    data class Stopped(val undoing: Boolean, val cause: StopCause) : RenameRun
+
+    /** Files changed since the preview was made. Nothing was renamed. */
+    data object Outdated : RenameRun
+
+    /** The rename could not be written down (full storage), so nothing was renamed. */
+    data object NotStarted : RenameRun
+}
+
+sealed interface StopCause {
+    data object User : StopCause
+
+    data class AtFile(val path: String, val reason: RenameFailure) : StopCause
+
+    /** The app's own records could not be written (full storage). */
+    data object NotSaved : StopCause
+
+    /** A rename from before is still half done. */
+    data object Earlier : StopCause
+}
+
+/** Runs one rename, continuation or undo at a time in [scope] and says how it goes. Use from the main thread. */
+class RenameRunner(private val renamer: BatchRenamer, private val scope: CoroutineScope) {
+    private val mutableState = MutableStateFlow<RenameRun>(RenameRun.Idle)
+    val state: StateFlow<RenameRun> = mutableState.asStateFlow()
+    private var job: Job? = null
+
+    fun start(batch: RenameBatch, plan: RenamePlan) =
+        launch(isNew = true, undoing = { false }) { renamer.start(batch, plan, it) }
+
+    /** Goes on in the direction the batch had. */
+    fun resume() = launch(isNew = false, undoing = { it?.undoing == true }) { renamer.resume(it) }
+
+    fun undo() = launch(isNew = false, undoing = { true }) { renamer.undo(it) }
+
+    /** Stops after the file being renamed. */
+    fun stop() {
+        job?.cancel()
+    }
+
+    /** The result was read. */
+    fun close() {
+        if (state.value !is RenameRun.Running) mutableState.value = RenameRun.Idle
+    }
+
+    private fun launch(
+        isNew: Boolean,
+        undoing: (RenameRecord?) -> Boolean,
+        work: suspend (onProgress: (Int, Int) -> Unit) -> RenameOutcome,
+    ) {
+        if (state.value is RenameRun.Running) return
+        mutableState.value = RenameRun.Running(undoing(null), 0f)
+        job = scope.launch {
+            var before: RenameRecord? = null
+            mutableState.value = try {
+                before = renamer.last.first()
+                val back = undoing(before)
+                val outcome = work { done, total ->
+                    mutableState.value = RenameRun.Running(back, if (total == 0) 1f else done.toFloat() / total)
+                }
+                when (outcome) {
+                    is RenameOutcome.Finished if back -> RenameRun.Undone(outcome.left)
+                    is RenameOutcome.Finished -> RenameRun.Renamed(renamer.last.first()?.photos ?: 0)
+                    is RenameOutcome.Stopped ->
+                        cutOff(before, isNew, back, StopCause.AtFile(outcome.path, outcome.reason))
+                    is RenameOutcome.Outdated -> RenameRun.Outdated
+                    RenameOutcome.Unfinished -> RenameRun.Stopped(before?.undoing == true, StopCause.Earlier)
+                }
+            } catch (_: CancellationException) {
+                cutOff(before, isNew, undoing(before), StopCause.User)
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                // The database: what was renamed is found out from the storage when the user goes on.
+                cutOff(before, isNew, undoing(before), StopCause.NotSaved)
+            }
+        }
+    }
+
+    /** What is left to do, by the journal: the tap on Stop can also come before the first file or after the last. */
+    private suspend fun cutOff(before: RenameRecord?, isNew: Boolean, back: Boolean, cause: StopCause): RenameRun =
+        withContext(NonCancellable) {
+            val now = renamer.last.first()
+            when {
+                isNew && now?.id == before?.id ->
+                    if (cause == StopCause.User) RenameRun.Idle else RenameRun.NotStarted
+                now == null -> RenameRun.Undone(emptyList())
+                !now.isFinished || cause != StopCause.User -> RenameRun.Stopped(now.undoing, cause)
+                back -> RenameRun.Idle
+                else -> RenameRun.Renamed(now.photos)
+            }
+        }
+}

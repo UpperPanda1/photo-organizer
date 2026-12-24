@@ -2,6 +2,8 @@ package org.rafee_m.photo
 
 import android.Manifest
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +35,7 @@ import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
+import org.rafee_m.photo.feature.batch.BatchTestTags
 import org.rafee_m.photo.feature.dedup.DedupTestTags
 import org.rafee_m.photo.feature.dedup.locations.SearchLocationsTestTags
 import org.rafee_m.photo.feature.dedup.settings.DedupSettingsTestTags
@@ -42,6 +46,7 @@ import org.rafee_m.photo.feature.organizer.settings.SwiperSettingsTestTags
 import org.rafee_m.photo.feature.organizer.settings.UniversalFoldersTestTags
 import org.rafee_m.photo.feature.settings.SettingsTestTags
 import org.rafee_m.photo.feature.settings.ThemeMode
+import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
@@ -130,6 +135,44 @@ class AppNavigationTest {
         pressSystemBack()
 
         waitForText("No scans yet")
+    }
+
+    /** Home, the tools' list, the picker, the new names, and out again: the whole way on a real file. */
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.Q])
+    fun aFolderIsRenamedFromTheHomeScreen() {
+        val app = composeRule.activity.application as PhotoApp
+        shadowOf(app).grantPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        @Suppress("DEPRECATION")
+        val folder = RenameFolder(Environment.getExternalStorageDirectory().resolve("Pets").apply { mkdirs() })
+        val photo = folder.add("IMG_1.jpg")
+        Robolectric.setupContentProvider(AndroidMediaLibraryTest.FakeMediaProvider::class.java, MediaStore.AUTHORITY)
+        AndroidMediaLibraryTest.FakeMediaProvider.instance = AndroidMediaLibraryTest.FakeMediaProvider(
+            listOf(arrayOf(photo.path, photo.length(), photo.lastModified() / 1_000, 0L, 0, 0, null, 1)),
+        )
+        composeRule.onNodeWithTag(HomeTestTags.BATCH_CARD).performScrollTo().performClick()
+        waitForTag(BatchTestTags.RENAME_TOOL)
+        composeRule.onNodeWithTag(BatchTestTags.RENAME_TOOL).performClick()
+        waitForText("Choose what to rename")
+        composeRule.onNodeWithText("Internal storage").performClick()
+        waitForText("Pets")
+        composeRule.onNodeWithTag(OrganizerTestTags.PICKER_CHECKBOX, useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).performClick()
+        waitForTag(BatchTestTags.PATTERN)
+        composeRule.onNodeWithTag(BatchTestTags.PATTERN).performTextReplacement("Cat {number}")
+        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+            ShadowLooper.idleMainLooper()
+            composeRule.onAllNodes(hasText("IMG_1.jpg → Cat 1.jpg")).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag(BatchTestTags.RENAME).performClick()
+
+        waitForTag(BatchTestTags.RUN_CLOSE)
+        assertEquals(setOf("Cat 1.jpg"), folder.contents().keys)
+        composeRule.onNodeWithTag(BatchTestTags.RUN_CLOSE).performClick()
+        waitForTag(BatchTestTags.LAST_UNDO) // the list again: picker and form are gone
+        pressSystemBack()
+        assertOnHome()
     }
 
     /**

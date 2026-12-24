@@ -4,5 +4,6 @@ package org.rafee_m.photo.feature.home
 object HomeTestTags {
     const val ORGANIZER_CARD = "home_organizer_card"
     const val DEDUPLICATOR_CARD = "home_deduplicator_card"
+    const val BATCH_CARD = "home_batch_card"
     const val SETTINGS_BUTTON = "home_settings_button"
 }

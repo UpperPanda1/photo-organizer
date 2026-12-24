@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.designsystem.theme.mirroredShape
 import org.rafee_m.photo.feature.home.resources.Res
+import org.rafee_m.photo.feature.home.resources.home_batch_description
+import org.rafee_m.photo.feature.home.resources.home_batch_title
 import org.rafee_m.photo.feature.home.resources.home_deduplicator_description
 import org.rafee_m.photo.feature.home.resources.home_deduplicator_title
 import org.rafee_m.photo.feature.home.resources.home_organizer_description
@@ -32,12 +35,12 @@ import org.rafee_m.photo.feature.home.resources.home_organizer_title
 import org.rafee_m.photo.feature.home.resources.home_settings
 import org.rafee_m.photo.feature.home.resources.home_title
 
-// The two cards mirror each other's corner shape so they read as a pair but stay distinguishable.
+// Neighbouring cards mirror each other's corner shape so they read as a set but stay distinguishable.
 private val BigCorner = 40.dp
 private val SmallCorner = 12.dp
 private val OrganizerCardShape = mirroredShape(large = BigCorner, small = SmallCorner)
 
-// The second card turns the signature shape around, so the pair reads as a mirror image.
+// The second card turns the signature shape around; the third has the first one's again.
 private val DeduplicatorCardShape = mirroredShape(large = SmallCorner, small = BigCorner)
 
 /**
@@ -49,6 +52,7 @@ private val DeduplicatorCardShape = mirroredShape(large = SmallCorner, small = B
 fun HomeScreen(
     onOpenOrganizer: () -> Unit,
     onOpenDeduplicator: () -> Unit,
+    onOpenBatchTools: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -95,6 +99,16 @@ fun HomeScreen(
                 shape = DeduplicatorCardShape,
                 onClick = onOpenDeduplicator,
                 modifier = Modifier.testTag(HomeTestTags.DEDUPLICATOR_CARD),
+            )
+            ToolCard(
+                title = stringResource(Res.string.home_batch_title),
+                description = stringResource(Res.string.home_batch_description),
+                icon = Icons.Rounded.PhotoLibrary,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                shape = OrganizerCardShape,
+                onClick = onOpenBatchTools,
+                modifier = Modifier.testTag(HomeTestTags.BATCH_CARD),
             )
         }
     }

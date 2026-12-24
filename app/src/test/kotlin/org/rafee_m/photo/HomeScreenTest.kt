@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -30,6 +31,7 @@ class HomeScreenTest {
                 HomeScreen(
                     onOpenOrganizer = { clicks += "organizer" },
                     onOpenDeduplicator = { clicks += "deduplicator" },
+                    onOpenBatchTools = { clicks += "batch" },
                     onOpenSettings = { clicks += "settings" },
                 )
             }
@@ -37,12 +39,13 @@ class HomeScreenTest {
     }
 
     @Test
-    fun showsBothToolCardsAndSettings() {
+    fun showsEveryToolCardAndSettings() {
         composeRule.onNodeWithTag(HomeTestTags.ORGANIZER_CARD).assertIsDisplayed().assertHasClickAction()
         composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).assertIsDisplayed().assertHasClickAction()
         composeRule.onNodeWithTag(HomeTestTags.SETTINGS_BUTTON).assertIsDisplayed().assertHasClickAction()
         composeRule.onNodeWithText("Swipe & Organize").assertIsDisplayed()
         composeRule.onNodeWithText("Find Duplicates").assertIsDisplayed()
+        composeRule.onNodeWithText("Batch tools").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -55,6 +58,12 @@ class HomeScreenTest {
     fun deduplicatorCardReportsOnlyItsOwnClick() {
         composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
         assertEquals(listOf("deduplicator"), clicks)
+    }
+
+    @Test
+    fun batchCardReportsOnlyItsOwnClick() {
+        composeRule.onNodeWithTag(HomeTestTags.BATCH_CARD).performScrollTo().performClick()
+        assertEquals(listOf("batch"), clicks)
     }
 
     @Test

@@ -42,9 +42,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.designsystem.component.DelayedProgress
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.picker.Breadcrumb
-import org.rafee_m.photo.feature.organizer.picker.DelayedProgress
 import org.rafee_m.photo.feature.organizer.picker.SelectedChips
 import org.rafee_m.photo.feature.organizer.picker.StorageRootList
 import org.rafee_m.photo.feature.organizer.resources.Res

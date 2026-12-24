@@ -2,6 +2,7 @@ package org.rafee_m.photo
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -30,6 +31,7 @@ import org.rafee_m.photo.feature.organizer.OrganizerDependencies
 import org.rafee_m.photo.feature.organizer.OrganizerTestTags
 import org.rafee_m.photo.feature.organizer.PickSourcesRoute
 import org.rafee_m.photo.feature.organizer.picker.PickedSources
+import org.rafee_m.photo.feature.organizer.picker.PickerPurpose
 
 /** The organizer's picker opened for Find Duplicates: its own title and button, and the sources handed back. */
 @RunWith(AndroidJUnit4::class)
@@ -59,11 +61,12 @@ class PickSourcesRouteTest {
 
     private val picked = mutableListOf<PickedSources>()
 
-    private fun show() {
+    private fun show(purpose: PickerPurpose = PickerPurpose.FIND_DUPLICATES) {
         composeRule.setContent {
             PhotoTheme(dynamicColor = false) {
                 PickSourcesRoute(
                     deps = deps,
+                    purpose = purpose,
                     hasAccess = true,
                     onRequestAccess = {},
                     onClose = {},
@@ -98,5 +101,20 @@ class PickSourcesRouteTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(PickedSources("", emptyList(), MediaType.entries.toSet())), picked)
+    }
+
+    /** A rename needs something to rename, unlike a scan. */
+    @Test
+    fun aRenameNeedsSomethingTicked() {
+        show(PickerPurpose.RENAME)
+        composeRule.onNodeWithText("Choose what to rename").assertExists()
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).assertIsNotEnabled()
+        composeRule.onNodeWithText("Internal storage").performClick()
+        composeRule.onNodeWithTag(OrganizerTestTags.PICKER_CHECKBOX, useUnmergedTree = true).performClick()
+
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("/sd/DCIM"), picked.single().sources)
     }
 }

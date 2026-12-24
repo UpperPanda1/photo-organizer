@@ -20,6 +20,9 @@ import okio.Path.Companion.toOkioPath
 import org.rafee_m.photo.core.data.AndroidDedupFiles
 import org.rafee_m.photo.core.data.AndroidFileOperations
 import org.rafee_m.photo.core.data.AndroidMediaLibrary
+import org.rafee_m.photo.core.data.AndroidRenameFiles
+import org.rafee_m.photo.core.data.AndroidRenameLibrary
+import org.rafee_m.photo.core.data.BatchRenamer
 import org.rafee_m.photo.core.data.DedupScanner
 import org.rafee_m.photo.core.data.HashCache
 import org.rafee_m.photo.core.data.LiveSessions
@@ -27,6 +30,8 @@ import org.rafee_m.photo.core.data.SETTINGS_FILE_NAME
 import org.rafee_m.photo.core.data.openSettingsDataStore
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.media.addMediaThumbnails
+import org.rafee_m.photo.feature.batch.BatchDependencies
+import org.rafee_m.photo.feature.batch.rename.RenameSettingsStore
 import org.rafee_m.photo.feature.dedup.DedupConfig
 import org.rafee_m.photo.feature.dedup.DedupDependencies
 import org.rafee_m.photo.feature.dedup.DedupSettingsStore
@@ -114,6 +119,16 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
             scanner = DedupScanner(files, stores.hashes),
             files = files,
             fileOperations = AndroidFileOperations(this),
+        )
+    }
+
+    /** The batch tools' objects; created when they are first opened (opens the database). */
+    val batch: BatchDependencies by lazy {
+        BatchDependencies(
+            library = AndroidRenameLibrary(this),
+            renamer = BatchRenamer(stores.renames, AndroidRenameFiles(this)),
+            settings = RenameSettingsStore(settingsFile),
+            losesFavourites = Build.VERSION.SDK_INT == Build.VERSION_CODES.R,
         )
     }
 
