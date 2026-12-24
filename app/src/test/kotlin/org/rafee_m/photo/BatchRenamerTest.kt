@@ -1,0 +1,310 @@
+package org.rafee_m.photo
+
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.rafee_m.photo.core.batch.LetterCase
+import org.rafee_m.photo.core.batch.RenameBatch
+import org.rafee_m.photo.core.batch.RenameRule
+import org.rafee_m.photo.core.data.BatchRenamer
+import org.rafee_m.photo.core.data.RenameFailure
+import org.rafee_m.photo.core.data.RenameOutcome
+import org.rafee_m.photo.core.data.Stores
+import org.rafee_m.photo.core.data.openStores
+import java.io.File
+
+/** Renaming real files: finished, stopped anywhere, cut off, continued and undone; nothing replaced, nothing lost. */
+@RunWith(AndroidJUnit4::class)
+class BatchRenamerTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private lateinit var stores: Stores
+    private lateinit var folder: RenameFolder
+    private lateinit var files: WatchedRenameFiles
+    private lateinit var renamer: BatchRenamer
+
+    @Before
+    fun setUp() {
+        stores = openStores(ApplicationProvider.getApplicationContext(), inMemory = true)
+        folder = RenameFolder(temp.newFolder("DCIM"))
+        files = WatchedRenameFiles()
+        renamer = BatchRenamer(stores.renames, files)
+    }
+
+    private val done = RenameOutcome.Finished(emptyList())
+    private val number = RenameFolder.rule("{number}")
+
+    private fun start(batch: RenameBatch, rule: RenameRule = number) =
+        runBlocking { renamer.start(batch, batch.plan(rule)) }
+
+    private fun resume() = runBlocking { renamer.resume() }
+
+    private fun undo() = runBlocking { renamer.undo() }
+
+    private fun last() = runBlocking { renamer.last.first() }
+
+    /** 1 and 2 swap names, 3 goes to the end of a chain, "IMG" only changes its letter case, an XMP file follows. */
+    private fun mixedFolder(): Pair<RenameBatch, RenameRule> {
+        listOf("2.jpg", "1.jpg", "1.xmp", "4.jpg", "3.jpg", "5.JPG", "other.jpg").forEachIndexed { i, name ->
+            folder.add(name, modified = RenameFolder.MODIFIED + i * 2_000)
+        }
+        return folder.batch("2.jpg", "1.jpg", "4.jpg", "5.JPG", "3.jpg") to number.copy(lowercaseExtension = true)
+    }
+
+    private val mixedAfter = mapOf(
+        "1.jpg" to "photo first called 2.jpg",
+        "2.jpg" to "photo first called 1.jpg",
+        "2.xmp" to "photo first called 1.xmp",
+        "3.jpg" to "photo first called 4.jpg",
+        "4.jpg" to "photo first called 5.JPG",
+        "5.jpg" to "photo first called 3.jpg",
+        "other.jpg" to "photo first called other.jpg",
+    )
+
+    @Test
+    fun aBatchIsCarriedOutAndUndone() {
+        val (batch, rule) = mixedFolder()
+        val before = folder.contents()
+
+        assertEquals(done, start(batch, rule))
+        assertEquals(mixedAfter, folder.contents())
+        assertEquals("the photos, not their followers", 5, last()!!.photos)
+        assertTrue(last()!!.isFinished)
+
+        assertEquals(done, undo())
+        assertEquals(before, folder.contents())
+        assertNull("nothing left to undo", last())
+    }
+
+    @Test
+    fun theDateChangedStaysAndGalleriesAreToldOnce() {
+        folder.add("a.jpg")
+        folder.add("b.jpg")
+        start(folder.batch("a.jpg", "b.jpg"), RenameFolder.rule("Trip {number}"))
+        assertEquals(RenameFolder.MODIFIED, File(folder.path("Trip 1.jpg")).lastModified())
+        val expected = listOf("a.jpg", "b.jpg", "Trip 1.jpg", "Trip 2.jpg").map(folder::path)
+        assertEquals(expected.sorted(), files.announced.sorted())
+    }
+
+    @Test
+    fun progressCountsEveryStep() {
+        folder.add("a.jpg")
+        folder.add("b.jpg")
+        val batch = folder.batch("a.jpg", "b.jpg")
+        val seen = mutableListOf<Pair<Int, Int>>()
+        runBlocking { renamer.start(batch, batch.plan(number)) { at, of -> seen += at to of } }
+        assertEquals(listOf(1 to 2, 2 to 2), seen)
+    }
+
+    /**
+     * The app is killed: the journal knows of some steps, the storage already has some more. For every such pair,
+     * going on ends as if nothing had happened, and undoing brings the start back.
+     */
+    @Test
+    fun whereverABatchIsCutOffItCanBeFinishedOrUndone() {
+        val (batch, rule) = mixedFolder()
+        val before = folder.contents()
+        val total = batch.steps(batch.plan(rule), "x").size
+        val points = (0 until total).flatMap { stopped -> (0..total - stopped).map { more -> stopped to more } }
+        for ((stopped, more) in points) {
+            cutOff(batch, rule, stopped, more)
+            assertEquals("$stopped saved, $more more", done, resume())
+            assertEquals("$stopped saved, $more more", mixedAfter, folder.contents())
+            undo()
+
+            cutOff(batch, rule, stopped, more)
+            assertEquals("$stopped saved, $more more", done, undo())
+            assertEquals("$stopped saved, $more more", before, folder.contents())
+        }
+    }
+
+    private fun cutOff(batch: RenameBatch, rule: RenameRule, stopped: Int, more: Int) {
+        files.allowed = stopped
+        val outcome = start(batch, rule)
+        assertTrue("$outcome", outcome is RenameOutcome.Stopped)
+        batch.steps(batch.plan(rule), last()!!.tag).drop(stopped).take(more)
+            .forEach { check(File(it.from).renameTo(File(it.to))) }
+        files.allowed = Int.MAX_VALUE
+    }
+
+    /** Undo itself can be cut off, any number of times: "Continue" goes on with undoing, never forward again. */
+    @Test
+    fun anUndoThatIsCutOffGoesOnUndoing() {
+        val (batch, rule) = mixedFolder()
+        val before = folder.contents()
+        start(batch, rule)
+        for (allowed in listOf(2, 0, 1, 3)) {
+            files.allowed = allowed
+            assertTrue(resume().let { if (last()!!.undoing) it else undo() } is RenameOutcome.Stopped)
+            assertTrue(last()!!.undoing)
+        }
+        files.allowed = Int.MAX_VALUE
+        assertEquals(done, resume())
+        assertEquals(before, folder.contents())
+        assertNull(last())
+    }
+
+    /** Stop, as the button does it: what is done is saved, and it can go on. */
+    @Test
+    fun stoppingKeepsWhatIsDone() {
+        val names = (1..5).map { "p$it.jpg" }.onEach { folder.add(it) }.toTypedArray()
+        val batch = folder.batch(*names)
+        val outcome = runBlocking {
+            val running = async(Dispatchers.Default) { renamer.start(batch, batch.plan(number)) }
+            var renames = 0
+            files.beforeRename = { if (++renames == 3) running.cancel() }
+            runCatching { running.await() }.exceptionOrNull()
+        }
+        assertTrue("$outcome", outcome is CancellationException)
+        assertEquals(3 to 5, last()!!.let { it.done to it.total })
+        assertEquals(setOf("1.jpg", "2.jpg", "3.jpg", "p4.jpg", "p5.jpg"), folder.contents().keys)
+
+        assertEquals(done, resume())
+        assertEquals((1..5).map { "$it.jpg" }.toSet(), folder.contents().keys)
+    }
+
+    // What changed since the preview, or meanwhile
+
+    @Test
+    fun nothingIsRenamedWhenThePreviewIsOutdated() {
+        listOf("a.jpg", "b.jpg", "c.jpg", "d.jpg").forEach { folder.add(it) }
+        val batch = folder.batch("a.jpg", "b.jpg", "c.jpg", "d.jpg")
+        folder.add("a.jpg", "edited since")
+        check(File(folder.path("b.jpg")).delete())
+        folder.add("3.jpg", "a new file")
+        val before = folder.contents()
+
+        val outcome = start(batch) as RenameOutcome.Outdated
+
+        assertEquals(setOf("a.jpg", "b.jpg", "3.jpg").map(folder::path).toSet(), outcome.paths.toSet())
+        assertEquals(before, folder.contents())
+        assertNull(last())
+    }
+
+    /** A new file takes a name while the batch runs: it is not replaced, and the batch can be undone. */
+    @Test
+    fun aNameTakenMeanwhileStopsTheBatch() {
+        folder.add("a.jpg")
+        folder.add("b.jpg")
+        var renames = 0
+        files.beforeRename = { if (++renames == 1) folder.add("2.jpg", "a new file") }
+
+        val outcome = start(folder.batch("a.jpg", "b.jpg"))
+
+        assertEquals(RenameOutcome.Stopped(folder.path("b.jpg"), RenameFailure.NAME_TAKEN), outcome)
+        assertEquals("a new file", folder.contents()["2.jpg"])
+        assertEquals(done, undo())
+        assertEquals(setOf("a.jpg", "b.jpg", "2.jpg"), folder.contents().keys)
+    }
+
+    @Test
+    fun aFileChangedOrGoneMeanwhileStopsTheBatch() {
+        listOf("a.jpg", "b.jpg", "c.jpg").forEach { folder.add(it) }
+        var renames = 0
+        files.beforeRename = { if (++renames == 1) folder.add("b.jpg", "edited meanwhile") }
+        val batch = folder.batch("a.jpg", "b.jpg", "c.jpg")
+        assertEquals(RenameOutcome.Stopped(folder.path("b.jpg"), RenameFailure.CHANGED), start(batch))
+        check(File(folder.path("b.jpg")).delete())
+        assertEquals(RenameOutcome.Stopped(folder.path("b.jpg"), RenameFailure.MISSING), resume())
+        assertEquals(done, undo())
+        assertEquals(setOf("a.jpg", "c.jpg"), folder.contents().keys)
+    }
+
+    @Test
+    fun aRefusedRenameStopsTheBatch() {
+        folder.add("a.jpg")
+        files.allowed = 0
+        assertEquals(
+            RenameOutcome.Stopped(folder.path("a.jpg"), RenameFailure.NOT_ALLOWED),
+            start(folder.batch("a.jpg")),
+        )
+    }
+
+    /** Starting another batch over one that is half done would leave files at temporary names for good. */
+    @Test
+    fun aHalfDoneBatchComesFirst() {
+        folder.add("a.jpg")
+        folder.add("b.jpg")
+        files.allowed = 1
+        start(folder.batch("a.jpg", "b.jpg"))
+        files.allowed = Int.MAX_VALUE
+        assertEquals(RenameOutcome.Unfinished, start(folder.batch("b.jpg"), RenameFolder.rule("x")))
+        assertEquals(setOf("1.jpg", "b.jpg"), folder.contents().keys)
+    }
+
+    @Test
+    fun aBatchThatChangesNothingLeavesTheLastOneToUndo() {
+        folder.add("a.jpg")
+        start(folder.batch("a.jpg"))
+        assertEquals(done, start(folder.batch("1.jpg")))
+        assertEquals(done, undo())
+        assertEquals(setOf("a.jpg"), folder.contents().keys)
+    }
+
+    // Undo
+
+    @Test
+    fun undoLeavesPhotosEditedSinceAndSaysSo() {
+        listOf("a.jpg", "b.jpg", "c.jpg").forEach { folder.add(it) }
+        start(folder.batch("a.jpg", "b.jpg", "c.jpg"))
+        folder.add("1.jpg", "edited since")
+        check(File(folder.path("2.jpg")).delete())
+
+        assertEquals(RenameOutcome.Finished(listOf(folder.path("1.jpg"))), undo())
+
+        assertEquals(mapOf("1.jpg" to "edited since", "c.jpg" to "photo first called c.jpg"), folder.contents())
+        assertNull(last())
+    }
+
+    /** Without its card every photo looks deleted; the way back must wait, not be forgotten. */
+    @Test
+    fun undoWaitsForTheCard() {
+        folder.add("a.jpg")
+        start(folder.batch("a.jpg"))
+        files.connected = false
+        assertEquals(RenameOutcome.Stopped(folder.path("1.jpg"), RenameFailure.NO_STORAGE), undo())
+        files.connected = true
+        assertEquals(done, undo())
+        assertEquals(setOf("a.jpg"), folder.contents().keys)
+    }
+
+    @Test
+    fun aCardTakenOutStopsTheBatch() {
+        folder.add("a.jpg")
+        folder.add("b.jpg")
+        files.beforeRename = { files.connected = false }
+        val outcome = start(folder.batch("a.jpg", "b.jpg"))
+        assertEquals(RenameOutcome.Stopped(folder.path("b.jpg"), RenameFailure.NO_STORAGE), outcome)
+        files.connected = true
+        files.beforeRename = {}
+        assertEquals(done, resume())
+        assertEquals(setOf("1.jpg", "2.jpg"), folder.contents().keys)
+    }
+
+    @Test
+    fun withoutABatchThereIsNothingToDo() {
+        assertEquals(done, undo())
+        assertEquals(done, resume())
+    }
+
+    @Test
+    fun letterCaseAloneCanBeChanged() {
+        folder.add("IMG_1.JPG")
+        val lower = RenameFolder.rule("{name}").copy(letterCase = LetterCase.LOWER, lowercaseExtension = true)
+        assertEquals(done, start(folder.batch("IMG_1.JPG"), lower))
+        assertEquals(setOf("img_1.jpg"), folder.contents().keys)
+    }
+}

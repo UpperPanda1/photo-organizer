@@ -8,8 +8,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.BatchRenamer
 import org.rafee_m.photo.core.data.DedupScanner
 import org.rafee_m.photo.core.data.DedupScope
 import org.rafee_m.photo.core.data.openStores
@@ -24,6 +27,9 @@ import java.io.File
  */
 @RunWith(AndroidJUnit4::class)
 class DatabaseMigrationTest {
+    @get:Rule
+    val temp = TemporaryFolder()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     private fun schema(version: Int): JSONObject {
@@ -158,5 +164,22 @@ class DatabaseMigrationTest {
         files.decodes = 0
         scanner.scan(scope, AnalysisOptions())
         assertEquals("its full size is saved now", 0, files.decodes)
+    }
+
+    /** Version 6 adds the journal of batch renames: sessions stay, and a rename started after the upgrade is kept. */
+    @Test
+    fun version5SessionsSurviveAndARenameIsRemembered() = runBlocking {
+        createDatabase(5)
+        val folder = RenameFolder(temp.newFolder())
+        folder.add("a.jpg")
+
+        val stores = openStores(context)
+        assertEquals(null, stores.renames.last.first())
+        val batch = folder.batch("a.jpg")
+        BatchRenamer(stores.renames, WatchedRenameFiles()).start(batch, batch.plan(RenameFolder.rule("Trip")))
+
+        assertEquals("Old", stores.sessions.load(1)!!.info.setup.name)
+        assertEquals(listOf("/sd/DCIM/a.jpg", "/sd/DCIM/b.jpg"), stores.sessions.load(1)!!.items.map { it.path })
+        assertEquals(1, stores.renames.last.first()!!.photos)
     }
 }

@@ -144,6 +144,24 @@ class WayBackTest {
         }
     }
 
+    /**
+     * A burst of raw files: equal sizes, one second. Which name is in use still tells how far it got, except that a
+     * whole swap of two such photos, none of it saved, looks like one not begun.
+     */
+    @Test
+    fun photosThatLookAlikeAreFoundByTheNamesInUse() {
+        fun found(steps: List<RenameStep>, saved: Int, reached: Int): Int {
+            val storage = FakeStorage(whereFilesAre(steps).map { it.from })
+            steps.take(reached).forEach(storage::run)
+            return stepsDone(steps, saved) { path, _ -> storage.isTaken(path) }
+        }
+        val chain = listOf(step("c.jpg", "d.jpg"), step("b.jpg", "c.jpg"), step("a.jpg", "b.jpg"))
+        val points = (0..3).flatMap { reached -> (0..reached).map { saved -> saved to reached } }
+        assertEquals(points.map { it.second }, points.map { (saved, reached) -> found(chain, saved, reached) })
+        val partOfSwap = points - (0 to 3)
+        assertEquals(partOfSwap.map { it.second }, partOfSwap.map { (saved, reached) -> found(swap, saved, reached) })
+    }
+
     /** Done, not done and half done; the photo after it tells the first two apart. */
     @Test
     fun aChangeOfLetterCaseIsJudgedByWhatCameAfterIt() {

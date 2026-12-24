@@ -98,7 +98,7 @@ photo-organizer/
 └── *.md                      README.md, project.md, SUMMARY.md, CHANGES.md, CLAUDE.md, RELEASE.md
 ```
 
-Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`; `:feature:settings` → `:core:designsystem`; `:feature:organizer` → `:core:media`; `:feature:dedup` → `:core:data`, `:core:media`, `:core:designsystem`; `:core:data` → `:core:dedup`. Feature modules never depend on each other or on `:app`.
+Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`; `:feature:settings` → `:core:designsystem`; `:feature:organizer` → `:core:media`; `:feature:dedup` → `:core:data`, `:core:media`, `:core:designsystem`; `:core:data` → `:core:dedup`, `:core:batch`. Feature modules never depend on each other or on `:app`.
 
 `core/` and `feature/` modules are **Kotlin Multiplatform** modules with Android as their only target for now. Their code lives in `src/commonMain` (platform-neutral) and `src/androidMain` (Android-only). `:app` is a plain Android module.
 
@@ -227,17 +227,17 @@ Behaviour worth knowing before changing it:
 
 ### 4.5 `:core:data` — saved sessions (Room)
 
-Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:session` to its users (`api`). Not yet used by `:app` except in tests.
+Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:session`, `:core:dedup` and `:core:batch` to its users (`api`).
 
 | File | Role |
 |---|---|
 | `core/data/build.gradle.kts` | Applies `photo.room`, sets the namespace, depends on `:core:session`; DataStore for the settings file. |
 | `src/commonMain/.../SessionStore.kt` | **The public API.** `sessions` (Flow of all sessions with counts, latest used first), `create`, `load` (→ `StoredSession`: info + items in order), `save` (writes a `SessionChanges` batch), `updateSort`, `rename`, `removeItems` (applied items, ≤ 500 ids per statement), `delete`. Every write is one transaction. |
-| `src/androidMain/.../Stores.android.kt` | `openStores(context, inMemory = false)` → `Stores(sessions, folders)` sharing one `photo.db` on Android's built-in SQLite (`AndroidSQLiteDriver`); one per process. |
+| `src/androidMain/.../Stores.android.kt` | `openStores(context, inMemory = false)` → `Stores(sessions, folders, dedup, hashes, renames)` sharing one `photo.db` on Android's built-in SQLite (`AndroidSQLiteDriver`); one per process. |
 | `src/commonMain/.../FolderStore.kt` | Target folders: `folders` (the library of every folder used, order added), `sessionFolders(id)` (one session's tray, its order), `add(path)` (library; returns the existing folder for a known path), `addToSession` (at the end), `removeFromSession`, `setSessionFolders`, `universal` (live, in order) / `universalFolders` / `setUniversalPaths` (by path, adding new folders, one transaction: the folder step's Save) / `updateUniversal` (read, change and write the order in one transaction; Settings → Universal folders). |
 | `src/commonMain/.../FolderDao.kt` | Folder SQL. Internal. |
 | `src/commonMain/.../SettingsFile.kt` | The app's one settings file (DataStore Preferences): `SETTINGS_FILE_NAME`, `openSettingsDataStore` (once per process; a damaged file is replaced by an empty one) and `recoverReadErrors` (a file that cannot be read gives the defaults at once and is retried after 1, 2, 4 … s, at most a minute apart; unit-tested in `SettingsFileTest`). `putOrRemove` (stores a value only when it differs from its default, so a default changed later still applies). Every settings store reads and writes through it. |
-| `src/commonMain/.../PhotoDatabase.kt` | Room `@Database` (version 5; 1→2 adds the `folder` table, 2→3 adds `session_folder` and `folder.universalPosition`, 3→4 the deduplicator's tables, 4→5 `file_hash.fullWidth`/`fullHeight`, all automatic; `FoldersPerSession` gives every existing session all folders it showed before) and its generated constructor. |
+| `src/commonMain/.../PhotoDatabase.kt` | Room `@Database` (version 6; 1→2 adds the `folder` table, 2→3 adds `session_folder` and `folder.universalPosition`, 3→4 the deduplicator's tables, 4→5 `file_hash.fullWidth`/`fullHeight`, 5→6 the journal of batch renames, all automatic; `FoldersPerSession` gives every existing session all folders it showed before) and its generated constructor. |
 | `src/commonMain/.../SessionDao.kt` | The SQL. Internal. |
 | `src/commonMain/.../FileOperations.kt` | `FileOperations` (`isChanged`: another file than the one listed is at the path now; delete, move, announce to gallery apps), `FileResult`, `FailureReason`, `numberedName` ("a (1).jpg"). Every operation is safe to repeat. |
 | `src/androidMain/.../AndroidFileOperations.kt` | Plain file access: delete; move = rename on the same volume, otherwise (only when it fits the space left) copy to `.name.part` → flush to the storage → compare size + SHA-256 → publish → delete original, a failed copy removed; a file whose whole volume is gone (card taken out) is never "done"; name clash = keep both (`name (1).jpg`), identical file already there = only remove the original; already-moved source = done. Media scanner told about every changed path. `testFileOperations(allowRename)` for tests. |
@@ -246,7 +246,12 @@ Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:sess
 | `src/commonMain/.../MediaFiles.kt` | Which extensions count as photo/video (`mediaTypeOf`), picker row order, the MediaStore path filter (`pathSelection`, LIKE-escaping). |
 | `src/androidMain/.../AndroidMediaLibrary.kt` | Android implementation: folders via the file system, one directory at a time, one `stat` per entry (`Files.readAttributes`: type, size and date together; entries gone or unreadable since listing are left out); sessions via one MediaStore query per 400 sources (sizes and dates come from the index, no file is opened). Missing "date taken" falls back to date modified. |
 | `src/commonMain/.../Entities.kt` | Tables `session`, `item` (deleting a session deletes its items), `folder` (unique path; `universalPosition`) and `session_folder` (a session's tray: folder and position; deleted with the session), plus partial rows for cheap updates. Internal. |
-| `core/data/schemas/.../1.json`, `2.json`, `3.json` | Exported schema per version, generated by the build. Commit them; never edit by hand. The migration test builds a version-1 database from `1.json`. |
+| `src/commonMain/.../BatchRenamer.kt` | Carries out a batch rename (plan from `:core:batch`): `start`, `resume`, `undo`, `last` (what can be undone or finished). Checks the whole plan against the storage first (`Outdated`: nothing renamed), then each file and its new name right before its rename; stops at the first one that fails (`Stopped`). Saves every 200 renames. No screen uses it yet. |
+| `src/commonMain/.../RenameJournal.kt`, `RenameEntities.kt`, `RenameDao.kt` | Version 6 tables `rename_batch` (the last batch: how many steps done, whether going back) and `rename_step` (from, to, size and date of the file). Written before the first rename; progress and `followRenames` share one transaction. |
+| `src/commonMain/.../FollowRenames.kt` | What moves to a renamed file's new path: session items, single files among the sources of both tools' sessions, Find Duplicates' marks, fingerprints and verdicts. **A new table with file paths must be added here.** |
+| `src/commonMain/.../RenameFiles.kt`, `src/androidMain/.../AndroidRenameFiles.kt` | The storage as a batch rename needs it, and on Android. `testRenameFiles()` for tests. |
+| `src/androidMain/.../SharedStorage.kt` | `storageGone` (a card taken out), `announceToGalleries` (media index); shared by the file operations of all tools. |
+| `core/data/schemas/.../1.json` … `6.json` | Exported schema per version, generated by the build. Commit them; never edit by hand. The migration test builds a version-1 database from `1.json`. |
 
 Media behaviour: a folder source includes its sub-folders; overlapping sources yield each file once; files MediaStore does not index (e.g. under a `.nomedia` folder) are not part of a session — the same set a gallery app shows. Hidden files and folders (name starts with `.`) are not listed in the picker. To support another file type, add its extension in `MediaFiles.kt`.
 
@@ -392,7 +397,7 @@ Package `org.rafee_m.photo.feature.dedup`. Applies `photo.kmp.compose`; depends 
 
 ### 4.11 `:core:batch` — batch rename rules
 
-Package `org.rafee_m.photo.core.batch`. Pure Kotlin, no Android, no I/O. **Not used by the app yet** (batch tools plan, steps 3–5). Design and reasons: `docs/plans/2026-12-23-batch-tools-plan.md` §6.1.
+Package `org.rafee_m.photo.core.batch`. Pure Kotlin, no Android, no I/O. Used by `:core:data` (`BatchRenamer`); **no screen yet** (batch tools plan, steps 4–5). Design and reasons: `docs/plans/2026-12-23-batch-tools-plan.md` §6.1.
 
 | File | Role |
 |---|---|
@@ -473,6 +478,9 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `FolderTrayTest.kt` | Real taps and drags: tap a tile = move; drag the card onto a chip or grid tile = move; release on the tray elsewhere = nothing; carried preview: size, corner beside the finger (tray on top and at the bottom), not below the carry line, not with the tray collapsed, released elsewhere = skip; holding a photo still requests no frames; holding it at the row's end scrolls to the last folder; tray on top by default or between photo and buttons (`trayPosition`), drops and release rules the same at the bottom, a tapped folder pulls the photo towards the tray; style switch and collapse. |
 | `FolderPickerTest.kt`, `FolderPickerRouteTest.kt` | Folder picker: in `LOCATIONS` mode no "New folder" and its own hint; several folders ticked across folders, only folders listed, a folder and one inside it both kept, a new folder ticked by its path, starting again clears; up to the roots then "close"; rows open or tick, Add needs a choice and reports it, chips; the route adds two folders together and back goes up folder by folder, closing at the roots. |
 | `DatabaseMigrationTest.kt` | Database files built from each committed `<version>.json` open with today's code: version 1 keeps its sessions, version 2 sessions keep every folder in tray order, version 3 sessions stay and the deduplicator's tables work, version 4 saved results stay and a hidden file without its full size is decoded once more (an indexed one is not); folders keep insertion order and are not duplicated. |
+| `BatchRenamerTest.kt` | Batch renames of real files with the real store: done and undone; cut off at every step with every number of renames the journal does not know of, then finished and undone; undo itself cut off; Stop; an outdated preview; a name taken, a file edited, gone or refused meanwhile; a card taken out; a half-done batch comes first. |
+| `RenameFollowTest.kt` | Two photos trade names: the one marked for deletion is the one Apply deletes; sources, marks and scan results follow (nothing is read again) and come back with an undo; 5,000 photos journaled in time. |
+| `RenameFolder.kt` | A real folder of small files to rename, and `WatchedRenameFiles`: the real storage that can refuse, lose its card or be watched. |
 | `DedupStoreTest.kt` | Deduplicator sessions (sources, types, summary), marks per session (set, change, clear), cascade on delete, `forget` in every session, dismissed pairs stored once. |
 | `DedupScannerTest.kt` | The scanner on real JPEGs and the real database: exact copies found, a second scan reads nothing (all reused), a changed file is read again, a cancelled scan keeps what was recorded (deterministic: cancelled from the progress report), files gone are forgotten, a file that is no picture is not decoded again, a decode that failed this time is tried again, progress starts with the listing; an EXIF-turned JPEG decodes as shown at the decode side with its full size turned the same way (also on Android 8, `@Config(sdk = [26])`); digests. |
 | `DedupScanCacheTest.kt` | What a scan keeps, over `FakeDedupFiles` (no native graphics): a filtered or empty listing keeps the results of files still there, a gone file's are forgotten, ORB verdicts are saved with the batches and hold only while both photos are unchanged, the CPU work never runs on the caller's thread. |
@@ -680,6 +688,7 @@ All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults 
 | Review grouping and order of sections | `review/ReviewViewModel.kt` (`group`) |
 | What Apply does to files (rename, copy-verify, name clashes) | `:core:data` `AndroidFileOperations.kt` |
 | How new names are built, numbered and kept apart (batch rename) | `:core:batch`: a word → `PatternParser.kt` + `NewName.kt`; clashes → `NameGiver.kt`; pairs → `PhotoGroups.kt` |
+| How a batch rename is carried out, resumed, undone | `:core:data` `BatchRenamer.kt`; order and way back `:core:batch` `RenameStep.kt`, `WayBack.kt`; what follows a renamed file `FollowRenames.kt` |
 | When a file counts as changed since it was listed | `:core:dedup` `FileState.matches` (both tools) |
 | How often decisions are saved | `LiveSessions.DEFAULT_SAVE_DELAY_MILLIS` (1.5 s) |
 | Undo depth | `SessionEngine.DEFAULT_UNDO_LIMIT` (50) |

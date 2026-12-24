@@ -62,4 +62,4 @@ internal fun extensionOf(name: String): String = endingOf(name).removePrefix("."
 internal fun endingOf(name: String): String = name.substring(stemOf(name).length)
 
 /** Shared storage ignores letter case: two names with the same key are one file. */
-internal fun nameKey(name: String): String = name.lowercase()
+fun nameKey(name: String): String = name.lowercase()

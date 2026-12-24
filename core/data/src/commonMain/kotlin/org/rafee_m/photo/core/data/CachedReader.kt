@@ -194,6 +194,15 @@ internal fun FileHashEntity.copy(
     width, height, fingerprintVersion, decodeFailed, fullWidth, fullHeight,
 )
 
+/**
+ * The same file at [path]. Renaming raises Android's change counter though the content stays, so it is left open here:
+ * size and date still have to match.
+ */
+internal fun FileHashEntity.renamed(path: String) = FileHashEntity(
+    path, size, modified, orientation, generation = null, sampleDigest, fullDigest, hash, variants, quality, sharpness,
+    width, height, fingerprintVersion, decodeFailed, fullWidth, fullHeight,
+)
+
 private fun bytesOf(longs: LongArray): ByteArray = ByteArray(longs.size * Long.SIZE_BYTES) { i ->
     (longs[i / Long.SIZE_BYTES] ushr (i % Long.SIZE_BYTES * Byte.SIZE_BITS)).toByte()
 }

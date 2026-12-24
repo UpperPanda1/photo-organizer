@@ -1,7 +1,6 @@
 package org.rafee_m.photo.core.data
 
 import android.content.Context
-import android.media.MediaScannerConnection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.dedup.FileState
@@ -112,22 +111,10 @@ class AndroidFileOperations internal constructor(
         }
     }
 
-    override fun announce(paths: Collection<String>) {
-        if (context != null && paths.isNotEmpty()) {
-            MediaScannerConnection.scanFile(context, paths.toTypedArray(), null, null)
-        }
-    }
+    override fun announce(paths: Collection<String>) = announceToGalleries(context, paths)
 
     private companion object {
         const val BUFFER = 64 * 1024
-        const val VOLUMES = "/storage/"
-
-        /** Android mounts each volume at `/storage/<name>` and takes that folder away with the volume. */
-        fun storageGone(file: File): Boolean {
-            val path = file.absolutePath
-            if (!path.startsWith(VOLUMES)) return false
-            return !File(VOLUMES, path.removePrefix(VOLUMES).substringBefore('/')).exists()
-        }
 
         /** One file on disk (same device and inode), however each path reaches it. */
         fun isSameFile(a: File, b: File): Boolean = try {

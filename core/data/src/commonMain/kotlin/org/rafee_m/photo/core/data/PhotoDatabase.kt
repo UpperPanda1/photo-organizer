@@ -15,7 +15,8 @@ import androidx.sqlite.execSQL
  *
  * History: 1 = sessions and items; 2 = target folders (new table, automatic migration); 3 = folders per session
  * and universal folders ([FoldersPerSession]); 4 = the deduplicator's tables (new tables, automatic migration);
- * 5 = each photo's full size in `file_hash` (two nullable columns, automatic migration).
+ * 5 = each photo's full size in `file_hash` (two nullable columns, automatic migration);
+ * 6 = the journal of batch renames (new tables, automatic migration).
  */
 @Database(
     entities = [
@@ -28,14 +29,17 @@ import androidx.sqlite.execSQL
         DedupMarkEntity::class,
         NotDuplicateEntity::class,
         PairVerdictEntity::class,
+        RenameBatchEntity::class,
+        RenameStepEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = FoldersPerSession::class),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 @ConstructedBy(PhotoDatabaseConstructor::class)
@@ -45,6 +49,8 @@ internal abstract class PhotoDatabase : RoomDatabase() {
     abstract fun folderDao(): FolderDao
 
     abstract fun dedupDao(): DedupDao
+
+    abstract fun renameDao(): RenameDao
 }
 
 /**

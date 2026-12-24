@@ -70,7 +70,8 @@ fun whereFilesAre(done: List<RenameStep>): List<RenameStep> {
  *
  * A step counts only when its file is found further on, so files on a card taken out are not taken for renamed. A
  * change of letter case looks the same before and after. It counts when a later step was carried out, else it is done
- * once more, which harms nothing.
+ * once more, which harms nothing. Two photos of one size and second that traded names are not told apart from two that
+ * did not yet: they would trade again.
  */
 fun stepsDone(steps: List<RenameStep>, saved: Int, isAt: (path: String, step: Int) -> Boolean): Int {
     val byStart = HashMap<String, Int>()
@@ -80,13 +81,14 @@ fun stepsDone(steps: List<RenameStep>, saved: Int, isAt: (path: String, step: In
     while (at < steps.size) {
         val step = steps[at]
         val further = byStart[nameKey(step.to)]?.takeIf { it > at }?.let { steps[it].to }
-        val here = isAt(step.from, at)
-        if (here && further != null && nameKey(further) == nameKey(step.from)) {
-            at += 2 // by way of a temporary name and back, one right after the other
-        } else {
-            val moved = isAt(step.to, at) || (further != null && isAt(further, at))
-            if (here || !moved) break
-            done = ++at
+        // A new name is free until its step's turn, so a file there is enough, also when others look just like it.
+        val moved = isAt(step.to, at)
+        val here = !moved && isAt(step.from, at)
+        when {
+            moved || (!here && further != null && isAt(further, at)) -> done = ++at
+            // By way of a temporary name and back, one right after the other.
+            here && further != null && nameKey(further) == nameKey(step.from) -> at += 2
+            else -> break
         }
     }
     return done

@@ -12,6 +12,7 @@ class Stores internal constructor(
     val folders: FolderStore,
     val dedup: DedupStore,
     val hashes: HashCache,
+    val renames: RenameJournal,
 )
 
 /**
@@ -34,5 +35,6 @@ fun openStores(context: Context, inMemory: Boolean = false): Stores {
         FolderStore(db),
         DedupStore(db, System::currentTimeMillis),
         HashCache(db),
+        RenameJournal(db, System::currentTimeMillis),
     )
 }

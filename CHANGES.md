@@ -62,6 +62,17 @@ A report per working session, newest first. Each entry says what changed, why, h
 - `stepsDone` finds out after a killed app how many steps were done, from what is on the storage. A change of letter case looks the same before and after; it is judged by the steps after it. The random test found this: the first version stopped there.
 - 900,000 random interruptions passed once; 18,000 stay in the tests. The rules broken on purpose in nine ways: eight noticed, the ninth (a finished swap) got its own test.
 
+### 4. Carrying a batch out (`:core:data`, database version 6)
+
+- **`BatchRenamer`**: `start`, `resume`, `undo`. The batch is written to the database before the first file is touched. Every file and every new name is checked against the storage before the start (anything different: nothing is renamed) and again right before its own rename.
+- **It stops at the first failure**, unlike Apply, which goes on: the plan holds only as a whole, and a card taken out would fail thousands of files one by one. What was done can be continued or undone.
+- **Everything saved about a photo follows it**, in the transaction that counts the rename as done: decisions, marks, single files among a session's sources, fingerprints and verdicts. This is part 2 of the plan's §4.1. Undo brings it back.
+- **More than the plan named:** Find Duplicates finds its keep/delete marks by path alone, so a mark left behind would have passed to the photo that gets the name; and an old mark waiting at the new name would have passed to the renamed photo. Fingerprints would have been worked out again, one decode per photo.
+- **Only the last batch can be undone**, and a half-done batch has to be finished or undone before another starts; else files could stay at temporary names.
+- **Written every 200 renames**, not after each. What the last ones did is read from the storage after a killed app.
+- **Found by the tests:** photos of equal size and second (an uncompressed burst) confused the recovery. The names in use now decide where they can. One case is left: such a pair that traded names within the last 200 renames before a kill trades them again; no file is lost.
+- **Speed** (this build machine): everything around the renames of 5,000 photos, with a session and marks for all of them, about 0.4 s.
+
 ## 2026-12-23 (fifth task) — Batch rename: the rules
 
 **Asked:** research how renaming should work (numbering, clashes, patterns, order, what was missed), make it configurable and easy to understand, and build it accurately and efficiently. Step 2 of the batch tools plan.
