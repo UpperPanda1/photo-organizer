@@ -119,6 +119,23 @@ class RenameLibraryTest {
         assertEquals(files, read(*files.toTypedArray()))
     }
 
+    /** The index can be behind: a photo deleted or edited by an app that told nobody. */
+    @Test
+    fun aListIsBroughtUpToWhatIsOnTheStorage() = runBlocking {
+        val dir = temp.newFolder("DCIM")
+        fun file(name: String, content: String) = File(dir, name).apply {
+            writeText(content)
+            check(setLastModified(5_000_789))
+        }
+        val same = RenameFile(file("same.jpg", "abc").path, 3, 5_000_000, takenMillis = 1, camera = "X")
+        val edited = RenameFile(file("edited.jpg", "abcdef").path, 3, 5_000_000, takenMillis = 1, camera = "X")
+        val gone = RenameFile("${dir.path}/gone.jpg", 3, 5_000_000)
+
+        val now = library.asStored(listOf(gone, edited, same))
+
+        assertEquals(listOf(RenameFile(edited.path, 6, 5_000_789, takenMillis = 1), same), now)
+    }
+
     @Test
     fun thePhonesClockIsUsedWhereThereIsNoOther() {
         assertEquals(PhotoTime(2025, 2, 20, 14, 15, 3, millis = 250), library.phoneTime(1_740_039_303_250))

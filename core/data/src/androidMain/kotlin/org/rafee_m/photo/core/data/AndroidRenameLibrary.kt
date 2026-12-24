@@ -3,6 +3,7 @@ package org.rafee_m.photo.core.data
 import android.content.Context
 import android.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.batch.PhotoTime
 import org.rafee_m.photo.core.batch.RenameFile
@@ -42,6 +43,23 @@ class AndroidRenameLibrary(context: Context) : RenameLibrary {
             takenMillis = file.takenMillis ?: clock?.inPhoneZone(),
             camera = exif.getAttribute(ExifInterface.TAG_MODEL)?.trim()?.ifEmpty { null } ?: file.camera,
         )
+    }
+
+    override suspend fun asStored(files: List<RenameFile>): List<RenameFile> = withContext(Dispatchers.IO) {
+        files.mapNotNull { file ->
+            ensureActive()
+            val state = fileState(file.path)
+            when {
+                state == null -> null
+                state.matches(file.sizeBytes, file.modifiedMillis) -> file
+                else -> file.copy(
+                    sizeBytes = state.sizeBytes,
+                    modifiedMillis = state.modifiedMillis,
+                    takenTime = null,
+                    camera = null,
+                )
+            }
+        }
     }
 
     override fun phoneTime(millis: Long): PhotoTime =

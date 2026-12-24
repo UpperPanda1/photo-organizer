@@ -8,8 +8,7 @@ import java.io.File
 class AndroidRenameFiles(context: Context?) : RenameFiles {
     private val app = context?.applicationContext
 
-    override fun state(path: String): FileState? =
-        File(path).let { if (it.isFile) FileState(it.length(), it.lastModified()) else null }
+    override fun state(path: String): FileState? = fileState(path)
 
     override fun isTaken(path: String): Boolean = File(path).exists()
 
@@ -19,6 +18,10 @@ class AndroidRenameFiles(context: Context?) : RenameFiles {
 
     override fun announce(paths: Collection<String>) = announceToGalleries(app, paths)
 }
+
+/** Null when there is no file at [path]. */
+internal fun fileState(path: String): FileState? =
+    File(path).let { if (it.isFile) FileState(it.length(), it.lastModified()) else null }
 
 /** For tests: no media scanner. */
 fun testRenameFiles(): RenameFiles = AndroidRenameFiles(null)

@@ -22,6 +22,12 @@ interface RenameLibrary {
      */
     suspend fun withCameraData(files: List<RenameFile>): List<RenameFile>
 
+    /**
+     * [files] as they are on the storage now, which the index can be behind of: without those that are gone, and with
+     * the size and date of those that were edited (whose camera data has to be read again). Asks for each file.
+     */
+    suspend fun asStored(files: List<RenameFile>): List<RenameFile>
+
     /** What the phone's clock showed at [millis]. */
     fun phoneTime(millis: Long): PhotoTime
 }
