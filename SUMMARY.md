@@ -23,6 +23,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [4.9 `:core:dedup` — finding duplicates](#49-corededup--finding-duplicates)
   - [4.10 `:feature:dedup` — Find Duplicates](#410-featurededup--find-duplicates)
   - [4.11 `:core:batch` — batch rename rules](#411-corebatch--batch-rename-rules)
+  - [4.12 `:feature:batch` — Batch tools](#412-featurebatch--batch-tools)
 - [5. Tests](#5-tests)
 - [6. Quality tooling and CI](#6-quality-tooling-and-ci)
 - [7. Scripts](#7-scripts)
@@ -45,6 +46,7 @@ Keep this file current: any change that adds, removes or re-purposes a file upda
   - [9.15 Database schema](#915-database-schema)
   - [9.16 Swiper settings](#916-swiper-settings)
   - [9.17 Organizer: where to change what](#917-organizer-where-to-change-what)
+  - [9.18 Rename tool: where to change what](#918-rename-tool-where-to-change-what)
 
 ---
 
@@ -54,7 +56,7 @@ Milestones 0–4 of [`project.md`](project.md) (the app shell and the complete o
 
 | Works | Not built yet |
 |---|---|
-| Home screen with two tool cards and a settings button; Material You colours (fixed green palette on 8–11) | Home card summary for Find Duplicates ("42 duplicates · 310 MB") |
+| Home screen with three tool cards and a settings button; Material You colours (fixed green palette on 8–11) | Home card summary for Find Duplicates ("42 duplicates · 310 MB") |
 | Settings → Swipe & Organize: every swipe-screen and new-session option, grouped, with reset; universal folders chosen and ordered on their own page | |
 | Settings: theme (system/light/dark), wallpaper colours or one of five palettes, pure black (OLED); stored, applied from the first frame | |
 | Organizer session list: several sessions, progress, rename, delete | Folder library: rename and recolour folders |
@@ -67,8 +69,8 @@ Milestones 0–4 of [`project.md`](project.md) (the app shell and the complete o
 | Decisions saved in batches; sessions survive app kill and reboot (undo log is not kept) | |
 | One short cross-fade for every screen change; back navigation; state survives rotation | |
 | Find Duplicates: several sessions; picker for what to check (ticking optional), then the predefined search locations (Settings page; tick, Select all, add, remove, Save in the step); scan with progress, Stop and saved results (continues where it left off); exact copies, similar photos (incl. edited copies) and same-scene sets; "How alike" levels; set page with Keep / Delete, Compare with shared zoom, Not duplicates; Delete with a question and a 5-second Undo, each file checked just before; its own settings page | Excluded folders, an editable preferred-folder list, similar videos |
-| Batch rename underneath, without a screen: new names, renaming, undo, resume after a killed app; decisions, marks and scan results follow | Its screens (next); remove metadata, tags, fix dates |
-| Lint, detekt, 818 tests, screenshot tests, release build, CI | |
+| Batch tools → Rename: picker, starting points, a pattern with words (date, time, number, old name, folder, camera, size, type) and their options, find and replace, order, numbering, live preview with files to check, progress with Stop, result with Undo; the last rename undone or finished later; last choices and patterns remembered; decisions, marks and scan results follow each file | Remove metadata, tags, fix dates |
+| Lint, detekt, 883 tests, screenshot tests, release build, CI | |
 
 ## 2. Project map
 
@@ -76,13 +78,14 @@ Milestones 0–4 of [`project.md`](project.md) (the app shell and the complete o
 photo-organizer/
 ├── app/                      Android application: activity, navigation, manifest, icon, all tests
 ├── core/
-│   ├── batch/                Rules of the batch tools: new names, order of renaming (pure Kotlin; no screen yet)
+│   ├── batch/                Rules of the batch tools: new names, order of renaming (pure Kotlin)
 │   ├── data/                 Saved sessions: Room database (schemas/ = exported schema per version)
 │   ├── designsystem/         Theme (colours) shared by every screen
 │   ├── dedup/                Finding duplicates: exact stages, hashes, pairs, sets, ORB (pure Kotlin)
 │   ├── media/                Showing media: thumbnails, image models, size/date formatting, zoom math
 │   └── session/              Swipe-session rules: decisions, undo, sorting (no UI, no Android)
 ├── feature/
+│   ├── batch/                Batch tools: their list, the rename screen, progress and result
 │   ├── dedup/                Find Duplicates: sessions, scan, results, sets, delete, its settings page
 │   ├── home/                 Home screen
 │   ├── organizer/            Organizer screens: sessions, picker, swipe, review (and its own settings page)
@@ -99,7 +102,7 @@ photo-organizer/
 └── *.md                      README.md, project.md, SUMMARY.md, CHANGES.md, CLAUDE.md, RELEASE.md
 ```
 
-Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`; `:feature:settings` → `:core:designsystem`; `:feature:organizer` → `:core:media`; `:feature:dedup` → `:core:data`, `:core:media`, `:core:designsystem`; `:core:data` → `:core:dedup`, `:core:batch`. Feature modules never depend on each other or on `:app`.
+Dependency direction: `:app` → `:feature:*` and `:core:*`; `:core:data` → `:core:session`; `:feature:settings` → `:core:designsystem`; `:feature:organizer` → `:core:media`; `:feature:dedup` → `:core:data`, `:core:media`, `:core:designsystem`; `:feature:batch` → `:core:data`, `:core:media`, `:core:designsystem`; `:core:data` → `:core:dedup`, `:core:batch`. Feature modules never depend on each other or on `:app`.
 
 `core/` and `feature/` modules are **Kotlin Multiplatform** modules with Android as their only target for now. Their code lives in `src/commonMain` (platform-neutral) and `src/androidMain` (Android-only). `:app` is a plain Android module.
 
@@ -187,6 +190,7 @@ Package `org.rafee_m.photo.core.designsystem`.
 | `src/commonMain/.../theme/FallbackColors.kt` | The fixed light and dark green palettes (seed `#386A20`): the app's own palette (`ThemePalette.GREEN`) and the default. |
 | `src/androidMain/.../theme/DynamicColor.android.kt` | Android implementation of wallpaper colours (Android 12+, otherwise "none") and `wallpaperColorsAvailable`. |
 | `src/commonMain/.../component/SettingsList.kt`, `SettingsControls.kt` | **Shared settings rows** (used by every settings page). List: `SettingsHeading` (primary colour, title style, a heading for TalkBack), `SettingsGroup` (rows on a raised surface, 24 dp outer and 4 dp inner corners, 2 dp apart), `SettingsRowSurface`, the internal row layout. Controls: `SettingsSwitch` (whole row toggles), `SettingsLink`, `SettingsInfo`, `SettingsCustom` (own control under the title), `SettingsSegmented` (2–4 choices; equal widths while every label fits an equal share, otherwise each segment gets the width its label needs and the rest is shared (`SegmentWidths.kt`); labels shrink to fit only beyond that, never grow; Material measures a label without the check mark's room, so the text gets its width explicitly), `SettingsSlider` (value follows the finger locally until the stored one arrives; one write when it lifts; TalkBack reads title and value), `SettingsChoice` (longer list in a dialog). Controls under a title use the row's full width. |
+| `src/commonMain/.../component/DelayedProgress.kt` | A spinner that shows only after 150 ms (pickers, rename screen). |
 | `src/commonMain/.../component/ColumnReorder.kt` | Drag-to-reorder for a short column of rows (folder step and Universal folders page; Find Duplicates' search locations): `ColumnReorder` (pure rules, unit-tested in `ColumnReorderTest`: a row takes a neighbour's place past its middle; the order is reported once on lift and shown until the data matches), `Modifier.reorderable` (measures the row, draws it on top following the finger), `DragHandle` (two-bar handle, a 48 dp drag target that is not a button; TalkBack reads "Drag to reorder …" with move up/down actions), `SettleReorder`. Moved from `:feature:organizer` 2026-11-30 for its second user; labels come from the caller. |
 | `src/commonMain/.../component/SectionBarLayout.kt` | A list's bar: title, actions and an optional trailing icon on one line when they fit, otherwise the actions on a line under the title (neither is cut on a small phone with large text). Used by the folder step's section headers and Find Duplicates' location step. |
 
@@ -199,7 +203,7 @@ Package `org.rafee_m.photo.feature.home`.
 | File | Role |
 |---|---|
 | `feature/home/build.gradle.kts` | Applies `photo.kmp.compose`, sets namespace and the package of generated string accessors; uses `:core:designsystem` (the signature shape). |
-| `src/commonMain/.../HomeScreen.kt` | The screen: top bar (title + settings button) and two tool cards. Stateless; reports taps through three callbacks. Also defines the two card shapes. |
+| `src/commonMain/.../HomeScreen.kt` | The screen: top bar (title + settings button) and three tool cards. Stateless; reports taps through four callbacks. Also defines the card shapes. |
 | `src/commonMain/.../ToolCard.kt` | The card component: icon badge, arrow, title, description. |
 | `src/commonMain/.../HomeTestTags.kt` | Identifiers tests use to find the cards and the settings button. |
 | `src/commonMain/composeResources/values/strings.xml` | All home-screen text. |
@@ -400,20 +404,43 @@ Package `org.rafee_m.photo.feature.dedup`. Applies `photo.kmp.compose`; depends 
 
 ### 4.11 `:core:batch` — batch rename rules
 
-Package `org.rafee_m.photo.core.batch`. Pure Kotlin, no Android, no I/O. Used by `:core:data` (`BatchRenamer`); **no screen yet** (batch tools plan, steps 4–5). Design and reasons: `docs/plans/2026-12-23-batch-tools-plan.md` §6.1.
+Package `org.rafee_m.photo.core.batch`. Pure Kotlin, no Android, no I/O. Used by `:core:data` (`BatchRenamer`) and `:feature:batch`. Design and reasons: `docs/plans/2026-12-23-batch-tools-plan.md` §6.1.
 
 | File | Role |
 |---|---|
 | `RenameBatch.kt` | Entry point: `RenameBatch(files, namesInFolders, localTime)`, `plan(rule)` → `RenamePlan` (each photo's new name, notes, files that follow), `steps(plan, tag)` → what to rename in which order. `RenameNote`: what the preview should point out. |
 | `RenameRule.kt` | Every option: pattern, replacements, order, number restart, letter case, no date, style of an added number. `needsCameraData`: which photos have to be opened for it. |
 | `NamePattern.kt`, `PatternParser.kt`, `TimeFormat.kt` | The pattern language (table in `NamePattern`'s comment), its parts, and what is wrong where (`PatternProblem`). |
+| `PatternEditing.kt` | For a field in which a pattern is typed: `patternWords` (its words and where they are, also while the rest is wrong), `insertWord`, `withOption`, `withoutBrokenWord` (a deleted brace takes the whole word). |
 | `NewName.kt` | Fills a pattern with one photo's values, the numbers left open; cuts long names. |
 | `NameGiver.kt` | Free names: numbers in order, or `_2` for equal names; never one in use. |
 | `PhotoGroups.kt`, `RenameFile.kt` | What belongs together (raw, video, XMP …); file kinds, stems and extensions. |
 | `RenameStep.kt` | Safe order, both ways: chains from the free end, circles through a temporary name. |
 | `WayBack.kt` | `wayBack`: the steps that give a batch its first names back, from wherever it got to; files deleted, edited or replaced since are left out, and none keeps a temporary name. `stepsDone`: how far a batch cut off by a killed app got, read from the storage. |
 | `NaturalOrder.kt`, `NameText.kt` | `IMG_2` before `IMG_10`; Android's rules for names, letter case. |
-| Tests (`commonTest`) | `NamePatternTest`, `NaturalOrderTest`, `RenameBatchTest` (order, numbers, clashes, pairs), `RenameStepsTest`: 6,000 random batches (`RandomCase`) on a pretend storage (`Fixtures.kt`): nothing replaced or lost, undone backwards, repeated without change; and 20,000 photos in time. `WayBackTest`: undone from any point, with other apps deleting, editing and adding files in between; recovery at any point. |
+| Tests (`commonTest`) | `PatternEditingTest` (20,000 random edits), `NamePatternTest`, `NaturalOrderTest`, `RenameBatchTest` (order, numbers, clashes, pairs), `RenameStepsTest`: 6,000 random batches (`RandomCase`) on a pretend storage (`Fixtures.kt`): nothing replaced or lost, undone backwards, repeated without change; and 20,000 photos in time. `WayBackTest`: undone from any point, with other apps deleting, editing and adding files in between; recovery at any point. |
+
+### 4.12 `:feature:batch` — Batch tools
+
+Package `org.rafee_m.photo.feature.batch`. Design: `docs/plans/2026-12-23-batch-tools-plan.md` §5, §6.1.
+
+| File | Role |
+|---|---|
+| `BatchRoutes.kt` | Entry points for navigation: `BatchToolsRoute`, `RenameRoute`. |
+| `BatchDependencies.kt` | What the screens need: `RenameLibrary`, the one `BatchRenamer`, `RenameSettingsStore`, whether favourites are lost (Android 11). Built by `PhotoApp.batch`. |
+| `RenameRunner.kt` | Runs one rename, continuation or undo and says how it goes (`RenameRun`). After Stop or an error it asks the journal what is left, never its own memory. |
+| `RenameRunDialog.kt`, `RunActions.kt` | Progress with Stop; result with Undo; stopped at a file (reason, Continue, Undo, Later). Used by both screens. |
+| `tools/` | The tools' list with the last rename: undone after a question, or finished first when half done (Rename is off until then). |
+| `rename/RenameForm.kt` | Every choice, as typed; `toRule`; `StartPoint` (Date and time, Text and number, …). |
+| `rename/RenameState.kt`, `RenameViewModel.kt` | The preview belongs to one form and one list of files (`isUpToDate`), so the button does only what is shown. Plans off the main thread on each change; opens photos once, when a choice needs it, 64 between two looks at newer changes; brings the list up to the storage after "files changed" or an undo. |
+| `rename/RenameScreen.kt`, `FormAndPreview.kt` | The screen: bar with the button (hidden while the keyboard is open), and one list with starting points, field, words, options and preview. `FormDraft`: what is being typed (cursor, empty replacements). |
+| `rename/PatternField.kt` | The field: words in colour, the problem underlined and explained, patterns used lately. The text is shown as it is, so the cursor never has to be translated. |
+| `rename/WordOptions.kt`, `NumberDialog.kt`, `SliceDialog.kt` | A row and a dialog for each word that can be written another way, with the first photo as example. |
+| `rename/RenameOptions.kt` | More options: number restart, folder by folder, letter case, file type, equal names, missing dates. Only those that can matter now. |
+| `rename/PreviewList.kt` | Order menu, "To check" filter, one row per file with what follows it and what to know. |
+| `rename/RenameSettingsStore.kt` | The last rename's choices and the last six patterns, in the shared settings file; written when a rename starts. |
+| `rename/RenameLabels.kt`, `RenameActions.kt`, `HelpDialog.kt`, `BatchTestTags.kt` | Words for every choice, note and problem; the screen's callbacks; the list of words; test tags. |
+| Tests | `commonTest/RenameFormTest`; in `app/src/test`: `RenameViewModelTest`, `RenameRouteTest`, `BatchToolsTest`, `BatchScreenshotTest`. |
 
 ## 5. Tests
 
@@ -421,7 +448,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 
 | File | What it proves |
 |---|---|
-| `HomeScreenTest.kt` | Both cards and the settings button are shown and clickable; each reports exactly its own tap. |
+| `HomeScreenTest.kt` | The three cards and the settings button are shown and clickable; each reports exactly its own tap. |
 | `AppNavigationTest.kt` | Launches the real `MainActivity`: starts on home; each entry point opens its own screen (settings: the real screen; a theme chosen there and a swiper option on its Swipe & Organize page are stored; a universal folder removed on the universal folders page is removed from the store); organizer → session list → new session asks for storage access → back; a swipe is saved when leaving and shows in the list; system back and the toolbar arrow return home; stored swiper options reach the swipe screen (no strip, no tray); leaving a screen finishes within the shared transition time; the current screen survives activity recreation; start-up does not create the organizer's objects (database, media library); the app does not intercept Back on home (so Back leaves the app); the card's full-screen button opens a photo in the zoom viewer and a video in the video player; a gesture option changed in Settings while a session is open applies to it on return (same distance up and down); a folder chosen from the card's long-press list (tray hidden) is a move in the session. Settings → Find Duplicates → Predefined search locations: a removed location is stored, Add opens the organizer's folder picker and Back closes it. A new scan (Android 10 path, as Robolectric cannot answer Android 11's all-files-access check): the picker's Next with nothing ticked opens the locations step, back returns to the picker, a ticked location alone is scanned (session "Cats" with its path), and back from the results reaches the session list. |
 | `ThemeSettingsTest.kt` | The real `MainActivity` draws with the stored settings at start (dark + pure black → black background) and follows changes while running (blue light → black → green light); status-bar icons follow the app's theme, not the system's; the light/dark choice reaches the system's per-app night mode (Android 12+, for the splash); on Android 11 the app is still themed. |
 | `FirstFrameTest.kt` | The first-frame hold skips frames until ready, then releases for good; a file that never arrives holds the screen for 500 ms only; nothing is held when already ready. |
@@ -481,6 +508,11 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `FolderTrayTest.kt` | Real taps and drags: tap a tile = move; drag the card onto a chip or grid tile = move; release on the tray elsewhere = nothing; carried preview: size, corner beside the finger (tray on top and at the bottom), not below the carry line, not with the tray collapsed, released elsewhere = skip; holding a photo still requests no frames; holding it at the row's end scrolls to the last folder; tray on top by default or between photo and buttons (`trayPosition`), drops and release rules the same at the bottom, a tapped folder pulls the photo towards the tray; style switch and collapse. |
 | `FolderPickerTest.kt`, `FolderPickerRouteTest.kt` | Folder picker: in `LOCATIONS` mode no "New folder" and its own hint; several folders ticked across folders, only folders listed, a folder and one inside it both kept, a new folder ticked by its path, starting again clears; up to the roots then "close"; rows open or tick, Add needs a choice and reports it, chips; the route adds two folders together and back goes up folder by folder, closing at the roots. |
 | `DatabaseMigrationTest.kt` | Database files built from each committed `<version>.json` open with today's code: version 1 keeps its sessions, version 2 sessions keep every folder in tray order, version 3 sessions stay and the deduplicator's tables work, version 4 saved results stay and a hidden file without its full size is decoded once more (an indexed one is not), version 5 sessions stay and a batch rename is remembered; folders keep insertion order and are not duplicated. |
+| `RenameViewModelTest.kt` | From picked files to new names and back on real files: the preview follows every change; photos opened once and only when needed; a change during reading; files changed meanwhile (the list is read from the storage and the next try works); Stop, a refused file, a failing write, a half-done rename from before. |
+| `RenameRouteTest.kt` | The rename screen as the user meets it, real taps and typing: starting points, words, whole-word backspace, mistakes explained, each word's dialog, find and replace, options, files to check, rename, undo, rename again. |
+| `BatchToolsTest.kt` | The tools' list: undo after a question, a half-done rename finished before another. |
+| `BatchScreenshotTest.kt` | Golden images of both screens and their dialogs; the names in them come from the real rules. |
+| `BatchFixture.kt` | Real files, database in memory, settings file; only the index is made up (`IndexedLibrary`, which also counts opened photos). |
 | `BatchRenamerTest.kt` | Batch renames of real files with the real store: done and undone; cut off at every step with every number of renames the journal does not know of, then finished and undone; undo itself cut off; Stop; an outdated preview; a name taken, a file edited, gone or refused meanwhile; a card taken out; a half-done batch comes first. |
 | `RenameFollowTest.kt` | Two photos trade names: the one marked for deletion is the one Apply deletes; sources, marks and scan results follow (nothing is read again) and come back with an undo; 5,000 photos journaled in time. |
 | `RenameLibraryTest.kt` | Rows of a pretend index mapped (portrait turned, no date stays none); hidden names and folders in the way; the camera's clock, hundredths and model from real EXIF; a date the index leaves out; zeros, impossible dates and unreadable files change nothing; from a folder to its new names. |
@@ -572,12 +604,12 @@ All in `feature/home/src/commonMain/kotlin/.../`:
 
 | Change | Where |
 |---|---|
-| Card title / description | `composeResources/values/strings.xml` (`home_organizer_*`, `home_deduplicator_*`) |
+| Card title / description | `composeResources/values/strings.xml` (`home_organizer_*`, `home_deduplicator_*`, `home_batch_*`) |
 | Card icon | `HomeScreen.kt` → the `icon =` argument (any `Icons.Rounded.*`) |
 | Card colours | `HomeScreen.kt` → `containerColor` / `contentColor` (use `MaterialTheme.colorScheme` roles so dynamic colour keeps working) |
 | Corner shapes | `HomeScreen.kt` → `BigCorner`, `SmallCorner` (the shape itself: `:core:designsystem` `mirroredShape`, shared with session cards and settings groups) |
 | Card height, padding, icon-badge size, text styles | `ToolCard.kt` |
-| Add a third card | Add strings, add a `ToolCard(...)` call and a callback parameter in `HomeScreen.kt`, add a tag in `HomeTestTags.kt`, pass the callback in `AppNavigation.kt`, add assertions in `HomeScreenTest.kt`, update screenshots |
+| Add another card | Add strings, add a `ToolCard(...)` call and a callback parameter in `HomeScreen.kt`, add a tag in `HomeTestTags.kt`, pass the callback in `AppNavigation.kt`, add assertions in `HomeScreenTest.kt`, update screenshots |
 
 ### 9.5 Text and translations
 
@@ -700,3 +732,15 @@ All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults 
 | Undo depth | `SessionEngine.DEFAULT_UNDO_LIMIT` (50) |
 | Image memory budget | `PhotoApp.IMAGE_MEMORY_SHARE` (20 % of app memory) |
 | Any text | `feature/organizer/src/commonMain/composeResources/values/strings.xml` |
+
+### 9.18 Rename tool: where to change what
+
+| Change | Where |
+|---|---|
+| Add a word such as `{lens}` | `FileField` and `valueOf` (`:core:batch`), read it in `AndroidRenameLibrary.withCameraData` when it is in the photo, then `WordLabels` and `HelpDialog` (`:feature:batch`) |
+| Add a starting point | `StartPoint` (`RenameForm.kt`) and its label |
+| Date and time formats offered | `DateFormats`, `TimeFormats` (`WordOptions.kt`); what can be typed: `TimeFormat` (`:core:batch`) |
+| Add an option | `RenameRule` (its effect), `RenameForm`, `RenameSettingsStore` (stored), `RenameOptions` (shown), `RenameFormTest.everything` |
+| Add an order | `OrderBy`, `RenameBatch.inOrder` (`:core:batch`), `RenameOrder.label` |
+| What the preview points out | `RenameNote` (`:core:batch`) and its label |
+| Texts | `feature/batch/src/commonMain/composeResources/values/strings.xml` |

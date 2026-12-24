@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-24 (third task) — Batch rename: the screens](#2026-12-24-third-task--batch-rename-the-screens)
 - [2026-12-24 (second task) — Sorting: photos copied from a camera by the day they were taken](#2026-12-24-second-task--sorting-photos-copied-from-a-camera-by-the-day-they-were-taken)
 - [2026-12-24 — Batch rename: carried out, with undo](#2026-12-24--batch-rename-carried-out-with-undo)
 - [2026-12-23 (fifth task) — Batch rename: the rules](#2026-12-23-fifth-task--batch-rename-the-rules)
@@ -38,6 +39,44 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-24 (third task) — Batch rename: the screens
+
+**Asked:** analyse the state of the rename tool, plan what is missing, then build its screen: how patterns, numbering, clashes and order work for the user, intuitive and configurable; find what was missed. Steps 4 and 5 of the batch tools plan.
+
+**Baseline:** not run again (owner); the numbers in `handoff.md` of `0a5f85b` were used: 818 tests expected, Android Lint 0 issues, `classes.dex` 4,430,120 bytes.
+
+### 1. What was there, and four gaps
+
+The rules, carrying out, undo and resume were complete. No screen existed. Building one showed four gaps underneath, now closed:
+- **A pattern could only be judged, not edited:** nothing said where its words are. `PatternEditing.kt` finds, inserts, changes and removes them, also while the rest is half typed.
+- **Several folders were always mixed in one order.** They can now be numbered one after the other.
+- **An undated photo got its number from the date it was last changed without a word.** The preview says so now.
+- **"Files changed" could repeat for ever:** the list was to be read again from Android's index, which can be the one that is behind. It is now read from the storage (`RenameLibrary.asStored`).
+
+### 2. The screens (`:feature:batch`)
+
+- **Home → Batch tools → Rename → picker → new names.** The list shows only tools that work, and the last rename: Undo after a question, or Continue / Undo first when it was cut off.
+- **Starting points instead of modes:** each fills in one visible pattern. Words are inserted by chips, coloured, deleted whole by one backspace, and changed in dialogs that show the result for the first photo. A mistake is underlined and explained.
+- **Configurable:** find and replace (up to five), order, number restart (folder, day, month), first number and step, letter case, file type, equal names, missing dates. The last choices and six patterns are remembered.
+- **The preview follows every change** and is exactly what the button does. Photos are opened only when a choice needs it, once, and typing interrupts that.
+- **Progress with Stop, result with Undo**; a refused file is named with the reason. After an undo the form is still there for another try.
+- Reasons for these choices: plan §6.1, "The screen as built".
+
+### 3. Found while building
+
+- **A dialog that never came to rest.** Text fields in a dialog of the platform's width lay themselves out again and again in tests on any screen wider than 320 dp: the window is measured at 320 dp and at its final width in turn, and each new width asks for another layout. Avoided here; three older dialogs have the same shape (`handoff.md` §13). Not known: whether a phone does it.
+- **Two texts were wrong on screen** though right in the file: `\"` and `%%` are not unescaped by Compose resources. Found by a test that reads them.
+- **The note "files changed" was placed at the top of a list** that is scrolled down when the button is tapped. It is beside the button now.
+- `adjustResize` set for the activity, so the keyboard does not cover the list on Android 8–10.
+
+### Final state
+
+`scripts/verify.sh` green: 883 tests, 0 failing; Android Lint 0 issues in every category; release `classes.dex` 4,657,060 bytes (+226,940: the tool is now reached). Golden images: 12 new, 2 changed (home, third card), all looked at. 17 deliberate faults: 13 noticed at once, 4 showed gaps in the tests, closed since. One new test failed once in a run it had nothing to do with; it depended on the scroll position and was rewritten, then passed three times in a row.
+
+**Not verified:** nothing ran on a phone. Most open: typing with real keyboards, the time for thousands of files, an SD card, a killed app (`handoff.md` §11 item 12).
+
+**Next:** the device check of renaming, then step 6 of the plan (`handoff.md` §12.1).
 
 ## 2026-12-24 (second task) — Sorting: photos copied from a camera by the day they were taken
 

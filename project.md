@@ -1,6 +1,6 @@
 # Photo Organizer — Project Plan
 
-> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); milestone 5 settings built (the quick-settings sheet replaced by ⚙ buttons); full-screen zoom and video playback built; performance review done (`docs/performance.md`); deduplicator built; batch rename built without a screen** · Last updated 2026-12-24 · See `CHANGES.md` for progress.
+> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); milestone 5 settings built (the quick-settings sheet replaced by ⚙ buttons); full-screen zoom and video playback built; performance review done (`docs/performance.md`); deduplicator built; batch rename built, device check open** · Last updated 2026-12-24 · See `CHANGES.md` for progress.
 >
 > Legend: **[Decided]** = chosen by the project owner · **[Proposed]** = my recommendation, open to change · **[Verify]** = must be confirmed by a spike or doc check before we rely on it.
 
@@ -372,7 +372,7 @@ Status (2026-11-15, details in `docs/performance.md`): rules 1–7 met by the co
 | 5 (settings ✅, quick settings next) | Settings and quick settings | configurability |
 | 6 (built 2026-11-27, device check open) | Deduplicator: exact | hash cache and staging pipeline |
 | 7 (built 2026-11-27, device check and photo test open) | Deduplicator: similar + burst | perceptual hashing |
-| Batch tools (rename: rules and carrying out built 2026-12-24, screens next; then remove metadata, tags, fix dates) | Added by the owner 2026-12-23; design and steps in `docs/plans/2026-12-23-batch-tools-plan.md` | changing many files safely, with undo |
+| Batch tools (rename built 2026-12-24, device check open; then remove metadata, tags, fix dates) | Added by the owner 2026-12-23; design and steps in `docs/plans/2026-12-23-batch-tools-plan.md` | changing many files safely, with undo |
 | 8 | Polish, accessibility, benchmarks, F-Droid submission | release |
 
 Spikes before milestone 1: (a) recycle-bin mechanism with all-files access, (b) thumbnail-based perceptual hash quality (answered 2026-11-27 from AOSP source: thumbnails are not a fixed source, so not used; plan §12 R1), (c) Navigation 3 and Room in a KMP Android build.

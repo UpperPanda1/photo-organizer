@@ -1,6 +1,6 @@
 # Batch tools — research, evaluation and implementation plan
 
-**Status:** steps 1 to 3 of §8 built (2026-12-23/24, branch `claude/determined-hawking-2blu8x`): the rename tool works underneath, without a screen. Next: steps 4 and 5. The owner answered §9 on 2026-12-23: tags inside the photos, the user chooses between copies and originals, HEIC is required. Built step by step, on the owner's go for each.
+**Status:** steps 1 to 5 of §8 built (2026-12-23/24, branch `claude/determined-hawking-2blu8x`): the rename tool is complete and has not run on a phone. Next: its device check, then step 6. The owner answered §9 on 2026-12-23: tags inside the photos, the user chooses between copies and originals, HEIC is required. Built step by step, on the owner's go for each.
 
 **Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
 
@@ -165,7 +165,7 @@ Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progr
 
 ### 6.1 Rename
 
-**Rules built 2026-12-23** (`:core:batch`, step 2), **the renaming itself 2026-12-24** (`:core:data`, step 3); the screens are steps 4 and 5.
+**Rules built 2026-12-23** (`:core:batch`, step 2), **the renaming itself 2026-12-24** (`:core:data`, step 3), **the screens 2026-12-24** (`:feature:batch`, steps 4 and 5).
 
 **What the other tools taught us**
 
@@ -190,7 +190,7 @@ Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progr
 
 Around it: replacements in the old name, letter case (keep, lower, UPPER, Each Word), `.JPG` → `.jpg`, what to do without a date (use the modified date, or leave the photo out), `_2` or ` (2)` for equal names. A mistake is reported with its place in the text, so the field can mark it. A missing value (no camera known) takes one separator with it: `Trip_{camera}_1` gives `Trip_1`.
 
-**Order** (who gets number 1): date taken, name, modified, size, up or down. Names in natural order (`IMG_2` before `IMG_10`). Ties always fall back to name, then path, so the same photos always get the same numbers.
+**Order** (who gets number 1): date taken, name, modified, size, up or down; with several folders also one folder after the other. Names in natural order (`IMG_2` before `IMG_10`). Ties always fall back to name, then path, so the same photos always get the same numbers.
 
 **Numbers.** Restart: never, per folder, day or month. A number in use is passed over, so a second batch goes on where the first ended. The digits follow the largest number actually given.
 
@@ -215,6 +215,14 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 - An undo's `left`: these photos keep their new names, since they or their old names changed.
 - A failing database (full storage) is thrown and must be shown.
 - Worth one line of text: other apps that remember a file by its name (a messenger's chat pictures) lose it, and a cloud backup may upload it again.
+
+**The screen as built** (step 5). Research: Finder's three modes (replace text, add text, format) with a live example; Adobe Bridge, where a user numbered 500 photos in the wrong order and had to ask how to undo it.
+- **Starting points, not modes.** Date and time, Text and number, Folder and number, Add text, Find and replace each fill in the same field, which can then be changed freely.
+- **The field shows the pattern as it is** (`{date}_{number}`), words in colour. Chips in place of the text were considered: Compose's way of showing other text than is typed has cursor and backspace faults, which cannot be checked here without a phone. Nobody has to type a word: they are inserted by chips, deleted whole, and changed in dialogs that show the result for the first photo.
+- **Order sits above the preview** it orders; rarer choices are on a page of their own.
+- **The button does what is shown**, and is off while the preview is behind.
+- **The tools' list shows only tools that work**, and the last rename.
+- `Outdated` reads the files from the storage, not from Android's index again: the index can be what is behind.
 
 **Left out on purpose:** regular expressions (one bad expression can hang the app; replacements and character ranges cover the common cases), random names, UUID, hash, tags in names (with the Tags tool), sorting by hand.
 
@@ -284,8 +292,8 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 | 1 ✅ | **Apply checks the file is still the same** (§4.1 part 1). Worth having even without batch tools | Test: rename another file onto a path marked "delete"; it must survive |
 | 2 ✅ | `:core:batch`: name parts, plan, clashes, pairs | Unit tests: swaps, chains, letter case, 255 bytes, pairs, same second, no date |
 | 3 ✅ | Journal, running a rename, undo, resume, session paths (database 6); reading the photos (index, folder, EXIF) | Migration test; stop after each single step, then resume and undo |
-| 4 | Home card, tool list, picker purpose, navigation | UI and screenshot tests, one test through the real route |
-| 5 | Rename screen, progress, result | UI tests; screenshots light, dark, small with large text |
+| 4 ✅ | Home card, tool list, picker purpose, navigation | UI and screenshot tests, one test through the real route |
+| 5 ✅ | Rename screen, progress, result | UI tests; screenshots light, dark, small with large text |
 | | *Usable on its own: device check here* | |
 | 6 | JPEG/PNG/WebP cleaner | Unit tests on built files: every block type, progressive JPEG, damaged files, identical picture bytes |
 | 7 | Safe rewrite in place or as copies; location-only | Tests on full storage, failed check, modified time |
@@ -314,7 +322,7 @@ My calls, open to change: one home card; Rename first; no regular expressions; R
 ## 10. Not verified
 
 - HEIC writing: read in ImageToolbox's code, never tried; no real samples yet.
-- Steps 6 to 10 are reading of code and documentation only. Steps 1 to 3 are built and tested, but not on a device.
+- Steps 6 to 10 are reading of code and documentation only. Steps 1 to 5 are built and tested, but not on a device.
 - That favourites survive a rename on real phones with Android 12+ (read in the current MediaProvider source only; makers and older versions may differ).
 - Renaming on a real phone at all: speed per file, an SD card, a killed app. Tested on a computer's disk only.
 - Which phone galleries show embedded keywords. Samsung: one user's report. Google Photos: no source found.

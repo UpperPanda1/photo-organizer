@@ -14,11 +14,15 @@ Photo Organizer helps you clear out and sort a large photo library quickly, on y
 * Suggests which copies to delete, and you decide; a deletion can be undone for 5 seconds
 * Predefined search locations for the folders you check often; results are saved, and a stopped scan continues where it left off
 
+<b>Batch rename</b>
+* New names from the date, your own text and numbers, the folder, or find and replace; every name is shown first
+* Equal names get a number, raw files and videos stay with their photo, and the last rename can be undone at any time
+
 <b>Your way</b>
 * Light, dark or system theme; your wallpaper's colours or one of five palettes; pure black for OLED screens
 * Every swipe and folder option in Settings
 
 <b>Permissions</b>
-* All files access (Android 11 and later; the storage permission on Android 8 to 10): needed to list your photos and folders, and to move and delete the ones you choose.
+* All files access (Android 11 and later; the storage permission on Android 8 to 10): needed to list your photos and folders, and to move, rename and delete the ones you choose.
 
 No ads, no tracking, no internet permission. Free and open source (GPL-3.0).
