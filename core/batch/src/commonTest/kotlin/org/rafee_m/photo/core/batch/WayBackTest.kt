@@ -195,9 +195,9 @@ class WayBackTest {
         assertTrue(took.inWholeMilliseconds < 5_000, "$took")
     }
 
-    /** Step [at] and the one after it only change the letter case of a name. */
+    /** Step [at] and the one after it only change how a name is written, to one that storage takes for the same. */
     private fun isLetterCaseChange(steps: List<RenameStep>, at: Int) =
-        steps.getOrNull(at + 1)?.takeIf { it.from == steps[at].to }?.to.equals(steps[at].from, ignoreCase = true)
+        steps.getOrNull(at + 1)?.takeIf { it.from == steps[at].to }?.let { oneFile(it.to) } == oneFile(steps[at].from)
 
     private fun randomBatches(check: (Random, FakeStorage, List<RenameStep>) -> Unit) = repeat(ROUNDS) { seed ->
         val random = Random(seed)

@@ -3,6 +3,7 @@ package org.rafee_m.photo.core.batch
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.time.measureTime
 
@@ -37,6 +38,31 @@ class RenameStepsTest {
             listOf(step("IMG.jpg", "renaming-t-1.jpg"), step("renaming-t-1.jpg", "img.jpg")),
             steps(listOf(photo("IMG.jpg")), lower),
         )
+    }
+
+    /**
+     * To shared storage "Straße" and "STRASSE" are one file too, and so are both ways to write "é". Taken for two, the
+     * file itself seemed to be in the way of its new name, and the rename never began.
+     */
+    @Test
+    fun namesThatStorageTakesForOneGoThroughATemporaryNameToo() {
+        val upper = rule("{name}").copy(letterCase = LetterCase.UPPER)
+        assertEquals(
+            listOf(step("Straße.jpg", "renaming-t-1.jpg"), step("renaming-t-1.jpg", "STRASSE.jpg")),
+            steps(listOf(photo("Straße.jpg")), upper),
+        )
+        val composed = "Caf\u00E9.jpg"
+        val inParts = "Cafe\u0301.jpg"
+        assertEquals(listOf("Caf\u00E9_2.jpg"), names(rule("Caf\u00E9"), listOf(photo("a.jpg")), listOf(inParts)))
+        assertEquals(nameKey(composed), nameKey(inParts))
+    }
+
+    /** Names are compared whole and in parts: a letter must not depend on what comes after it (the final sigma). */
+    @Test
+    fun aNameIsTheSameWithAndWithoutItsEnding() {
+        assertEquals(nameKey("ΟΔΟΣ") + ".jpg", nameKey("ΟΔΟΣ.jpg"))
+        assertEquals(nameKey("οδος"), nameKey("ΟΔΟΣ"))
+        assertNotEquals(nameKey("ışık"), nameKey("işik"), "a dotless i is a letter of its own")
     }
 
     @Test

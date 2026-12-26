@@ -61,5 +61,34 @@ internal fun extensionOf(name: String): String = endingOf(name).removePrefix("."
 /** "IMG_1.jpg" → ".jpg", empty when there is none. */
 internal fun endingOf(name: String): String = name.substring(stemOf(name).length)
 
-/** Shared storage ignores letter case: two names with the same key are one file. */
-fun nameKey(name: String): String = name.lowercase()
+/**
+ * Two names with the same key are one file to shared storage. It ignores letter case; on phones that came with Android
+ * 11 or later also how a letter is written: "ß" is "ss", an "é" may be one character or two, and invisible characters
+ * do not count (Linux' full case folding of normalized text). Letter by letter, so the key of a whole name is the keys
+ * of its parts.
+ */
+fun nameKey(name: String): String =
+    if (name.all { it < FIRST_BEYOND_ASCII }) name.lowercase() else foldedKey(name)
+
+private fun foldedKey(name: String): String = buildString {
+    for (char in decomposed(name).lowercase()) {
+        when {
+            char < FIRST_BEYOND_ASCII -> append(char)
+            char == FINAL_SIGMA -> append(SIGMA)
+            char.isIgnorable() -> Unit
+            else -> char.uppercase().let { if (it.length > 1) append(it.lowercase()) else append(char) }
+        }
+    }
+}
+
+/** Takes accents off their letters into characters of their own (Unicode's form D). */
+internal expect fun decomposed(text: String): String
+
+/** Soft hyphen, joiners, direction marks and variation selectors, such as the one that colours an emoji. */
+private fun Char.isIgnorable() =
+    this == '\u00AD' || this == '\u034F' || this in '\u200B'..'\u200F' || this in '\u202A'..'\u202E' ||
+        this in '\u2060'..'\u206F' || this in '\uFE00'..'\uFE0F' || this == '\uFEFF'
+
+private const val FIRST_BEYOND_ASCII = '\u0080'
+private const val SIGMA = 'σ'
+private const val FINAL_SIGMA = 'ς'

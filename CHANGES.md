@@ -62,6 +62,13 @@ A report per working session, newest first. Each entry says what changed, why, h
 - The buttons of that card wrap to a second line on a small phone with large text (`batch_tools_half_done_small_large_font.png`).
 - **Tests:** two in `BatchToolsTest`, `BatchRenamerTest`, `RenameFollowTest`; each failed first.
 
+### 3. Rename: names that Android takes for one file
+
+- **What happened:** on phones that came with Android 11 or later, shared storage ignores more than letter case: "Straße" and "STRASSE", or an "é" written as one character or as two, are one file. The rules compared lowercase text only. So a rename to capitals of a name with "ß", or to a name that exists in the other spelling, found "another file" in the way and answered "Some files changed" however often it was tried. Nothing was lost.
+- **Now** `nameKey` compares as the storage does (full case folding of normalized text, invisible characters ignored), letter by letter, so that a name and its parts agree (the Greek final sigma did not).
+- **Tests:** two in `RenameStepsTest`; the pretend storage and the thousands of random batches use such names now, which found two more wrong ways back before the fix. On a memory card (exFAT) two such names can be two files: one of them can then be left out of a rename. Accepted, as it takes both spellings in one folder of a card.
+- Sources: Linux folds names by "canonical decomposition", "elimination of ignorable code points" and "full case-folding" (https://lists.openwall.net/linux-ext4/2019/04/13/16); Android uses it for shared storage on phones launched with 11 or later (https://source.android.com/docs/core/storage/sdcardfs-deprecate). Not tried on a phone.
+
 ---
 
 ## 2026-12-24 (third task) — Batch rename: the screens

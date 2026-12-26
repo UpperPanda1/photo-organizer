@@ -414,7 +414,7 @@ Package `org.rafee_m.photo.core.batch`. Pure Kotlin, no Android, no I/O. Used by
 | `PatternEditing.kt` | For a field in which a pattern is typed: `patternWords` (its words and where they are, also while the rest is wrong), `insertWord`, `withOption`, `withoutBrokenWord` (a deleted brace takes the whole word). |
 | `NewName.kt` | Fills a pattern with one photo's values, the numbers left open; cuts long names. |
 | `NameGiver.kt` | Free names: numbers in order, or `_2` for equal names; never one in use. |
-| `PhotoGroups.kt`, `RenameFile.kt` | What belongs together (raw, video, XMP …); file kinds, stems and extensions. |
+| `PhotoGroups.kt`, `RenameFile.kt` | What belongs together (raw, video, XMP …); file kinds, stems and extensions; `nameKey`: which names are one file to shared storage (letter case, "ß" and "ss", both ways to write "é"; `androidMain/Decomposed.android.kt`). |
 | `RenameStep.kt` | Safe order, both ways: chains from the free end, circles through a temporary name. |
 | `WayBack.kt` | `wayBack`: the steps that give a batch its first names back, from wherever it got to; files deleted, edited or replaced since are left out, and none keeps a temporary name. `stepsDone`: how far a batch cut off by a killed app got, read from the storage. |
 | `NaturalOrder.kt`, `NameText.kt` | `IMG_2` before `IMG_10`; Android's rules for names, letter case. |

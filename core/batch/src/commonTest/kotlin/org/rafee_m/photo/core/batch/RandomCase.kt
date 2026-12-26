@@ -17,7 +17,7 @@ class RandomCase(private val random: Random) {
         lowercaseExtension = random.nextBoolean(),
     )
     val paths = List(random.nextInt(1, 14)) { "${Stems.random(random)}.${Extensions.random(random)}" }
-        .distinctBy { it.lowercase() }.map { pick(DIR, "/sd/Cats") + "/" + it }
+        .distinctBy(::oneFile).map { pick(DIR, "/sd/Cats") + "/" + it }
     val others: List<String>
     val files: List<RenameFile>
 
@@ -71,7 +71,7 @@ class RandomCase(private val random: Random) {
     private fun checkNoNewPairs(plan: RenamePlan) {
         val stems = plan.items.map { "${it.file.folder}/${it.newName}" to it.file.name } +
             others.filter { isListed(extensionOf(it)) }.map { it to it.name }
-        stems.groupBy({ (path, _) -> stemOf(path).lowercase() }, { (_, old) -> stemOf(old).lowercase() })
+        stems.groupBy({ (path, _) -> oneFile(stemOf(path)) }, { (_, old) -> oneFile(stemOf(old)) })
             .forEach { (stem, before) -> assertEquals(1, before.toSet().size, "$stem was $before") }
     }
 
@@ -91,6 +91,7 @@ class RandomCase(private val random: Random) {
         )
         val Stems = listOf(
             "a", "A", "b", "1", "2", "3", "01", "a1", "a2", "a_2", "a (2)", "b_2", "20250220", "20250220_2", "cats",
+            "Straße", "STRASSE", "strasse_2", "é", "É", "e\u0301", "ΟΔΟΣ", "οδος", "❤\uFE0F", "❤",
         )
         val Extensions = listOf("jpg", "jpg", "jpg", "JPG", "png", "dng", "mp4", "xmp", "jpg.xmp", "txt", "NEF")
     }

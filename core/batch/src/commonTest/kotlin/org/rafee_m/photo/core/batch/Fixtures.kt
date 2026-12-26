@@ -38,36 +38,43 @@ fun names(rule: RenameRule, files: List<RenameFile>, others: List<String> = empt
 fun renames(rule: RenameRule, files: List<RenameFile>, others: List<String> = emptyList()): Map<String, String> =
     batch(files, others).plan(rule).items.associate { it.file.name to it.newName }
 
+/**
+ * Names that shared storage (phones since Android 11: Linux' case folding, on normalized text) takes for one file, for
+ * the letters the tests use. Spelled out here, so that a mistake in [nameKey] does not hide itself.
+ */
+fun oneFile(path: String): String = path.lowercase()
+    .replace("ß", "ss").replace('ς', 'σ').replace("é", "e\u0301").replace("\uFE0F", "")
+
 /** Files as shared storage keeps them: letter case kept but ignored. Fails where a real rename would lose a file. */
 class FakeStorage(paths: Collection<String>) {
     /** Path as spelled, to the file that was there at first. */
-    private val files = paths.associateTo(HashMap()) { it.lowercase() to (it to it) }
+    private val files = paths.associateTo(HashMap()) { oneFile(it) to (it to it) }
     private var added = 0
 
     /** [anySpelling]: the letter case of [RenameStep.from] need not be right, which real storage does not mind. */
     fun run(step: RenameStep, anySpelling: Boolean = false) {
-        val (path, content) = files.remove(step.from.lowercase()) ?: error("nothing at ${step.from}")
+        val (path, content) = files.remove(oneFile(step.from)) ?: error("nothing at ${step.from}")
         check(anySpelling || path == step.from) { "$path is spelled ${step.from}" }
-        check(step.to.lowercase() !in files) { "$step would replace a file" }
-        files[step.to.lowercase()] = step.to to content
+        check(oneFile(step.to) !in files) { "$step would replace a file" }
+        files[oneFile(step.to)] = step.to to content
     }
 
     /** Where each file is now, by its first path. */
     fun places(): Map<String, String> = files.values.associate { (path, content) -> content to path }
 
-    fun isTaken(path: String): Boolean = path.lowercase() in files
+    fun isTaken(path: String): Boolean = oneFile(path) in files
 
     /** The first path of the file that is at [path] now. */
-    fun contentAt(path: String): String? = files[path.lowercase()]?.second
+    fun contentAt(path: String): String? = files[oneFile(path)]?.second
 
     /** Not one that another app put there since. */
     fun holdsAFirstFile(path: String): Boolean = contentAt(path)?.startsWith("/") == true
 
     /** Another app's new file. */
-    fun add(path: String) = check(files.put(path.lowercase(), path to "new ${++added}") == null) { "$path is taken" }
+    fun add(path: String) = check(files.put(oneFile(path), path to "new ${++added}") == null) { "$path is taken" }
 
     fun delete(path: String) {
-        files.remove(path.lowercase()) ?: error("nothing at $path")
+        files.remove(oneFile(path)) ?: error("nothing at $path")
     }
 }
 
@@ -76,9 +83,9 @@ class FileTrail(val first: Set<String>, steps: List<RenameStep>) {
     private val moved: List<String>
 
     init {
-        val now = first.associateByTo(HashMap()) { it.lowercase() }
+        val now = first.associateByTo(HashMap()) { oneFile(it) }
         moved = steps.map { step ->
-            now.remove(step.from.lowercase())!!.also { now[step.to.lowercase()] = it }
+            now.remove(oneFile(step.from))!!.also { now[oneFile(step.to)] = it }
         }
     }
 
