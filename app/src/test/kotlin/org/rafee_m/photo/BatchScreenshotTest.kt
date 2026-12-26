@@ -96,14 +96,31 @@ class BatchScreenshotTest {
 
     @Test
     fun toolsLight() {
-        show { BatchToolsScreen(record(done = 214), false, BatchToolsActions({}, {}, {}, {})) }
+        show { BatchToolsScreen(record(done = 214), false, BatchToolsActions({}, {}, {}, {}, {})) }
         capture("batch_tools_light")
     }
 
     @Test
     fun toolsHalfDoneDark() {
-        show(dark = true) { BatchToolsScreen(record(done = 90), true, BatchToolsActions({}, {}, {}, {})) }
+        show(dark = true) { BatchToolsScreen(record(done = 90), true, BatchToolsActions({}, {}, {}, {}, {})) }
         capture("batch_tools_half_done_dark")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h533dp-xhdpi")
+    fun toolsHalfDoneSmallLargeFont() {
+        show(fontScale = LARGE_FONT) {
+            BatchToolsScreen(record(done = 90), false, BatchToolsActions({}, {}, {}, {}, {}))
+        }
+        capture("batch_tools_half_done_small_large_font")
+    }
+
+    @Test
+    fun leaveAsItIsDark() {
+        show(dark = true) { BatchToolsScreen(record(done = 90), false, BatchToolsActions({}, {}, {}, {}, {})) }
+        composeRule.onNodeWithTag(Tags.LAST_LEAVE).performClick()
+        composeRule.waitForIdle()
+        captureScreen("batch_tools_leave_dark")
     }
 
     private fun record(done: Int) =
@@ -182,6 +199,13 @@ class BatchScreenshotTest {
         val cause = StopCause.AtFile("/sd/DCIM/Camera/IMG_0042.jpg", RenameFailure.NO_STORAGE)
         show(dark = true) { RenameRunDialog(RenameRun.Stopped(false, cause), RunActions({}, {}, {}, {})) }
         captureScreen("rename_stopped_dark")
+    }
+
+    @Test
+    fun notUndoneLight() {
+        val cause = StopCause.AtFile("/sd/DCIM/Camera/Trip 1.jpg", RenameFailure.NO_STORAGE)
+        show { RenameRunDialog(RenameRun.NotUndone(cause), RunActions({}, {}, {}, {})) }
+        captureScreen("rename_not_undone_light")
     }
 
     private companion object {

@@ -36,6 +36,8 @@ import org.rafee_m.photo.feature.batch.resources.run_done
 import org.rafee_m.photo.feature.batch.resources.run_later
 import org.rafee_m.photo.feature.batch.resources.run_not_started_body
 import org.rafee_m.photo.feature.batch.resources.run_not_started_title
+import org.rafee_m.photo.feature.batch.resources.run_not_undone_body
+import org.rafee_m.photo.feature.batch.resources.run_not_undone_title
 import org.rafee_m.photo.feature.batch.resources.run_renamed
 import org.rafee_m.photo.feature.batch.resources.run_renaming
 import org.rafee_m.photo.feature.batch.resources.run_stop
@@ -73,6 +75,12 @@ fun RenameRunDialog(run: RenameRun, actions: RunActions) {
         ) { Text(pluralStringResource(Res.plurals.run_renamed, run.files, run.files)) }
         is RenameRun.Undone -> ResultDialog(stringResource(Res.string.run_undone_title), actions.onClose) {
             Undone(run.left)
+        }
+        is RenameRun.NotUndone -> ResultDialog(stringResource(Res.string.run_not_undone_title), actions.onClose) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Cause(run.cause)
+                Text(stringResource(Res.string.run_not_undone_body))
+            }
         }
         is RenameRun.Stopped -> StoppedDialog(run, actions)
         RenameRun.NotStarted -> ResultDialog(stringResource(Res.string.run_not_started_title), actions.onClose) {
@@ -127,22 +135,7 @@ private fun StoppedDialog(run: RenameRun.Stopped, actions: RunActions) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
-                when (val cause = run.cause) {
-                    StopCause.User -> Unit
-                    is StopCause.AtFile -> Text(
-                        stringResource(
-                            Res.string.run_stopped_at,
-                            cause.path.substringAfterLast('/'),
-                            stringResource(cause.reason.label()),
-                        ),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    StopCause.NotSaved -> Text(
-                        stringResource(Res.string.run_stopped_not_saved),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    StopCause.Earlier -> Text(stringResource(Res.string.run_stopped_earlier))
-                }
+                Cause(run.cause)
                 val rest = if (run.undoing) Res.string.run_stopped_undo else Res.string.run_stopped_rename
                 Text(stringResource(rest))
             }
@@ -153,6 +146,25 @@ private fun StoppedDialog(run: RenameRun.Stopped, actions: RunActions) {
             if (!run.undoing) DialogButton(Res.string.batch_undo, BatchTestTags.RUN_UNDO, actions.onUndo)
         },
     )
+}
+
+/** Why it stopped; nothing when the user did it. */
+@Composable
+private fun Cause(cause: StopCause) = when (cause) {
+    StopCause.User -> Unit
+    is StopCause.AtFile -> Text(
+        stringResource(
+            Res.string.run_stopped_at,
+            cause.path.substringAfterLast('/'),
+            stringResource(cause.reason.label()),
+        ),
+        color = MaterialTheme.colorScheme.error,
+    )
+    StopCause.NotSaved -> Text(
+        stringResource(Res.string.run_stopped_not_saved),
+        color = MaterialTheme.colorScheme.error,
+    )
+    StopCause.Earlier -> Text(stringResource(Res.string.run_stopped_earlier))
 }
 
 @Composable

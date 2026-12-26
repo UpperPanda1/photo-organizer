@@ -283,6 +283,22 @@ class BatchRenamerTest {
         assertEquals(setOf("1.jpg", "b.jpg"), folder.contents().keys)
     }
 
+    /** The files stay as they are, and what the app saved about the renamed ones has gone with them. */
+    @Test
+    fun aHalfDoneBatchCanBeForgotten() {
+        folder.add("a.jpg")
+        folder.add("b.jpg")
+        files.allowed = 1
+        start(folder.batch("a.jpg", "b.jpg"))
+        files.allowed = Int.MAX_VALUE
+
+        runBlocking { renamer.forget() }
+
+        assertNull(last())
+        assertEquals(setOf("1.jpg", "b.jpg"), folder.contents().keys)
+        assertEquals(done, start(folder.batch("b.jpg"), RenameFolder.rule("x")))
+    }
+
     @Test
     fun aBatchThatChangesNothingLeavesTheLastOneToUndo() {
         folder.add("a.jpg")

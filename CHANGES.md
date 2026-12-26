@@ -55,6 +55,13 @@ A report per working session, newest first. Each entry says what changed, why, h
 - **Tests:** `PictureAfterRenameTest` (the app's own loader and renamer; it showed red for blue before), `MediaThumbnailsTest`, `BatchRenamerTest`; each failed first.
 - `RenameViewModelTest` now waits for its view model before it gives the main dispatcher back: it failed on that once in this session.
 
+### 2. Rename: two dead ends of a rename or undo that could not go on
+
+- **Rename locked for good:** a rename that was half done when its card was lost or broke could be neither continued nor undone, and Rename stays off until one of the two is done. The half-done card has a third button now, **Leave as is**: after a question, the files keep the names they have and the rename is forgotten (`BatchRenamer.forget`). What the app saved about the photos already renamed goes with them.
+- **An undo that could not start** (card out, full phone) said "Some files have their new names, the others their old ones" and offered Continue, although the rename was complete and nothing had been undone. It says "Nothing was undone" now, why, and that it can be undone later.
+- The buttons of that card wrap to a second line on a small phone with large text (`batch_tools_half_done_small_large_font.png`).
+- **Tests:** two in `BatchToolsTest`, `BatchRenamerTest`, `RenameFollowTest`; each failed first.
+
 ---
 
 ## 2026-12-24 (third task) — Batch rename: the screens

@@ -24,6 +24,8 @@ class BatchToolsViewModel(deps: BatchDependencies) : ViewModel() {
 
     fun undo() = runner.undo()
 
+    fun leaveAsItIs() = runner.forget()
+
     fun closeResult() = runner.close()
 
     private companion object {

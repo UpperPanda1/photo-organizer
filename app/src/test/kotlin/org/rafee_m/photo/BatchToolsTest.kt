@@ -100,6 +100,47 @@ class BatchToolsTest {
         composeRule.onNodeWithTag(Tags.RENAME_TOOL).assertIsEnabled()
     }
 
+    /** The dialog spoke of a half-done rename, and offered to "continue" one that was complete. */
+    @Test
+    fun anUndoThatCouldNotStartSaysThatNothingWasUndone() {
+        renameBefore(cutOff = false)
+        show()
+        waitFor(Tags.LAST_UNDO)
+        batch.files.connected = false
+        composeRule.onNodeWithTag(Tags.LAST_UNDO).performClick()
+        composeRule.onNodeWithTag(Tags.CONFIRM_UNDO).performClick()
+
+        waitFor(Tags.RUN_CLOSE)
+        composeRule.onNodeWithText("Nothing was undone").assertExists()
+        composeRule.onNodeWithText("its storage is not connected", substring = true).assertExists()
+        composeRule.onNodeWithTag(Tags.RUN_CONTINUE).assertDoesNotExist()
+
+        composeRule.onNodeWithTag(Tags.RUN_CLOSE).performClick()
+        batch.files.connected = true
+        composeRule.onNodeWithTag(Tags.LAST_UNDO).performClick()
+        composeRule.onNodeWithTag(Tags.CONFIRM_UNDO).performClick()
+        waitFor(Tags.RUN_CLOSE)
+        assertEquals(setOf("a.jpg", "b.jpg"), batch.names())
+    }
+
+    /** A card that is lost or broken comes back never, and Rename was out of reach for good. */
+    @Test
+    fun aHalfDoneRenameCanBeLeftAsItIs() {
+        renameBefore(cutOff = true)
+        batch.files.connected = false
+        show()
+        waitFor(Tags.LAST_LEAVE)
+        composeRule.onNodeWithTag(Tags.LAST_LEAVE).performClick()
+        composeRule.onNodeWithTag(Tags.RENAME_TOOL).assertIsNotEnabled()
+
+        composeRule.onNodeWithTag(Tags.CONFIRM_LEAVE).performClick()
+
+        waitUntilGone(Tags.LAST_LEAVE)
+        composeRule.onNodeWithTag(Tags.RENAME_TOOL).assertIsEnabled()
+        composeRule.onNodeWithTag(Tags.LAST_UNDO).assertDoesNotExist()
+        assertEquals(setOf("Trip 1.jpg", "b.jpg"), batch.names())
+    }
+
     private companion object {
         const val TIMEOUT = 10_000L
     }

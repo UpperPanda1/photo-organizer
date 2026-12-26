@@ -116,6 +116,22 @@ class RenameFollowTest {
         assertEquals(mapOf("2.jpg" to "to keep"), folder.contents())
     }
 
+    /** A batch that is left half done: a rename the journal does not know of yet still takes the decision along. */
+    @Test
+    fun aDecisionFollowsItsPhotoWhenTheRestIsLeftAsItIs() = runBlocking {
+        val photo = folder.add("a.jpg")
+        folder.add("b.jpg")
+        val session = stores.sessions.create(SessionSetup("s", listOf("/sd")), listOf(photo.item(Decision.DELETE)))
+        val files = WatchedRenameFiles().apply { allowed = 0 }
+        renamer = BatchRenamer(stores.renames, files)
+        start(folder.batch("a.jpg", "b.jpg"))
+        check(photo.renameTo(File(folder.path("1.jpg")))) // carried out, then the app was killed
+
+        renamer.forget()
+
+        assertEquals(mapOf((folder.path("1.jpg") to "1.jpg") to Decision.DELETE), decisions(session))
+    }
+
     /** Find Duplicates finds its choices by path alone: one left behind would mark the photo that comes there. */
     @Test
     fun aMarkFollowsItsPhotoAndNoOldOneWaitsAtTheNewName() = runBlocking {

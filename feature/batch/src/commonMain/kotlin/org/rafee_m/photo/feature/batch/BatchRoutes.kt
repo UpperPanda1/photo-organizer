@@ -31,6 +31,7 @@ fun BatchToolsRoute(deps: BatchDependencies, onBack: () -> Unit, onRename: () ->
             onRename = onRename,
             onContinue = viewModel::resume,
             onUndo = viewModel::undo,
+            onLeave = viewModel::leaveAsItIs,
         ),
     )
     RenameRunDialog(run, RunActions(viewModel::stop, viewModel::resume, viewModel::undo, viewModel::closeResult))
@@ -67,7 +68,7 @@ fun RenameRoute(
             onUndo = viewModel::undo,
             onClose = {
                 // Renamed or left half done: the tools' list offers what is next. Undone: another try, from here.
-                val leaves = run is RenameRun.Renamed || run is RenameRun.Stopped
+                val leaves = run is RenameRun.Renamed || run is RenameRun.Stopped || run is RenameRun.NotUndone
                 viewModel.closeResult()
                 if (leaves) onDone()
             },

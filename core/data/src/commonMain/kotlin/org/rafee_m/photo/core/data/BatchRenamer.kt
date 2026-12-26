@@ -108,6 +108,16 @@ class BatchRenamer(
         journal.current()?.let { goBack(it, onProgress) } ?: RenameOutcome.Finished(emptyList())
     }
 
+    /**
+     * Leaves the last batch as it is: its files keep the names they have now, and another batch may start. The way out
+     * when it can be neither continued nor undone, such as when its card is lost.
+     */
+    suspend fun forget(): Unit = alone {
+        // What was renamed takes along what the app saved about it.
+        journal.current()?.let { catchUp(it, journal.steps(it.id)) }
+        journal.forget()
+    }
+
     private suspend fun goBack(record: RenameRecord, onProgress: (Int, Int) -> Unit): RenameOutcome {
         val steps = journal.steps(record.id)
         val done = steps.take(catchUp(record, steps))

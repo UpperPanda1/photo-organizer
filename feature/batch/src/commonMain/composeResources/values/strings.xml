@@ -23,6 +23,9 @@
     <string name="batch_unfinished_body">Continue it, or undo it to get the first names back. After that you can rename again.</string>
     <string name="batch_unfinished_undo_title">The last undo is half done</string>
     <string name="batch_unfinished_undo_body">Continue it to get the other first names back. After that you can rename again.</string>
+    <string name="batch_leave">Leave as is</string>
+    <string name="batch_leave_title">Leave the files as they are?</string>
+    <string name="batch_leave_body">Files keep the names they have now, new or old. One may be left with a name that starts with “renaming-”. After this, the rename can no longer be continued or undone.</string>
     <string name="batch_undo_title">Undo the last rename?</string>
     <plurals name="batch_undo_body">
         <item quantity="one">%1$d file gets its first name back.</item>
@@ -53,6 +56,8 @@
     <string name="run_later">Later</string>
     <string name="run_not_started_title">Nothing was renamed</string>
     <string name="run_not_started_body">The app could not write down the rename, which it needs for undoing. The phone’s storage may be full: free some space and try again.</string>
+    <string name="run_not_undone_title">Nothing was undone</string>
+    <string name="run_not_undone_body">The files keep their new names. You can undo the rename later in Batch tools.</string>
     <string name="failure_missing">file not found</string>
     <string name="failure_changed">changed since the preview was made</string>
     <string name="failure_name_taken">another file has its new name by now</string>

@@ -29,6 +29,9 @@ sealed interface RenameRun {
     /** The first names are back, except for the files at [left]: they or their first names changed since. */
     data class Undone(val left: List<String>) : RenameRun
 
+    /** An undo that could not start: the files keep their new names, and it can be tried again. */
+    data class NotUndone(val cause: StopCause) : RenameRun
+
     /** Half done: it can be continued, or undone unless it already is an undo ([undoing]). */
     data class Stopped(val undoing: Boolean, val cause: StopCause) : RenameRun
 
@@ -64,6 +67,19 @@ class RenameRunner(private val renamer: BatchRenamer, private val scope: Corouti
     fun resume() = launch(isNew = false, undoing = { it?.undoing == true }) { renamer.resume(it) }
 
     fun undo() = launch(isNew = false, undoing = { true }) { renamer.undo(it) }
+
+    /** Leaves a half-done batch as it is, for good. */
+    fun forget() {
+        if (state.value is RenameRun.Running) return
+        scope.launch {
+            try {
+                withContext(NonCancellable) { renamer.forget() }
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                mutableState.value =
+                    RenameRun.Stopped(undoing = renamer.last.first()?.undoing == true, StopCause.NotSaved)
+            }
+        }
+    }
 
     /** Stops after the file being renamed. */
     fun stop() {
@@ -115,8 +131,8 @@ class RenameRunner(private val renamer: BatchRenamer, private val scope: Corouti
                 isNew && now?.id == before?.id ->
                     if (cause == StopCause.User) RenameRun.Idle else RenameRun.NotStarted
                 now == null -> RenameRun.Undone(emptyList())
-                !now.isFinished || cause != StopCause.User -> RenameRun.Stopped(now.undoing, cause)
-                back -> RenameRun.Idle
+                !now.isFinished -> RenameRun.Stopped(now.undoing, cause)
+                back -> if (cause == StopCause.User) RenameRun.Idle else RenameRun.NotUndone(cause)
                 else -> RenameRun.Renamed(now.photos)
             }
         }

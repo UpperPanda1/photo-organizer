@@ -2,7 +2,7 @@ package org.rafee_m.photo.feature.batch.tools
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,6 +49,9 @@ import org.rafee_m.photo.feature.batch.resources.batch_continue
 import org.rafee_m.photo.feature.batch.resources.batch_files
 import org.rafee_m.photo.feature.batch.resources.batch_last_rename
 import org.rafee_m.photo.feature.batch.resources.batch_last_summary
+import org.rafee_m.photo.feature.batch.resources.batch_leave
+import org.rafee_m.photo.feature.batch.resources.batch_leave_body
+import org.rafee_m.photo.feature.batch.resources.batch_leave_title
 import org.rafee_m.photo.feature.batch.resources.batch_rename
 import org.rafee_m.photo.feature.batch.resources.batch_rename_note
 import org.rafee_m.photo.feature.batch.resources.batch_rename_note_favourites
@@ -70,11 +73,12 @@ class BatchToolsActions(
     val onRename: () -> Unit,
     val onContinue: () -> Unit,
     val onUndo: () -> Unit,
+    val onLeave: () -> Unit,
 )
 
 /**
  * The tools that change many photos at once, and the [last] rename: undone from here at any time, and finished first
- * when it was cut off. Stateless.
+ * when it was cut off, or left as it is when it cannot be. Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +89,7 @@ fun BatchToolsScreen(
     modifier: Modifier = Modifier,
 ) {
     var askUndo by rememberSaveable { mutableStateOf(false) }
+    var askLeave by rememberSaveable { mutableStateOf(false) }
     val halfDone = last != null && !last.isFinished
     Scaffold(
         modifier = modifier,
@@ -104,7 +109,14 @@ fun BatchToolsScreen(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)
                 .padding(vertical = 8.dp),
         ) {
-            if (last != null && halfDone) HalfDoneCard(last, actions.onContinue, onUndo = { askUndo = true })
+            if (last != null && halfDone) {
+                HalfDoneCard(
+                    last,
+                    onContinue = actions.onContinue,
+                    onUndo = { askUndo = true },
+                    onLeave = { askLeave = true },
+                )
+            }
             SettingsGroup {
                 SettingsLink(
                     title = stringResource(Res.string.batch_rename),
@@ -120,28 +132,61 @@ fun BatchToolsScreen(
         }
     }
     if (askUndo && last != null) {
-        AlertDialog(
-            onDismissRequest = { askUndo = false },
-            title = { Text(stringResource(Res.string.batch_undo_title)) },
-            text = { Text(pluralStringResource(Res.plurals.batch_undo_body, last.photos, last.photos)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        askUndo = false
-                        actions.onUndo()
-                    },
-                    modifier = Modifier.testTag(BatchTestTags.CONFIRM_UNDO),
-                ) { Text(stringResource(Res.string.batch_undo)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { askUndo = false }) { Text(stringResource(Res.string.batch_cancel)) }
-            },
+        Question(
+            title = Res.string.batch_undo_title,
+            body = pluralStringResource(Res.plurals.batch_undo_body, last.photos, last.photos),
+            yes = Res.string.batch_undo,
+            yesTag = BatchTestTags.CONFIRM_UNDO,
+            onYes = actions.onUndo,
+            onClose = { askUndo = false },
+        )
+    }
+    if (askLeave && halfDone) {
+        Question(
+            title = Res.string.batch_leave_title,
+            body = stringResource(Res.string.batch_leave_body),
+            yes = Res.string.batch_leave,
+            yesTag = BatchTestTags.CONFIRM_LEAVE,
+            onYes = actions.onLeave,
+            onClose = { askLeave = false },
         )
     }
 }
 
 @Composable
-private fun HalfDoneCard(last: RenameRecord, onContinue: () -> Unit, onUndo: () -> Unit) {
+@Suppress("LongParameterList") // the dialog's texts and what its buttons do
+private fun Question(
+    title: StringResource,
+    body: String,
+    yes: StringResource,
+    yesTag: String,
+    onYes: () -> Unit,
+    onClose: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(title)) },
+        text = { Text(body) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onClose()
+                    onYes()
+                },
+                modifier = Modifier.testTag(yesTag),
+            ) { Text(stringResource(yes)) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(Res.string.batch_cancel)) } },
+    )
+}
+
+@Composable
+private fun HalfDoneCard(
+    last: RenameRecord,
+    onContinue: () -> Unit,
+    onUndo: () -> Unit,
+    onLeave: () -> Unit,
+) {
     val (title, body) = if (last.undoing) {
         Res.string.batch_unfinished_undo_title to Res.string.batch_unfinished_undo_body
     } else {
@@ -153,6 +198,7 @@ private fun HalfDoneCard(last: RenameRecord, onContinue: () -> Unit, onUndo: () 
         container = MaterialTheme.colorScheme.tertiaryContainer,
         content = MaterialTheme.colorScheme.onTertiaryContainer,
     ) {
+        CardButton(Res.string.batch_leave, BatchTestTags.LAST_LEAVE, onLeave)
         if (!last.undoing) CardButton(Res.string.batch_undo, BatchTestTags.LAST_UNDO, onUndo)
         Button(onClick = onContinue, modifier = Modifier.testTag(BatchTestTags.LAST_CONTINUE)) {
             Text(stringResource(Res.string.batch_continue))
@@ -187,7 +233,8 @@ private fun LastCard(
         Column(Modifier.padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
-            Row(
+            // Wraps: three buttons do not fit side by side on a small phone with large text.
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             ) { buttons() }

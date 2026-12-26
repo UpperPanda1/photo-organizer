@@ -5,7 +5,9 @@ object BatchTestTags {
     const val RENAME_TOOL = "batch_rename_tool"
     const val LAST_UNDO = "batch_last_undo"
     const val LAST_CONTINUE = "batch_last_continue"
+    const val LAST_LEAVE = "batch_last_leave"
     const val CONFIRM_UNDO = "batch_confirm_undo"
+    const val CONFIRM_LEAVE = "batch_confirm_leave"
 
     const val RUN_STOP = "batch_run_stop"
     const val RUN_CLOSE = "batch_run_close"
