@@ -4,12 +4,13 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,11 +73,9 @@ class RenameRouteTest {
         waitUntil { composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 
     /** Waits until the button is on for [files]. */
-    private fun waitForButton(text: String) {
-        waitUntil {
-            composeRule.onAllNodes(hasTestTag(Tags.RENAME) and hasText(text)).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag(Tags.RENAME).assertIsEnabled()
+    private fun waitForButton(text: String) = waitUntil {
+        // Both at once: while the preview is worked out, the button has its old text and is off.
+        composeRule.onAllNodes(hasTestTag(Tags.RENAME) and hasText(text) and isEnabled()).fetchSemanticsNodes().any()
     }
 
     private fun tap(tag: String) {
@@ -141,6 +140,25 @@ class RenameRouteTest {
         composeRule.onNodeWithTag(Tags.RENAME).assertIsNotEnabled()
         composeRule.onNodeWithTag(Tags.PATTERN).performTextReplacement("{datum}")
         composeRule.onNodeWithTag(Tags.PATTERN).assertTextContains("There is no word {datum}", substring = true)
+    }
+
+    /** Turning the phone, or coming back after the app was ended, kept every other dialog's choice but not this one. */
+    @Test
+    fun aHalfChosenPartOfTheOldNameSurvivesTurningThePhone() {
+        batch.photos("IMG_1.jpg")
+        val restoration = StateRestorationTester(composeRule)
+        restoration.setContent {
+            RenameRoute(batch.deps, listOf("/any"), MediaType.entries.toSet(), onBack = {}, onDone = {})
+        }
+        waitFor(Tags.PATTERN)
+        composeRule.onNodeWithTag(Tags.PATTERN).performTextReplacement("{name}")
+        tapInList(Tags.word(0))
+        tap(Tags.choice("RANGE"))
+        composeRule.onNodeWithTag(Tags.SLICE_FROM).performTextReplacement("5")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        composeRule.onNodeWithTag(Tags.SLICE_FROM).assertTextContains("5")
     }
 
     @Test

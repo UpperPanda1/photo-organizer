@@ -329,6 +329,22 @@ class RenameBatchTest {
         assertEquals(setOf(RenameNote.PARTNER_NOT_SELECTED), item.notes)
     }
 
+    /** "/storage/emulated/0" is where the internal storage is, not a folder the user knows as "0". */
+    @Test
+    fun aPhotoDirectlyOnTheStorageHasNoFolderName() {
+        val folders = mapOf(
+            "/storage/emulated/0" to "Trip.jpg",
+            "/storage/1A2B-3C4D" to "Trip.jpg",
+            "/storage/emulated/0/DCIM" to "Trip_DCIM.jpg",
+            "/storage/1A2B-3C4D/2024" to "Trip_2024.jpg",
+        )
+        folders.forEach { (folder, name) ->
+            val item = batch(listOf(photo("a.jpg", dir = folder))).plan(rule("Trip_{folder}")).items.single()
+            assertEquals(name, item.newName, folder)
+            assertEquals(name == "Trip.jpg", RenameNote.VALUE_MISSING in item.notes, folder)
+        }
+    }
+
     @Test
     fun anEmptyBatchIsAnEmptyPlan() = assertEquals(0, batch(emptyList()).plan(number).renamed)
 }

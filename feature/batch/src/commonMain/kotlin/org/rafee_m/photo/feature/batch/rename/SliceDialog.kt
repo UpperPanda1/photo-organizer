@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.StringResource
@@ -41,6 +43,12 @@ private data class SliceFields(val kind: SliceKind, val count: String, val from:
         }
 
     companion object {
+        /** Kept when the phone is turned. */
+        val Saver = listSaver<SliceFields, String>(
+            save = { listOf(it.kind.name, it.count, it.from, it.to) },
+            restore = { SliceFields(SliceKind.valueOf(it[0]), count = it[1], from = it[2], to = it[3]) },
+        )
+
         fun of(option: String?): SliceFields = when {
             option == null -> SliceFields(SliceKind.ALL, USUAL_COUNT, "1", "")
             option.startsWith('-') -> SliceFields(SliceKind.LAST, option.drop(1), "1", "")
@@ -62,7 +70,7 @@ internal fun SliceDialog(
     onOption: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var fields by remember { mutableStateOf(SliceFields.of(option)) }
+    var fields by rememberSaveable(stateSaver = SliceFields.Saver) { mutableStateOf(SliceFields.of(option)) }
     val chosen = fields.option
     val isValid = chosen == null || isValid("name", chosen)
     OptionDialog("name", isValid, { onOption(chosen) }, onDismiss) {

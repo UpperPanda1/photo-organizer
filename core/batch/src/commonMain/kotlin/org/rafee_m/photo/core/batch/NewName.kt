@@ -72,6 +72,9 @@ internal fun newNameOf(rule: RenameRule, group: PhotoGroup, time: PhotoTime?): N
     return NewName(texts, numbers, missing)
 }
 
+/** Where Android mounts the internal storage and each card: "0" and "1A2B-3C4D" are no folder names of the user's. */
+private val StorageRoot = Regex("""/storage/(emulated/\d+|[^/]+)""")
+
 private val Separators = setOf('_', '-', ' ', '.')
 
 private fun valueOf(part: NamePart, rule: RenameRule, file: RenameFile, time: PhotoTime?): String? = when (part) {
@@ -85,7 +88,7 @@ private fun valueOf(part: NamePart, rule: RenameRule, file: RenameFile, time: Ph
         (part.slice?.of(old) ?: old).safeForNames()
     }
     is NamePart.Field -> when (part.field) {
-        FileField.FOLDER -> file.folder.substringAfterLast('/')
+        FileField.FOLDER -> file.folder.takeUnless(StorageRoot::matches)?.substringAfterLast('/')
         FileField.CAMERA -> file.camera
         FileField.WIDTH -> file.width?.toString()
         FileField.HEIGHT -> file.height?.toString()

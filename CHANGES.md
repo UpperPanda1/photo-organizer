@@ -69,6 +69,12 @@ A report per working session, newest first. Each entry says what changed, why, h
 - **Tests:** two in `RenameStepsTest`; the pretend storage and the thousands of random batches use such names now, which found two more wrong ways back before the fix. On a memory card (exFAT) two such names can be two files: one of them can then be left out of a rename. Accepted, as it takes both spellings in one folder of a card.
 - Sources: Linux folds names by "canonical decomposition", "elimination of ignorable code points" and "full case-folding" (https://lists.openwall.net/linux-ext4/2019/04/13/16); Android uses it for shared storage on phones launched with 11 or later (https://source.android.com/docs/core/storage/sdcardfs-deprecate). Not tried on a phone.
 
+### 4. Rename: two small ones
+
+- **The folder's name of a photo that is in no folder** was "0" (the internal storage is `/storage/emulated/0`) or a card's id. `{folder}` counts as not known there: it is left out, and the preview marks the photo.
+- **Choosing a part of the old name** started again when the phone was turned; the other dialogs kept what was typed. This one does too.
+- **Tests:** `RenameBatchTest`, `RenameRouteTest` (both failed first). `RenameRouteTest.waitForButton` waits for the button's text and for it to be on in one step: under load it met the old text on a button that was still off.
+
 ---
 
 ## 2026-12-24 (third task) — Batch rename: the screens
