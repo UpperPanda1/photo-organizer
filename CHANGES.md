@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-26 (second task) — Find Duplicates: saved folders that are gone say so](#2026-12-26-second-task--find-duplicates-saved-folders-that-are-gone-say-so)
 - [2026-12-26 — Review of the whole app, the rename tool above all](#2026-12-26--review-of-the-whole-app-the-rename-tool-above-all)
 - [2026-12-24 (third task) — Batch rename: the screens](#2026-12-24-third-task--batch-rename-the-screens)
 - [2026-12-24 (second task) — Sorting: photos copied from a camera by the day they were taken](#2026-12-24-second-task--sorting-photos-copied-from-a-camera-by-the-day-they-were-taken)
@@ -40,6 +41,27 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-26 (second task) — Find Duplicates: saved folders that are gone say so
+
+**Asked:** the owner chose, from the open decisions of the review below, to mark predefined search locations that no longer exist, built with care and tested.
+
+**Before:** a saved folder that was deleted, renamed or on a card taken out was offered like any other. Ticking it checked nothing, and the scan came back empty without a word.
+
+**Now**, in the new scan's step and in Settings → Find Duplicates → Predefined search locations:
+- Its row says **"Folder not found"**, or **"Storage not connected"** when the whole card or drive is away: then the folder may well be back with it, and the user should not take it off the list for that.
+- In the step it cannot be ticked, Select all leaves it out, and it is never handed to a scan. A tick it had comes back with the folder.
+- It stays on the list until the user removes it. Nothing is dropped by itself, also not by Save.
+- The app looks again after every change of the list, each time the screen comes back to the front, and once more right before a scan starts. If a ticked folder went in that last moment, the step stays and shows it; the next tap starts with the others.
+- Without storage access nothing is said: Android 8 to 10 then hides every folder, and all would be called missing.
+
+**How:** `FolderCheck` (`:core:data`; one `File.isDirectory` per folder, off the main thread) is handed to both screens by the app. `StepLocation.problem` and the rules around it are pure, in `LocationStepState`.
+
+**Tests:** 14 new. The rules (3), the check on real files (3), both view models and screens (5) and three golden images; ten of them were seen failing before the code was written, and the one for missing access when its line was taken out. `AppNavigationTest` renames a real folder while the app is in the background and back again: it fails when the screens do not look again. Its folder has to exist now, so it uses a real one instead of a made-up path.
+
+**Verified:** `scripts/verify.sh` green: 926 tests (912 before), 0 failing; Android Lint 0 issues; `classes.dex` 4,668,880 bytes (+5,672). The three new golden images looked at, no other changed.
+
+**Not verified (no phone in the cloud):** taking a real SD card out and putting it back; see `handoff.md` §11 item 9.
 
 ## 2026-12-26 — Review of the whole app, the rename tool above all
 

@@ -2,6 +2,7 @@ package org.rafee_m.photo.feature.dedup.locations
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,13 +12,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.rafee_m.photo.core.data.FolderCheck
 import org.rafee_m.photo.feature.dedup.DedupSettingsStore
 
 /**
  * The new scan's step after the picker: the predefined search locations (they flow in from Settings), ticked for this
  * scan, changed here and stored only by [save]. [picked] is what the picker handed over (may be nothing).
  */
-class LocationStepViewModel(private val store: DedupSettingsStore, val picked: List<String>) : ViewModel() {
+class LocationStepViewModel(
+    private val store: DedupSettingsStore,
+    private val folders: FolderCheck,
+    val picked: List<String>,
+) : ViewModel() {
     private val mutableState = MutableStateFlow(LocationStepState())
     val state: StateFlow<LocationStepState> = mutableState.asStateFlow()
 
@@ -27,8 +33,29 @@ class LocationStepViewModel(private val store: DedupSettingsStore, val picked: L
 
     init {
         viewModelScope.launch {
-            store.searchLocations.collect { stored -> mutableState.update { it.withStored(stored) } }
+            store.searchLocations.collect { stored ->
+                mutableState.update { it.withStored(stored) }
+                look()
+            }
         }
+    }
+
+    private var looking: Job? = null
+
+    /**
+     * Looks which folders are still there and marks the others: after every change of the list, and each time the
+     * screen is shown again (a folder may be deleted, or a card put back, in the meantime).
+     */
+    fun look() {
+        looking?.cancel()
+        looking = viewModelScope.launch { mark() }
+    }
+
+    /** Marks the folders that cannot be searched, and returns them. */
+    private suspend fun mark(): Set<String> {
+        val problems = folders.problems(state.value.locations.map { it.path })
+        mutableState.update { it.withProblems(problems) }
+        return problems.keys
     }
 
     fun toggle(path: String) = mutableState.update { it.toggle(path) }
@@ -38,7 +65,10 @@ class LocationStepViewModel(private val store: DedupSettingsStore, val picked: L
     fun tickAll(ticked: Boolean) = mutableState.update { it.tickAll(ticked) }
 
     /** Folders from the folder picker join the list, ticked (stored only with Save). */
-    fun add(paths: List<String>) = mutableState.update { it.add(paths) }
+    fun add(paths: List<String>) {
+        mutableState.update { it.add(paths) }
+        look()
+    }
 
     /** Saves are written one after another, in the order made. */
     private val saving = Mutex()
@@ -52,11 +82,24 @@ class LocationStepViewModel(private val store: DedupSettingsStore, val picked: L
         }
     }
 
-    /** Hands the scan's name and what it checks to [onStart], once; nothing happens with nothing to check. */
+    /**
+     * Hands the scan's name and what it checks to [onStart], once; nothing happens with nothing to check. Looks at the
+     * folders once more before: with a ticked one gone since, the step stays and shows it, and the next tap starts
+     * with the others.
+     */
     fun start(onStart: (name: String, sources: List<String>) -> Unit) {
-        val sources = state.value.sources(picked)
-        if (sources.isEmpty() || mutableStarting.value) return
+        if (state.value.sources(picked).isEmpty() || mutableStarting.value) return
         mutableStarting.value = true
-        onStart(scanName(sources), sources)
+        viewModelScope.launch {
+            val chosen = state.value.locations.filter { it.chosen }.map { it.path }
+            looking?.cancel()
+            val gone = mark()
+            val sources = state.value.sources(picked)
+            if (sources.isEmpty() || chosen.any { it in gone }) {
+                mutableStarting.value = false
+            } else {
+                onStart(scanName(sources), sources)
+            }
+        }
     }
 }

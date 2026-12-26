@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.MediaType
@@ -50,12 +52,16 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import java.io.File
 
 /** Drives the real [MainActivity], so theme, navigation and manifest are exercised together. */
 @RunWith(AndroidJUnit4::class)
 class AppNavigationTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule
+    val storage = TemporaryFolder()
 
     private fun pressSystemBack() {
         composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -186,27 +192,36 @@ class AppNavigationTest {
         // Storage access the Android 10 way: Robolectric cannot answer Android 11's "all files access" check
         // (`Environment.isExternalStorageManager` throws there). The navigation is the same on every version.
         shadowOf(app).grantPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        onMain { app.dedupSettings.updateSearchLocations { listOf("/sd/Cats") } }
+        val cats = storage.newFolder("Cats").path
+        val gone = storage.root.resolve("Trips").path
+        onMain { app.dedupSettings.updateSearchLocations { listOf(cats, gone) } }
         composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
         waitForText("No scans yet")
         composeRule.onNodeWithTag(DedupTestTags.NEW_SCAN).performClick()
         waitForText("Choose what to check")
 
         composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).performClick()
-        waitForTag(SearchLocationsTestTags.row("/sd/Cats"))
+        waitForTag(SearchLocationsTestTags.row(cats))
         composeRule.onNodeWithTag(SearchLocationsTestTags.START).assertIsNotEnabled() // nothing to check yet
+        waitForMarks(1) // the other one; looked up on the real storage
         pressSystemBack()
         waitForText("Choose what to check")
         composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).performClick()
-        waitForTag(SearchLocationsTestTags.row("/sd/Cats"))
+        waitForTag(SearchLocationsTestTags.row(cats))
 
-        composeRule.onNodeWithTag(SearchLocationsTestTags.row("/sd/Cats")).performClick()
+        // Renamed in another app meanwhile, and back again: the step looks each time it is shown.
+        val elsewhere = storage.root.resolve("Cats 2025")
+        leaveTheAppAndComeBack { assertTrue(File(cats).renameTo(elsewhere)) }
+        waitForMarks(2)
+        leaveTheAppAndComeBack { assertTrue(elsewhere.renameTo(File(cats))) }
+        waitForMarks(1)
+        composeRule.onNodeWithTag(SearchLocationsTestTags.row(cats)).performClick()
         composeRule.onNodeWithTag(SearchLocationsTestTags.START).assertTextEquals("Find duplicates").performClick()
 
         composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
             ShadowLooper.idleMainLooper()
             onMain { app.dedup.store.sessions.first() }.map { it.name to it.sources } ==
-                listOf("Cats" to listOf("/sd/Cats"))
+                listOf("Cats" to listOf(cats))
         }
         waitForTag(DedupTestTags.RESCAN) // the session's results
         pressSystemBack()
@@ -314,6 +329,17 @@ class AppNavigationTest {
         }
         composeRule.onNodeWithTag(OrganizerTestTags.STRIP_HANDLE).assertDoesNotExist()
         composeRule.onNodeWithTag(OrganizerTestTags.TRAY_HANDLE).assertDoesNotExist()
+    }
+
+    private fun leaveTheAppAndComeBack(meanwhile: () -> Unit) {
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        meanwhile()
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+    }
+
+    /** Waits until so many of the predefined search locations are marked as not found. */
+    private fun waitForMarks(count: Int) = composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+        composeRule.onAllNodes(hasText("Folder not found")).fetchSemanticsNodes().size == count
     }
 
     private fun waitForTag(tag: String) = composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {

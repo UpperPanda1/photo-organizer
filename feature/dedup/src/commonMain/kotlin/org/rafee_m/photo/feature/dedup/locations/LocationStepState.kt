@@ -1,8 +1,16 @@
 package org.rafee_m.photo.feature.dedup.locations
 
-/** A predefined search location offered in a new scan. */
-data class StepLocation(val path: String, val ticked: Boolean = false) {
+import org.rafee_m.photo.core.data.FolderProblem
+
+/**
+ * A predefined search location offered in a new scan. One with a [problem] is not checked and cannot be ticked; a tick
+ * it had comes back with the folder.
+ */
+data class StepLocation(val path: String, val ticked: Boolean = false, val problem: FolderProblem? = null) {
     val name: String get() = path.substringAfterLast('/')
+
+    /** Ticked and there: the scan checks it. */
+    val chosen: Boolean get() = ticked && problem == null
 }
 
 /** What the step's button does: check what was picked only (Skip), check with ticked locations, or nothing yet. */
@@ -22,14 +30,17 @@ data class LocationStepState(
     /** The list differs from the stored one: Save is offered. */
     val changed: Boolean get() = locations.map { it.path } != stored
 
-    /** There are locations and every one is ticked: the bar offers "Unselect all". */
-    val allTicked: Boolean get() = locations.isNotEmpty() && locations.all { it.ticked }
+    /** There are folders to tick: the bar offers "Select all". */
+    val canTick: Boolean get() = locations.any { it.problem == null }
 
-    /** The stored list changed: shown at once unless the user has unsaved changes (ticks are kept). */
+    /** Every folder that can be ticked is: the bar offers "Unselect all". */
+    val allTicked: Boolean get() = canTick && locations.all { it.ticked || it.problem != null }
+
+    /** The stored list changed: shown at once unless the user has unsaved changes (ticks and marks are kept). */
     fun withStored(paths: List<String>): LocationStepState {
         if (read && changed) return copy(stored = paths)
-        val ticked = locations.filter { it.ticked }.map { it.path }.toSet()
-        return LocationStepState(paths.map { StepLocation(it, ticked = it in ticked) }, stored = paths, read = true)
+        val known = locations.associateBy { it.path }
+        return LocationStepState(paths.map { known[it] ?: StepLocation(it) }, stored = paths, read = true)
     }
 
     /** Folders from the picker join at the end, ticked; one already offered is ticked. */
@@ -39,23 +50,29 @@ data class LocationStepState(
         return copy(locations = ticked + paths.distinct().filterNot { it in offered }.map { StepLocation(it, true) })
     }
 
-    fun toggle(path: String) =
-        copy(locations = locations.map { if (it.path == path) it.copy(ticked = !it.ticked) else it })
+    fun toggle(path: String) = copy(
+        locations = locations.map { if (it.path == path && it.problem == null) it.copy(ticked = !it.ticked) else it },
+    )
 
     /** Takes [path] off the list (stored with Save). */
     fun remove(path: String) = copy(locations = locations.filterNot { it.path == path })
 
-    fun tickAll(ticked: Boolean) = copy(locations = locations.map { it.copy(ticked = ticked) })
+    fun tickAll(ticked: Boolean) =
+        copy(locations = locations.map { it.copy(ticked = ticked && it.problem == null) })
+
+    /** What a look at the storage found; a folder not named in [problems] is there. */
+    fun withProblems(problems: Map<String, FolderProblem>) =
+        copy(locations = locations.map { it.copy(problem = problems[it.path]) })
 
     /** The list as shown is now stored. */
     fun saved() = copy(stored = locations.map { it.path })
 
-    /** What the scan checks: [picked], then the ticked locations, each once. */
+    /** What the scan checks: [picked], then the ticked locations that are there, each once. */
     fun sources(picked: List<String>): List<String> =
-        (picked + locations.filter { it.ticked }.map { it.path }).distinct()
+        (picked + locations.filter { it.chosen }.map { it.path }).distinct()
 
     fun startButton(picked: List<String>): StartButton = when {
-        locations.any { it.ticked } -> StartButton.FIND
+        locations.any { it.chosen } -> StartButton.FIND
         picked.isNotEmpty() -> StartButton.SKIP
         else -> StartButton.NOTHING
     }

@@ -11,10 +11,12 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.Flow
+import org.rafee_m.photo.core.data.FolderCheck
 import org.rafee_m.photo.core.data.HashCache
 import org.rafee_m.photo.feature.dedup.locations.LocationStep
 import org.rafee_m.photo.feature.dedup.locations.LocationStepActions
@@ -69,13 +71,21 @@ fun DedupSettingsRoute(
  * Shows nothing for the moment before the list is read.
  */
 @Composable
-fun DedupSearchLocationsRoute(store: DedupSettingsStore, onBack: () -> Unit, folderPicker: FolderPickerSlot) {
-    val viewModel = viewModel { SearchLocationsViewModel(store) }
+fun DedupSearchLocationsRoute(
+    store: DedupSettingsStore,
+    folders: FolderCheck,
+    onBack: () -> Unit,
+    folderPicker: FolderPickerSlot,
+) {
+    val viewModel = viewModel { SearchLocationsViewModel(store, folders) }
+    OnShown(viewModel::look)
     val locations by viewModel.locations.collectAsStateWithLifecycle()
+    val problems by viewModel.problems.collectAsStateWithLifecycle()
     Box {
         locations?.let {
             SearchLocationsScreen(
                 locations = it,
+                problems = problems,
                 onBack = onBack,
                 onAdd = folderPicker.start,
                 onRemove = viewModel::remove,
@@ -95,12 +105,14 @@ fun DedupSearchLocationsRoute(store: DedupSettingsStore, onBack: () -> Unit, fol
 @Composable
 fun DedupLocationStepRoute(
     store: DedupSettingsStore,
+    folders: FolderCheck,
     picked: List<String>,
     onBack: () -> Unit,
     folderPicker: FolderPickerSlot,
     onStart: (name: String, sources: List<String>) -> Unit,
 ) {
-    val viewModel = viewModel { LocationStepViewModel(store, picked) }
+    val viewModel = viewModel { LocationStepViewModel(store, folders, picked) }
+    OnShown(viewModel::look)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val starting by viewModel.starting.collectAsStateWithLifecycle()
     Box {
@@ -123,6 +135,13 @@ fun DedupLocationStepRoute(
         }
         if (folderPicker.open) folderPicker.content(viewModel::add)
     }
+}
+
+/** Runs [action] each time the screen comes to the front: what other apps can change is looked at again. */
+@Composable
+private fun OnShown(action: () -> Unit) = LifecycleResumeEffect(Unit) {
+    action()
+    onPauseOrDispose { }
 }
 
 /** Find Duplicates' session list (the home card's tool). */

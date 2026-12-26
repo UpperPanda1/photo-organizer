@@ -19,11 +19,13 @@ import kotlinx.coroutines.flow.stateIn
 import okio.Path.Companion.toOkioPath
 import org.rafee_m.photo.core.data.AndroidDedupFiles
 import org.rafee_m.photo.core.data.AndroidFileOperations
+import org.rafee_m.photo.core.data.AndroidFolderCheck
 import org.rafee_m.photo.core.data.AndroidMediaLibrary
 import org.rafee_m.photo.core.data.AndroidRenameFiles
 import org.rafee_m.photo.core.data.AndroidRenameLibrary
 import org.rafee_m.photo.core.data.BatchRenamer
 import org.rafee_m.photo.core.data.DedupScanner
+import org.rafee_m.photo.core.data.FolderCheck
 import org.rafee_m.photo.core.data.HashCache
 import org.rafee_m.photo.core.data.LiveSessions
 import org.rafee_m.photo.core.data.SETTINGS_FILE_NAME
@@ -107,6 +109,9 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
     val dedupConfigState: StateFlow<DedupConfig?> by lazy {
         dedupSettings.config.stateIn(appScope, SharingStarted.Eagerly, null)
     }
+
+    /** Whether saved folders are still there. */
+    val folderCheck: FolderCheck = AndroidFolderCheck { hasStorageAccess(this) }
 
     /** Saved scan results (opens the database). */
     val hashes: HashCache get() = stores.hashes

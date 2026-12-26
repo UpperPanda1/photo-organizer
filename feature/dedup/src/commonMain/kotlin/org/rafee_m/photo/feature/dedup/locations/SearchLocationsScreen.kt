@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.data.FolderProblem
 import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.component.ColumnReorder
 import org.rafee_m.photo.core.designsystem.component.DragHandle
@@ -53,12 +54,14 @@ import org.rafee_m.photo.feature.dedup.resources.dedup_locations_title
 /**
  * Settings → Find Duplicates → Predefined search locations: the folders every new scan offers, in their order. Each
  * has a cross to remove it and a handle to drag it; "Add folders" opens the folder picker. Changes are stored at once.
+ * A folder in [problems] says that it cannot be searched, and why; it stays until the user removes it.
  * Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchLocationsScreen(
     locations: List<String>,
+    problems: Map<String, FolderProblem>,
     onBack: () -> Unit,
     onAdd: () -> Unit,
     onRemove: (String) -> Unit,
@@ -93,7 +96,7 @@ fun SearchLocationsScreen(
                 )
             } else {
                 Spacer(Modifier.height(16.dp))
-                LocationGroup(locations, onRemove, onReorder)
+                LocationGroup(locations, problems, onRemove, onReorder)
             }
             AddFoldersRow(onAdd)
             Spacer(Modifier.height(24.dp))
@@ -115,12 +118,17 @@ internal fun AddFoldersRow(onAdd: () -> Unit) {
 }
 
 @Composable
-private fun LocationGroup(paths: List<String>, onRemove: (String) -> Unit, onReorder: (List<String>) -> Unit) {
+private fun LocationGroup(
+    paths: List<String>,
+    problems: Map<String, FolderProblem>,
+    onRemove: (String) -> Unit,
+    onReorder: (List<String>) -> Unit,
+) {
     val reorder = rememberColumnReorder<String>()
     SettingsGroup {
         reorder.shown(paths).forEach { path ->
             // Keyed, so a moved folder keeps its row (and TalkBack focus) instead of its position.
-            key(path) { if (path in paths) LocationRow(path, reorder, paths, onRemove, onReorder) }
+            key(path) { if (path in paths) LocationRow(path, problems[path], reorder, paths, onRemove, onReorder) }
         }
     }
     SettleReorder(reorder, paths)
@@ -130,6 +138,7 @@ private fun LocationGroup(paths: List<String>, onRemove: (String) -> Unit, onReo
 @Composable
 private fun LocationRow(
     path: String,
+    problem: FolderProblem?,
     reorder: ColumnReorder<String>,
     paths: List<String>,
     onRemove: (String) -> Unit,
@@ -139,7 +148,12 @@ private fun LocationRow(
     SettingsRowSurface(Modifier.reorderable(reorder, path)) {
         ListItem(
             headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            supportingContent = { Text(path, maxLines = 1, overflow = TextOverflow.MiddleEllipsis) },
+            supportingContent = {
+                Column {
+                    Text(path, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                    problem?.let { LocationProblem(it) }
+                }
+            },
             leadingContent = { Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary) },
             trailingContent = {
                 Row {

@@ -1,5 +1,6 @@
 package org.rafee_m.photo.feature.dedup.locations
 
+import org.rafee_m.photo.core.data.FolderProblem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -87,5 +88,37 @@ class LocationStepStateTest {
         assertEquals("Camera", scanName(listOf("/sd/DCIM/Camera")))
         assertEquals("Camera +2", scanName(listOf("/sd/DCIM/Camera", "/sd/WhatsApp", "/sd/Download")))
         assertEquals("IMG_1.jpg", scanName(listOf("/sd/DCIM/IMG_1.jpg")))
+    }
+
+    @Test
+    fun aMissingFolderIsNeitherTickedNorChecked() {
+        val missing = mapOf("/sd/WhatsApp" to FolderProblem.NOT_FOUND)
+        val ticked = loaded.toggle("/sd/WhatsApp").withProblems(missing)
+        assertEquals(emptyList(), ticked.sources(emptyList()))
+        assertEquals(StartButton.NOTHING, ticked.startButton(emptyList()))
+        assertEquals(StartButton.SKIP, ticked.startButton(listOf("/sd/Pictures")))
+        assertFalse(ticked.changed, "it stays on the stored list until the user takes it off")
+
+        val untouched = loaded.withProblems(missing).toggle("/sd/WhatsApp")
+        assertEquals(emptyList(), untouched.ticked(), "it cannot be ticked")
+    }
+
+    @Test
+    fun selectAllMeansTheFoldersThatAreThere() {
+        val state = loaded.withProblems(mapOf("/sd/WhatsApp" to FolderProblem.NO_STORAGE)).tickAll(ticked = true)
+        assertEquals(listOf("/sd/DCIM/Camera"), state.ticked())
+        assertTrue(state.allTicked, "the bar offers Unselect all")
+        assertTrue(state.canTick)
+        val none = loaded.withProblems(loaded.paths().associateWith { FolderProblem.NOT_FOUND })
+        assertFalse(none.canTick)
+        assertFalse(none.allTicked)
+    }
+
+    @Test
+    fun aFolderBackAgainHasItsTickAgain() {
+        val gone = loaded.toggle("/sd/WhatsApp").withProblems(mapOf("/sd/WhatsApp" to FolderProblem.NO_STORAGE))
+        assertEquals(listOf("/sd/WhatsApp"), gone.withProblems(emptyMap()).sources(emptyList()))
+        val stored = gone.withStored(listOf("/sd/WhatsApp", "/sd/Screenshots"))
+        assertEquals(FolderProblem.NO_STORAGE, stored.locations.first().problem, "a change in Settings keeps marks")
     }
 }

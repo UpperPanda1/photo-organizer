@@ -1,5 +1,6 @@
 package org.rafee_m.photo
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -12,6 +13,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.rafee_m.photo.core.data.FolderProblem
 import org.rafee_m.photo.core.data.ScanProgress
 import org.rafee_m.photo.core.data.ScanStep
 import org.rafee_m.photo.core.dedup.SetKind
@@ -91,6 +93,25 @@ class DedupScreenshotTest {
     fun searchLocationsLight() = capture("dedup_search_locations_light") {
         SearchLocationsScreen(
             locations = listOf("/storage/emulated/0/DCIM/Camera", "/storage/emulated/0/Pictures/Screenshots"),
+            problems = emptyMap(),
+            onBack = {},
+            onAdd = {},
+            onRemove = {},
+            onReorder = {},
+        )
+    }
+
+    private val missing = mapOf(
+        "/storage/emulated/0/WhatsApp/Media/WhatsApp Images" to FolderProblem.NOT_FOUND,
+        "/storage/1A2B-3C4D/DCIM" to FolderProblem.NO_STORAGE,
+    )
+
+    /** Folders that cannot be searched now say so, and stay until the user removes them. */
+    @Test
+    fun searchLocationsMissingDark() = capture("dedup_search_locations_missing_dark", dark = true) {
+        SearchLocationsScreen(
+            locations = listOf("/storage/emulated/0/DCIM/Camera") + missing.keys,
+            problems = missing,
             onBack = {},
             onAdd = {},
             onRemove = {},
@@ -119,6 +140,26 @@ class DedupScreenshotTest {
         CompositionLocalProvider(LocalDensity provides Density(density.density, LARGE_FONT)) {
             LocationStep(step, picked = emptyList(), starting = false, actions = stepActions)
         }
+    }
+
+    /** Folders that cannot be searched now: they say why and cannot be ticked. */
+    @Test
+    fun locationStepMissingLight() = capture("dedup_location_step_missing_light") { MissingStep() }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun locationStepMissingSmallLargeFont() = capture("dedup_location_step_missing_small_large_font") {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, LARGE_FONT)) {
+            MissingStep()
+        }
+    }
+
+    @Composable
+    private fun MissingStep() {
+        val state = LocationStepState().withStored(listOf("/storage/emulated/0/DCIM/Camera") + missing.keys)
+            .tickAll(ticked = true)
+            .withProblems(missing)
+        LocationStep(state, picked = emptyList(), starting = false, actions = stepActions)
     }
 
     private val noActions = ResultsActions({}, {}, {}, {}, {}, {}, {}, {}, {})

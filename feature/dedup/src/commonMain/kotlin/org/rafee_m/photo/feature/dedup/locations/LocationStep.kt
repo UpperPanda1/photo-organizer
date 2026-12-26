@@ -57,9 +57,10 @@ import org.rafee_m.photo.feature.dedup.resources.dedup_step_unselect_all
 
 /**
  * A new scan's step after the picker: the predefined search locations, unticked at first, with Select all / Unselect
- * all on the list's bar; remove one or add folders, then Save (top bar, while the list differs from the stored one)
- * keeps the change for every scan. The button checks [picked] and the ticked locations; with none ticked it says
- * "Skip" (only what was picked), and with nothing picked or ticked it waits. Stateless.
+ * all on the list's bar. A folder no longer there says so and cannot be ticked. Remove one or add folders, then Save
+ * (top bar, while the list differs from the stored one) keeps the change for every scan. The button checks [picked]
+ * and the ticked locations; with none ticked it says "Skip" (only what was picked), and with nothing picked or ticked
+ * it waits. Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,7 +139,7 @@ private fun ListBar(state: LocationStepState, onTickAll: (Boolean) -> Unit) {
             )
         },
         actions = {
-            if (state.locations.isNotEmpty()) {
+            if (state.canTick) {
                 val all = state.allTicked
                 TextButton(
                     onClick = { onTickAll(!all) },
@@ -155,16 +156,18 @@ private fun ListBar(state: LocationStepState, onTickAll: (Boolean) -> Unit) {
 /** One location: the whole row ticks it (one checkbox for TalkBack); its name and path; a cross removes it. */
 @Composable
 private fun LocationRow(location: StepLocation, actions: LocationStepActions) {
+    val there = location.problem == null
     SettingsRowSurface(Modifier.testTag(SearchLocationsTestTags.row(location.path))) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .toggleable(location.ticked, role = Role.Checkbox) { actions.onToggle(location.path) }
+                .toggleable(location.chosen, there, Role.Checkbox) { actions.onToggle(location.path) }
                 .padding(horizontal = 4.dp, vertical = 8.dp),
         ) {
             Checkbox(
-                checked = location.ticked,
+                checked = location.chosen,
                 onCheckedChange = null,
+                enabled = there,
                 // The row is the toggle; the box keeps the size it has as a control of its own.
                 modifier = Modifier.minimumInteractiveComponentSize()
                     .testTag(SearchLocationsTestTags.check(location.path)),
@@ -173,6 +176,7 @@ private fun LocationRow(location: StepLocation, actions: LocationStepActions) {
                 Text(
                     location.name,
                     style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (there) 1f else DISABLED_ALPHA),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -183,6 +187,7 @@ private fun LocationRow(location: StepLocation, actions: LocationStepActions) {
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis,
                 )
+                location.problem?.let { LocationProblem(it) }
             }
             IconButton(
                 onClick = { actions.onRemove(location.path) },
@@ -209,3 +214,6 @@ private fun StartBar(button: StartButton, starting: Boolean, onStart: () -> Unit
         }
     }
 }
+
+/** As Material shows a control that is off. */
+private const val DISABLED_ALPHA = 0.38f

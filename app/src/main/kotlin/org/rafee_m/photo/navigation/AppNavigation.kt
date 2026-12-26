@@ -148,6 +148,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 val scope = rememberCoroutineScope()
                 DedupLocationStepRoute(
                     store = app.dedupSettings,
+                    folders = app.folderCheck,
                     picked = step.sources,
                     onBack = goBack,
                     folderPicker = folderPickerSlot(rememberFolderPicking(app.organizer)),
@@ -238,6 +239,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
             entry<Destination.DedupSearchLocations> {
                 DedupSearchLocationsRoute(
                     store = app.dedupSettings,
+                    folders = app.folderCheck,
                     onBack = goBack,
                     folderPicker = folderPickerSlot(rememberFolderPicking(app.organizer)),
                 )
