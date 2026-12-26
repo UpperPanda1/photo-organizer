@@ -61,6 +61,8 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 **Verified:** `scripts/verify.sh` green: 926 tests (912 before), 0 failing; Android Lint 0 issues; `classes.dex` 4,668,880 bytes (+5,672). The three new golden images looked at, no other changed.
 
+**A test that failed at random:** `NewSessionViewModelTest` failed in one full run with "Dispatchers.Main is used concurrently with setting it", known since 2026-11-27: the database's threads still sent work to the test's main dispatcher while it was reset. The test now waits for its screens to end first, as two other tests do.
+
 **Not verified (no phone in the cloud):** taking a real SD card out and putting it back; see `handoff.md` §11 item 9.
 
 ## 2026-12-26 — Review of the whole app, the rename tool above all

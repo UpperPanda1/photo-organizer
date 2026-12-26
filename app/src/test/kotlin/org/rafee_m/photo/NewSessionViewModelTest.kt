@@ -1,15 +1,19 @@
 package org.rafee_m.photo
 
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -87,16 +91,36 @@ class NewSessionViewModelTest {
     private val folders = stores.folders
     private lateinit var viewModel: NewSessionViewModel
 
+    /** Screens opened by the test, closed after it. */
+    private val opened = mutableListOf<NewSessionViewModel>()
+
+    /** The main thread while a test holds it: it runs only in [runMainUntil]. */
+    private var heldMain: TestDispatcher? = null
+
+    private fun runMainUntil(done: () -> Boolean) = runBlocking {
+        withTimeout(TIMEOUT_MILLIS) {
+            while (!done()) {
+                heldMain?.scheduler?.runCurrent()
+                delay(5)
+            }
+        }
+    }
+
+    private fun picker(
+        placement: UniversalPlacement = UniversalPlacement.END,
+        sort: SortChoice = SortChoice.NEWEST,
+    ) = NewSessionViewModel(library, store, folders, placement, sort).also { opened += it }
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = NewSessionViewModel(library, store, folders, UniversalPlacement.END)
+        viewModel = picker()
         viewModel.refresh()
     }
 
     @Test
     fun theSessionStartsInTheOrderFromTheSettingsWhateverOrderTheListIsIn() {
-        val custom = NewSessionViewModel(library, store, folders, UniversalPlacement.END, SortChoice.OLDEST)
+        val custom = picker(sort = SortChoice.OLDEST)
         custom.toggle(folder("/sd/DCIM"))
         custom.setSort(PickerSort.LARGEST)
 
@@ -151,7 +175,12 @@ class NewSessionViewModelTest {
     }
 
     @After
-    fun tearDown() = Dispatchers.resetMain()
+    fun tearDown() {
+        // Waited for: Room's threads still send the screens' work to the main dispatcher, which would meet its reset.
+        opened.forEach { it.viewModelScope.cancel() }
+        runMainUntil { opened.all { it.viewModelScope.coroutineContext.job.isCompleted } }
+        Dispatchers.resetMain()
+    }
 
     @Test
     fun whileAFolderLoadsTheFolderLeftIsNoLongerListed() {
@@ -289,7 +318,7 @@ class NewSessionViewModelTest {
     @Test
     fun universalFoldersCanGoAtTheStart() {
         storedFolders()
-        viewModel = NewSessionViewModel(library, store, folders, UniversalPlacement.START)
+        viewModel = picker(UniversalPlacement.START)
         viewModel.refresh()
         toFolderStep(universal = 2)
         viewModel.addFolders(listOf("/sd/Dogs"))
@@ -379,8 +408,7 @@ class NewSessionViewModelTest {
     fun backWhileTheSessionIsBeingCreatedIsIgnored() {
         toFolderStep()
         // The main thread is held: the write cannot report back, so the session is surely still being created.
-        val main = StandardTestDispatcher()
-        Dispatchers.setMain(main)
+        heldMain = StandardTestDispatcher().also { Dispatchers.setMain(it) }
         val created = CompletableDeferred<Long>()
         viewModel.start { created.complete(it) }
         assertTrue(viewModel.state.value.creating)
@@ -388,14 +416,7 @@ class NewSessionViewModelTest {
         viewModel.up()
 
         assertEquals(PickerStep.FOLDERS, viewModel.state.value.step)
-        runBlocking {
-            withTimeout(TIMEOUT_MILLIS) {
-                while (!created.isCompleted) {
-                    main.scheduler.runCurrent()
-                    delay(5)
-                }
-            }
-        }
+        runMainUntil { created.isCompleted }
     }
 
     @Test
