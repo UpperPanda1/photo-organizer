@@ -37,6 +37,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.data.RenameRecord
+import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.component.SettingsGroup
 import org.rafee_m.photo.core.designsystem.component.SettingsLink
 import org.rafee_m.photo.core.designsystem.theme.mirroredShape
@@ -95,7 +96,7 @@ fun BatchToolsScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.batch_title)) },
+                title = { BarTitle(stringResource(Res.string.batch_title)) },
                 navigationIcon = {
                     IconButton(onClick = actions.onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.batch_back))

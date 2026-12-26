@@ -17,13 +17,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.theme.mirroredShape
 import org.rafee_m.photo.feature.home.resources.Res
 import org.rafee_m.photo.feature.home.resources.home_batch_description
@@ -60,7 +60,7 @@ fun HomeScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.home_title)) },
+                title = { BarTitle(stringResource(Res.string.home_title)) },
                 actions = {
                     IconButton(
                         onClick = onOpenSettings,

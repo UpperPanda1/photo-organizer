@@ -49,6 +49,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.dedup.KeeperRule
 import org.rafee_m.photo.core.dedup.ScreenshotRule
 import org.rafee_m.photo.core.dedup.SimilarityLevel
+import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.component.SettingsChoice
 import org.rafee_m.photo.core.designsystem.component.SettingsGroup
 import org.rafee_m.photo.core.designsystem.component.SettingsHeading
@@ -140,7 +141,7 @@ fun DedupSettingsScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.dedup_settings_title)) },
+                title = { BarTitle(stringResource(Res.string.dedup_settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.dedup_back))

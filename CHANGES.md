@@ -83,6 +83,14 @@ People clear out photos because the phone is full, and then the app cannot write
 - **Settings** stay as they were (`editIfPossible`, one place for all four stores). **Renaming or deleting a session, folder changes, marks and "not duplicates"** (`written`): the lists go on showing what is stored; marks hold until the screen is left. No message for these yet.
 - **Tests:** `FullStorageTest` (a database that refuses every write, a settings file that cannot be written) and `LiveSessionTest`; each failed first, most with the exception that would have ended the app.
 
+### 6. Top bars that cut off what they say
+
+- **Swipe screen:** beside three buttons, the counts of deleted and moved photos had no room on a small phone: 0 dp wide, so not to be seen. They go on to a second line now. The bar grows only with large text.
+- **Screen names** of more than one line were cut at the top and bottom with large text ("Predefined search locations" lost a line). `BarTitle`, used by every screen with a plain name, shrinks it until two lines are whole.
+- **Review:** a long session name went over several lines; one line now, as everywhere else.
+- **Words:** "1 could not be applied and keep their decision" and "1 will be moved into their folders" are right for one photo too now.
+- **Tests:** `TopBarsOnSmallPhonesTest` (5, all red before) and the wording in `ReviewTest`. Of 71 golden images only the four expected older ones changed, and they were looked at.
+
 ---
 
 ## 2026-12-24 (third task) — Batch rename: the screens

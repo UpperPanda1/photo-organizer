@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.component.ColumnReorder
 import org.rafee_m.photo.core.designsystem.component.SettingsGroup
 import org.rafee_m.photo.core.designsystem.component.SettingsRowSurface
@@ -102,7 +103,7 @@ internal fun FolderStep(state: NewSessionState, actions: NewSessionActions, modi
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.picker_folders_title)) },
+                title = { BarTitle(stringResource(Res.string.picker_folders_title)) },
                 navigationIcon = {
                     IconButton(onClick = actions.onUp) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.picker_back))

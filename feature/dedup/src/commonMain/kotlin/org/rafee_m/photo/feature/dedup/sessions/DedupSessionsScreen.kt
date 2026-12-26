@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.data.DedupSessionInfo
+import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.theme.mirroredShape
 import org.rafee_m.photo.core.media.formatSize
 import org.rafee_m.photo.feature.dedup.DedupTestTags
@@ -100,7 +101,7 @@ fun DedupSessionsScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.dedup_title)) },
+                title = { BarTitle(stringResource(Res.string.dedup_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.dedup_back))

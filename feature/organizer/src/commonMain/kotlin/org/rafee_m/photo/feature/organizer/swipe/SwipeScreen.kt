@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,10 +45,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.session.SessionItem
@@ -104,6 +108,7 @@ fun SwipeScreen(
             topBar = {
                 TopAppBar(
                     title = { if (state != null) TitleWithCounts(state) },
+                    expandedHeight = barHeight(),
                     navigationIcon = {
                         IconButton(onClick = onClose) {
                             Icon(Icons.Rounded.Close, stringResource(Res.string.swipe_close))
@@ -242,11 +247,24 @@ private fun SortAction(current: SortChoice, onSort: (SortChoice) -> Unit) {
     }
 }
 
+/** The usual height; more only with large text, so that the name and two lines of counts always fit. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun barHeight() =
+    maxOf(TopAppBarDefaults.TopAppBarExpandedHeight, with(LocalDensity.current) { TitleLines.sp.toDp() })
+
+/** The line heights of the name and of two lines of counts. */
+private const val TitleLines = 24 + 2 * 16
+
 @Composable
 private fun TitleWithCounts(state: SwipeState) {
     Column {
         Text(state.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Two lines where one is too narrow: beside three buttons on a small phone the last counts had no room.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 stringResource(Res.string.swipe_left, state.undecided),
                 style = MaterialTheme.typography.labelMedium,

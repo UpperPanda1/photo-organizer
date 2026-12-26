@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.component.ColumnReorder
 import org.rafee_m.photo.core.designsystem.component.DragHandle
 import org.rafee_m.photo.core.designsystem.component.SettingsGroup
@@ -68,7 +69,7 @@ fun SearchLocationsScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.dedup_locations_title)) },
+                title = { BarTitle(stringResource(Res.string.dedup_locations_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.dedup_back))

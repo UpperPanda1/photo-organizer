@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.component.DelayedProgress
 import org.rafee_m.photo.feature.batch.BatchTestTags
 import org.rafee_m.photo.feature.batch.hiddenWhile
@@ -119,7 +120,7 @@ private fun RenameScaffold(
         modifier = modifier.imePadding(),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(Res.string.rename_title)) },
+                title = { BarTitle(stringResource(Res.string.rename_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(Res.string.batch_back))

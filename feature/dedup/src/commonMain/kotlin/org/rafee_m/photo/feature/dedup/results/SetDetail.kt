@@ -114,6 +114,8 @@ fun SetDetail(set: SetUi, position: Int, count: Int, actions: SetDetailActions, 
                             ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },

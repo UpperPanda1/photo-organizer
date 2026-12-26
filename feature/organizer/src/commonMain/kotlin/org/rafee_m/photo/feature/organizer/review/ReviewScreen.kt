@@ -173,6 +173,8 @@ private fun ReviewTopBar(state: ReviewState?, onBack: () -> Unit, onRestart: () 
                         state.name,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

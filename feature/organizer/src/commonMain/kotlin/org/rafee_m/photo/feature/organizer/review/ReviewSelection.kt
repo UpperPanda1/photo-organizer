@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.stringResource
+import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.theme.folderAccent
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.TargetFolder
@@ -55,7 +56,7 @@ class ReviewSelection(
 @Composable
 internal fun SelectionBar(selection: ReviewSelection, folders: List<TargetFolder>) {
     TopAppBar(
-        title = { Text(stringResource(Res.string.review_selected, selection.ids.size)) },
+        title = { BarTitle(stringResource(Res.string.review_selected, selection.ids.size)) },
         navigationIcon = {
             IconButton(onClick = selection.onClear) {
                 Icon(Icons.Rounded.Close, stringResource(Res.string.review_selection_clear))

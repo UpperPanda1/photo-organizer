@@ -291,7 +291,7 @@ class ReviewTest {
     @Test
     fun applyingOnlyMovesDoesNotWarnAboutDeleting() {
         askToApply(deletes = 0, moves = 5)
-        composeRule.onNodeWithText("5 will be moved into their folders. Nothing is deleted.").assertIsDisplayed()
+        composeRule.onNodeWithText("5 will be moved to the chosen folders. Nothing is deleted.").assertIsDisplayed()
         composeRule.onNodeWithTag(OrganizerTestTags.CONFIRM_APPLY).assertTextEquals("Move").performClick()
         assertEquals(1, applied)
     }
