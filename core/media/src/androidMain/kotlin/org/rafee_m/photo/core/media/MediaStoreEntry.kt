@@ -8,14 +8,16 @@ import android.os.CancellationSignal
 import android.provider.MediaStore
 
 /**
- * A file's MediaStore entry: its `content://` address in the image or video collection, its type, and (read on
- * Android 8–9 only, where stored thumbnails need it) a photo's orientation in degrees.
+ * A file's MediaStore entry: its `content://` address in the image or video collection, its type, (read on Android 8–9
+ * only, where stored thumbnails need it) a photo's orientation in degrees, and the size MediaStore has noted (null:
+ * none).
  */
 data class MediaStoreEntry(
     val uri: Uri,
     val mimeType: String?,
     val isVideo: Boolean = false,
     val orientationDegrees: Int = 0,
+    val sizeBytes: Long? = null,
 )
 
 /**
@@ -34,6 +36,7 @@ fun mediaStoreEntry(
         MediaStore.Files.FileColumns.MEDIA_TYPE,
         MediaStore.MediaColumns.MIME_TYPE,
         if (withVolume) MediaStore.MediaColumns.VOLUME_NAME else ORIENTATION,
+        MediaStore.MediaColumns.SIZE,
     ).toTypedArray()
     val files = MediaStore.Files.getContentUri(EXTERNAL)
 
@@ -53,15 +56,17 @@ fun mediaStoreEntry(
         } else {
             MediaStore.Images.Media.getContentUri(volume)
         }
-        val orientation = if (withVolume) 0 else cursor.getInt(LAST_COLUMN)
-        MediaStoreEntry(ContentUris.withAppendedId(collection, id), cursor.getString(2), isVideo, orientation)
+        val orientation = if (withVolume) 0 else cursor.getInt(ORIENTATION_COLUMN)
+        val size = if (cursor.isNull(SIZE_COLUMN)) null else cursor.getLong(SIZE_COLUMN)
+        MediaStoreEntry(ContentUris.withAppendedId(collection, id), cursor.getString(2), isVideo, orientation, size)
     }
 }
 
 /** The external volume's name (`MediaStore.VOLUME_EXTERNAL`, a constant only from Android 10). */
 private const val EXTERNAL = "external"
 private const val VOLUME_COLUMN = 3
-private const val LAST_COLUMN = 3
+private const val ORIENTATION_COLUMN = 3
+private const val SIZE_COLUMN = 4
 
 /** A photo's orientation in degrees (`MediaStore.Images.ImageColumns.ORIENTATION`; in the files table on 8–9). */
 private const val ORIENTATION = "orientation"

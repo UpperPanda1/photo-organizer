@@ -218,6 +218,23 @@ class MediaThumbnailsTest {
         assertEquals("content://media/external_primary/images/media/$MEDIA_ID", provider.openedUri)
     }
 
+    /**
+     * Right after a rename or a move MediaStore can still describe the photo that had this path before (Android 8–10
+     * until its scan): its thumbnail would show the wrong photo.
+     */
+    @Test
+    fun aThumbnailOfAnotherFileThatHadThePathBeforeIsNotUsed() {
+        val photo = jpeg("big.jpg", 1200, 800, Color.BLUE)
+        val provider = Robolectric.setupContentProvider(ThumbnailProvider::class.java, MediaStore.AUTHORITY)
+        provider.known = photo.path to jpeg("thumb.jpg", THUMB, THUMB, Color.RED)
+        provider.sizeBytes = photo.length() + 1
+
+        assertEquals("blue", load(photo.path).centreColour())
+
+        provider.sizeBytes = photo.length() // the scan has been
+        assertEquals("red", load(photo.path).centreColour())
+    }
+
     @Test
     fun aPhotoTheSystemCannotMakeAThumbnailForIsDecodedFromTheFile() {
         val photo = jpeg("big.jpg", 1200, 800, Color.BLUE)
@@ -271,6 +288,9 @@ class MediaThumbnailsTest {
     class ThumbnailProvider : ContentProvider() {
         var known: Pair<String, File>? = null
 
+        /** The size MediaStore has noted for every file; null: none noted. */
+        var sizeBytes: Long? = null
+
         /** When set, every path is a known photo with this thumbnail. */
         var knowsEveryPath: File? = null
 
@@ -312,6 +332,7 @@ class MediaThumbnailsTest {
                         MediaStore.MediaColumns._ID -> MEDIA_ID
                         MediaStore.Files.FileColumns.MEDIA_TYPE -> MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
                         MediaStore.MediaColumns.VOLUME_NAME -> "external_primary"
+                        MediaStore.MediaColumns.SIZE -> sizeBytes
                         "orientation" -> orientation
                         else -> null
                     }

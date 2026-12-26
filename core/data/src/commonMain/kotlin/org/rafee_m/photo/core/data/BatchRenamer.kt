@@ -164,9 +164,10 @@ class BatchRenamer(
             return null
         } finally {
             withContext(NonCancellable) {
-                save()
-                // From the first step on: an app that was killed told nobody.
+                // From the first step on: an app that was killed told nobody. Before the write: that can fail (a full
+                // phone), and screens that read the new names from it must not show pictures remembered by them.
                 files.announce(steps.subList(0, at).flatMapTo(LinkedHashSet()) { listOf(it.step.from, it.step.to) })
+                save()
             }
         }
     }

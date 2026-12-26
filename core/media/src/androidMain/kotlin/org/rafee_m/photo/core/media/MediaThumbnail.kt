@@ -31,6 +31,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import okio.FileSystem
 import okio.Path.Companion.toPath
+import java.io.File
 import java.io.IOException
 
 /** A small preview of the photo or video at [path], for thumbnail grids and strips (see [addMediaThumbnails]). */
@@ -82,11 +83,15 @@ private class MediaThumbnailFetcher(private val data: MediaThumbnail, private va
 
     /**
      * The system's thumbnail, or null when MediaStore does not know the file or has none (Android 10+: cannot make
-     * one). A thumbnail no longer wanted (scrolled away) stops being looked up and made.
+     * one). Also null when the file is not of the size MediaStore has noted: until it has looked again, its entry (and
+     * thumbnail) can be of another photo that had this path before a rename or a move. Size alone: dates on a card can
+     * all shift with the time zone. A thumbnail no longer wanted (scrolled away) stops being looked up and made.
      */
     private suspend fun systemThumbnail(size: Size): Bitmap? = withCancellationSignal { signal ->
         val resolver = options.context.contentResolver
-        val entry = mediaStoreEntry(resolver, data.path, signal) ?: return@withCancellationSignal null
+        val entry = mediaStoreEntry(resolver, data.path, signal)
+        val current = entry != null && (entry.sizeBytes == null || entry.sizeBytes == File(data.path).length())
+        if (!current) return@withCancellationSignal null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             cachedThumbnail(resolver, entry, size, signal)
         } else {

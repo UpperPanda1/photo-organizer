@@ -1,5 +1,8 @@
 package org.rafee_m.photo
 
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CancellationException
@@ -9,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -158,6 +162,23 @@ class BatchRenamerTest {
     }
 
     /** Undo itself can be cut off, any number of times: "Continue" goes on with undoing, never forward again. */
+    /** A full phone: the renames are on the storage whether or not the journal could be brought up to date. */
+    @Test
+    fun galleriesHearOfRenamesAlsoWhenTheJournalCannotBeWritten() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val onDisk = openStores(context)
+        renamer = BatchRenamer(onDisk.renames, files)
+        folder.add("a.jpg")
+        files.beforeRename = {
+            SQLiteDatabase.openDatabase(context.getDatabasePath("photo.db").path, null, SQLiteDatabase.OPEN_READWRITE)
+                .use { it.execSQL("DROP TABLE rename_batch") }
+        }
+
+        assertThrows(SQLiteException::class.java) { start(folder.batch("a.jpg"), RenameFolder.rule("Trip")) }
+
+        assertEquals(listOf("a.jpg", "Trip.jpg").map(folder::path), files.announced)
+    }
+
     @Test
     fun anUndoThatIsCutOffGoesOnUndoing() {
         val (batch, rule) = mixedFolder()

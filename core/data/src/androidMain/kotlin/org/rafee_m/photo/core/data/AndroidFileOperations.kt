@@ -11,13 +11,16 @@ import java.security.MessageDigest
 
 /**
  * File operations on shared storage with plain file access (needs all-files access).
- * [allowRename] exists for tests, to exercise the copy-and-verify path used across volumes.
+ * [allowRename] exists for tests, to exercise the copy-and-verify path used across volumes. [forgetPictures] empties
+ * the app's picture cache, which knows pictures by path: a moved photo may have the path of one deleted before.
  */
 class AndroidFileOperations internal constructor(
     private val context: Context?,
     private val allowRename: Boolean,
+    private val forgetPictures: () -> Unit,
 ) : FileOperations {
-    constructor(context: Context) : this(context.applicationContext, allowRename = true)
+    constructor(context: Context, forgetPictures: () -> Unit) :
+        this(context.applicationContext, allowRename = true, forgetPictures)
 
     override suspend fun isChanged(path: String, sizeBytes: Long, modifiedMillis: Long): Boolean =
         withContext(Dispatchers.IO) {
@@ -111,7 +114,10 @@ class AndroidFileOperations internal constructor(
         }
     }
 
-    override fun announce(paths: Collection<String>) = announceToGalleries(context, paths)
+    override fun announce(paths: Collection<String>) {
+        if (paths.isNotEmpty()) forgetPictures()
+        announceToGalleries(context, paths)
+    }
 
     private companion object {
         const val BUFFER = 64 * 1024
@@ -152,4 +158,4 @@ class AndroidFileOperations internal constructor(
 }
 
 /** For tests: no media scanner, optionally no rename (forces copy-and-verify). */
-fun testFileOperations(allowRename: Boolean): FileOperations = AndroidFileOperations(null, allowRename)
+fun testFileOperations(allowRename: Boolean): FileOperations = AndroidFileOperations(null, allowRename) {}

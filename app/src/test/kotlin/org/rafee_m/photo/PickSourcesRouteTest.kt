@@ -53,7 +53,7 @@ class PickSourcesRouteTest {
         folders = stores.folders,
         library = Library,
         liveSessions = LiveSessions(stores.sessions, scope),
-        files = AndroidFileOperations(context),
+        files = AndroidFileOperations(context) {},
     )
 
     @After

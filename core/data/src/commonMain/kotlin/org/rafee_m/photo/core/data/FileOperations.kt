@@ -59,7 +59,10 @@ interface FileOperations {
      */
     suspend fun move(path: String, targetFolder: String): FileResult
 
-    /** Tells gallery apps that these paths changed (gone or new). */
+    /**
+     * These paths changed (gone, new, or another photo now): the app forgets the pictures it remembers and gallery
+     * apps are told.
+     */
     fun announce(paths: Collection<String>)
 }
 

@@ -42,7 +42,7 @@ class ResultsViewModelTest {
         stores.dedup,
         DedupScanner(files, stores.hashes),
         files,
-        AndroidFileOperations(context),
+        AndroidFileOperations(context) {},
     )
     private val config = MutableStateFlow(DedupConfig())
     private val photo = FakeDedupFiles.picture(seed = 1)

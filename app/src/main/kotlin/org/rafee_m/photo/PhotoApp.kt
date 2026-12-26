@@ -58,7 +58,7 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
             folders = stores.folders,
             library = AndroidMediaLibrary(this),
             liveSessions = LiveSessions(stores.sessions, appScope),
-            files = AndroidFileOperations(this),
+            files = AndroidFileOperations(this, ::forgetPictures),
         )
     }
     val organizer: OrganizerDependencies by organizerLazy
@@ -118,7 +118,7 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
             store = stores.dedup,
             scanner = DedupScanner(files, stores.hashes),
             files = files,
-            fileOperations = AndroidFileOperations(this),
+            fileOperations = AndroidFileOperations(this, ::forgetPictures),
         )
     }
 
@@ -126,7 +126,7 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
     val batch: BatchDependencies by lazy {
         BatchDependencies(
             library = AndroidRenameLibrary(this),
-            renamer = BatchRenamer(stores.renames, AndroidRenameFiles(this)),
+            renamer = BatchRenamer(stores.renames, AndroidRenameFiles(this, ::forgetPictures)),
             settings = RenameSettingsStore(settingsFile),
             losesFavourites = Build.VERSION.SDK_INT == Build.VERSION_CODES.R,
         )
@@ -149,6 +149,15 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
             addMediaThumbnails()
         }
         .build()
+
+    /**
+     * Forgets every remembered picture. They are remembered by path, and after a rename or a move a path can have
+     * another photo: showing the old picture there would have the user delete the wrong one. All of them, because it
+     * is rare and reading them again is cheap; asking each file for its date instead would cost the main thread.
+     */
+    private fun forgetPictures() {
+        SingletonImageLoader.get(this).memoryCache?.clear()
+    }
 
     /** Saves open sessions now (the app is going to the background). Does nothing if none was ever opened. */
     fun saveOpenSessions() {

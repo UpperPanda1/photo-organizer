@@ -19,6 +19,9 @@ interface RenameFiles {
      */
     fun rename(from: String, to: String): Boolean
 
-    /** Tells gallery apps that these paths changed (gone or new). */
+    /**
+     * These paths changed (gone, new, or another photo now): the app forgets the pictures it remembers and gallery
+     * apps are told.
+     */
     fun announce(paths: Collection<String>)
 }

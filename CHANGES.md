@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-26 — Review of the whole app, the rename tool above all](#2026-12-26--review-of-the-whole-app-the-rename-tool-above-all)
 - [2026-12-24 (third task) — Batch rename: the screens](#2026-12-24-third-task--batch-rename-the-screens)
 - [2026-12-24 (second task) — Sorting: photos copied from a camera by the day they were taken](#2026-12-24-second-task--sorting-photos-copied-from-a-camera-by-the-day-they-were-taken)
 - [2026-12-24 — Batch rename: carried out, with undo](#2026-12-24--batch-rename-carried-out-with-undo)
@@ -37,6 +38,22 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Organizer: sessions, swiping, folders, review, apply](#2026-11-14--organizer-sessions-swiping-folders-review-apply)
 - [2026-11-14 — Milestone 0: app shell](#2026-11-14--milestone-0-app-shell)
 - [2026-11-14 — Planning](#2026-11-14--planning)
+
+---
+
+## 2026-12-26 — Review of the whole app, the rename tool above all
+
+**Asked:** review the app from top to bottom as a critical senior engineer would: code quality, bugs, whether every feature works as intended, whether the UI is sound and complete, and above all the screens and the logic of the rename tool.
+
+**Baseline** (`d7c3d93`, clean tree): `scripts/verify.sh` green; 884 tests, 0 failing; Android Lint 0 issues; release `classes.dex` 4,657,084 bytes.
+
+### 1. The wrong photo was shown after a rename (serious)
+
+- **What happened:** the image loader remembers pictures by path. When a batch gave a path to another photo (renumbering, an undo), the swipe card, the strip, the review, Find Duplicates and the previews went on showing the picture remembered for that path, for as long as the app ran. A user would have judged one photo and deleted another, for good. The same after Apply moved a photo onto the name of one deleted before.
+- **Now:** both forget every remembered picture as soon as the files have their names, before any screen can read the new names (`PhotoApp.forgetPictures`, called where galleries are told), and also when the journal cannot be written on a full phone.
+- **The system's thumbnail too:** on Android 8–10 MediaStore describes the old photo until its scan has been. A thumbnail is used only when the file still has the size MediaStore noted (`MediaThumbnail`).
+- **Tests:** `PictureAfterRenameTest` (the app's own loader and renamer; it showed red for blue before), `MediaThumbnailsTest`, `BatchRenamerTest`; each failed first.
+- `RenameViewModelTest` now waits for its view model before it gives the main dispatcher back: it failed on that once in this session.
 
 ---
 
