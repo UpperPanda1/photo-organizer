@@ -18,6 +18,7 @@ import org.rafee_m.photo.core.data.FolderStore
 import org.rafee_m.photo.core.data.LiveSession
 import org.rafee_m.photo.core.data.LiveSessions
 import org.rafee_m.photo.core.data.SessionStore
+import org.rafee_m.photo.core.data.written
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.SessionEngine
 import org.rafee_m.photo.core.session.SessionItem
@@ -65,8 +66,16 @@ sealed interface ApplyState {
 
     data class Running(val done: Int, val total: Int) : ApplyState
 
-    /** [stopped]: cancelled before the end; what was not reached is unchanged. */
-    data class Finished(val applied: Int, val failures: List<ApplyFailure>, val stopped: Boolean) : ApplyState
+    /**
+     * [stopped]: cancelled before the end; what was not reached is unchanged. [notSaved]: some files are dealt with but
+     * still in the session, as the app could not write that down (a full phone); applying again finds them done.
+     */
+    data class Finished(
+        val applied: Int,
+        val failures: List<ApplyFailure>,
+        val stopped: Boolean,
+        val notSaved: Boolean = false,
+    ) : ApplyState
 }
 
 /** Loading, missing, or ready, like the swipe screen. */
@@ -193,8 +202,8 @@ class ReviewViewModel(
             var committed = 0
             suspend fun commit() {
                 val batch = applied.subList(committed, applied.size).toList()
-                if (batch.isEmpty()) return
-                store.removeItems(batch)
+                // Refused on a full phone: they stay in the session until a later try, when deletes have made room.
+                if (batch.isEmpty() || !written { store.removeItems(batch) }) return
                 session.edit { remove(batch.toSet()) }
                 committed = applied.size
             }
@@ -216,9 +225,10 @@ class ReviewViewModel(
                 finished = true
             } finally {
                 withContext(NonCancellable) {
-                    commit()
                     files.announce(touched)
-                    mutableApply.value = ApplyState.Finished(applied.size, failures, stopped = !finished)
+                    commit()
+                    val notSaved = committed < applied.size
+                    mutableApply.value = ApplyState.Finished(applied.size, failures, stopped = !finished, notSaved)
                 }
             }
         }

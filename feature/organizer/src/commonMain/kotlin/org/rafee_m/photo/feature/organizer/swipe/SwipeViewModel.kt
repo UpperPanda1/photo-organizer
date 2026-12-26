@@ -12,6 +12,7 @@ import org.rafee_m.photo.core.data.FolderStore
 import org.rafee_m.photo.core.data.LiveSession
 import org.rafee_m.photo.core.data.LiveSessions
 import org.rafee_m.photo.core.data.MediaLibrary
+import org.rafee_m.photo.core.data.written
 import org.rafee_m.photo.core.session.Decision
 import org.rafee_m.photo.core.session.SessionEngine
 import org.rafee_m.photo.core.session.SessionItem
@@ -123,12 +124,12 @@ class SwipeViewModel(
 
     /** Adds folders (from the folder picker) to the end of this session's tray, in order; not to other sessions. */
     fun addFolders(paths: List<String>) {
-        viewModelScope.launch { paths.forEach { folderStore.addToSession(sessionId, it) } }
+        viewModelScope.launch { written { paths.forEach { folderStore.addToSession(sessionId, it) } } }
     }
 
     /** Saves this session's folders in the new order [folderIds] (a folder dragged to a new place). */
     fun reorderFolders(folderIds: List<Long>) {
-        viewModelScope.launch { folderStore.setSessionFolders(sessionId, folderIds) }
+        viewModelScope.launch { written { folderStore.setSessionFolders(sessionId, folderIds) } }
     }
 
     /** How many photos of this session are set to move into [folderId] (asked before removing it). */
@@ -137,7 +138,7 @@ class SwipeViewModel(
     /** Takes [folderId] out of this session's tray; photos set to move into it become undecided again. */
     fun removeFolder(folderId: Long) {
         live?.edit { undecideMovesTo(folderId) }
-        viewModelScope.launch { folderStore.removeFromSession(sessionId, folderId) }
+        viewModelScope.launch { written { folderStore.removeFromSession(sessionId, folderId) } }
     }
 
     private fun act(change: SessionEngine.() -> Boolean) {

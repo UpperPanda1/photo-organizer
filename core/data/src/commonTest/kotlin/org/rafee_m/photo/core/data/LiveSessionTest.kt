@@ -52,6 +52,10 @@ class LiveSessionTest {
         }
 
         override suspend fun updateSort(sessionId: Long, sort: SortOrder, seed: Long) {
+            if (failNext) {
+                failNext = false
+                error("disk full")
+            }
             sorts += sort
         }
     }
@@ -154,6 +158,23 @@ class LiveSessionTest {
         assertEquals(listOf(newest), repo.sorts)
         assertEquals(newest, live.info.setup.sort)
         assertEquals(listOf(3L, 2L, 1L), repo.saves.last().order)
+    }
+
+    /** The order is as chosen as long as the session is open; the app goes on. */
+    @Test
+    fun anOrderThatCannotBeStoredDoesNoHarm() = runTest {
+        val repo = FakeRepository(3)
+        val live = sessions(repo).acquire(ID)!!
+        val newest = SortOrder(SortField.DATE_TAKEN, ascending = false)
+        var failure: Exception? = null
+        live.onSaveFailed = { failure = it }
+        repo.failNext = true
+
+        live.changeSort(newest, seed = 1)
+        runCurrent()
+
+        assertEquals("disk full", failure?.message)
+        assertEquals(newest, live.info.setup.sort)
     }
 
     private companion object {

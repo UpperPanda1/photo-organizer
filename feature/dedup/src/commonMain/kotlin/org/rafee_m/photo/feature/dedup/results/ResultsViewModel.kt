@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.data.DedupScope
 import org.rafee_m.photo.core.data.DedupSessionInfo
 import org.rafee_m.photo.core.data.ScanResult
+import org.rafee_m.photo.core.data.written
 import org.rafee_m.photo.core.dedup.DismissedPair
 import org.rafee_m.photo.core.dedup.DuplicateSet
 import org.rafee_m.photo.core.dedup.Grouping
@@ -306,7 +307,7 @@ class ResultsViewModel(
             withContext(NonCancellable) {
                 val paths = gone.map { it.path }
                 if (paths.isNotEmpty()) {
-                    deps.store.forget(paths)
+                    written { deps.store.forget(paths) }
                     deps.fileOperations.announce(paths)
                     removedFiles(paths)
                 }
@@ -403,7 +404,7 @@ class ResultsViewModel(
     private fun marks(set: DuplicateSet) = SetMarks(set, chosen, (options ?: DedupConfig()).markDefaults)
 
     private fun write(block: suspend () -> Unit) {
-        viewModelScope.launch { withContext(NonCancellable) { writing.withLock { block() } } }
+        viewModelScope.launch { withContext(NonCancellable) { writing.withLock { written(block) } } }
     }
 
     /** Returns once the results no longer show them, so the outcome never stands over photos already gone. */

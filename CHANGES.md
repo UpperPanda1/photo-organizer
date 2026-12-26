@@ -75,6 +75,14 @@ A report per working session, newest first. Each entry says what changed, why, h
 - **Choosing a part of the old name** started again when the phone was turned; the other dialogs kept what was typed. This one does too.
 - **Tests:** `RenameBatchTest`, `RenameRouteTest` (both failed first). `RenameRouteTest.waitForButton` waits for the button's text and for it to be on in one step: under load it met the old text on a button that was still off.
 
+### 5. A full phone no longer ends the app
+
+People clear out photos because the phone is full, and then the app cannot write its own records either. Nobody caught that in most places (known since 2026-12-24 for the settings):
+- **Apply:** the app ended in the middle, after deleting files. It goes on now, tries the write again as deletes make room, and says at the end if something could not be written down; applying again finds those files done.
+- **Starting a session:** it says that the session could not be saved, and the button can be tapped again. A selection that cannot be read says so too, instead of ending the app.
+- **Settings** stay as they were (`editIfPossible`, one place for all four stores). **Renaming or deleting a session, folder changes, marks and "not duplicates"** (`written`): the lists go on showing what is stored; marks hold until the screen is left. No message for these yet.
+- **Tests:** `FullStorageTest` (a database that refuses every write, a settings file that cannot be written) and `LiveSessionTest`; each failed first, most with the exception that would have ended the app.
+
 ---
 
 ## 2026-12-24 (third task) — Batch rename: the screens

@@ -4,13 +4,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import org.rafee_m.photo.core.data.editIfPossible
 import org.rafee_m.photo.core.data.putOrRemove
 import org.rafee_m.photo.core.data.recoverReadErrors
 
@@ -23,12 +23,12 @@ class DedupSettingsStore(private val dataStore: DataStore<Preferences>) {
         .distinctUntilChanged()
 
     suspend fun update(transform: (DedupConfig) -> DedupConfig) {
-        dataStore.edit { preferences -> preferences.putDedupConfig(transform(preferences.toDedupConfig())) }
+        dataStore.editIfPossible { preferences -> preferences.putDedupConfig(transform(preferences.toDedupConfig())) }
     }
 
     /** Back to the defaults; the app's other settings stay, and so do the search locations (a page of their own). */
     suspend fun reset() {
-        dataStore.edit { it.putDedupConfig(DedupConfig()) }
+        dataStore.editIfPossible { it.putDedupConfig(DedupConfig()) }
     }
 
     /**
@@ -42,7 +42,7 @@ class DedupSettingsStore(private val dataStore: DataStore<Preferences>) {
 
     /** Changes the search locations in one write, from the stored list (never a stale copy of it). */
     suspend fun updateSearchLocations(transform: (List<String>) -> List<String>) {
-        dataStore.edit { it.putSearchLocations(transform(it.toSearchLocations())) }
+        dataStore.editIfPossible { it.putSearchLocations(transform(it.toSearchLocations())) }
     }
 }
 

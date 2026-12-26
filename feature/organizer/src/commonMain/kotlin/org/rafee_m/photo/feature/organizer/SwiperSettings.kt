@@ -4,7 +4,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -12,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import org.rafee_m.photo.core.data.editIfPossible
 import org.rafee_m.photo.core.data.putOrRemove
 import org.rafee_m.photo.core.data.recoverReadErrors
 
@@ -38,12 +38,12 @@ class SwiperSettingsStore(private val dataStore: DataStore<Preferences>) {
 
     /** Changes the options in one write. */
     suspend fun update(transform: (SwiperConfig) -> SwiperConfig) {
-        dataStore.edit { preferences -> preferences.putSwiperConfig(transform(preferences.toSwiperConfig())) }
+        dataStore.editIfPossible { preferences -> preferences.putSwiperConfig(transform(preferences.toSwiperConfig())) }
     }
 
     /** Back to the defaults (the app's other settings stay). */
     suspend fun reset() {
-        dataStore.edit { it.removeSwiperConfig() }
+        dataStore.editIfPossible { it.removeSwiperConfig() }
     }
 }
 

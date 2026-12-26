@@ -72,6 +72,7 @@ import org.rafee_m.photo.feature.organizer.resources.access_title
 import org.rafee_m.photo.feature.organizer.resources.picker_close
 import org.rafee_m.photo.feature.organizer.resources.picker_empty_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_found_nothing
+import org.rafee_m.photo.feature.organizer.resources.picker_not_read
 import org.rafee_m.photo.feature.organizer.resources.picker_photos
 import org.rafee_m.photo.feature.organizer.resources.picker_scanning
 import org.rafee_m.photo.feature.organizer.resources.picker_select_this_folder
@@ -291,9 +292,14 @@ private fun SelectionPanel(state: NewSessionState, actions: NewSessionActions, p
             } else {
                 SelectedChips(state.selected, key = { it.path }, name = { it.name }, onRemove = actions.onToggle)
             }
-            if (state.foundNothing) {
+            val problem = when {
+                state.failure == PickerFailure.NOT_READ -> Res.string.picker_not_read
+                state.foundNothing -> Res.string.picker_found_nothing
+                else -> null
+            }
+            if (problem != null) {
                 Text(
-                    stringResource(Res.string.picker_found_nothing),
+                    stringResource(problem),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

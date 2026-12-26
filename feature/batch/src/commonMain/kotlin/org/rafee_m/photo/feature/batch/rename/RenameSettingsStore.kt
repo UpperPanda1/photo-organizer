@@ -4,15 +4,14 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import okio.IOException
 import org.rafee_m.photo.core.batch.RenameOrder
 import org.rafee_m.photo.core.batch.Replacement
+import org.rafee_m.photo.core.data.editIfPossible
 import org.rafee_m.photo.core.data.putOrRemove
 import org.rafee_m.photo.core.data.recoverReadErrors
 
@@ -28,13 +27,9 @@ class RenameSettingsStore(private val dataStore: DataStore<Preferences>) {
 
     /** Remembers [form]: a rename with it began. A full phone forgets it; the rename goes on. */
     suspend fun used(form: RenameForm) {
-        try {
-            dataStore.edit {
-                it.putRenameForm(form)
-                it.putRecentPattern(form.pattern)
-            }
-        } catch (_: IOException) {
-            // Only a convenience is lost.
+        dataStore.editIfPossible {
+            it.putRenameForm(form)
+            it.putRecentPattern(form.pattern)
         }
     }
 }

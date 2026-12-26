@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.data.FolderStore
 import org.rafee_m.photo.core.data.MediaLibrary
+import org.rafee_m.photo.core.data.written
 import org.rafee_m.photo.core.session.TargetFolder
 import org.rafee_m.photo.feature.organizer.folders.FolderBrowser
 
@@ -44,7 +45,7 @@ class UniversalFoldersViewModel(private val folders: FolderStore, library: Media
     private val writing = Mutex()
 
     private fun write(block: suspend () -> Unit) {
-        viewModelScope.launch { withContext(NonCancellable) { writing.withLock { block() } } }
+        viewModelScope.launch { withContext(NonCancellable) { writing.withLock { written(block) } } }
     }
 
     private companion object {

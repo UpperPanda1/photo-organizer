@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.data.DedupSessionInfo
 import org.rafee_m.photo.core.data.DedupStore
+import org.rafee_m.photo.core.data.written
 
 /** The deduplicator's sessions, most recently used first (null until read), renamed and deleted from the list. */
 class DedupSessionsViewModel(private val store: DedupStore) : ViewModel() {
@@ -21,7 +22,7 @@ class DedupSessionsViewModel(private val store: DedupStore) : ViewModel() {
     fun delete(id: Long) = write { store.delete(id) }
 
     private fun write(block: suspend () -> Unit) {
-        viewModelScope.launch { withContext(NonCancellable) { block() } }
+        viewModelScope.launch { withContext(NonCancellable) { written(block) } }
     }
 
     private companion object {

@@ -42,6 +42,7 @@ import org.rafee_m.photo.feature.organizer.picker.FolderStepState
 import org.rafee_m.photo.feature.organizer.picker.NewSessionActions
 import org.rafee_m.photo.feature.organizer.picker.NewSessionScreen
 import org.rafee_m.photo.feature.organizer.picker.NewSessionState
+import org.rafee_m.photo.feature.organizer.picker.PickerFailure
 import org.rafee_m.photo.feature.organizer.picker.PickerStep
 import org.rafee_m.photo.feature.organizer.picker.StepFolder
 import org.rafee_m.photo.feature.organizer.review.ApplyFailure
@@ -188,11 +189,27 @@ class OrganizerScreenshotTest {
         }
     }
 
+    /** A full phone: said above the button that can be tapped again. */
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun pickerNotSavedSmall() = capture(
+        "organizer_picker_not_saved_small",
+        darkTheme = false,
+        picker(SampleFolderStep.copy(failure = PickerFailure.NOT_SAVED)),
+    )
+
     @Test
     fun pickerAccessDark() = capture("organizer_picker_access_dark", darkTheme = true, picker(NewSessionState(), false))
 
     @Test
-    fun applyResultLight() = capture("organizer_apply_result_light", darkTheme = false) {
+    fun applyResultLight() = capture("organizer_apply_result_light", darkTheme = false) { ApplyResult() }
+
+    /** A full phone: some of what was done could not be written down. */
+    @Test
+    fun applyNotSavedDark() = capture("organizer_apply_not_saved_dark", darkTheme = true) { ApplyResult(true) }
+
+    @Composable
+    private fun ApplyResult(notSaved: Boolean = false) {
         val failed = SessionItem(9, "/sd/DCIM/IMG_0009.jpg", "IMG_0009.jpg", 1, 0, 0, MediaType.PHOTO, Decision.DELETE)
         val keep = ReviewSection(Decision.KEEP, emptyList(), 0)
         ReviewScreen(
@@ -203,6 +220,7 @@ class OrganizerScreenshotTest {
                 applied = 27,
                 failures = listOf(ApplyFailure(failed, FailureReason.NOT_ALLOWED)),
                 stopped = false,
+                notSaved = notSaved,
             ),
         )
     }

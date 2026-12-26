@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.data.HashCache
+import org.rafee_m.photo.core.data.written
 import org.rafee_m.photo.feature.dedup.DedupConfig
 import org.rafee_m.photo.feature.dedup.DedupSettingsStore
 
@@ -37,7 +38,7 @@ class DedupSettingsViewModel(
     fun clearSaved() = write { hashes.clear() }
 
     private fun write(block: suspend () -> Unit) {
-        viewModelScope.launch { withContext(NonCancellable) { block() } }
+        viewModelScope.launch { withContext(NonCancellable) { written(block) } }
     }
 
     private companion object {

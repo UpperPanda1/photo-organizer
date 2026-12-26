@@ -1,10 +1,12 @@
 package org.rafee_m.photo.core.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.IOException
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +49,15 @@ fun Flow<Preferences>.recoverReadErrors(): Flow<Preferences> = retryWhen { cause
     if (attempt == 0L) emit(emptyPreferences())
     delay(retryDelayMillis(attempt))
     true
+}
+
+/** Changes the settings in one write. On a full phone they stay as they are: a switch springs back, the app goes on. */
+suspend fun DataStore<Preferences>.editIfPossible(change: (MutablePreferences) -> Unit) {
+    try {
+        edit(change)
+    } catch (_: IOException) {
+        // Nothing was changed.
+    }
 }
 
 /** Stores [value] under [key], or removes the key when [value] is the default, so only real choices are kept. */

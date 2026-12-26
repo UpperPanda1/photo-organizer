@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.rafee_m.photo.core.data.SessionStore
+import org.rafee_m.photo.core.data.written
 import org.rafee_m.photo.core.session.SessionInfo
 
 /** The saved sessions. Null until the first load. Stops listening five seconds after the screen goes away. */
@@ -16,11 +17,11 @@ class SessionsViewModel(private val store: SessionStore) : ViewModel() {
 
     fun rename(id: Long, name: String) {
         val trimmed = name.trim()
-        if (trimmed.isNotEmpty()) viewModelScope.launch { store.rename(id, trimmed) }
+        if (trimmed.isNotEmpty()) viewModelScope.launch { written { store.rename(id, trimmed) } }
     }
 
     fun delete(id: Long) {
-        viewModelScope.launch { store.delete(id) }
+        viewModelScope.launch { written { store.delete(id) } }
     }
 
     private companion object {

@@ -31,6 +31,7 @@ import org.rafee_m.photo.feature.organizer.resources.apply_confirm_title
 import org.rafee_m.photo.feature.organizer.resources.apply_done_body
 import org.rafee_m.photo.feature.organizer.resources.apply_done_title
 import org.rafee_m.photo.feature.organizer.resources.apply_failures
+import org.rafee_m.photo.feature.organizer.resources.apply_not_saved
 import org.rafee_m.photo.feature.organizer.resources.apply_running
 import org.rafee_m.photo.feature.organizer.resources.apply_stop
 import org.rafee_m.photo.feature.organizer.resources.apply_stopped_body
@@ -125,6 +126,15 @@ private fun ApplyResult(result: ApplyState.Finished) {
                     result.applied,
                 ),
             )
+        }
+        if (result.notSaved) {
+            item {
+                Text(
+                    stringResource(Res.string.apply_not_saved),
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
         }
         if (result.failures.isNotEmpty()) {
             item {

@@ -66,6 +66,8 @@
     <string name="picker_skip">Skip</string>
     <string name="picker_scanning">Looking for photos…</string>
     <string name="picker_found_nothing">No photos or videos found in your selection.</string>
+    <string name="picker_not_read">Your selection could not be read. Try again.</string>
+    <string name="picker_not_saved">The session could not be saved. The phone’s storage may be full: free some space and try again.</string>
 
     <string name="access_title">Allow access to your photos</string>
     <string name="access_body">To move and delete photos when you apply your choices, the app needs access to all files. Nothing changes until you confirm on the review screen, and nothing leaves your device: the app has no internet access.</string>
@@ -166,6 +168,7 @@
     <string name="apply_done_body">%1$s applied.</string>
     <string name="apply_stopped_body">%1$s applied. The rest are unchanged; apply again to continue.</string>
     <string name="apply_failures">%1$s could not be applied and keep their decision. Apply again to retry:</string>
+    <string name="apply_not_saved">The app could not write its records, so some of these are still in the session. The phone’s storage may be full: free some space, then apply again.</string>
     <string name="apply_close">Close</string>
     <string name="failure_missing">file not found</string>
     <string name="failure_not_allowed">not allowed by the system</string>

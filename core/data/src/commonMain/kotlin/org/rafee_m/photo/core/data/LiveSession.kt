@@ -79,7 +79,16 @@ class LiveSession internal constructor(
         // Store the choice first: edit() tells screens to redraw, and they read it from info.
         info = info.copy(setup = info.setup.copy(sort = sort, seed = seed))
         edit { resort(sort, seed) }
-        scope.launch { saveLock.withLock { writer.updateSort(id, sort, seed) } }
+        scope.launch {
+            try {
+                saveLock.withLock { writer.updateSort(id, sort, seed) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                // The order holds while the session is open; the next opening has the one before.
+                onSaveFailed(failure)
+            }
+        }
     }
 
     /** Writes everything not yet saved. Safe to call often: does nothing when there is nothing new. */

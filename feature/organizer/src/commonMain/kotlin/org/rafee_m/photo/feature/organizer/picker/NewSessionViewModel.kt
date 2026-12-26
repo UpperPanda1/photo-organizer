@@ -2,6 +2,7 @@ package org.rafee_m.photo.feature.organizer.picker
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,7 @@ import org.rafee_m.photo.core.data.FolderStore
 import org.rafee_m.photo.core.data.MediaLibrary
 import org.rafee_m.photo.core.data.SessionStore
 import org.rafee_m.photo.core.data.StorageRoot
+import org.rafee_m.photo.core.data.written
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.core.session.SessionItem
 import org.rafee_m.photo.core.session.SessionSetup
@@ -27,6 +29,15 @@ import kotlin.random.Random
 
 /** The two steps of starting a session: what to sort, then the folders to sort it into. */
 enum class PickerStep { SOURCES, FOLDERS }
+
+/** Why a session could not be started. */
+enum class PickerFailure {
+    /** The photos in the selection could not be listed. */
+    NOT_READ,
+
+    /** The session could not be written (a full phone). */
+    NOT_SAVED,
+}
 
 /** What was picked, for a tool that takes sources only (the deduplicator): a name for its session, paths, media. */
 data class PickedSources(val name: String, val sources: List<String>, val mediaTypes: Set<MediaType>)
@@ -48,6 +59,7 @@ data class NewSessionState(
     val sort: PickerSort = PickerSort.DEFAULT,
     val creating: Boolean = false,
     val foundNothing: Boolean = false,
+    val failure: PickerFailure? = null,
     /** The folder step: universal folders (unsaved changes included) and the folders picked for this session. */
     val folderStep: FolderStepState = FolderStepState(),
 ) {
@@ -136,7 +148,7 @@ class NewSessionViewModel(
             current.creating -> Unit // the session is being saved: it opens next; going back now would only flash
             current.step == PickerStep.FOLDERS -> {
                 scanned = null
-                mutableState.update { it.copy(step = PickerStep.SOURCES) }
+                mutableState.update { it.copy(step = PickerStep.SOURCES, failure = null) }
             }
             folder == null -> return false
             folder == current.root?.path -> {
@@ -156,7 +168,7 @@ class NewSessionViewModel(
             // A newly ticked folder includes everything ticked inside it.
             state.selected.filterNot { entry.isFolder && it.path.startsWith(entry.path + "/") } + entry
         }
-        state.copy(selected = selected, foundNothing = false)
+        state.copy(selected = selected, foundNothing = false, failure = null)
     }
 
     /** Ticks or unticks the open folder itself. */
@@ -166,7 +178,8 @@ class NewSessionViewModel(
     }
 
     fun setMediaType(type: MediaType, included: Boolean) = choose {
-        it.copy(mediaTypes = if (included) it.mediaTypes + type else it.mediaTypes - type, foundNothing = false)
+        val types = if (included) it.mediaTypes + type else it.mediaTypes - type
+        it.copy(mediaTypes = types, foundNothing = false, failure = null)
     }
 
     private fun choose(change: (NewSessionState) -> NewSessionState) {
@@ -189,7 +202,7 @@ class NewSessionViewModel(
     fun next() {
         val current = state.value
         if (!current.canContinue) return
-        mutableState.update { it.copy(creating = true, foundNothing = false) }
+        mutableState.update { it.copy(creating = true, foundNothing = false, failure = null) }
         scanning = viewModelScope.launch {
             val setup = SessionSetup(
                 name = sessionName(current.selected),
@@ -198,7 +211,15 @@ class NewSessionViewModel(
                 sort = sessionSort.order,
                 seed = Random.nextLong(),
             )
-            val items = library.scan(setup)
+            val items = try {
+                library.scan(setup)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                // The media index refused (no access) or failed.
+                mutableState.update { it.copy(creating = false, failure = PickerFailure.NOT_READ) }
+                return@launch
+            }
             scanned = if (items.isEmpty()) null else setup to items
             mutableState.update {
                 it.copy(
@@ -243,7 +264,7 @@ class NewSessionViewModel(
         val paths = state.value.folderStep.universal.map { it.path }
         updateStep { saved() }
         viewModelScope.launch {
-            withContext(NonCancellable) { saving.withLock { folders.setUniversalPaths(paths) } }
+            withContext(NonCancellable) { saving.withLock { written { folders.setUniversalPaths(paths) } } }
         }
     }
 
@@ -255,12 +276,18 @@ class NewSessionViewModel(
         val (setup, items) = scanned ?: return
         if (state.value.creating) return
         val paths = state.value.folderStep.sessionPaths(universalPlacement)
-        mutableState.update { it.copy(creating = true) }
+        mutableState.update { it.copy(creating = true, failure = null) }
         viewModelScope.launch {
-            val id = store.create(setup, items)
-            folders.setSessionFolders(id, paths.map { folders.add(it).id }.distinct())
-            mutableState.update { it.copy(creating = false) }
-            onCreated(id)
+            var created: Long? = null
+            written {
+                val id = store.create(setup, items)
+                created = id
+                folders.setSessionFolders(id, paths.map { folders.add(it).id }.distinct())
+            }
+            // A session that only lost its folders opens all the same: they can be added while swiping.
+            val failure = if (created == null) PickerFailure.NOT_SAVED else null
+            mutableState.update { it.copy(creating = false, failure = failure) }
+            created?.let(onCreated)
         }
     }
 

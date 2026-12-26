@@ -83,6 +83,7 @@ import org.rafee_m.photo.feature.organizer.resources.picker_add_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_back
 import org.rafee_m.photo.feature.organizer.resources.picker_folders_hint
 import org.rafee_m.photo.feature.organizer.resources.picker_folders_title
+import org.rafee_m.photo.feature.organizer.resources.picker_not_saved
 import org.rafee_m.photo.feature.organizer.resources.picker_skip
 import org.rafee_m.photo.feature.organizer.resources.picker_start
 
@@ -117,7 +118,7 @@ internal fun FolderStep(state: NewSessionState, actions: NewSessionActions, modi
                 },
             )
         },
-        bottomBar = { StartButton(step.nothingTicked, state.creating, actions.onStart) },
+        bottomBar = { StartButton(step.nothingTicked, state.creating, state.failure, actions.onStart) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             Text(
@@ -366,17 +367,24 @@ private val FolderSort.label: StringResource
 
 /** "Skip" with nothing ticked (a session without folders), otherwise "Start". */
 @Composable
-private fun StartButton(nothingTicked: Boolean, creating: Boolean, onStart: () -> Unit) {
+private fun StartButton(nothingTicked: Boolean, creating: Boolean, failure: PickerFailure?, onStart: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
-        Button(
-            onClick = onStart,
-            enabled = !creating,
-            modifier = Modifier.fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .testTag(OrganizerTestTags.START_BUTTON),
-        ) {
-            Text(stringResource(if (nothingTicked) Res.string.picker_skip else Res.string.picker_start))
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            if (failure == PickerFailure.NOT_SAVED) {
+                Text(
+                    stringResource(Res.string.picker_not_saved),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            Button(
+                onClick = onStart,
+                enabled = !creating,
+                modifier = Modifier.fillMaxWidth().testTag(OrganizerTestTags.START_BUTTON),
+            ) {
+                Text(stringResource(if (nothingTicked) Res.string.picker_skip else Res.string.picker_start))
+            }
         }
     }
 }
