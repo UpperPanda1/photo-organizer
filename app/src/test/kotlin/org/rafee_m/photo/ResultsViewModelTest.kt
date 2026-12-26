@@ -339,7 +339,7 @@ class ResultsViewModelTest {
         library()
         val vm = open(session())
         vm.ready()
-        files.gate = CompletableDeferred()
+        files.listingGate = CompletableDeferred()
         vm.rescan()
         vm.waitFor { it is ResultsState.Scanning }
         vm.stop()

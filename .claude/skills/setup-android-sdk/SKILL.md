@@ -11,7 +11,7 @@ description: Use at the start of a cloud session, or when a Gradle build fails w
 scripts/setup-android-sdk.sh
 ```
 
-Installs the command-line tools into `~/android-sdk`, accepts licences and writes `local.properties`. Gradle downloads the SDK platform and build-tools itself on the first build.
+Installs the command-line tools into `~/android-sdk`, accepts licences and writes `local.properties`. It installs the SDK platform and build-tools too (newer command-line tools leave Gradle unable to).
 
 ## 2. Check Maven Central
 

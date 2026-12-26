@@ -91,6 +91,27 @@ People clear out photos because the phone is full, and then the app cannot write
 - **Words:** "1 could not be applied and keep their decision" and "1 will be moved into their folders" are right for one photo too now.
 - **Tests:** `TopBarsOnSmallPhonesTest` (5, all red before) and the wording in `ReviewTest`. Of 71 golden images only the four expected older ones changed, and they were looked at.
 
+### 7. The test that failed at random, and the docs
+
+- `ResultsViewModelTest.aStoppedScanIsNotReplacedByTheLastResultsWhenAnOptionChanges` timed out once more in this session, the fourth time since 2026-12-12. The test meant to hold the second scan at its first decode, but that scan has every result saved and decodes nothing (a probe: with the gate shut it went on to its results, 0 decodes). It was never held, so a busy machine could let it finish before the test looked. `FakeDedupFiles.listingGate` holds the listing instead. The test still fails when the code it guards is taken out.
+- `handoff.md` said that renaming had no screen, and the setup skill said that Gradle downloads the SDK (the script installs it): both corrected.
+
+### Final state
+
+| Measure | Before | After |
+|---|---|---|
+| Tests | 884, 0 failing | 912, 0 failing |
+| Android Lint | 0 issues | 0 issues |
+| `classes.dex` | 4,657,084 bytes | 4,663,208 bytes (+6,124) |
+
+**Verified:** every new test for a bug failed before its fix; `scripts/verify.sh` green before each commit; every golden image looked at once, each changed one again.
+
+**Not verified (no phone in the cloud):** the rename on real storage and on an SD card; that a gallery shows the right pictures after it; how real storage compares names with letters like ß; a phone that is really full; gestures and speed. `handoff.md` §11 items 12 and 13.
+
+**Looked at and left as it is:** on an SD card two files whose names real storage takes for one are planned as one, so one of them may be left out; the preview has no way to leave out a single photo (idea, `handoff.md` §12.1).
+
+**Next step:** the device check of `handoff.md` §11, renaming first, on copies.
+
 ---
 
 ## 2026-12-24 (third task) — Batch rename: the screens

@@ -37,6 +37,9 @@ internal class FakeDedupFiles : DedupFiles {
 
     @Volatile var gate: CompletableDeferred<Unit>? = null
 
+    /** Holds the listing: the only way to hold a scan that has every result saved and decodes nothing. */
+    @Volatile var listingGate: CompletableDeferred<Unit>? = null
+
     /**
      * [listed]: the width and height the listing reports (0 to 0 for a file found only in a hidden folder);
      * [fullSize]: what the decode reads from the file's header (unknown when null).
@@ -67,6 +70,7 @@ internal class FakeDedupFiles : DedupFiles {
     override suspend fun list(scope: DedupScope): List<MediaFile> {
         listings++
         check(!failListing) { "storage refused" }
+        listingGate?.await()
         return files.filter { it.path !in deleted && it.path !in notListed }
     }
 

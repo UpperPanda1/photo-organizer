@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-12-24, after two tasks (`CHANGES.md`): step 3 of the batch tools plan (a batch rename is carried out, resumed and undone; no screen yet), and Swipe & Organize sorting photos copied from a camera by the day they were taken. Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
+Everything a new session needs to start working. Last updated 2026-12-26, after a review of the whole app, the rename tool above all, and the fixes from it (`CHANGES.md` 2026-12-26). Before that: steps 3 to 5 of the batch tools plan (the whole rename tool with its screens, 2026-12-24), and Swipe & Organize sorting photos copied from a camera by the day they were taken. Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -95,21 +95,21 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-12-24, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container):
+**Numbers to compare against** (2026-12-26, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 884, 0 failing (536 in `:app`, 68 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 9 in `:feature:batch`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules) | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
+| Tests | 912, 0 failing (560 in `:app`, 71 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 9 in `:feature:batch`, 28 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules) | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml`, or `scripts/report-metrics.sh` |
-| Release `classes.dex` | 4,657,084 bytes (+226,964 since the entry before, for the rename screens) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
-| Release APK file | 2,716,497 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
+| Release `classes.dex` | 4,663,208 bytes (+6,124 since 2026-12-24) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
+| Release APK file | 2,716,805 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
 **Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
 
-**Branch:** `claude/determined-hawking-2blu8x` (2026-12-23/24, from `main` at `7ff5628`): the audit's fixes and steps 1 to 5 of the batch tools plan, not merged yet. Before it, `claude/fix-results-write-lock-init` (2026-12-12, from `main` at `087fd2f`): the Find Duplicates write lock declared before the screen's first work (`main`'s CI after pull request 7 failed on it); its pull request takes it into `main`. Before it, `claude/fix-flaky-results-test` (2026-12-12, from `0923503`): the write order and the results tests' waits; pull request 7 took it into `main`. Before that, `claude/gallant-ride-4or2z1` (2026-12-11/12): the card folder list in two commits on `91b2663`, then `main` merged into it on 2026-12-12 (`main` then held `claude/wizardly-davinci-gb5stc`, the 2026-11-30 work, through pull request 5); pull request 6 took it into `main`. The earlier branches: `claude/wizardly-davinci-gb5stc` (2026-11-30), `claude/deduplicator-plan` (2026-11-26 to 2026-11-28; the owner merged it as `91b2663`, "Intial deduplicator implementation") and `claude/busy-carson-mpjwll` (merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+**Branch:** `claude/determined-hawking-2blu8x` (2026-12-23 to 2026-12-26, from `main` at `7ff5628`): the audit's fixes, steps 1 to 5 of the batch tools plan and the review of 2026-12-26, not merged yet. Before it, `claude/fix-results-write-lock-init` (2026-12-12, from `main` at `087fd2f`): the Find Duplicates write lock declared before the screen's first work (`main`'s CI after pull request 7 failed on it); its pull request takes it into `main`. Before it, `claude/fix-flaky-results-test` (2026-12-12, from `0923503`): the write order and the results tests' waits; pull request 7 took it into `main`. Before that, `claude/gallant-ride-4or2z1` (2026-12-11/12): the card folder list in two commits on `91b2663`, then `main` merged into it on 2026-12-12 (`main` then held `claude/wizardly-davinci-gb5stc`, the 2026-11-30 work, through pull request 5); pull request 6 took it into `main`. The earlier branches: `claude/wizardly-davinci-gb5stc` (2026-11-30), `claude/deduplicator-plan` (2026-11-26 to 2026-11-28; the owner merged it as `91b2663`, "Intial deduplicator implementation") and `claude/busy-carson-mpjwll` (merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
 ## 4. Documents and what each is for
 
@@ -282,6 +282,13 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
     - The same on an SD card; take it out while renaming: "its storage is not connected", then Continue with the card back.
     - The dialogs for date, number and old name: does the phone get warm, or a frame counter run, while one is just open (§13)?
 
+13. **Review fixes (2026-12-26)**, on copies:
+    - **Names that change places**: rename a folder of photos called 1, 2, 3 … by text and number in the opposite order. Every picture in the app must be the right one straight after, also after a restart and after Undo; then in the gallery. Android 8 to 10 above all: there the system keeps previews by an index that it renews later.
+    - Kill the app in the middle of a rename, then Batch tools → **Leave as is**: it asks first, then the card goes and the photos keep the names they have.
+    - Names that differ only in ß/ss or in capitals ("Straße 1.jpg", "STRASSE 1.jpg"): the preview gives them different names, and the rename goes through.
+    - **A full phone**: fill the storage, then apply deletes, start a session and change a setting. The app stays open; Apply frees space and says if something was not recorded.
+    - A small phone with folders in the session: all counts (kept, deleted, moved) can be seen in the swipe screen's bar.
+
 Record findings in `CHANGES.md` with the device, Android version and APK; turn each problem into a failing test before fixing it.
 
 ## 12. Upcoming to-do
@@ -328,7 +335,7 @@ In order. The reason for each position is in brackets.
 1. **Device check of renaming** (§11 item 12). It is the first tool that changes thousands of files at once; steps 6 to 10 write into photos and build on the same journal and dialogs.
 2. **Step 6: the cleaner for JPEG, PNG and WebP** (plan §6.2, §7.2, §7.3): pure Kotlin in `:core:batch`, no screen. Then the safe rewrite (7), HEIC (7b, needs real samples from the owner), and the screen (8).
 3. **When the second tool has a screen:** a row in `BatchToolsScreen`, and the picker and `Destination.Rename` as the model for its way in. "Use another tool on these photos" (plan §5.1) belongs there; with one tool it would lead nowhere.
-4. **Ideas not built, for the owner to decide:** named templates (now: the last six patterns), a manual order by dragging, renaming the photos of a swipe session.
+4. **Ideas not built, for the owner to decide:** named templates (now: the last six patterns), a manual order by dragging, renaming the photos of a swipe session, leaving single photos out in the preview (2026-12-26; today: pick again without them).
 
 ## 13. Known issues and risks
 
@@ -356,7 +363,6 @@ In order. The reason for each position is in brackets.
 | Robolectric's native runtime aborted the test process (SIGABRT, `JniConstants: Class not found: java/nio/…Buffer`) in `DedupScannerTest` with one added test, 2026-11-28 | Tests silently not run (exit 134 after a few seconds; old results left in place) | Root cause not found (production change ruled out by bisection); the test moved to `DedupScanCacheTest` without native graphics. If it recurs in another class, bisect the same way: one test at a time, 4 runs each |
 | Picker top bar on 320 dp with 1.5× text: "✓ Select this folder" leaves the folder's name only "…" (screenshot `organizer_picker_small_large_font.png`; the breadcrumb below still shows it) | Hard to see which folder is open on small phones with large text | Owner to decide: a shorter label ("Select") or an icon there |
 | `AppNavigationTest` hung for good twice (2026-11-30, 2026-12-23): `runBlocking` on the main thread around a settings write that was waiting for that thread (thread dump, `CHANGES.md` 2026-12-23 §1). It now uses `onMain`, with a 5 s limit | Should be gone; which step in DataStore needs the main thread was not found, and the hang was rare, so green runs prove little | If another class hangs, take `jstack` of the `GradleWorkerMain` process and use the same helper |
-| `ResultsViewModelTest.aStoppedScanIsNotReplacedByTheLastResultsWhenAnOptionChanges` timed out twice in CI (CI of `70a2853`; a probe run on `dcaf76c`, waiting for "Scanning" after Scan again, line 321), 2 of about 25 runs on 2026-12-12; not seen in the runs after the tests began closing their screens (`CHANGES.md` 2026-12-12 second task §6), until once on 2026-12-24 in a full run in the cloud container (same wait; the class passed 3 times right after) | Cause not found: reading the code, "Scanning" is set before `rescan()` returns | If it fails again, CI now prints the line and any exception an earlier test left; the stop test's states can be printed the way the removed probe did (`CHANGES.md` same section). Make the wait event-driven rather than raising the timeout |
 | `ApplyTest.aFailedItemKeepsItsDecisionAndIsRetriedByApplyingAgain` timed out once (5 s wait for Room's thread) during a full `scripts/verify.sh`, 2026-11-24, passed 3 of 3 alone; again in CI of `18258c7` on 2026-12-12 (no app code changed; `ApplyTest.kt:110`, the wait for the apply to finish) | Rare flake under CPU load, like the `NewSessionViewModelTest` race | Re-run first; if it recurs, make the wait event-driven (a gate in a fake store) rather than raising the timeout |
 | Carry gesture tuned without a device (45 % line, 24 dp gap, 0.3 size, 150 ms blend) | Feels off with a real thumb | Section 11, item 5; each is one constant in `SwipeDeck.kt` or a `SwiperConfig` value |
 | With the tray at the bottom, a carried photo released in the photo area past the threshold counts as **undo** (down = undo) | Surprise for users of the bottom tray | Ask the owner after a device try; the rule is in `SwipeDeck.kt` `onDragEnd` |
