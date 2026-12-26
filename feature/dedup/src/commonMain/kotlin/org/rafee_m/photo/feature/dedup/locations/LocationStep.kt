@@ -50,6 +50,7 @@ import org.rafee_m.photo.feature.dedup.resources.dedup_step_empty
 import org.rafee_m.photo.feature.dedup.resources.dedup_step_find
 import org.rafee_m.photo.feature.dedup.resources.dedup_step_intro
 import org.rafee_m.photo.feature.dedup.resources.dedup_step_intro_nothing_picked
+import org.rafee_m.photo.feature.dedup.resources.dedup_step_not_saved
 import org.rafee_m.photo.feature.dedup.resources.dedup_step_section
 import org.rafee_m.photo.feature.dedup.resources.dedup_step_select_all
 import org.rafee_m.photo.feature.dedup.resources.dedup_step_skip
@@ -60,7 +61,7 @@ import org.rafee_m.photo.feature.dedup.resources.dedup_step_unselect_all
  * all on the list's bar. A folder no longer there says so and cannot be ticked. Remove one or add folders, then Save
  * (top bar, while the list differs from the stored one) keeps the change for every scan. The button checks [picked]
  * and the ticked locations; with none ticked it says "Skip" (only what was picked), and with nothing picked or ticked
- * it waits. Stateless.
+ * it waits. [notSaved]: the scan could not be saved, said above the button. Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +71,7 @@ fun LocationStep(
     starting: Boolean,
     actions: LocationStepActions,
     modifier: Modifier = Modifier,
+    notSaved: Boolean = false,
 ) {
     Scaffold(
         modifier = modifier,
@@ -91,7 +93,7 @@ fun LocationStep(
                 },
             )
         },
-        bottomBar = { StartBar(state.startButton(picked), starting, actions.onStart) },
+        bottomBar = { StartBar(state.startButton(picked), starting, notSaved, actions.onStart) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             Text(
@@ -199,18 +201,25 @@ private fun LocationRow(location: StepLocation, actions: LocationStepActions) {
 
 /** "Skip" when only what was picked is checked, otherwise "Find duplicates" (off with nothing to check). */
 @Composable
-private fun StartBar(button: StartButton, starting: Boolean, onStart: () -> Unit) {
+private fun StartBar(button: StartButton, starting: Boolean, notSaved: Boolean, onStart: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
-        Button(
-            onClick = onStart,
-            enabled = button != StartButton.NOTHING && !starting,
-            modifier = Modifier.fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .testTag(SearchLocationsTestTags.START),
-        ) {
-            val label = if (button == StartButton.SKIP) Res.string.dedup_step_skip else Res.string.dedup_step_find
-            Text(stringResource(label))
+        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            if (notSaved) {
+                Text(
+                    stringResource(Res.string.dedup_step_not_saved),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            Button(
+                onClick = onStart,
+                enabled = button != StartButton.NOTHING && !starting,
+                modifier = Modifier.fillMaxWidth().testTag(SearchLocationsTestTags.START),
+            ) {
+                val label = if (button == StartButton.SKIP) Res.string.dedup_step_skip else Res.string.dedup_step_find
+                Text(stringResource(label))
+            }
         }
     }
 }

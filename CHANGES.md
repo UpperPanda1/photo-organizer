@@ -59,7 +59,9 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 **Tests:** 14 new. The rules (3), the check on real files (3), both view models and screens (5) and three golden images; ten of them were seen failing before the code was written, and the one for missing access when its line was taken out. `AppNavigationTest` renames a real folder while the app is in the background and back again: it fails when the screens do not look again. Its folder has to exist now, so it uses a real one instead of a made-up path.
 
-**Verified:** `scripts/verify.sh` green: 926 tests (912 before), 0 failing; Android Lint 0 issues; `classes.dex` 4,668,880 bytes (+5,672). The three new golden images looked at, no other changed.
+**Verified:** `scripts/verify.sh` green before each of the three commits: 928 tests (912 before), 0 failing; Android Lint 0 issues; `classes.dex` 4,670,584 bytes (+7,376). The four new golden images looked at, no other changed.
+
+**Also fixed, in a commit of its own:** starting a scan on a full phone still ended the app. The review below made the organizer's new session safe and missed this one, which `:app` creates itself (`AppNavigation`). The step now stays, says that the scan could not be saved, and the button can be tapped again. `AppNavigationTest.aScanThatCannotBeSavedSaysSoAndCanBeTriedAgain` refuses the write in the real database; it failed first with the exception that ended the app.
 
 **A test that failed at random:** `NewSessionViewModelTest` failed in one full run with "Dispatchers.Main is used concurrently with setting it", known since 2026-11-27: the database's threads still sent work to the test's main dispatcher while it was reset. The test now waits for its screens to end first, as two other tests do.
 

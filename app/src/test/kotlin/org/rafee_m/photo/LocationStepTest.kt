@@ -123,14 +123,14 @@ class LocationStepTest {
         val started = mutableListOf<Pair<String, List<String>>>()
         val nothing = LocationStepViewModel(store, folders, picked = emptyList())
         nothing.read()
-        nothing.start { name, sources -> started += name to sources }
+        nothing.start { name, sources -> started.add(name to sources) }
         assertEquals(emptyList<Pair<String, List<String>>>(), started)
 
         val viewModel = LocationStepViewModel(store, folders, picked = listOf("/sd/DCIM"))
         viewModel.read()
         viewModel.toggle("/sd/Dogs")
-        viewModel.start { name, sources -> started += name to sources }
-        viewModel.start { name, sources -> started += name to sources } // a second tap while the scan is created
+        viewModel.start { name, sources -> started.add(name to sources) }
+        viewModel.start { name, sources -> started.add(name to sources) } // a second tap while the scan is created
         assertEquals(listOf("DCIM +1" to listOf("/sd/DCIM", "/sd/Dogs")), started)
         assertEquals(true, viewModel.starting.value)
     }
@@ -161,12 +161,12 @@ class LocationStepTest {
         viewModel.tickAll(ticked = true)
         problems = mapOf("/sd/Cats" to FolderProblem.NO_STORAGE)
 
-        viewModel.start { _, sources -> started += sources }
+        viewModel.start { _, sources -> started.add(sources) }
         assertEquals(emptyList<List<String>>(), started)
         assertEquals(FolderProblem.NO_STORAGE, viewModel.state.value.locations.first().problem)
         assertEquals("the button works again", false, viewModel.starting.value)
 
-        viewModel.start { _, sources -> started += sources } // seen, and wanted all the same
+        viewModel.start { _, sources -> started.add(sources) } // seen, and wanted all the same
         assertEquals(listOf(listOf("/sd/Dogs")), started)
     }
 

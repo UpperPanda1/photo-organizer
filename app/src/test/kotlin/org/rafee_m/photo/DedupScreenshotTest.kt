@@ -148,6 +148,12 @@ class DedupScreenshotTest {
 
     @Test
     @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun locationStepNotSavedSmall() = capture("dedup_location_step_not_saved_small") {
+        LocationStep(step, picked = emptyList(), starting = false, actions = stepActions, notSaved = true)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
     fun locationStepMissingSmallLargeFont() = capture("dedup_location_step_missing_small_large_font") {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, LARGE_FONT)) {
             MissingStep()

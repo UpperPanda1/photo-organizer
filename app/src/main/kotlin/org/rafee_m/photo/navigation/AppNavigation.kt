@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -19,8 +18,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import kotlinx.coroutines.launch
 import org.rafee_m.photo.PhotoApp
+import org.rafee_m.photo.core.data.written
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.batch.BatchToolsRoute
 import org.rafee_m.photo.feature.batch.RenameRoute
@@ -145,7 +144,6 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                 )
             }
             entry<Destination.DedupLocationStep> { step ->
-                val scope = rememberCoroutineScope()
                 DedupLocationStepRoute(
                     store = app.dedupSettings,
                     folders = app.folderCheck,
@@ -153,8 +151,8 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     onBack = goBack,
                     folderPicker = folderPickerSlot(rememberFolderPicking(app.organizer)),
                     onStart = { name, sources ->
-                        scope.launch {
-                            val types = step.mediaTypes.map(MediaType::valueOf).toSet()
+                        val types = step.mediaTypes.map(MediaType::valueOf).toSet()
+                        written {
                             val id = app.dedup.store.create(name, sources, types)
                             // Picker and step are done once the session exists: its results replace both.
                             backStack.replaceTop(Destination.DedupResults(id), screens = 2)

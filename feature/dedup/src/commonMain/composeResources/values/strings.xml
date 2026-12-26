@@ -222,4 +222,5 @@
     <string name="dedup_step_unselect_all">Unselect all</string>
     <string name="dedup_step_skip">Skip</string>
     <string name="dedup_step_find">Find duplicates</string>
+    <string name="dedup_step_not_saved">The scan could not be saved. The phone’s storage may be full: free some space and try again.</string>
 </resources>

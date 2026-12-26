@@ -99,8 +99,8 @@ fun DedupSearchLocationsRoute(
 
 /**
  * A new scan's step after the picker: the predefined search locations ([picked] = what the picker handed over), with
- * [folderPicker] (from the app) over it while adding; [onStart] gets the scan's name and what it checks, once. Shows
- * nothing for the moment before the stored list is read.
+ * [folderPicker] (from the app) over it while adding; [onStart] gets the scan's name and what it checks, and says
+ * whether it could be saved. Shows nothing for the moment before the stored list is read.
  */
 @Composable
 fun DedupLocationStepRoute(
@@ -109,18 +109,20 @@ fun DedupLocationStepRoute(
     picked: List<String>,
     onBack: () -> Unit,
     folderPicker: FolderPickerSlot,
-    onStart: (name: String, sources: List<String>) -> Unit,
+    onStart: suspend (name: String, sources: List<String>) -> Boolean,
 ) {
     val viewModel = viewModel { LocationStepViewModel(store, folders, picked) }
     OnShown(viewModel::look)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val starting by viewModel.starting.collectAsStateWithLifecycle()
+    val notSaved by viewModel.notSaved.collectAsStateWithLifecycle()
     Box {
         if (state.read) {
             LocationStep(
                 state = state,
                 picked = viewModel.picked,
                 starting = starting,
+                notSaved = notSaved,
                 modifier = Modifier.hiddenWhile(folderPicker.open),
                 actions = LocationStepActions(
                     onBack = onBack,

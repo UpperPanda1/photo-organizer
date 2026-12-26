@@ -82,24 +82,28 @@ class LocationStepViewModel(
         }
     }
 
+    /** The scan could not be written down (a full phone): the step stays, to try again. */
+    private val mutableNotSaved = MutableStateFlow(false)
+    val notSaved: StateFlow<Boolean> = mutableNotSaved.asStateFlow()
+
     /**
-     * Hands the scan's name and what it checks to [onStart], once; nothing happens with nothing to check. Looks at the
-     * folders once more before: with a ticked one gone since, the step stays and shows it, and the next tap starts
-     * with the others.
+     * Hands the scan's name and what it checks to [onStart], which saves it and says whether that went through; nothing
+     * happens with nothing to check, or while it runs. Looks at the folders once more before: with a ticked one gone
+     * since, the step stays and shows it, and the next tap starts with the others.
      */
-    fun start(onStart: (name: String, sources: List<String>) -> Unit) {
+    fun start(onStart: suspend (name: String, sources: List<String>) -> Boolean) {
         if (state.value.sources(picked).isEmpty() || mutableStarting.value) return
         mutableStarting.value = true
+        mutableNotSaved.value = false
         viewModelScope.launch {
             val chosen = state.value.locations.filter { it.chosen }.map { it.path }
             looking?.cancel()
             val gone = mark()
             val sources = state.value.sources(picked)
-            if (sources.isEmpty() || chosen.any { it in gone }) {
-                mutableStarting.value = false
-            } else {
-                onStart(scanName(sources), sources)
-            }
+            val ready = sources.isNotEmpty() && chosen.none { it in gone }
+            val started = ready && onStart(scanName(sources), sources)
+            mutableNotSaved.value = ready && !started
+            mutableStarting.value = started // stays on until the results replace the step
         }
     }
 }

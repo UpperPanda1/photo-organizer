@@ -1,11 +1,13 @@
 package org.rafee_m.photo
 
 import android.Manifest
+import android.database.sqlite.SQLiteDatabase
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -227,6 +229,37 @@ class AppNavigationTest {
         pressSystemBack()
         waitForTag(DedupTestTags.NEW_SCAN) // the session list: picker and step are gone
         composeRule.onNodeWithTag(SearchLocationsTestTags.START).assertDoesNotExist()
+    }
+
+    /** On a full phone, which is when people look for duplicates: the step stays, says so and can be tried again. */
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.Q])
+    fun aScanThatCannotBeSavedSaysSoAndCanBeTriedAgain() {
+        val app = composeRule.activity.application as PhotoApp
+        shadowOf(app).grantPermissions(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val cats = storage.newFolder("Cats").path
+        onMain { app.dedupSettings.updateSearchLocations { listOf(cats) } }
+        composeRule.onNodeWithTag(HomeTestTags.DEDUPLICATOR_CARD).performClick()
+        waitForText("No scans yet") // the database is open: its tables exist
+        composeRule.onNodeWithTag(DedupTestTags.NEW_SCAN).performClick()
+        waitForText("Choose what to check")
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).performClick()
+        waitForTag(SearchLocationsTestTags.row(cats))
+        composeRule.onNodeWithTag(SearchLocationsTestTags.row(cats)).performClick()
+
+        onDatabase("CREATE TRIGGER full BEFORE INSERT ON dedup_session BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+        composeRule.onNodeWithTag(SearchLocationsTestTags.START).performClick()
+        waitForText("The scan could not be saved. The phone’s storage may be full: free some space and try again.")
+
+        onDatabase("DROP TRIGGER full")
+        composeRule.onNodeWithTag(SearchLocationsTestTags.START).assertIsEnabled().performClick()
+        waitForTag(DedupTestTags.RESCAN) // the session's results
+        assertEquals(1, onMain { app.dedup.store.sessions.first() }.size)
+    }
+
+    private fun onDatabase(statement: String) {
+        val path = composeRule.activity.getDatabasePath("photo.db").path
+        SQLiteDatabase.openDatabase(path, null, SQLiteDatabase.OPEN_READWRITE).use { it.execSQL(statement) }
     }
 
     @Test
