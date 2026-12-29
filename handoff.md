@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-12-26, after a review of the whole app, the rename tool above all, and the fixes from it, then the mark for saved search folders that are gone (`CHANGES.md` 2026-12-26, both entries). Before that: steps 3 to 5 of the batch tools plan (the whole rename tool with its screens, 2026-12-24), and Swipe & Organize sorting photos copied from a camera by the day they were taken. Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
+Everything a new session needs to start working. Last updated 2026-12-29, after a second review of the rename tool (engine, screens, roadmap) and four fixes from it (`CHANGES.md` 2026-12-29). Before that: a review of the whole app and the mark for saved search folders that are gone (`CHANGES.md` 2026-12-26, both entries); steps 3 to 5 of the batch tools plan (the whole rename tool with its screens, 2026-12-24), and Swipe & Organize sorting photos copied from a camera by the day they were taken. Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -95,21 +95,21 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-12-26, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container):
+**Numbers to compare against** (2026-12-29, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 928, 0 failing (573 in `:app`, 71 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 9 in `:feature:batch`, 31 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules) | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
+| Tests | 939, 0 failing (584 in `:app`, 71 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 9 in `:feature:batch`, 31 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules) | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml`, or `scripts/report-metrics.sh` |
-| Release `classes.dex` | 4,670,584 bytes (+13,500 since 2026-12-24) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
-| Release APK file | 2,733,293 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
+| Release `classes.dex` | 4,675,216 bytes (+4,632 since 2026-12-26) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
+| Release APK file | 2,733,481 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
 **Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
 
-**Branch:** `claude/determined-hawking-2blu8x` (2026-12-23 to 2026-12-26, from `main` at `7ff5628`): the audit's fixes, steps 1 to 5 of the batch tools plan and the review of 2026-12-26, not merged yet. Before it, `claude/fix-results-write-lock-init` (2026-12-12, from `main` at `087fd2f`): the Find Duplicates write lock declared before the screen's first work (`main`'s CI after pull request 7 failed on it); its pull request takes it into `main`. Before it, `claude/fix-flaky-results-test` (2026-12-12, from `0923503`): the write order and the results tests' waits; pull request 7 took it into `main`. Before that, `claude/gallant-ride-4or2z1` (2026-12-11/12): the card folder list in two commits on `91b2663`, then `main` merged into it on 2026-12-12 (`main` then held `claude/wizardly-davinci-gb5stc`, the 2026-11-30 work, through pull request 5); pull request 6 took it into `main`. The earlier branches: `claude/wizardly-davinci-gb5stc` (2026-11-30), `claude/deduplicator-plan` (2026-11-26 to 2026-11-28; the owner merged it as `91b2663`, "Intial deduplicator implementation") and `claude/busy-carson-mpjwll` (merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+**Branch:** `claude/determined-hawking-2blu8x` (2026-12-23 to 2026-12-29, from `main` at `7ff5628`): the audit's fixes, steps 1 to 5 of the batch tools plan and the reviews of 2026-12-26 and 2026-12-29, not merged yet. Before it, `claude/fix-results-write-lock-init` (2026-12-12, from `main` at `087fd2f`): the Find Duplicates write lock declared before the screen's first work (`main`'s CI after pull request 7 failed on it); its pull request takes it into `main`. Before it, `claude/fix-flaky-results-test` (2026-12-12, from `0923503`): the write order and the results tests' waits; pull request 7 took it into `main`. Before that, `claude/gallant-ride-4or2z1` (2026-12-11/12): the card folder list in two commits on `91b2663`, then `main` merged into it on 2026-12-12 (`main` then held `claude/wizardly-davinci-gb5stc`, the 2026-11-30 work, through pull request 5); pull request 6 took it into `main`. The earlier branches: `claude/wizardly-davinci-gb5stc` (2026-11-30), `claude/deduplicator-plan` (2026-11-26 to 2026-11-28; the owner merged it as `91b2663`, "Intial deduplicator implementation") and `claude/busy-carson-mpjwll` (merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
 ## 4. Documents and what each is for
 
@@ -281,6 +281,9 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
     - The bar with the button disappears while the keyboard is open and returns after it closes, also on Android 8–10.
     - A few thousand photos: how long until the preview shows, and per 1,000 renames; Stop in the middle, Continue. Kill the app in the middle: Batch tools offers Continue and Undo.
     - The same on an SD card; take it out while renaming: "its storage is not connected", then Continue with the card back.
+    - (2026-12-29) Type a pattern, go back to the picker, untick something, Next: the pattern is still there. Two folders with the same file names: the preview says which is which. "More options" names what is set there.
+    - (2026-12-29) Delete a photo of the batch in a file manager while it runs (a few thousand photos): it stops there, offers Undo and no Continue, and after the undo the rename goes through without it.
+    - (2026-12-29) **An SD card on an Android 8 to 10 phone**, if one is at hand: "Nothing was renamed", "not allowed by the system"? Then the same for Apply (§13).
     - The dialogs for date, number and old name: does the phone get warm, or a frame counter run, while one is just open (§13)?
 
 13. **Review fixes (2026-12-26)**, on copies:
@@ -333,10 +336,12 @@ In order. The reason for each position is in brackets.
 
 ### 12.1 Batch tools: what is next
 
+**Recommended after the review of 2026-12-29 (owner to confirm):** 1, then "leave single photos out" from 4, then row 3 of the table above (a safety net for deletes) before step 6. Steps 6 to 10 write into the photos themselves, for good, in an app that has no way back for a delete yet and has not run on a phone.
+
 1. **Device check of renaming** (§11 item 12). It is the first tool that changes thousands of files at once; steps 6 to 10 write into photos and build on the same journal and dialogs.
 2. **Step 6: the cleaner for JPEG, PNG and WebP** (plan §6.2, §7.2, §7.3): pure Kotlin in `:core:batch`, no screen. Then the safe rewrite (7), HEIC (7b, needs real samples from the owner), and the screen (8).
 3. **When the second tool has a screen:** a row in `BatchToolsScreen`, and the picker and `Destination.Rename` as the model for its way in. "Use another tool on these photos" (plan §5.1) belongs there; with one tool it would lead nowhere.
-4. **Ideas not built, for the owner to decide:** named templates (now: the last six patterns), a manual order by dragging, renaming the photos of a swipe session, leaving single photos out in the preview (2026-12-26; today: pick again without them).
+4. **Ideas not built, for the owner to decide:** named templates (now: the last six patterns), a manual order by dragging, renaming the photos of a swipe session, **leaving single photos out in the preview** (2026-12-26; recommended first, 2026-12-29: today one photo of a picked folder can be left out only by ticking all the others one by one in the picker, and a wrong photo takes a number in the order. Small: a mark per row, and `RenameBatch` made without the marked files, whose names then count as taken).
 
 ## 13. Known issues and risks
 
@@ -347,6 +352,9 @@ In order. The reason for each position is in brackets.
 | Sessions made before 2026-12-24 keep the date changed for photos copied from a camera (new ones read the date from the photo) | Such a session sorts them by the day they were copied | A new session on the same folder. Correcting old ones would mean opening their photos once: only if it bothers |
 | Find Duplicates' "Same scene" leaves out photos the index has no date taken for, also those with a date inside (MediaProvider source, `parseOptionalDateTaken`; not seen on a phone); they are also labelled as having no camera date | Series copied from a camera are not found as one scene | Read EXIF for them in the scan (`CameraData.kt`) and keep it with the saved results; owner to decide |
 | Batch rename, app killed within the last 200 renames, two photos of exactly equal size and second that just traded names: continuing trades them again | Two look-alike files (an uncompressed burst) have each other's name; nothing is lost | Accepted; a write per rename would avoid it and cost as much as the renames |
+| **SD cards on Android 8 to 10**: the storage permission gives write access to the internal storage only, by Android's rules for devices (`CHANGES.md` 2026-12-29 §6); not seen on a phone | Rename, delete and move on a card are refused there ("not allowed by the system"), in the whole app. Nothing is lost | Owner to decide after a look on such a phone: say it plainly before the user starts (small), or ask for the card through Android's folder access and write through it (large: another way to write files, for old phones only) |
+| A rename runs only while the app lives, as Apply does (last row of this table) | Leaving the app during thousands of renames can end it; Batch tools then offers Continue and Undo | Measure on a device how long 1,000 renames take first |
+| Choices on the rename screen not used yet are lost when Android ends the app in the background (kept otherwise, 2026-12-29) | A long pattern has to be typed again | Store them when the screen stops, if it bothers |
 | Renaming a favourite on Android 11 loses the star (the index is bypassed there; kept on 12+ by MediaProvider's source) | Favourites in the gallery app | Said in the tool on Android 11 (2026-12-24). Setting the star again through MediaStore is possible if wanted |
 | System thumbnails (`MediaThumbnail`) tested only against a fake MediaStore | Blurry or missing previews on some devices, videos or SD cards | Check on a device (section 11, item 7); the file-decode fallback stays in place |
 | CI APKs signed with a new key each run (no `TEST_SIGNING_KEYSTORE` yet) | Updating needs an uninstall, which deletes the app's sessions | Add the secret (`docs/ci.md`) |

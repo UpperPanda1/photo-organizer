@@ -1,6 +1,6 @@
 # Photo Organizer — Project Plan
 
-> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); milestone 5 settings built (the quick-settings sheet replaced by ⚙ buttons); full-screen zoom and video playback built; performance review done (`docs/performance.md`); deduplicator built; batch rename built, device check open** · Last updated 2026-12-24 · See `CHANGES.md` for progress.
+> Status: **approved; milestones 0–4 built (organizer usable end to end; recycle bin postponed); milestone 5 settings built (the quick-settings sheet replaced by ⚙ buttons); full-screen zoom and video playback built; performance review done (`docs/performance.md`); deduplicator built; batch rename built, reviewed twice, device check open** · Last updated 2026-12-29 · See `CHANGES.md` for progress.
 >
 > Legend: **[Decided]** = chosen by the project owner · **[Proposed]** = my recommendation, open to change · **[Verify]** = must be confirmed by a spike or doc check before we rely on it.
 

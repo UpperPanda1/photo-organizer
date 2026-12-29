@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-29 — The rename tool reviewed again: engine, screens, roadmap](#2026-12-29--the-rename-tool-reviewed-again-engine-screens-roadmap)
 - [2026-12-26 (second task) — Find Duplicates: saved folders that are gone say so](#2026-12-26-second-task--find-duplicates-saved-folders-that-are-gone-say-so)
 - [2026-12-26 — Review of the whole app, the rename tool above all](#2026-12-26--review-of-the-whole-app-the-rename-tool-above-all)
 - [2026-12-24 (third task) — Batch rename: the screens](#2026-12-24-third-task--batch-rename-the-screens)
@@ -41,6 +42,58 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-29 — The rename tool reviewed again: engine, screens, roadmap
+
+**Asked:** judge whether the rename tool is complete, sound, fast and free of bugs, and whether its screens are easy and powerful; say what is done and what comes next; plan, fix, verify.
+
+**Baseline:** not run again (owner); the numbers in `handoff.md` §3 of `f1c4833` were used: 928 tests, Android Lint 0 issues, `classes.dex` 4,670,584 bytes.
+
+### 1. Verdict
+
+- **The rules (`:core:batch`) are complete and sound.** Nothing found in them. Their random tests, run once with 150,000 rounds each instead of 6,000 (plans, undo from any point, recovery), lost or replaced nothing. 20,000 photos are planned in 0.04 to 0.08 s on the build machine, so the preview can follow each key.
+- **Carrying out was sound for the files, not for what is said about them:** two stops ended in a wrong or dead state (§2, §3). No file was ever lost by them.
+- **The screens** show exactly what the button does, which is their strength. Four things were hidden or lost (§4, §5). The largest gap left: a single photo cannot be left out (`handoff.md` §12.1).
+
+### 2. A stop that "Continue" could never get past
+
+A file deleted or edited while the rename ran stops it, and Continue stopped at the same file again, however often it was tapped. The dialog now says that the rename can't go on without this file and offers Undo and Later. After the undo the list is read again, and the rename works without that file. An undo that stops keeps its Continue: its way is worked out anew each time. The question before undoing a half-done rename spoke of all files; it speaks of those renamed so far.
+
+### 3. Refused at the first file, and yet "half done"
+
+- **What happened:** where not one file could be renamed (a read-only card, Stop at once), the rename was kept as half done. The dialog said that some files had their new names, Rename was off until the rename that never was had been undone, and **the rename before could no longer be undone**.
+- **Now:** no record is left, the dialog says "Nothing was renamed" and why, and the rename before is dropped only when a file of the new one has its name (`BatchRenamer.runNew`, `RenameJournal.advance`). No database change.
+- Only a new batch may forget itself like this. After a killed app up to 200 renames can be missing in the journal, so there the record always stays.
+- **Two tests had cut a batch off before its first rename by refusing it.** They do it as a killed app would now (`killedBeforeTheFirstRename`: the thread stops for good, a new renamer goes on).
+
+### 4. Going back to the picker lost everything typed
+
+The way to leave a photo out is to pick again, and the form then began with the last rename's choices. Choices not used yet are kept while the app runs (`RenameSettingsStore.unused`). Not on the storage: that would be a write per character. A killed app still forgets them.
+
+### 5. What decides a name is said where the name is
+
+- **More options in use are named on their row** ("Numbers start again for each folder · Letter case: Abc"). They are remembered from the last rename and changed names without a visible reason.
+- **With several folders the preview names each photo's folder**; two `IMG_1.jpg` looked the same.
+- **"Every file has this name already"** was shown before the first preview, and for photos left out for having no date. Now "Working out the new names…" and "With these choices every file keeps its name."
+- **TalkBack** reads out that files changed; a tap on Rename seemed to do nothing.
+
+### 6. Found, not changed: SD cards on Android 8 to 10
+
+Android's rules for devices say that the storage permission "must only grant write access to the primary external storage" (https://source.android.com/docs/core/storage/traditional). All-files access, which reaches cards, exists from Android 11 on. So on Android 8 to 10 renaming, deleting and moving on an SD card is expected to be refused in the whole app ("not allowed by the system"). Not seen on a phone. Options in `handoff.md` §13; owner to decide.
+
+### Final state
+
+| Measure | Before | After |
+|---|---|---|
+| Tests | 928, 0 failing | 939, 0 failing |
+| Android Lint | 0 issues | 0 issues |
+| `classes.dex` | 4,670,584 bytes | 4,675,216 bytes (+4,632) |
+
+**Verified:** each new test failed before its fix. `scripts/verify.sh` green on the last code commit; as asked, once at the end and not before each commit (each had its own tests and detekt). Two new golden images, looked at; no other changed.
+
+**Not verified (no phone in the cloud):** everything in `handoff.md` §11 item 12, real keyboards and an SD card above all.
+
+**Next:** the device check of renaming, then as in `handoff.md` §12.
 
 ## 2026-12-26 (second task) — Find Duplicates: saved folders that are gone say so
 

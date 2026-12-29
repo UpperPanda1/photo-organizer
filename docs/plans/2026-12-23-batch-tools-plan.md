@@ -223,6 +223,7 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 - **The button does what is shown**, and is off while the preview is behind.
 - **The tools' list shows only tools that work**, and the last rename.
 - `Outdated` reads the files from the storage, not from Android's index again: the index can be what is behind.
+- **Since 2026-12-29:** what is set under More options is named on its row, the preview names the folder when there are several, choices survive another look at the picker, Continue is offered only where it can help, and a rename refused at its first file is no half-done one.
 
 **Left out on purpose:** regular expressions (one bad expression can hang the app; replacements and character ranges cover the common cases), random names, UUID, hash, tags in names (with the Tags tool), sorting by hand.
 
@@ -294,7 +295,7 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 | 3 ✅ | Journal, running a rename, undo, resume, session paths (database 6); reading the photos (index, folder, EXIF) | Migration test; stop after each single step, then resume and undo |
 | 4 ✅ | Home card, tool list, picker purpose, navigation | UI and screenshot tests, one test through the real route |
 | 5 ✅ | Rename screen, progress, result | UI tests; screenshots light, dark, small with large text |
-| | *Usable on its own: device check here* | |
+| | *Usable on its own: device check here (still open on 2026-12-29)* | |
 | 6 | JPEG/PNG/WebP cleaner | Unit tests on built files: every block type, progressive JPEG, damaged files, identical picture bytes |
 | 7 | Safe rewrite in place or as copies; location-only | Tests on full storage, failed check, modified time |
 | 7b | **HEIC: read and remove** (§7.4) | Unit tests on built files, then real samples; picture bytes identical, still opens |
