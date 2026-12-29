@@ -168,10 +168,17 @@ class AppNavigationTest {
         composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).performClick()
         waitForTag(BatchTestTags.PATTERN)
         composeRule.onNodeWithTag(BatchTestTags.PATTERN).performTextReplacement("Cat {number}")
-        composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
+        fun waitForPreview() = composeRule.waitUntil(DATABASE_TIMEOUT_MILLIS) {
             ShadowLooper.idleMainLooper()
             composeRule.onAllNodes(hasText("IMG_1.jpg → Cat 1.jpg")).fetchSemanticsNodes().isNotEmpty()
         }
+        waitForPreview()
+
+        // Another look at the picker takes away neither what is ticked nor what was typed.
+        pressSystemBack()
+        waitForTag(OrganizerTestTags.NEXT_BUTTON)
+        composeRule.onNodeWithTag(OrganizerTestTags.NEXT_BUTTON).performClick()
+        waitForPreview()
 
         composeRule.onNodeWithTag(BatchTestTags.RENAME).performClick()
 

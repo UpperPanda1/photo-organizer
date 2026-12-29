@@ -290,6 +290,26 @@ class RenameViewModelTest {
         assertEquals(names, batch.names())
     }
 
+    /** Leaving a photo out means going back to the picker: what was typed was gone when it came to the names again. */
+    @Test
+    fun choicesNotUsedYetAreThereAfterAnotherLookAtThePicker() {
+        batch.photos("a.jpg", "b.jpg")
+        open()
+        state()
+        val typed = RenameForm("Oslo {number:01}", order = RenameOrder(OrderBy.NAME, ascending = false))
+        viewModel.change { typed }
+        runBlocking { viewModel.viewModelScope.coroutineContext.job.cancelAndJoin() }
+
+        batch.photos("a.jpg")
+        open()
+        assertEquals(typed, state().form)
+
+        viewModel.rename()
+        assertEquals(RenameRun.Renamed(1), result())
+        runBlocking { withTimeout(TIMEOUT) { batch.settings.recent.first { it == listOf(typed.pattern) } } }
+        assertEquals("used now, and stored like any other", typed, runBlocking { batch.settings.last() })
+    }
+
     @Test
     fun nothingPickedToRenameIsSaid() {
         open()

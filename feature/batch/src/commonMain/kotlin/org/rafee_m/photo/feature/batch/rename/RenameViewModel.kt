@@ -78,8 +78,10 @@ class RenameViewModel(
         }
     }
 
-    fun change(transform: (RenameForm) -> RenameForm) =
+    fun change(transform: (RenameForm) -> RenameForm) {
         mutableState.update { it.copy(form = it.form?.let(transform), filesChanged = false) }
+        deps.settings.unused = state.value.form
+    }
 
     /** Renames as the preview shows. Does nothing while the preview is not up to date. */
     fun rename() {
@@ -87,6 +89,7 @@ class RenameViewModel(
         val form = current.form
         val (batch, plan) = planned ?: return
         if (form == null || !current.canRename) return
+        deps.settings.unused = null
         viewModelScope.launch { withContext(NonCancellable) { deps.settings.used(form) } }
         mutableState.update { it.copy(filesChanged = false) }
         runner.start(batch, plan)

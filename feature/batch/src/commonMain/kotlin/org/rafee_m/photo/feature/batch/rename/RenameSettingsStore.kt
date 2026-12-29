@@ -22,8 +22,14 @@ class RenameSettingsStore(private val dataStore: DataStore<Preferences>) {
     /** The patterns of the last renames, newest first. */
     val recent: Flow<List<String>> = data.map { it.toRecentPatterns() }.distinctUntilChanged()
 
-    /** What the last rename was made with; the defaults before the first. */
-    suspend fun last(): RenameForm = data.first().toRenameForm()
+    /**
+     * Choices made but not used for a rename yet, for as long as the app runs: whoever goes back to pick other photos
+     * finds them again. Not stored: that would be a write for each character typed. Use from the main thread.
+     */
+    var unused: RenameForm? = null
+
+    /** The choices not used yet, else what the last rename was made with; the defaults before the first. */
+    suspend fun last(): RenameForm = unused ?: data.first().toRenameForm()
 
     /** Remembers [form]: a rename with it began. A full phone forgets it; the rename goes on. */
     suspend fun used(form: RenameForm) {
