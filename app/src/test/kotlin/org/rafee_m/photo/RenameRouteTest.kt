@@ -354,6 +354,29 @@ class RenameRouteTest {
         waitUntil { composeRule.onAllNodes(hasText("2 files have their new names.")).fetchSemanticsNodes().any() }
     }
 
+    /** "Continue" could only stop at the same file again, however often it was tapped. */
+    @Test
+    fun aRenameThatCannotGoOnOffersTheWayBackOnly() {
+        show("a.jpg", "b.jpg", "c.jpg")
+        composeRule.onNodeWithTag(Tags.PATTERN).performTextReplacement("Trip {number}")
+        var renames = 0
+        batch.files.beforeRename = { if (++renames == 1) File(batch.folder.path("b.jpg")).delete() }
+        waitForButton("Rename 3 files")
+        tap(Tags.RENAME)
+        waitFor(Tags.RUN_UNDO)
+        composeRule.onNodeWithText("b.jpg: file not found.").assertExists()
+        composeRule.onNodeWithText("can’t go on without this file", substring = true).assertExists()
+        composeRule.onNodeWithTag(Tags.RUN_CONTINUE).assertDoesNotExist()
+
+        tap(Tags.RUN_UNDO)
+        waitUntil { composeRule.onAllNodes(hasText("Undone")).fetchSemanticsNodes().isNotEmpty() }
+        tap(Tags.RUN_CLOSE)
+        waitForButton("Rename 2 files")
+        tap(Tags.RENAME)
+        waitUntil { composeRule.onAllNodes(hasText("2 files have their new names.")).fetchSemanticsNodes().any() }
+        assertEquals(setOf("Trip 1.jpg", "Trip 2.jpg"), batch.names())
+    }
+
     private companion object {
         const val TIMEOUT = 10_000L
     }

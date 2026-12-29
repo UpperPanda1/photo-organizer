@@ -33,7 +33,14 @@ sealed interface RenameRun {
     data class NotUndone(val cause: StopCause) : RenameRun
 
     /** Half done: it can be continued, or undone unless it already is an undo ([undoing]). */
-    data class Stopped(val undoing: Boolean, val cause: StopCause) : RenameRun
+    data class Stopped(val undoing: Boolean, val cause: StopCause) : RenameRun {
+        /**
+         * False when going on would stop at the same file again: it is gone, or another one now. An undo is worked out
+         * anew from the storage each time, so it always gets past such a file.
+         */
+        val canContinue: Boolean
+            get() = undoing || (cause as? StopCause.AtFile)?.reason !in NotAsPlanned
+    }
 
     /** Files changed since the preview was made. Nothing was renamed. */
     data object Outdated : RenameRun
@@ -41,6 +48,8 @@ sealed interface RenameRun {
     /** The rename could not be written down (full storage), so nothing was renamed. */
     data object NotStarted : RenameRun
 }
+
+private val NotAsPlanned = setOf(RenameFailure.MISSING, RenameFailure.CHANGED)
 
 sealed interface StopCause {
     data object User : StopCause

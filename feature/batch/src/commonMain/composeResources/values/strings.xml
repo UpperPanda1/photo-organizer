@@ -31,6 +31,7 @@
         <item quantity="one">%1$d file gets its first name back.</item>
         <item quantity="other">%1$d files get their first names back.</item>
     </plurals>
+    <string name="batch_undo_half_done_body">The files renamed so far get their first names back.</string>
 
     <!-- A running rename and its result -->
     <string name="run_renaming">Renaming… %1$d %</string>
@@ -52,6 +53,7 @@
     <string name="run_stopped_not_saved">The app could not write its records. The phone’s storage may be full: free some space first.</string>
     <string name="run_stopped_earlier">The rename before this one is still half done.</string>
     <string name="run_stopped_rename">Some files have their new names, the others their old ones. Continue, or undo to get the first names back.</string>
+    <string name="run_stopped_for_good">Some files have their new names, the others their old ones. The rename can’t go on without this file as it was. Undo it to get the first names back, then rename again.</string>
     <string name="run_stopped_undo">Some files have their first names back. Continue for the others.</string>
     <string name="run_later">Later</string>
     <string name="run_not_started_title">Nothing was renamed</string>

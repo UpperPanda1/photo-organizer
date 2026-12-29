@@ -43,6 +43,7 @@ import org.rafee_m.photo.feature.batch.resources.run_renaming
 import org.rafee_m.photo.feature.batch.resources.run_stop
 import org.rafee_m.photo.feature.batch.resources.run_stopped_at
 import org.rafee_m.photo.feature.batch.resources.run_stopped_earlier
+import org.rafee_m.photo.feature.batch.resources.run_stopped_for_good
 import org.rafee_m.photo.feature.batch.resources.run_stopped_not_saved
 import org.rafee_m.photo.feature.batch.resources.run_stopped_rename
 import org.rafee_m.photo.feature.batch.resources.run_stopped_title
@@ -136,14 +137,26 @@ private fun StoppedDialog(run: RenameRun.Stopped, actions: RunActions) {
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 Cause(run.cause)
-                val rest = if (run.undoing) Res.string.run_stopped_undo else Res.string.run_stopped_rename
+                val rest = when {
+                    run.undoing -> Res.string.run_stopped_undo
+                    run.canContinue -> Res.string.run_stopped_rename
+                    else -> Res.string.run_stopped_for_good
+                }
                 Text(stringResource(rest))
             }
         },
-        confirmButton = { DialogButton(Res.string.batch_continue, BatchTestTags.RUN_CONTINUE, actions.onContinue) },
+        confirmButton = {
+            if (run.canContinue) {
+                DialogButton(Res.string.batch_continue, BatchTestTags.RUN_CONTINUE, actions.onContinue)
+            } else {
+                DialogButton(Res.string.batch_undo, BatchTestTags.RUN_UNDO, actions.onUndo)
+            }
+        },
         dismissButton = {
             DialogButton(Res.string.run_later, BatchTestTags.RUN_CLOSE, actions.onClose)
-            if (!run.undoing) DialogButton(Res.string.batch_undo, BatchTestTags.RUN_UNDO, actions.onUndo)
+            if (!run.undoing && run.canContinue) {
+                DialogButton(Res.string.batch_undo, BatchTestTags.RUN_UNDO, actions.onUndo)
+            }
         },
     )
 }

@@ -100,6 +100,19 @@ class BatchToolsTest {
         composeRule.onNodeWithTag(Tags.RENAME_TOOL).assertIsEnabled()
     }
 
+    /** Half of the files have their first names still: the question spoke of all of them. */
+    @Test
+    fun undoingAHalfDoneRenameDoesNotPromiseTooMany() {
+        renameBefore(cutOff = true)
+        show()
+        waitFor(Tags.LAST_UNDO)
+        composeRule.onNodeWithTag(Tags.LAST_UNDO).performClick()
+        composeRule.onNodeWithText("The files renamed so far get their first names back.").assertExists()
+        composeRule.onNodeWithTag(Tags.CONFIRM_UNDO).performClick()
+        waitFor(Tags.RUN_CLOSE)
+        assertEquals(setOf("a.jpg", "b.jpg"), batch.names())
+    }
+
     /** The dialog spoke of a half-done rename, and offered to "continue" one that was complete. */
     @Test
     fun anUndoThatCouldNotStartSaysThatNothingWasUndone() {

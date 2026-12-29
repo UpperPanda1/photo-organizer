@@ -201,6 +201,15 @@ class BatchScreenshotTest {
         captureScreen("rename_stopped_dark")
     }
 
+    /** Its file is gone, so there is nothing to continue. */
+    @Test
+    @Config(qualifiers = "w320dp-h533dp-xhdpi")
+    fun stoppedForGoodSmallLargeFont() {
+        val cause = StopCause.AtFile("/sd/DCIM/Camera/IMG_0042.jpg", RenameFailure.MISSING)
+        show(fontScale = LARGE_FONT) { RenameRunDialog(RenameRun.Stopped(false, cause), RunActions({}, {}, {}, {})) }
+        captureScreen("rename_stopped_for_good_small_large_font")
+    }
+
     @Test
     fun notUndoneLight() {
         val cause = StopCause.AtFile("/sd/DCIM/Camera/Trip 1.jpg", RenameFailure.NO_STORAGE)

@@ -61,6 +61,7 @@ import org.rafee_m.photo.feature.batch.resources.batch_rename_summary
 import org.rafee_m.photo.feature.batch.resources.batch_title
 import org.rafee_m.photo.feature.batch.resources.batch_undo
 import org.rafee_m.photo.feature.batch.resources.batch_undo_body
+import org.rafee_m.photo.feature.batch.resources.batch_undo_half_done_body
 import org.rafee_m.photo.feature.batch.resources.batch_undo_title
 import org.rafee_m.photo.feature.batch.resources.batch_unfinished_body
 import org.rafee_m.photo.feature.batch.resources.batch_unfinished_title
@@ -135,7 +136,11 @@ fun BatchToolsScreen(
     if (askUndo && last != null) {
         Question(
             title = Res.string.batch_undo_title,
-            body = pluralStringResource(Res.plurals.batch_undo_body, last.photos, last.photos),
+            body = if (halfDone) {
+                stringResource(Res.string.batch_undo_half_done_body)
+            } else {
+                pluralStringResource(Res.plurals.batch_undo_body, last.photos, last.photos)
+            },
             yes = Res.string.batch_undo,
             yesTag = BatchTestTags.CONFIRM_UNDO,
             onYes = actions.onUndo,
