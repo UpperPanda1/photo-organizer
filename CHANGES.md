@@ -93,7 +93,9 @@ Android's rules for devices say that the storage permission "must only grant wri
 
 **Not verified (no phone in the cloud):** everything in `handoff.md` §11 item 12, real keyboards and an SD card above all.
 
-**Next:** the device check of renaming, then as in `handoff.md` §12.
+**Afterwards, the notes (owner's request):** Fix dates stays in the plan (owner). `handoff.md` §12 begins with one table of next steps and who does them, in place of two orders that disagreed. The start prompt (§1) holds the next task with "done when" lines, and two rules of it now say what is done in practice: no baseline run while only docs changed since the numbers were measured, and the full gate once before pushing, with tests, detekt and lint for each commit. The metadata cleaner's rules come before the recycle bin: they write no file.
+
+**Next:** `handoff.md` §12.
 
 ## 2026-12-26 (second task) — Find Duplicates: saved folders that are gone say so
 

@@ -21,42 +21,59 @@ This file is a map: it points to the detailed docs instead of repeating them. Ke
 
 ## 1. Start-of-session prompt
 
-Copy this into a new session, then replace the last line with the task.
+Copy this into a new session. Its task is what comes next (§12.1); for another one, replace everything from `TASK` on.
 
 ```text
 You are continuing work on the photo-organizer Android app (Kotlin Multiplatform, Compose, F-Droid).
+Repository: https://github.com/UpperPanda1/photo-organizer, branch claude/determined-hawking-2blu8x
 
-Before doing anything:
-1. Sync first: git fetch origin, then fast-forward the session branch (git merge --ff-only origin/<branch>).
-   Confirm HEAD equals the remote branch before reading any file: the container may predate the last push.
-2. Read CLAUDE.md, then handoff.md (state, to-do, known issues), then the top entry of CHANGES.md.
-   Use SUMMARY.md to find files and the "how to change" recipes; read only the project.md sections the task
-   touches. If the docs and the code disagree, the code is the truth: say so and fix the docs.
-3. Set up the container (after syncing, so the current script runs): scripts/setup-android-sdk.sh.
-   If Maven Central returns 404/429, apply the container-local mirror from the setup-android-sdk skill
-   (approved by me; never commit it).
-4. Baseline on the clean tree, before editing anything: scripts/verify.sh. Record the result, the test count,
-   the Android Lint issues per category and the release classes.dex size (the APK file size is padded and
-   barely moves). Do not edit files or start another Gradle build while it runs.
-5. Restate the task and what "done" means. Ask me only what the docs and code cannot answer.
-   If I report something slow, first ask which APK I installed (skill: performance).
+BEFORE EDITING
+1. Sync: git fetch origin, switch to the branch above, git merge --ff-only origin/<branch>. Confirm HEAD equals the
+   remote branch before reading any file: the container may predate the last push.
+2. Read CLAUDE.md, handoff.md (state, next steps, known issues) and the top entry of CHANGES.md. Find files with
+   SUMMARY.md; read only the parts of project.md and of the plans that the task touches. If docs and code disagree,
+   the code is the truth: say so and fix the docs.
+3. Set up the container: scripts/setup-android-sdk.sh. If Maven Central returns 404/429, apply the container-local
+   mirror from the setup-android-sdk skill (approved by me; never commit it).
+4. Baseline: handoff.md §3 names the commit its numbers were measured on. If only .md files changed since, use those
+   numbers. Otherwise run scripts/verify.sh on the clean tree first, and edit nothing while it runs.
+5. Restate the task and what "done" means, and say what I missed or got wrong. Ask me only what docs and code cannot
+   answer. If I report something slow, first ask which APK I installed (skill: performance).
 6. Plan in short numbered steps, one step = one commit.
 
-While working:
-- Think, act, prove. Smallest correct change. Tests first for logic and bug fixes, and see each new test fail
-  without the change; a test that passes at once must be shown to fail on a deliberately broken version.
-  Never weaken a test.
-- Load the project skill that fits the work: verify-build, performance, swipe-deck, add-module, update-docs.
-- Before each commit: scripts/verify.sh green; lint issues and classes.dex size compared with the baseline;
-  recorded screenshots looked at; SUMMARY.md and CHANGES.md updated, and handoff.md / project.md / CLAUDE.md
-  when the state, to-do, design or rules change.
-- Commit as Rafee-M <69535896+Rafee-M@users.noreply.github.com>, unsigned, no AI attribution; push to the
-  session branch.
-- After pushing a change to build files or the workflow, follow its GitHub Actions run to the end.
-  A newer push to the branch cancels the running build.
-- Report what was verified, what could not be (no device in the cloud), and the next step.
+WHILE WORKING
+- Think, act, prove. Smallest correct change. Tests first, and see each new test fail without the change; one that
+  passes at once must be shown to fail on a deliberately broken version. Never weaken a test.
+- Load the project skill that fits (verify-build, performance, swipe-deck, add-module, update-docs) and other
+  installed skills where they help. Check official documentation online where a result depends on Android, Compose or
+  a file format.
+- Every commit: the tests of what it touches, detekt and :app:lintDebug green; new screenshots looked at.
+- Before pushing: scripts/verify.sh green on the last code change; tests, lint per category and classes.dex compared
+  with the baseline; SUMMARY.md, CHANGES.md and handoff.md (§3, §12, and the task below) up to date.
+- Commit as Rafee-M <69535896+Rafee-M@users.noreply.github.com>, unsigned, no AI attribution. Push to the branch
+  above; no pull request. Follow the GitHub Actions run to its end: a newer push cancels a running one.
+- Report what was verified, what could not be (no phone in the cloud), and the next step.
 
-Task: <describe the task here>
+TASK: the next two steps of the batch tools (handoff.md §12.1), in this order.
+If I put findings from my phone check below, fix those first, each beginning with a failing test.
+
+A. Rename: leave single photos out in the preview. Done when:
+   - one tap on a row leaves the photo out, another puts it back; it stays in the list, marked, and TalkBack says so;
+   - a photo left out keeps its name and takes no number, no other photo gets its name, and its raw file or video is
+     left out with it;
+   - the button and the line above it count only the others, and the button is off when none is left;
+   - the choice survives another pattern, order or option, turning the phone, "files changed" and an undo. Picking
+     again starts with every photo in.
+B. Step 6 of docs/plans/2026-12-23-batch-tools-plan.md: the metadata cleaner for JPEG, PNG and WebP (§4.2, §6.2,
+   §7.2). Pure Kotlin in :core:batch: no screen, no file on the phone is touched, no new dependency. Done when:
+   - "Everything" removes each kind of metadata the plan names and says what it found (location, hidden video, HDR
+     brightness map);
+   - rotation and colour profile stay, and the compressed picture is the same byte for byte;
+   - a damaged or unknown file is refused with a reason, never half cleaned; random damage never crashes it;
+   - all of it is tested on files built in the tests, progressive JPEG included.
+
+Not in this session: steps 7 and later of the plan, the recycle bin.
+Phone findings: none yet
 ```
 
 ## 2. Why the prompt says what it says
@@ -69,15 +86,17 @@ Each line exists because of something that happened, or is the project's working
 | 2. Code is the truth | Docs are written by hand after each step; stale docs were found twice (`project.md` §8 start prompt, a `PhotoApp` comment contradicted by navigation code). |
 | 3. Setup after syncing | The old `setup-android-sdk.sh` could not accept SDK licences on current command-line tools; the first baseline failed until the synced script ran. |
 | 3. Mirror | Maven Central rate-limits the container (404/429); approved by the owner, container-local only. |
-| 4. Clean-tree baseline | Editing files while the baseline compiled mixed new tests into it; it had to be stopped, the edits stashed and the baseline rerun. |
-| 4. `classes.dex`, not APK size | The release APK file stayed 1,746,434 bytes through several code changes while `classes.dex` grew by 3.4 KB: AGP pads the file. |
-| 4. Lint per category | `warningsAsErrors` makes any new issue fail CI; comparing categories shows whether a step introduced one. Count with `grep -c '<issue ' app/build/reports/lint-results-debug.xml` (note the space: `<issues` is the root element). |
+| 4. Baseline only when the code moved on | The same code gives the same numbers, and the owner skipped the run for that reason on 2026-12-24 and 2026-12-29. The commit in §3 shows whether it is still the same code. |
+| 4. Clean tree, nothing edited meanwhile | Editing files while the baseline compiled mixed new tests into it; it had to be stopped, the edits stashed and the baseline rerun. |
+| Before pushing: `classes.dex`, not APK size | The release APK file stayed 1,746,434 bytes through several code changes while `classes.dex` grew by 3.4 KB: AGP pads the file. |
+| Before pushing: lint per category | `warningsAsErrors` makes any new issue fail CI; comparing categories shows whether a step introduced one. Count with `grep -c '<issue ' app/build/reports/lint-results-debug.xml` (note the space: `<issues` is the root element). |
 | 5. Ask which APK | The owner's slowness report came from the debug APK: 20 MB, 64.8 MB of unshrunk dex, no start-up profile, debuggable. Release-like build: 1.75 MB. See `docs/performance.md`. |
-| 6. One step = one commit | Lets the owner review and revert single changes; each commit passes the gate on its own. |
+| 6. One step = one commit | Lets the owner review and revert single changes. |
 | Tests fail first; mutation check | A frame-by-frame test passed at once and turned out to be blind (screen-clipped bounds). Breaking the code on purpose exposed it; the fixed test now catches the break. |
 | Load the project skill | Skills hold procedures that `CLAUDE.md` only names (diagnosis table, performance checklist, deck invariants, module recipe, doc checklist). |
-| Full gate before each commit | 2026-11-22: with the gate deferred to the end of the session (owner's choice for speed), two Android Lint errors entered two commits unseen and one commit went in with a failing test (a chained command did not stop on failure). Each step's commit should still pass `scripts/verify.sh`, or at least lint and the affected tests. |
+| Every commit: its tests, detekt and lint; the full gate before pushing | 2026-11-22: with everything left to the end of the session, two Android Lint errors entered two commits unseen and one commit went in with a failing test (a chained command did not stop on failure). The whole gate takes about 4 minutes after a code change, so it runs once, before the push, as the owner asked on 2026-12-29; lint and the affected tests stay with each commit. |
 | Tests fail first (frame timing) | 2026-11-16: the flash after every swipe had been "ruled out" with the Compose test rule, which runs effects before layout and so cannot show the wrong frame a phone draws. The looper-stepping test (`SwipeHandOverTest`) reproduced it at once. |
+| The task has "done when" lines | Decides beforehand what the tests must show, and what is not part of the session. |
 | Follow the CI run | Workflow mistakes only show on GitHub, or in a review of every path a trigger can take: the first version of the new workflow left same-repository pull requests from branches other than `main` / `claude/**` without any build (fixed 2026-11-16). Each push to a branch with an open pull request used to start four builds; this was found in the run list, not locally. |
 | No device in the cloud | No KVM: no emulator. UI is verified by Robolectric and Roborazzi only; anything about feel, speed or real storage must be listed as unverified. |
 
@@ -95,7 +114,7 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-12-29, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container):
+**Numbers to compare against** (2026-12-29, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container, **measured on commit `6863739`**; still valid when `git diff --stat 6863739 HEAD -- . ':!*.md'` prints nothing):
 
 | Measure | Value | How to get it |
 |---|---|---|
@@ -206,7 +225,7 @@ Details: `docs/ci.md`. In short:
 
 Full rules in `CLAUDE.md`. Summary:
 
-- Plan first, one step per commit; full gate before each commit.
+- Plan first, one step per commit. Each commit: its tests, detekt and lint; the full gate before pushing.
 - Smallest correct change; create a module, dependency or abstraction only when its first user exists.
 - Tests first: a bug fix starts with a failing test, and every new test is seen to fail without its change (mutation check when it passes at once).
 - Look at every screenshot you record.
@@ -297,7 +316,24 @@ Record findings in `CHANGES.md` with the device, Android version and APK; turn e
 
 ## 12. Upcoming to-do
 
-**Recommended order (audit, 2026-12-23; owner to confirm).** The plan below is sound in content, but it would tag 1.0.0 with nothing ever run on a phone, for an app whose main action deletes photos for good.
+**Next, in this order** (2026-12-29):
+
+| # | Step | Who | Why there |
+|---|---|---|---|
+| 1 | Phone check of renaming on copies, with the benchmark APK (§11 item 12), then Apply and Find Duplicates' delete (items 7, 9, 10) | Owner | Nothing has run on a phone. Steps 2 and 3 need not wait for it; step 4 does |
+| 2 | Rename: leave single photos out in the preview | Next session (§1, A) | The largest gap in the tool, and small |
+| 3 | Metadata cleaner for JPEG, PNG, WebP: the rules only (plan step 6) | Next session (§1, B) | Pure Kotlin that writes no file, so it adds no risk before the phone check |
+| 4 | Remove metadata in full: safe rewrite, HEIC, screen (plan steps 7, 7b, 8) | Later sessions | Writes into photos: only after step 1. HEIC needs samples without private content from the owner (Samsung, iPhone, Pixel) |
+| 5 | Tags (plan steps 9, 9b) | Later | Builds on the rewrite of step 4 |
+| 6 | Fix dates (plan step 10; the owner confirmed it on 2026-12-29) | Later | The same code again, so last |
+| 7 | Review of all batch tools, figures, docs (plan step 11) | Later | |
+
+**Waiting for the owner's decision:**
+- **Recycle bin:** postponed so far. Recommended before Remove metadata can replace originals (step 4): from then on two tools change photos for good.
+- **SD cards on Android 8 to 10** (§13): say it plainly, or build writing through Android's folder access.
+- **Application id**, before the first release.
+
+**The rest of the app (audit, 2026-12-23; owner to confirm).** The plan below is sound in content, but it would tag 1.0.0 with nothing ever run on a phone, for an app whose main action deletes photos for good.
 
 | # | Step | Why there |
 |---|---|---|
@@ -308,7 +344,7 @@ Record findings in `CHANGES.md` with the device, Android version and APK; turn e
 | 5 | Application id, signing, screenshots, accessibility pass, then 1.0.0 | Cannot be undone after the first release; 0.x tags for testers until then |
 | 6 | Baseline profile and benchmarks on an emulator in CI | Needs CI work, no user is blocked by it; before large UI changes |
 | 7 | Tutorial, excluded folders, home cards with state, folder library | Useful, no risk in waiting |
-| — | **Batch tools** (rename, remove metadata, tags, fix dates): proposed 2026-12-23, [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md); owner's answers of 2026-12-23 in its §9: tags inside the photos, the user chooses copies or originals, HEIC required; Fix dates still to confirm. Built step by step. Built: steps 1 to 5, the whole rename tool (2026-12-24). **Next: its device check (§11 item 12), then step 6** (remove metadata), see §12.1 | Owner's request |
+| — | **Batch tools**: the table above; design and the owner's answers in [`docs/plans/2026-12-23-batch-tools-plan.md`](docs/plans/2026-12-23-batch-tools-plan.md) §9 | Owner's request |
 
 In order. The reason for each position is in brackets.
 
@@ -336,12 +372,12 @@ In order. The reason for each position is in brackets.
 
 ### 12.1 Batch tools: what is next
 
-**Recommended after the review of 2026-12-29 (owner to confirm):** 1, then "leave single photos out" from 4, then row 3 of the table above (a safety net for deletes) before step 6. Steps 6 to 10 write into the photos themselves, for good, in an app that has no way back for a delete yet and has not run on a phone.
+The order is the table at the top of §12, the two next steps as a task are in §1. What they need to know:
 
-1. **Device check of renaming** (§11 item 12). It is the first tool that changes thousands of files at once; steps 6 to 10 write into photos and build on the same journal and dialogs.
-2. **Step 6: the cleaner for JPEG, PNG and WebP** (plan §6.2, §7.2, §7.3): pure Kotlin in `:core:batch`, no screen. Then the safe rewrite (7), HEIC (7b, needs real samples from the owner), and the screen (8).
+1. **Leaving photos out:** today one photo of a picked folder can be left out only by ticking all the others one by one in the picker, and a wrong photo takes a number in the order. A mark per row, and `RenameBatch` made without the marked files: their names then count as taken by themselves. What belongs to a photo (`PhotoGroups`) has to be left out with it, else its raw file is renamed alone.
+2. **The cleaner:** what has to go and what has to stay is in the plan's §4.2 (rows 3 to 5) and §6.2. "Location only" comes with step 7.
 3. **When the second tool has a screen:** a row in `BatchToolsScreen`, and the picker and `Destination.Rename` as the model for its way in. "Use another tool on these photos" (plan §5.1) belongs there; with one tool it would lead nowhere.
-4. **Ideas not built, for the owner to decide:** named templates (now: the last six patterns), a manual order by dragging, renaming the photos of a swipe session, **leaving single photos out in the preview** (2026-12-26; recommended first, 2026-12-29: today one photo of a picked folder can be left out only by ticking all the others one by one in the picker, and a wrong photo takes a number in the order. Small: a mark per row, and `RenameBatch` made without the marked files, whose names then count as taken).
+4. **Ideas not built, for the owner to decide:** named templates (now: the last six patterns), a manual order by dragging, renaming the photos of a swipe session.
 
 ## 13. Known issues and risks
 

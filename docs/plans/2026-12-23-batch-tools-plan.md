@@ -1,6 +1,6 @@
 # Batch tools — research, evaluation and implementation plan
 
-**Status:** steps 1 to 5 of §8 built (2026-12-23/24, branch `claude/determined-hawking-2blu8x`): the rename tool is complete and has not run on a phone. Next: its device check, then step 6. The owner answered §9 on 2026-12-23: tags inside the photos, the user chooses between copies and originals, HEIC is required. Built step by step, on the owner's go for each.
+**Status:** steps 1 to 5 of §8 built (2026-12-23/24, branch `claude/determined-hawking-2blu8x`): the rename tool is complete and has not run on a phone. Next: its device check, leaving single photos out of a rename, step 6 (`handoff.md` §12). The owner answered §9 on 2026-12-23 and 2026-12-29: tags inside the photos, the user chooses between copies and originals, HEIC is required, Fix dates stays. Built step by step, on the owner's go for each.
 
 **Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
 
@@ -309,13 +309,13 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 
 ## 9. Decisions for the owner
 
-Answered by the owner on 2026-12-23, except Q3.
+Answered by the owner on 2026-12-23, Q3 on 2026-12-29.
 
 | # | Question | Recommendation | Owner's answer |
 |---|---|---|---|
 | Q1 | **What are the tags for?** In the photo itself (other programs on a computer can read them; the file is rewritten), or only inside this app (instant, all formats; needs a tag browser and is lost with the app)? | In the photo | **Inside the photos** |
 | Q2 | Remove metadata: cleaned copies by default, or replace the originals? | Copies by default | **The user decides**: both offered, none preselected (how the choice is shown is my reading) |
-| Q3 | Add **Fix dates**? | Yes, last | Not answered; stays last, to be confirmed before step 10 |
+| Q3 | Add **Fix dates**? | Yes, last | **Yes, it stays** (2026-12-29) |
 | Q4 | HEIC in the first version? | No | **Yes, a must** (§7.4) |
 
 My calls, open to change: one home card; Rename first; no regular expressions; RAW + JPEG pairs renamed together; unsupported files reported before the start.
