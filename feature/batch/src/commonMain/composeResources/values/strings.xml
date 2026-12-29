@@ -112,7 +112,8 @@
     <string name="rename_with_it">With it: %1$s</string>
     <string name="rename_reading">Reading the photos’ dates… %1$d of %2$d</string>
     <string name="rename_not_valid">The new name has to be corrected first.</string>
-    <string name="rename_none_change">Every file has this name already.</string>
+    <string name="rename_none_change">With these choices every file keeps its name.</string>
+    <string name="rename_working">Working out the new names…</string>
     <string name="rename_some_change">%1$d of %2$d get a new name. You can undo it.</string>
     <string name="rename_button_idle">Rename</string>
     <plurals name="rename_button">
@@ -160,6 +161,12 @@
     <string name="options_same_name_summary">The second one gets a number</string>
     <string name="same_underscore">name_2</string>
     <string name="same_brackets">name (2)</string>
+    <string name="set_restart_folder">Numbers start again for each folder</string>
+    <string name="set_restart_day">Numbers start again for each day</string>
+    <string name="set_restart_month">Numbers start again for each month</string>
+    <string name="set_case">Letter case: %1$s</string>
+    <string name="set_same_name">Same names: %1$s</string>
+    <string name="set_no_date">Photos without a date taken keep their names</string>
     <string name="options_no_date">Photos without a date taken</string>
     <string name="no_date_modified">Use the date last changed</string>
     <string name="no_date_leave">Keep their names</string>

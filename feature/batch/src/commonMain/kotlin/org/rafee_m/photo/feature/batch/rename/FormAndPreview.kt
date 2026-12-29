@@ -114,7 +114,7 @@ internal fun FormAndPreview(
             )
         }
         item(key = "words") { WordChips(draft::insert) }
-        item(key = "options") { WordsAndOptions(draft, sample, onOptions) }
+        item(key = "options") { WordsAndOptions(draft, sample, chosenOptions(form, state.folders > 1), onOptions) }
         item(key = "preview") {
             PreviewHeader(
                 order = form.order,
@@ -125,7 +125,7 @@ internal fun FormAndPreview(
             )
         }
         items(shown, key = { it.file.path }, contentType = { "file" }) { item ->
-            PreviewRow(item, Modifier.alpha(if (outdated) OUTDATED_ALPHA else 1f))
+            PreviewRow(item, showFolder = state.folders > 1, Modifier.alpha(if (outdated) OUTDATED_ALPHA else 1f))
         }
     }
 }
@@ -229,9 +229,17 @@ private fun ChipRow(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** A row for each word that can be written another way, the replacements in the old name, and the other options. */
+/**
+ * A row for each word that can be written another way, the replacements in the old name, and the other options, with
+ * what is [chosen] there.
+ */
 @Composable
-private fun WordsAndOptions(draft: FormDraft, sample: (String) -> String?, onOptions: () -> Unit) {
+private fun WordsAndOptions(
+    draft: FormDraft,
+    sample: (String) -> String?,
+    chosen: String?,
+    onOptions: () -> Unit,
+) {
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     val words = remember(draft.pattern.text) { patternWords(draft.pattern.text) }
     SettingsGroup(Modifier.padding(top = 8.dp)) {
@@ -243,7 +251,7 @@ private fun WordsAndOptions(draft: FormDraft, sample: (String) -> String?, onOpt
         if (words.any { it.word == "name" }) Replacements(draft)
         SettingsLink(
             title = stringResource(Res.string.rename_options),
-            summary = stringResource(Res.string.rename_options_summary),
+            summary = chosen ?: stringResource(Res.string.rename_options_summary),
             icon = Icons.Rounded.Tune,
             onClick = onOptions,
             modifier = Modifier.testTag(BatchTestTags.OPTIONS),

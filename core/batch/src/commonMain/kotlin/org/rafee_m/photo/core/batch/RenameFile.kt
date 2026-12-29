@@ -27,7 +27,13 @@ data class RenameFile(
 ) {
     val folder: String get() = path.substringBeforeLast('/', "")
     val name: String get() = path.substringAfterLast('/')
+
+    /** The folder as the user knows it; null directly on the storage, whose own name ("0") says nothing. */
+    val folderName: String? get() = folder.takeUnless(StorageRoot::matches)?.substringAfterLast('/')
 }
+
+/** Where Android mounts the internal storage and each card: "0" and "1A2B-3C4D" are no folder names of the user's. */
+private val StorageRoot = Regex("""/storage/(emulated/\d+|[^/]+)""")
 
 internal enum class FileKind { STILL, RAW, VIDEO }
 

@@ -115,9 +115,12 @@ private fun OrderButton(order: RenameOrder, onOrder: (RenameOrder) -> Unit) {
     }
 }
 
-/** One file: its picture, the old name, the new one, what follows it and what the user should know. */
+/**
+ * One file: its picture, the old name (with [showFolder] also where it is, as names repeat between folders), the new
+ * one, what follows it and what the user should know.
+ */
 @Composable
-internal fun PreviewRow(item: RenameItem, modifier: Modifier = Modifier) {
+internal fun PreviewRow(item: RenameItem, showFolder: Boolean, modifier: Modifier = Modifier) {
     val isRenamed = item.newName != item.file.name
     Row(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -137,7 +140,8 @@ internal fun PreviewRow(item: RenameItem, modifier: Modifier = Modifier) {
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         )
         Column(Modifier.weight(1f)) {
-            Small(item.file.name)
+            val folder = if (showFolder) item.file.folderName else null
+            Small(if (folder == null) item.file.name else "${item.file.name} · $folder")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (isRenamed) {
                     Icon(

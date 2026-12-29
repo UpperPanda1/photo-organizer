@@ -19,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.rafee_m.photo.core.batch.LetterCase
 import org.rafee_m.photo.core.batch.NamePattern
+import org.rafee_m.photo.core.batch.NumberRestart
 import org.rafee_m.photo.core.batch.PatternResult
 import org.rafee_m.photo.core.batch.PhotoTime
 import org.rafee_m.photo.core.batch.RenameBatch
@@ -81,13 +82,14 @@ class BatchScreenshotTest {
             .removeSuffix(".jpg")
     }
 
-    private fun state(form: RenameForm): RenameState {
+    private fun state(form: RenameForm, files: List<RenameFile> = this.files): RenameState {
         val names = mapOf("/sd/DCIM/Camera" to files.map { it.name } + "IMG_0041.xmp")
         val preview = (NamePattern.parse(form.pattern) as? PatternResult.Valid)?.let { valid ->
             val plan = RenameBatch(files, names, ::time).plan(form.toRule(valid.pattern))
             Preview(form, 1, plan.items, plan.renamed)
         }
-        return RenameState(form = form, version = 1, files = files.size, folders = 1, preview = preview)
+        val folders = files.distinctBy { it.folder }.size
+        return RenameState(form = form, version = 1, files = files.size, folders = folders, preview = preview)
     }
 
     @Composable
@@ -147,6 +149,15 @@ class BatchScreenshotTest {
         val form = RenameForm("Trip {name:-4} {number:001}", listOf(Replacement("IMG_", "")))
         show { Rename(state(form)) }
         capture("rename_replace_light")
+    }
+
+    /** Several folders, named in the preview, and choices from More options that say what they do. */
+    @Test
+    fun renameSeveralFoldersLight() {
+        val form = RenameForm("trip {number}", restart = NumberRestart.FOLDER, letterCase = LetterCase.WORDS)
+        val files = listOf("Camera", "Oslo").map { RenameFile("/sd/DCIM/$it/IMG_0041.jpg", 1, 0, takenMillis = 3_000) }
+        show { Rename(state(form, files)) }
+        capture("rename_several_folders_light")
     }
 
     @Test

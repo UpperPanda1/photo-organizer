@@ -2,7 +2,11 @@ package org.rafee_m.photo
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -28,9 +32,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.rafee_m.photo.core.batch.RenameFile
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.batch.RenameRoute
+import org.rafee_m.photo.feature.batch.rename.RenameActions
+import org.rafee_m.photo.feature.batch.rename.RenameForm
+import org.rafee_m.photo.feature.batch.rename.RenameScreen
+import org.rafee_m.photo.feature.batch.rename.RenameState
 import org.rafee_m.photo.feature.batch.rename.StartPoint
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
@@ -56,6 +65,10 @@ class RenameRouteTest {
 
     private fun show(vararg names: String) {
         batch.photos(*names)
+        open()
+    }
+
+    private fun open() {
         composeRule.setContent {
             PhotoTheme(dynamicColor = false) {
                 RenameRoute(batch.deps, listOf("/any"), MediaType.entries.toSet(), onBack = {}, onDone = { done++ })
@@ -247,7 +260,9 @@ class RenameRouteTest {
     fun findAndReplaceWorksOnTheOldName() {
         show("IMG_1.jpg", "img_2.jpg")
         tap(Tags.start(StartPoint.FIND_AND_REPLACE.name))
-        waitUntil { composeRule.onAllNodes(hasText("Every file has this name already.")).fetchSemanticsNodes().any() }
+        waitUntil {
+            composeRule.onAllNodes(hasText("With these choices every file keeps its name.")).fetchSemanticsNodes().any()
+        }
         composeRule.onNodeWithTag(Tags.find(0)).performTextInput("IMG_")
         composeRule.onNodeWithTag(Tags.replaceWith(0)).performTextInput("Cat ")
         waitForButton("Rename 1 file")
@@ -338,6 +353,7 @@ class RenameRouteTest {
 
         waitForButton("Rename 1 file")
         composeRule.onNodeWithText("Some files changed", substring = true).assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         assertEquals(setOf("b.jpg"), batch.names())
     }
 
@@ -375,6 +391,56 @@ class RenameRouteTest {
         tap(Tags.RENAME)
         waitUntil { composeRule.onAllNodes(hasText("2 files have their new names.")).fetchSemanticsNodes().any() }
         assertEquals(setOf("Trip 1.jpg", "Trip 2.jpg"), batch.names())
+    }
+
+    /** They are remembered from the last rename, and changed names with nothing on this screen to say why. */
+    @Test
+    fun choicesFromMoreOptionsAreNamedOnTheScreenItself() {
+        show("a.JPG")
+        composeRule.onNodeWithTag(Tags.PATTERN).performTextReplacement("trip {number}")
+        composeRule.onNodeWithTag(Tags.LIST).performScrollToNode(hasTestTag(Tags.OPTIONS))
+        composeRule.onNodeWithText("Numbering, letter case, equal names, missing dates").assertExists()
+        tap(Tags.OPTIONS)
+        tap(Tags.EXTENSION)
+        tap(Tags.choice("WORDS"))
+        tap(Tags.RESTART)
+        tap(Tags.choice("MONTH"))
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        waitForName("Trip 1.jpg")
+        composeRule.onNodeWithTag(Tags.LIST).performScrollToNode(hasTestTag(Tags.OPTIONS))
+        composeRule.onNodeWithText(
+            "Numbers start again for each month · Letter case: Abc · File type in small letters",
+        ).assertExists()
+
+        // Without a number in the name, where the numbers start again changes nothing.
+        composeRule.onNodeWithTag(Tags.LIST).performScrollToNode(hasTestTag(Tags.PATTERN))
+        composeRule.onNodeWithTag(Tags.PATTERN).performTextReplacement("trip")
+        composeRule.onNodeWithTag(Tags.LIST).performScrollToNode(hasTestTag(Tags.OPTIONS))
+        composeRule.onNodeWithText("Letter case: Abc · File type in small letters").assertExists()
+    }
+
+    /** Until the first preview was there, the bar said that no name would change. */
+    @Test
+    fun beforeTheFirstPreviewTheBarSaysThatItIsWorkedOut() {
+        val state = RenameState(form = RenameForm(), version = 1, files = 5_000)
+        composeRule.setContent {
+            PhotoTheme(dynamicColor = false) {
+                RenameScreen(state, emptyList(), RenameActions({}, {}, {}, { null }))
+            }
+        }
+        composeRule.onNodeWithTag(Tags.SUMMARY).assertTextEquals("Working out the new names…")
+        composeRule.onNodeWithTag(Tags.RENAME).assertIsNotEnabled()
+    }
+
+    /** Two photos called IMG_1.jpg in two folders looked the same in the preview. */
+    @Test
+    fun withSeveralFoldersThePreviewNamesThem() {
+        batch.library.index = listOf("/sd/Camera", "/sd/Trip", "/storage/emulated/0")
+            .map { RenameFile("$it/IMG_1.jpg", 1, 0, takenMillis = 0) }
+        open()
+        listOf("IMG_1.jpg · Camera", "IMG_1.jpg · Trip", "IMG_1.jpg").forEach {
+            composeRule.onNodeWithTag(Tags.LIST).performScrollToNode(hasTestTag(Tags.PREVIEW_ROW) and hasText(it))
+        }
     }
 
     private companion object {

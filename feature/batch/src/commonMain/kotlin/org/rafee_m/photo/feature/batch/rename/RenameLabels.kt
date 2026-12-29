@@ -38,6 +38,9 @@ import org.rafee_m.photo.feature.batch.resources.restart_month
 import org.rafee_m.photo.feature.batch.resources.restart_never
 import org.rafee_m.photo.feature.batch.resources.same_brackets
 import org.rafee_m.photo.feature.batch.resources.same_underscore
+import org.rafee_m.photo.feature.batch.resources.set_restart_day
+import org.rafee_m.photo.feature.batch.resources.set_restart_folder
+import org.rafee_m.photo.feature.batch.resources.set_restart_month
 import org.rafee_m.photo.feature.batch.resources.sort_largest
 import org.rafee_m.photo.feature.batch.resources.sort_modified_newest
 import org.rafee_m.photo.feature.batch.resources.sort_modified_oldest
@@ -100,6 +103,15 @@ internal val NumberRestart.label: StringResource
         NumberRestart.FOLDER -> Res.string.restart_folder
         NumberRestart.DAY -> Res.string.restart_day
         NumberRestart.MONTH -> Res.string.restart_month
+    }
+
+/** The whole sentence, where the option's title is not beside it; null for the usual choice. */
+internal val NumberRestart.inWords: StringResource?
+    get() = when (this) {
+        NumberRestart.NEVER -> null
+        NumberRestart.FOLDER -> Res.string.set_restart_folder
+        NumberRestart.DAY -> Res.string.set_restart_day
+        NumberRestart.MONTH -> Res.string.set_restart_month
     }
 
 internal val LetterCase.label: StringResource

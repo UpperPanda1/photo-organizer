@@ -43,6 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.pluralStringResource
@@ -64,6 +67,7 @@ import org.rafee_m.photo.feature.batch.resources.rename_nothing_title
 import org.rafee_m.photo.feature.batch.resources.rename_reading
 import org.rafee_m.photo.feature.batch.resources.rename_some_change
 import org.rafee_m.photo.feature.batch.resources.rename_title
+import org.rafee_m.photo.feature.batch.resources.rename_working
 
 /** The page shown over the form. */
 private enum class Page { FORM, OPTIONS }
@@ -185,12 +189,15 @@ private fun RenameBar(state: RenameState, onRename: () -> Unit) {
                     stringResource(Res.string.rename_files_changed),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.tertiary,
+                    // TalkBack reads it out: else a tap on Rename seems to do nothing.
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
             Text(
                 when {
                     state.problem != null -> stringResource(Res.string.rename_not_valid)
                     reading != null -> stringResource(Res.string.rename_reading, reading.done, reading.total)
+                    state.preview == null -> stringResource(Res.string.rename_working)
                     renamed == 0 -> stringResource(Res.string.rename_none_change)
                     else -> stringResource(Res.string.rename_some_change, renamed, state.files)
                 },

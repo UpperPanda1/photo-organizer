@@ -31,6 +31,7 @@ import org.rafee_m.photo.core.batch.NoDate
 import org.rafee_m.photo.core.batch.NumberRestart
 import org.rafee_m.photo.core.batch.PatternResult
 import org.rafee_m.photo.core.batch.SameNameStyle
+import org.rafee_m.photo.core.batch.patternWords
 import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.component.SettingsChoice
 import org.rafee_m.photo.core.designsystem.component.SettingsGroup
@@ -54,6 +55,9 @@ import org.rafee_m.photo.feature.batch.resources.options_same_name
 import org.rafee_m.photo.feature.batch.resources.options_same_name_summary
 import org.rafee_m.photo.feature.batch.resources.options_special
 import org.rafee_m.photo.feature.batch.resources.rename_options
+import org.rafee_m.photo.feature.batch.resources.set_case
+import org.rafee_m.photo.feature.batch.resources.set_no_date
+import org.rafee_m.photo.feature.batch.resources.set_same_name
 
 /** The choices most renames leave alone, on a page over the rename screen; only those that can matter now. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,6 +88,32 @@ internal fun RenameOptions(
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/**
+ * What [form] has on this page that is not as usual, null when nothing: it is remembered from the last rename and
+ * changes names, so the rename screen says it. Only what can matter now, as on the page.
+ */
+@Composable
+internal fun chosenOptions(form: RenameForm, severalFolders: Boolean): String? {
+    // By the words, so that it stays while the rest of the pattern is half typed.
+    val words = patternWords(form.pattern).map { it.word }
+    val chosen = buildList {
+        if ("number" in words) {
+            form.restart.inWords?.let { add(stringResource(it)) }
+            if (severalFolders && form.order.byFolder) add(stringResource(Res.string.options_by_folder))
+        }
+        if (form.letterCase != LetterCase.KEEP) {
+            add(stringResource(Res.string.set_case, stringResource(form.letterCase.label)))
+        }
+        if (form.lowercaseExtension) add(stringResource(Res.string.options_extension))
+        if (form.sameName != SameNameStyle.UNDERSCORE) {
+            add(stringResource(Res.string.set_same_name, stringResource(form.sameName.label)))
+        }
+        val usesDate = "date" in words || "time" in words
+        if (usesDate && form.noDate == NoDate.LEAVE_OUT) add(stringResource(Res.string.set_no_date))
+    }
+    return chosen.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
 @Composable
