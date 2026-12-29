@@ -84,8 +84,12 @@ fun RenameRunDialog(run: RenameRun, actions: RunActions) {
             }
         }
         is RenameRun.Stopped -> StoppedDialog(run, actions)
-        RenameRun.NotStarted -> ResultDialog(stringResource(Res.string.run_not_started_title), actions.onClose) {
-            Text(stringResource(Res.string.run_not_started_body))
+        is RenameRun.NotStarted -> ResultDialog(stringResource(Res.string.run_not_started_title), actions.onClose) {
+            if (run.cause == StopCause.NotSaved) {
+                Text(stringResource(Res.string.run_not_started_body))
+            } else {
+                Cause(run.cause)
+            }
         }
     }
 }

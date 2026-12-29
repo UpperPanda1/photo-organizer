@@ -33,6 +33,12 @@ internal interface RenameDao {
     @Query("DELETE FROM rename_step WHERE batchId = :batchId AND position >= :position")
     suspend fun deleteStepsFrom(batchId: Long, position: Int)
 
+    @Query("DELETE FROM rename_batch WHERE id = :id")
+    suspend fun deleteBatch(id: Long)
+
+    @Query("DELETE FROM rename_batch WHERE id < :id")
+    suspend fun deleteBatchesBefore(id: Long)
+
     @Query("DELETE FROM rename_batch")
     suspend fun clear()
 

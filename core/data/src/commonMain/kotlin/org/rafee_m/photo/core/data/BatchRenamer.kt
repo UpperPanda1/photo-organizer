@@ -40,7 +40,10 @@ sealed interface RenameOutcome {
     /** All done. [left], after an undo: files that keep their new name, as they or their first name changed since. */
     data class Finished(val left: List<String>) : RenameOutcome
 
-    /** Stopped at the file at [path]. The batch can be continued ([BatchRenamer.resume]) or undone. */
+    /**
+     * Stopped at the file at [path]. The batch can be continued ([BatchRenamer.resume]) or undone, unless that was
+     * the first file of a new one: then nothing was renamed, and [BatchRenamer.last] is the batch before.
+     */
     data class Stopped(val path: String, val reason: RenameFailure) : RenameOutcome
 
     /** Nothing was renamed: these files changed, went or came since the plan was made. Read them again. */
@@ -85,8 +88,24 @@ class BatchRenamer(
             else -> {
                 val known = files.recognised(steps)
                 val id = journal.begin(tag, plan.renamed, known)
-                run(id, known, from = 0, onProgress) ?: RenameOutcome.Finished(emptyList())
+                runNew(id, known, onProgress) ?: RenameOutcome.Finished(emptyList())
             }
+        }
+    }
+
+    /**
+     * Carries out a batch from its first step. One that renames nothing (a read-only card, Stop at once) leaves no
+     * record: there is nothing to go on with. Only here is that certain: later, renames can be missing in the journal.
+     */
+    private suspend fun runNew(id: Long, steps: List<JournalStep>, onProgress: (Int, Int) -> Unit): RenameOutcome? {
+        var any = false
+        try {
+            return run(id, steps, from = 0) { done, total ->
+                any = true
+                onProgress(done, total)
+            }
+        } finally {
+            if (!any) withContext(NonCancellable) { journal.drop(id) }
         }
     }
 
@@ -138,7 +157,7 @@ class BatchRenamer(
         val backSteps = files.recognised(back.steps)
         journal.turnBack(record.id, done.size, backSteps)
         return run(record.id, done + backSteps, from = done.size, onProgress)
-            ?: RenameOutcome.Finished(back.left.map { it.from }).also { journal.forget() }
+            ?: RenameOutcome.Finished(back.left.map { it.from }).also { journal.drop(record.id) }
     }
 
     /** Brings the journal up to what is on the storage, after the app was cut off, and returns how far that is. */

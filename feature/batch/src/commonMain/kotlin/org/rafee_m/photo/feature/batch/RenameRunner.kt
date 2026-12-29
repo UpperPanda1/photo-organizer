@@ -45,8 +45,8 @@ sealed interface RenameRun {
     /** Files changed since the preview was made. Nothing was renamed. */
     data object Outdated : RenameRun
 
-    /** The rename could not be written down (full storage), so nothing was renamed. */
-    data object NotStarted : RenameRun
+    /** Nothing was renamed: the first file was refused, or the rename could not be written down (full storage). */
+    data class NotStarted(val cause: StopCause) : RenameRun
 }
 
 private val NotAsPlanned = setOf(RenameFailure.MISSING, RenameFailure.CHANGED)
@@ -138,7 +138,7 @@ class RenameRunner(private val renamer: BatchRenamer, private val scope: Corouti
             val now = renamer.last.first()
             when {
                 isNew && now?.id == before?.id ->
-                    if (cause == StopCause.User) RenameRun.Idle else RenameRun.NotStarted
+                    if (cause == StopCause.User) RenameRun.Idle else RenameRun.NotStarted(cause)
                 now == null -> RenameRun.Undone(emptyList())
                 !now.isFinished -> RenameRun.Stopped(now.undoing, cause)
                 back -> if (cause == StopCause.User) RenameRun.Idle else RenameRun.NotUndone(cause)

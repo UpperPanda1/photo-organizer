@@ -122,10 +122,9 @@ class RenameFollowTest {
         val photo = folder.add("a.jpg")
         folder.add("b.jpg")
         val session = stores.sessions.create(SessionSetup("s", listOf("/sd")), listOf(photo.item(Decision.DELETE)))
-        val files = WatchedRenameFiles().apply { allowed = 0 }
-        renamer = BatchRenamer(stores.renames, files)
-        start(folder.batch("a.jpg", "b.jpg"))
-        check(photo.renameTo(File(folder.path("1.jpg")))) // carried out, then the app was killed
+        val batch = folder.batch("a.jpg", "b.jpg")
+        renamer = killedBeforeTheFirstRename(stores.renames, WatchedRenameFiles(), batch, number)
+        check(photo.renameTo(File(folder.path("1.jpg")))) // carried out just before the app was killed
 
         renamer.forget()
 

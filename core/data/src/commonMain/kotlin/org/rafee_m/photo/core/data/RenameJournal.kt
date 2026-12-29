@@ -33,6 +33,7 @@ internal data class JournalStep(val step: RenameStep, val file: FileState)
  * transaction that counts the rename as done. So the database always agrees with itself, and at most the renames since
  * the last [advance] are missing in it (see `stepsDone`).
  */
+@Suppress("TooManyFunctions") // One per thing that can happen to a batch.
 class RenameJournal internal constructor(private val db: PhotoDatabase, private val now: () -> Long) {
     private val dao = db.renameDao()
 
@@ -47,9 +48,8 @@ class RenameJournal internal constructor(private val db: PhotoDatabase, private 
     /** Unique to a batch, short, and safe in a file name. */
     internal fun newTag(): String = now().toString(TAG_RADIX)
 
-    /** Replaces the record of the batch before: only the last one can be undone. */
+    /** The batch before stays until a file of this one is renamed ([advance]): if none can be, it is still the last. */
     internal suspend fun begin(tag: String, photos: Int, steps: List<JournalStep>): Long = write {
-        dao.clear()
         val batch = RenameBatchEntity(
             tag = tag,
             startedAt = now(),
@@ -61,8 +61,12 @@ class RenameJournal internal constructor(private val db: PhotoDatabase, private 
         dao.insertBatch(batch).also { id -> dao.insertSteps(steps.rows(id, 0)) }
     }
 
-    /** The batch [id] got to [done]; [carriedOut] are the steps since the last call. */
+    /**
+     * The batch [id] got to [done]; [carriedOut] are the steps since the last call. Only the last batch can be undone,
+     * so the one before goes now.
+     */
     internal suspend fun advance(id: Long, done: Int, carriedOut: List<RenameStep>) = write {
+        dao.deleteBatchesBefore(id)
         dao.followRenames(db.dedupDao(), whereFilesAre(carriedOut).filter { it.from != it.to })
         dao.setDone(id, done)
     }
@@ -73,6 +77,9 @@ class RenameJournal internal constructor(private val db: PhotoDatabase, private 
         dao.insertSteps(steps.rows(id, done))
         dao.setUndoing(id, done + steps.size)
     }
+
+    /** Every file of the batch [id] has the name it had before it. */
+    internal suspend fun drop(id: Long) = dao.deleteBatch(id)
 
     internal suspend fun forget() = dao.clear()
 

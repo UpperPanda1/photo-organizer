@@ -6,8 +6,8 @@ import androidx.room3.PrimaryKey
 
 /**
  * A batch rename, written before its first file is touched, so it can be finished or undone after the app was cut off
- * (version 6). Only the last one is kept. [done] of its [total] steps are known to be carried out; the storage can be
- * a little ahead. [undoing]: its last steps are the way back.
+ * (version 6). Only the last one is kept, and the one before it until a file is renamed. [done] of its [total] steps
+ * are known to be carried out; the storage can be a little ahead. [undoing]: its last steps are the way back.
  */
 @Entity(tableName = "rename_batch")
 internal data class RenameBatchEntity(

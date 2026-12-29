@@ -209,8 +209,26 @@ class RenameViewModelTest {
         state()
         batch.files.beforeLook = { throw IOException("no storage") }
         viewModel.rename()
-        assertEquals(RenameRun.NotStarted, result())
+        assertEquals(RenameRun.NotStarted(StopCause.NotSaved), result())
         assertEquals(setOf("a.jpg"), batch.names())
+    }
+
+    /** Refused at the very first file (a read-only card): it said that some files had their new names. */
+    @Test
+    fun aRenameRefusedAtItsFirstFileIsNotHalfDone() {
+        batch.photos("a.jpg", "b.jpg")
+        open(byName)
+        state()
+        batch.files.allowed = 0
+        viewModel.rename()
+        val cause = StopCause.AtFile(batch.folder.path("a.jpg"), RenameFailure.NOT_ALLOWED)
+        assertEquals(RenameRun.NotStarted(cause), result())
+        assertNull(runBlocking { batch.renamer.last.first() })
+
+        viewModel.closeResult()
+        batch.files.allowed = Int.MAX_VALUE
+        viewModel.rename()
+        assertEquals(RenameRun.Renamed(2), run { it is RenameRun.Renamed })
     }
 
     @Test

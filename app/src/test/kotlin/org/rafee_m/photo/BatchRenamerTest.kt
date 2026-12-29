@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -136,9 +137,13 @@ class BatchRenamerTest {
     }
 
     private fun cutOff(batch: RenameBatch, rule: RenameRule, stopped: Int, more: Int) {
-        files.allowed = stopped
-        val outcome = start(batch, rule)
-        assertTrue("$outcome", outcome is RenameOutcome.Stopped)
+        if (stopped == 0) {
+            renamer = killedBeforeTheFirstRename(stores.renames, files, batch, rule)
+        } else {
+            files.allowed = stopped
+            val outcome = start(batch, rule)
+            assertTrue("$outcome", outcome is RenameOutcome.Stopped)
+        }
         batch.steps(batch.plan(rule), last()!!.tag).drop(stopped).take(more)
             .forEach { check(File(it.from).renameTo(File(it.to))) }
         files.allowed = Int.MAX_VALUE
@@ -269,6 +274,50 @@ class BatchRenamerTest {
             RenameOutcome.Stopped(folder.path("a.jpg"), RenameFailure.NOT_ALLOWED),
             start(folder.batch("a.jpg")),
         )
+    }
+
+    /** It was kept as half done, which it is not, and had cost the way back of the rename before. */
+    @Test
+    fun aBatchRefusedAtItsFirstFileLeavesTheOneBeforeToUndo() {
+        folder.add("a.jpg")
+        folder.add("b.jpg")
+        start(folder.batch("a.jpg", "b.jpg"))
+        val before = last()
+        files.allowed = 0
+
+        val outcome = start(folder.batch("1.jpg", "2.jpg"), RenameFolder.rule("Trip {number}"))
+
+        assertEquals(RenameOutcome.Stopped(folder.path("1.jpg"), RenameFailure.NOT_ALLOWED), outcome)
+        assertEquals(before, last())
+        files.allowed = Int.MAX_VALUE
+        assertEquals(done, start(folder.batch("1.jpg", "2.jpg"), RenameFolder.rule("Trip {number}")))
+        assertEquals(done, undo())
+        assertNull("only the last rename can be undone", last())
+        assertEquals(setOf("1.jpg", "2.jpg"), folder.contents().keys)
+    }
+
+    /** Killed before the first save, then undone: the record before it goes only once a file was renamed. */
+    @Test
+    fun aBatchKilledEarlyIsTheOneToGoOnWith() {
+        folder.add("a.jpg")
+        folder.add("b.jpg")
+        start(folder.batch("a.jpg", "b.jpg"))
+        val before = last()
+        val again = folder.batch("1.jpg", "2.jpg") to RenameFolder.rule("Trip {number}")
+
+        cutOff(again.first, again.second, stopped = 0, more = 1)
+        assertFalse(last()!!.isFinished)
+        assertEquals(done, undo())
+        assertEquals(setOf("1.jpg", "2.jpg"), folder.contents().keys)
+        assertNull(last())
+
+        start(folder.batch("1.jpg", "2.jpg"), RenameFolder.rule("x{number}"))
+        cutOff(folder.batch("x1.jpg", "x2.jpg"), again.second, stopped = 0, more = 0)
+        assertEquals(done, undo())
+        assertEquals("nothing had been renamed", "x1.jpg", folder.contents().keys.min())
+        assertTrue(last()!!.isFinished && last()!!.id != before!!.id)
+        assertEquals(done, undo())
+        assertEquals(setOf("1.jpg", "2.jpg"), folder.contents().keys)
     }
 
     /** Starting another batch over one that is half done would leave files at temporary names for good. */

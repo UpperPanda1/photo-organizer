@@ -1,15 +1,21 @@
 package org.rafee_m.photo
 
+import kotlinx.coroutines.runBlocking
 import org.rafee_m.photo.core.batch.NamePattern
 import org.rafee_m.photo.core.batch.PatternResult
 import org.rafee_m.photo.core.batch.PhotoTime
 import org.rafee_m.photo.core.batch.RenameBatch
 import org.rafee_m.photo.core.batch.RenameFile
 import org.rafee_m.photo.core.batch.RenameRule
+import org.rafee_m.photo.core.data.BatchRenamer
 import org.rafee_m.photo.core.data.RenameFiles
+import org.rafee_m.photo.core.data.RenameJournal
 import org.rafee_m.photo.core.data.testRenameFiles
 import org.rafee_m.photo.core.dedup.FileState
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** A real folder of small files whose content says which one it is, and batches made from it. */
 internal class RenameFolder(val dir: File) {
@@ -40,6 +46,27 @@ internal class RenameFolder(val dir: File) {
 
         fun rule(pattern: String) = RenameRule((NamePattern.parse(pattern) as PatternResult.Valid).pattern)
     }
+}
+
+/**
+ * Starts [batch] in an app that is killed before the first rename: the batch is written down, and its thread never
+ * comes back. Returns the renamer of the app's next start.
+ */
+internal fun killedBeforeTheFirstRename(
+    journal: RenameJournal,
+    files: WatchedRenameFiles,
+    batch: RenameBatch,
+    rule: RenameRule,
+): BatchRenamer {
+    val reached = CountDownLatch(1)
+    files.beforeRename = {
+        reached.countDown()
+        CountDownLatch(1).await()
+    }
+    thread(isDaemon = true) { runBlocking { BatchRenamer(journal, files).start(batch, batch.plan(rule)) } }
+    check(reached.await(10, TimeUnit.SECONDS))
+    files.beforeRename = {}
+    return BatchRenamer(journal, files)
 }
 
 /** The real storage, except that it can refuse a rename, lose its card, or be watched. */
