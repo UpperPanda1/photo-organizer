@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2026-12-31, after **Batch tools → Remove metadata** was built as a whole (`CHANGES.md` 2026-12-31). Before that: a second review of the rename tool (engine, screens, roadmap) and four fixes from it (`CHANGES.md` 2026-12-29); a review of the whole app and the mark for saved search folders that are gone (`CHANGES.md` 2026-12-26, both entries); steps 3 to 5 of the batch tools plan (the whole rename tool with its screens, 2026-12-24), and Swipe & Organize sorting photos copied from a camera by the day they were taken. Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
+Everything a new session needs to start working. Last updated 2026-12-31, after **Batch tools → Remove metadata** was built as a whole and Rename learned to leave single photos out (`CHANGES.md` 2026-12-31, both entries). Before that: a second review of the rename tool (engine, screens, roadmap) and four fixes from it (`CHANGES.md` 2026-12-29); a review of the whole app and the mark for saved search folders that are gone (`CHANGES.md` 2026-12-26, both entries); steps 3 to 5 of the batch tools plan (the whole rename tool with its screens, 2026-12-24), and Swipe & Organize sorting photos copied from a camera by the day they were taken. Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -54,18 +54,10 @@ WHILE WORKING
   above; no pull request. Follow the GitHub Actions run to its end: a newer push cancels a running one.
 - Report what was verified, what could not be (no phone in the cloud), and the next step.
 
-TASK: the batch tools go on (handoff.md §12.1), in this order.
+TASK: the batch tools go on (handoff.md §12.1).
 If I put findings from my phone check below, fix those first, each beginning with a failing test.
 
-A. Rename: leave single photos out in the preview. Done when:
-   - one tap on a row leaves the photo out, another puts it back; it stays in the list, marked, and TalkBack says so
-     (Remove metadata does this already: CleanPhotos.kt);
-   - a photo left out keeps its name and takes no number, no other photo gets its name, and its raw file or video is
-     left out with it;
-   - the button and the line above it count only the others, and the button is off when none is left;
-   - the choice survives another pattern, order or option, turning the phone, "files changed" and an undo. Picking
-     again starts with every photo in.
-B. Tags, plan step 9 (docs/plans/2026-12-23-batch-tools-plan.md §6.3), the rules only: read and change keywords in XMP
+Tags, plan step 9 (docs/plans/2026-12-23-batch-tools-plan.md §6.3), the rules only: read and change keywords in XMP
    and IPTC for JPEG, PNG and WebP, in :core:batch metadata/. Before writing code, settle with me what happens to a
    photo with an HDR map or a hidden video, where nothing may move (§6.2, rule 2) and a tag needs room. Done when:
    - tags are read, added and removed, and everything else in the XMP is as it was;
@@ -116,15 +108,15 @@ Each line exists because of something that happened, or is the project's working
 
 **Not built:** MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2026-12-31, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container, **measured on commit `98b57fe`**; still valid when `git diff --stat 98b57fe HEAD -- . ':!*.md'` prints nothing):
+**Numbers to compare against** (2026-12-31, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container, **measured on commit `426d1b8`**; still valid when `git diff --stat 426d1b8 HEAD -- . ':!*.md'` prints nothing):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 1012, 0 failing (615 in `:app`, 113 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 9 in `:feature:batch`, 31 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules) | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
+| Tests | 1021, 0 failing (621 in `:app`, 116 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 9 in `:feature:batch`, 31 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules) | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml`, or `scripts/report-metrics.sh` |
-| Release `classes.dex` | 4,833,868 bytes (+158,652 since 2026-12-29: Remove metadata) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
-| Release APK file | 2,817,505 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
+| Release `classes.dex` | 4,837,000 bytes (+161,784 since 2026-12-29, nearly all of it Remove metadata) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
+| Release APK file | 2,817,541 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
@@ -305,6 +297,7 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
     - (2026-12-29) Type a pattern, go back to the picker, untick something, Next: the pattern is still there. Two folders with the same file names: the preview says which is which. "More options" names what is set there.
     - (2026-12-29) Delete a photo of the batch in a file manager while it runs (a few thousand photos): it stops there, offers Undo and no Continue, and after the undo the rename goes through without it.
     - (2026-12-29) **An SD card on an Android 8 to 10 phone**, if one is at hand: "Nothing was renamed", "not allowed by the system"? Then the same for Apply (§13).
+    - (2026-12-31) Tap a row: the photo is left out (its raw file with it), the numbers close up, the bar says how many; tap again. Is it easy to do by accident while scrolling?
     - The dialogs for date, number and old name: does the phone get warm, or a frame counter run, while one is just open (§13)?
 
 13. **Review fixes (2026-12-26)**, on copies:
@@ -333,11 +326,10 @@ Record findings in `CHANGES.md` with the device, Android version and APK; turn e
 | # | Step | Who | Why there |
 |---|---|---|---|
 | 1 | Phone check on copies, with the benchmark APK: Remove metadata (§11 item 14) and renaming (item 12), then Apply and Find Duplicates' delete (items 7, 9, 10) | Owner | Nothing has run on a phone, and two tools now change files for good. Photos from real phones are what the cleaner has seen least of |
-| 2 | Rename: leave single photos out in the preview | Next session (§1, A) | The largest gap in the tool, and small: Remove metadata has it |
-| 3 | Tags: the rules for JPEG, PNG and WebP (plan step 9) | Next session (§1, B) | Pure Kotlin that writes no file. One question to settle first: a photo in which nothing may move |
-| 4 | Tags: screen; then tags and dates in HEIC (plan step 9b) | Later | HEIC has to grow for a tag: the hard part. Needs samples from phones without private content |
-| 5 | Fix dates (plan step 10; the owner confirmed it on 2026-12-29) | Later | The same code again, so last |
-| 6 | Review of all batch tools, figures, docs (plan step 11) | Later | |
+| 2 | Tags: the rules for JPEG, PNG and WebP (plan step 9) | Next session (§1) | Pure Kotlin that writes no file. One question to settle first: a photo in which nothing may move |
+| 3 | Tags: screen; then tags and dates in HEIC (plan step 9b) | Later | HEIC has to grow for a tag: the hard part. Needs samples from phones without private content |
+| 4 | Fix dates (plan step 10; the owner confirmed it on 2026-12-29) | Later | The same code again, so last |
+| 5 | Review of all batch tools, figures, docs (plan step 11) | Later | |
 
 **Waiting for the owner's decision:**
 - **Recycle bin:** postponed so far. Remove metadata can replace originals since 2026-12-31 (it asks first, and copies are the other choice): now two tools change photos for good, so the bin is worth more than before.
@@ -386,7 +378,7 @@ In order. The reason for each position is in brackets.
 
 The order is the table at the top of §12, the two next steps as a task are in §1. What they need to know:
 
-1. **Leaving photos out:** today one photo of a picked folder can be left out only by ticking all the others one by one in the picker, and a wrong photo takes a number in the order. A mark per row, and `RenameBatch` made without the marked files: their names then count as taken by themselves. What belongs to a photo (`PhotoGroups`) has to be left out with it, else its raw file is renamed alone.
+1. **Leaving photos out** of a rename is built (2026-12-31): `RenameBatch.plan(rule, leftOut)`; a photo counts with its raw file, video and edits.
 2. **Tags:** the readers for XMP and IPTC are there (`metadata/XmpPacket.kt`, `IptcSegment.kt`); they take values out and keep the size. Adding needs room: the packet's own padding (often 2 KB) first, else the block grows, which only photos without anything behind the picture allow, and never a HEIC.
 3. **"Use another tool on these photos"** (plan §5.1): possible now that there are two tools; both take sources and media types (`Destination.Rename`, `Destination.Clean`).
 4. **Ideas not built, for the owner to decide:** named templates (now: the last six patterns), a manual order by dragging, renaming the photos of a swipe session.
@@ -416,6 +408,7 @@ The order is the table at the top of §12, the two next steps as a task are in �
 | Splash screen follows the app's theme only on Android 12+ (`SystemNightMode.kt`); on 8–11 it follows the phone | One light splash before a dark app on an Android 8–11 phone in light mode (or the reverse) | No platform setting exists there; accepted. On 12+ a theme change in Settings restarts the screen once (back stack kept): check on a device |
 | `classes.dex` +131 KB from DataStore (with okio and its protobuf reader) | Larger download; no measured runtime cost | Chosen over `SharedPreferences` (main-thread first read, Android-only): `CHANGES.md` 2026-11-22 step 2 |
 | Tests use the deprecated `createComposeRule` | Compiler warnings; future removal | Migrate to the `v2` API in one sweep (its dispatcher queues work, so some tests need explicit waits) |
+| `OpenElsewhereTest` failed once in a full run (2026-12-31) with `UncaughtExceptionsBeforeTest`, "no such table: folder": Room was still attaching to the in-memory database of an earlier test (`NewSessionRouteTest` or `NewSessionViewModelTest`), which was gone already. Not seen again in another full run and four repeats | Rare CI flake; the app is not concerned | Re-run first. If it recurs, have `NewSessionRouteTest` wait for its view model to end, as `NewSessionViewModelTest` does |
 | One Robolectric native-graphics abort (SIGABRT) seen once | Rare CI flake | Re-run before investigating |
 | Review selection copies the selected-id set per tap and each group header counts its selected photos per change | Possible lag selecting in a session of tens of thousands | Measure first (device); then per-thumbnail derived state |
 | Find Duplicates: a photo already gone when Delete reaches it (removed by another app since the scan) is counted as deleted and its size as freed (deleting a file that is not there is "done", unless its storage is not connected, since 2026-12-23; `ResultsViewModel.deleteNow` counts it) | The outcome overstates "N deleted · X freed" in that rare case; nothing is harmed | Owner, 2026-11-28: noted, maybe later. Count it apart ("1 was already gone") without its size; test in `ResultsDeleteTest` |

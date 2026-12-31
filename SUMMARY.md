@@ -70,8 +70,8 @@ Milestones 0–4 of [`project.md`](project.md) (the app shell and the complete o
 | One short cross-fade for every screen change; back navigation; state survives rotation | |
 | Find Duplicates: several sessions; picker for what to check (ticking optional), then the predefined search locations (Settings page; tick, Select all, add, remove, Save in the step); scan with progress, Stop and saved results (continues where it left off); exact copies, similar photos (incl. edited copies) and same-scene sets; "How alike" levels; set page with Keep / Delete, Compare with shared zoom, Not duplicates; Delete with a question and a 5-second Undo, each file checked just before; its own settings page | Excluded folders, an editable preferred-folder list, similar videos |
 | Batch tools → Remove metadata: location only, everything or chosen kinds, hidden videos; what each photo holds, shown before; clean copies (one folder or beside; same or new names by the rename rules) or the originals replaced after a question; every file checked after writing; failures listed, the rest can be gone on with | Videos and raw files, sharing from the result |
-| Batch tools → Rename: picker, starting points, a pattern with words (date, time, number, old name, folder, camera, size, type) and their options, find and replace, order, numbering, live preview with files to check, progress with Stop, result with Undo; the last rename undone or finished later; last choices and patterns remembered; decisions, marks and scan results follow each file | Leaving single photos out, tags, fix dates |
-| Lint, detekt, 1012 tests, screenshot tests, release build, CI | |
+| Batch tools → Rename: picker, starting points, a pattern with words (date, time, number, old name, folder, camera, size, type) and their options, find and replace, order, numbering, live preview with files to check, single photos left out with a tap, progress with Stop, result with Undo; the last rename undone or finished later; last choices and patterns remembered; decisions, marks and scan results follow each file | Tags, fix dates |
+| Lint, detekt, 1021 tests, screenshot tests, release build, CI | |
 
 ## 2. Project map
 
@@ -414,7 +414,7 @@ Package `org.rafee_m.photo.core.batch`. Pure Kotlin, no Android, no I/O. Used by
 
 | File | Role |
 |---|---|
-| `RenameBatch.kt` | Entry point: `RenameBatch(files, namesInFolders, localTime)`, `plan(rule)` → `RenamePlan` (each photo's new name, notes, files that follow), `steps(plan, tag)` → what to rename in which order. `forCopies`: names for copies that go into other folders, where the originals' names count as taken. `RenameNote`: what the preview should point out. |
+| `RenameBatch.kt` | Entry point: `RenameBatch(files, namesInFolders, localTime)`, `plan(rule)` → `RenamePlan` (each photo's new name, notes, files that follow), `steps(plan, tag)` → what to rename in which order. `plan(rule, leftOut)`: photos left out keep their names, take no number and nobody gets their names; `togetherWith`: what goes out with one. `forCopies`: names for copies that go into other folders, where the originals' names count as taken. `RenameNote`: what the preview should point out. |
 | `RenameRule.kt` | Every option: pattern, replacements, order, number restart, letter case, no date, style of an added number. `needsCameraData`: which photos have to be opened for it. |
 | `NamePattern.kt`, `PatternParser.kt`, `TimeFormat.kt` | The pattern language (table in `NamePattern`'s comment), its parts, and what is wrong where (`PatternProblem`). |
 | `PatternEditing.kt` | For a field in which a pattern is typed: `patternWords` (its words and where they are, also while the rest is wrong), `insertWord`, `withOption`, `withoutBrokenWord` (a deleted brace takes the whole word). |
@@ -454,12 +454,12 @@ Package `org.rafee_m.photo.feature.batch`. Design: `docs/plans/2026-12-23-batch-
 | `clean/CleanRunner.kt`, `CleanRunDialog.kt`, `CleanRunActions.kt`, `CleanActions.kt`, `CleanLabels.kt` | Running with Stop; the result with each failed photo and "Go on with the other"; callbacks; words. |
 | `rename/Listed.kt` | One list of files with what is around them and what was read from them, for both tools; `sampleName`. |
 | `rename/RenameForm.kt` | Every choice, as typed; `toRule`; `StartPoint` (Date and time, Text and number, …). |
-| `rename/RenameState.kt`, `RenameViewModel.kt` | The preview belongs to one form and one list of files (`isUpToDate`), so the button does only what is shown. Plans off the main thread on each change; opens photos once, when a choice needs it, 64 between two looks at newer changes; brings the list up to the storage after "files changed" or an undo. |
+| `rename/RenameState.kt`, `RenameViewModel.kt` | The preview belongs to one form, one list of files and those left out (`isUpToDate`), so the button does only what is shown. Plans off the main thread on each change; opens photos once, when a choice needs it, 64 between two looks at newer changes; brings the list up to the storage after "files changed" or an undo. |
 | `rename/RenameScreen.kt`, `FormAndPreview.kt` | The screen: bar with the button (hidden while the keyboard is open), and one list with starting points, field, words, options and preview. `FormDraft`: what is being typed (cursor, empty replacements). |
 | `rename/PatternField.kt` | The field: words in colour, the problem underlined and explained, patterns used lately. The text is shown as it is, so the cursor never has to be translated. |
 | `rename/WordOptions.kt`, `NumberDialog.kt`, `SliceDialog.kt` | A row and a dialog for each word that can be written another way, with the first photo as example. |
 | `rename/RenameOptions.kt` | More options: number restart, folder by folder, letter case, file type, equal names, missing dates. Only those that can matter now. `chosenOptions`: those not as usual, in words, for the row on the rename screen. |
-| `rename/PreviewList.kt` | Order menu, "To check" filter, one row per file with its folder (when there are several), what follows it and what to know. |
+| `rename/PreviewList.kt` | Order menu, "To check" filter, one row per file (a tap leaves it out) with its folder (when there are several), what follows it and what to know. |
 | `rename/RenameSettingsStore.kt` | The last rename's choices and the last six patterns, in the shared settings file; written when a rename starts. `unused`: choices not used yet, kept while the app runs. |
 | `rename/RenameLabels.kt`, `RenameActions.kt`, `HelpDialog.kt`, `BatchTestTags.kt` | Words for every choice, note and problem; the screen's callbacks; the list of words; test tags. |
 | Tests | `commonTest/RenameFormTest`; in `app/src/test`: `RenameViewModelTest`, `RenameRouteTest`, `CleanRouteTest`, `CleanFromHomeTest`, `BatchToolsTest`, `BatchScreenshotTest`. |

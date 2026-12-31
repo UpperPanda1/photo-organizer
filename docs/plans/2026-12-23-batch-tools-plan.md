@@ -1,6 +1,6 @@
 # Batch tools — research, evaluation and implementation plan
 
-**Status:** steps 1 to 8 of §8 built (rename 2026-12-23/24, remove metadata 2026-12-31, branch `claude/determined-hawking-2blu8x`): both tools are complete and have not run on a phone. Next: their device check, leaving single photos out of a rename, then tags, step 9 (`handoff.md` §12). The owner answered §9 on 2026-12-23 and 2026-12-29: tags inside the photos, the user chooses between copies and originals, HEIC is required, Fix dates stays. Built step by step, on the owner's go for each.
+**Status:** steps 1 to 8 of §8 built (rename 2026-12-23/24, remove metadata 2026-12-31, branch `claude/determined-hawking-2blu8x`): both tools are complete and have not run on a phone. Next: their device check, then tags, step 9 (`handoff.md` §12). The owner answered §9 on 2026-12-23 and 2026-12-29: tags inside the photos, the user chooses between copies and originals, HEIC is required, Fix dates stays. Built step by step, on the owner's go for each.
 
 **Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
 
@@ -225,6 +225,8 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 - **The tools' list shows only tools that work**, and the last rename.
 - `Outdated` reads the files from the storage, not from Android's index again: the index can be what is behind.
 - **Since 2026-12-29:** what is set under More options is named on its row, the preview names the folder when there are several, choices survive another look at the picker, Continue is offered only where it can help, and a rename refused at its first file is no half-done one.
+
+- **Since 2026-12-31:** a tap on a row leaves the photo out, with all that belongs to it (raw file, video, edits): no new name, no number, and its name stays taken.
 
 **Left out on purpose:** regular expressions (one bad expression can hang the app; replacements and character ranges cover the common cases), random names, UUID, hash, tags in names (with the Tags tool), sorting by hand.
 

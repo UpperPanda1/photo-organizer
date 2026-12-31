@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-31 (second task) — Rename: single photos left out](#2026-12-31-second-task--rename-single-photos-left-out)
 - [2026-12-31 — Batch tools: Remove metadata](#2026-12-31--batch-tools-remove-metadata)
 - [2026-12-29 — The rename tool reviewed again: engine, screens, roadmap](#2026-12-29--the-rename-tool-reviewed-again-engine-screens-roadmap)
 - [2026-12-26 (second task) — Find Duplicates: saved folders that are gone say so](#2026-12-26-second-task--find-duplicates-saved-folders-that-are-gone-say-so)
@@ -43,6 +44,20 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-31 (second task) — Rename: single photos left out
+
+**Asked:** plan and build step 2 of `handoff.md` §12: leaving single photos out of a rename, rules and screen.
+
+**Rules** (`:core:batch`): `RenameBatch.plan(rule, leftOut)`. A photo left out keeps its name, takes no number, and its name stays taken; it keeps its place in the list. It counts with all that belongs to it: with its files simply taken from the batch, the raw file of a photo left out would have been renamed alone.
+
+**Screen:** a tap on a row leaves the photo out, another takes it in again, with a checkbox that TalkBack reads; the same as in Remove metadata. The line above the button counts the others and says how many are left out; with none left the button is off. The choice survives another pattern, order or option, turning the phone, "files changed" and an undo. The preview is for one set of photos left out, so the button never does what is not shown. The list now ends where the bar begins, as in Remove metadata.
+
+**Verified:** 9 new tests in `:core:batch` and `:app`; the 6,000 random batches now leave photos out too (100,000 once): nothing lost or replaced, every photo left out unchanged. 7 deliberate breaks, 6 caught; the seventh was a line that did nothing, now removed. Screenshots looked at. Not verified: on a phone (`handoff.md` §11 item 12).
+
+**CI:** the run of `c7cd030` failed without running `:app`'s tests: Maven Central refused a Robolectric file (429, too many requests).
+
+**Numbers** (`scripts/verify.sh`, the code of `426d1b8`): 1021 tests (+9), 0 failing; Android Lint 0 issues; release `classes.dex` 4,837,000 bytes (+3,132). The run before it had one failure, in a test this task does not touch: `OpenElsewhereTest` reported an error left by the test before it (`handoff.md` §13). The three classes in question passed four times in a row alone, partly under load.
 
 ## 2026-12-31 — Batch tools: Remove metadata
 

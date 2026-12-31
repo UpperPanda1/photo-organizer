@@ -74,7 +74,7 @@ ones to delete. No account, no ads, no tracking, and the app has no internet per
 - **Picks up where it stopped:** saved search locations for the folders you check often, saved results, and a stopped scan resumes.
 
 ### Rename in batches
-- **Names that say something:** by date and time, your own text and a number, the folder, or find and replace, with every new name shown before anything changes.
+- **Names that say something:** by date and time, your own text and a number, the folder, or find and replace, with every new name shown before anything changes; tap a photo to leave it out.
 - **No clashes:** equal names get a number, a photo and its raw file or video stay together, and no file is ever replaced.
 - **Undo, also later:** the last rename can be taken back at any time.
 
