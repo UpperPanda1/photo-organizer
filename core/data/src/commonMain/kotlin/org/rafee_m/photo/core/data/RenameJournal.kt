@@ -34,7 +34,7 @@ internal data class JournalStep(val step: RenameStep, val file: FileState)
  * the last [advance] are missing in it (see `stepsDone`).
  */
 @Suppress("TooManyFunctions") // One per thing that can happen to a batch.
-class RenameJournal internal constructor(private val db: PhotoDatabase, private val now: () -> Long) {
+class RenameJournal internal constructor(private val db: PhotoDatabase, private val now: () -> Long) : ReplacedFiles {
     private val dao = db.renameDao()
 
     val last: Flow<RenameRecord?> = dao.observeLast().map { it?.toRecord() }
@@ -82,6 +82,15 @@ class RenameJournal internal constructor(private val db: PhotoDatabase, private 
     internal suspend fun drop(id: Long) = dao.deleteBatch(id)
 
     internal suspend fun forget() = dao.clear()
+
+    /**
+     * Whatever knew the file as it was knows it as it is: decisions, or Apply would take it for another photo, and the
+     * last rename, or it could not be undone for this one.
+     */
+    override suspend fun replaced(path: String, before: FileState, now: FileState) = write {
+        dao.updateItemFile(path, before.sizeBytes, before.modifiedMillis, now.sizeBytes, now.modifiedMillis)
+        dao.updateStepFile(path, before.sizeBytes, before.modifiedMillis, now.sizeBytes, now.modifiedMillis)
+    }
 
     private fun List<JournalStep>.rows(id: Long, start: Int) = mapIndexed { i, (step, file) ->
         RenameStepEntity(id, start + i, step.from, step.to, file.sizeBytes, file.modifiedMillis)

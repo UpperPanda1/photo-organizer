@@ -23,8 +23,8 @@ class AndroidRenameLibrary(context: Context) : RenameLibrary {
             listing.list(DedupScope(sources, mediaTypes, includeHidden = false)).map { it.toRenameFile() }
         }
 
-    override suspend fun namesAround(files: List<RenameFile>): Map<String, List<String>> = withContext(Dispatchers.IO) {
-        files.mapTo(LinkedHashSet()) { it.folder }.associateWith { folder ->
+    override suspend fun namesIn(folders: Set<String>): Map<String, List<String>> = withContext(Dispatchers.IO) {
+        folders.associateWith { folder ->
             // A folder is in the way of a photo only when it is called like one.
             File(folder).listFiles().orEmpty()
                 .filter { mediaTypeOf(it.name) != null || !it.isDirectory }

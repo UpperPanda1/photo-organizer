@@ -48,6 +48,19 @@ internal interface RenameDao {
     @Update(entity = ItemEntity::class)
     suspend fun updateItems(rows: List<ItemPathRow>)
 
+    /** To the second, as `FileState.matches` compares: an item that knew another file stays as it is. */
+    @Query(
+        "UPDATE item SET sizeBytes = :newSize, dateModified = :newModified WHERE path = :path AND sizeBytes = :size " +
+            "AND dateModified / 1000 = :modified / 1000",
+    )
+    suspend fun updateItemFile(path: String, size: Long, modified: Long, newSize: Long, newModified: Long)
+
+    @Query(
+        "UPDATE rename_step SET sizeBytes = :newSize, modifiedMillis = :newModified WHERE toPath = :path " +
+            "AND sizeBytes = :size AND modifiedMillis / 1000 = :modified / 1000",
+    )
+    suspend fun updateStepFile(path: String, size: Long, modified: Long, newSize: Long, newModified: Long)
+
     @Query("SELECT id, sources FROM session")
     suspend fun sessionSources(): List<SourcesRow>
 

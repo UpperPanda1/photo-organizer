@@ -14,7 +14,11 @@ interface RenameLibrary {
     suspend fun photos(sources: List<String>, mediaTypes: Set<MediaType>): List<RenameFile>
 
     /** Every name in the folders of [files], hidden ones too: folder to names. */
-    suspend fun namesAround(files: List<RenameFile>): Map<String, List<String>>
+    suspend fun namesAround(files: List<RenameFile>): Map<String, List<String>> =
+        namesIn(files.mapTo(LinkedHashSet()) { it.folder })
+
+    /** The same for any [folders]; one that does not exist has no names. */
+    suspend fun namesIn(folders: Set<String>): Map<String, List<String>>
 
     /**
      * [files], in the same order, with the camera's clock and name read from each, and the date taken where the index
