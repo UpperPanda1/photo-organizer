@@ -45,16 +45,21 @@ data class RenamePlan(val items: List<RenameItem>) {
 
 /**
  * The files of one batch. Made once per selection; [plan] is then cheap enough to call on every key typed.
- *
- * [namesInFolders] is everything in the folders of [files] (path to names), also what is not a photo: without it a
- * clash with a file outside the batch goes unseen. [localTime] turns milliseconds into the phone's clock time.
  */
-class RenameBatch(
-    files: List<RenameFile>,
-    namesInFolders: Map<String, Collection<String>>,
+class RenameBatch private constructor(
+    private val groups: List<PhotoGroup>,
     private val localTime: (Long) -> PhotoTime,
 ) {
-    private val groups = PhotoGroups(files, namesInFolders).groups
+    /**
+     * [namesInFolders] is everything in the folders of [files] (path to names), also what is not a photo: without it a
+     * clash with a file outside the batch goes unseen. [localTime] turns milliseconds into the phone's clock time.
+     */
+    constructor(
+        files: List<RenameFile>,
+        namesInFolders: Map<String, Collection<String>>,
+        localTime: (Long) -> PhotoTime,
+    ) : this(PhotoGroups(files, namesInFolders, copyTo = null).groups, localTime)
+
     private var ordered: Pair<RenameOrder, List<PhotoGroup>>? = null
 
     /**
@@ -91,7 +96,7 @@ class RenameBatch(
             OrderBy.SIZE -> compareBy { it.lead.sizeBytes }
         }
         val byFolder: Comparator<PhotoGroup> =
-            if (order.byFolder) compareBy(NaturalOrder) { it.place.path } else Comparator { _, _ -> 0 }
+            if (order.byFolder) compareBy(NaturalOrder) { it.lead.folder } else Comparator { _, _ -> 0 }
         val sorted = groups.sortedWith(
             byFolder.then(if (order.ascending) byField else byField.reversed())
                 .then(compareBy(NaturalOrder) { it.lead.name })
@@ -107,7 +112,7 @@ class RenameBatch(
         val draft = Draft(group, newNameOf(rule, group, if (usesDate) time else null))
         draft.restartKey = when (rule.restart) {
             NumberRestart.NEVER -> null
-            NumberRestart.FOLDER -> group.place
+            NumberRestart.FOLDER -> nameKey(group.lead.folder)
             NumberRestart.DAY -> Triple(time.year, time.month, time.day)
             NumberRestart.MONTH -> time.year to time.month
         }
@@ -121,6 +126,20 @@ class RenameBatch(
             draft.notes += RenameNote.PLACED_BY_MODIFIED
         }
         return draft
+    }
+
+    companion object {
+        /**
+         * Names for copies of [files]: those of a folder go into the one [copyTo] says, and [namesInFolders] is about
+         * these. The originals stay, so their names are taken like any other there, and nothing follows a copy. Only
+         * for [plan].
+         */
+        fun forCopies(
+            files: List<RenameFile>,
+            namesInFolders: Map<String, Collection<String>>,
+            localTime: (Long) -> PhotoTime,
+            copyTo: (folder: String) -> String,
+        ) = RenameBatch(PhotoGroups(files, namesInFolders, copyTo).groups, localTime)
     }
 }
 
@@ -141,7 +160,7 @@ internal class Draft(val group: PhotoGroup, val newName: NewName) {
 
     fun items(rule: RenameRule): List<RenameItem> = group.members.map { file ->
         val followers = group.followers.filter { it.owner == file || (it.owner == null && file == group.lead) }
-        if (keepsName) {
+        if (keepsName && !group.place.isForCopies) {
             RenameItem(file, file.name, notes)
         } else {
             RenameItem(file, nameOf(file, rule), notes, followers.map { it.name to nameOf(it, rule) })

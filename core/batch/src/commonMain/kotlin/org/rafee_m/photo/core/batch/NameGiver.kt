@@ -10,23 +10,32 @@ internal class NameGiver(private val rule: RenameRule, private val drafts: List<
         if (rule.pattern.usesNumber) number(moving) else nameOnce(moving)
     }
 
-    /** Files that keep their name occupy it. */
+    /** Files that keep their name occupy it. A copy may find its old name taken where it goes. */
     private fun startAgain() {
         given.clear()
-        drafts.filter { it.keepsName }.forEach { taken(it) += it.group.currentKeys }
+        drafts.filter { it.keepsName }.forEach { draft ->
+            if (draft.group.place.isForCopies) {
+                val old = stemOf(draft.group.lead.name)
+                val style = rule.sameName
+                val numbered = generateSequence(2) { it + 1 }.map { old + style.before + it + style.after }
+                give(draft, (sequenceOf(old) + numbered).first { isFree(it, draft) })
+            } else {
+                taken(draft) += draft.group.currentKeys
+            }
+        }
     }
 
     private fun taken(draft: Draft) = given.getOrPut(draft.group.place) { HashSet() }
 
     /**
      * Free for this group: not given yet, and not the name of a file outside the batch, except of one that already
-     * shares the group's name (a raw file that was not selected must not force "_2" on its JPEG).
+     * shares the group's name (a raw file that was not selected must not force "_2" on its JPEG). A copy shares none.
      */
     private fun isFree(stem: String, draft: Draft): Boolean {
         val key = nameKey(stem)
         val place = draft.group.place
         return key !in taken(draft) &&
-            (key !in place.otherStems || key in draft.group.currentKeys) &&
+            (key !in place.otherStems || (key in draft.group.currentKeys && !place.isForCopies)) &&
             (place.otherNames.isEmpty() || draft.keysWith(stem).none { it in place.otherNames })
     }
 

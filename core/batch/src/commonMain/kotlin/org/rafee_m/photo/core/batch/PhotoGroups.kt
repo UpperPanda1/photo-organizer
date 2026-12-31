@@ -23,8 +23,8 @@ internal class PhotoGroup(val members: List<RenameFile>, val place: Folder) {
 /** [name] follows [owner] (its name is the owner's plus something), or the whole group when null. */
 internal class Follower(val name: String, val owner: RenameFile?)
 
-/** One folder: the names in it that the batch does not touch. */
-internal class Folder(val path: String) {
+/** One folder: the names in it that the batch does not touch. [isForCopies]: nothing in it belongs to the batch. */
+internal class Folder(val path: String, val isForCopies: Boolean = false) {
     val otherNames = HashSet<String>()
     val otherStems = HashSet<String>()
 }
@@ -37,16 +37,34 @@ private val PixelRawMark = Regex("""\.raw-\d\d\.(cover|original)$""")
 
 private fun pairKey(name: String): String = nameKey(stemOf(name)).replace(PixelRawMark, "")
 
-internal class PhotoGroups(files: List<RenameFile>, namesInFolders: Map<String, Collection<String>>) {
+internal class PhotoGroups(
+    files: List<RenameFile>,
+    namesInFolders: Map<String, Collection<String>>,
+    copyTo: ((folder: String) -> String)?,
+) {
     val groups: List<PhotoGroup>
 
     init {
         val names = HashMap<String, MutableList<String>>()
         namesInFolders.forEach { (path, inside) -> names.getOrPut(nameKey(path)) { mutableListOf() } += inside }
-        groups = files.distinctBy { nameKey(it.path) }.groupBy { nameKey(it.folder) }.flatMap { (key, inFolder) ->
-            val folder = Folder(inFolder.first().folder)
-            groupsOf(inFolder, folder).also { placeOthers(it, names[key].orEmpty(), folder) }
+        val byFolder = files.distinctBy { nameKey(it.path) }.groupBy { nameKey(it.folder) }
+        groups = if (copyTo == null) {
+            byFolder.flatMap { (key, inFolder) ->
+                val folder = Folder(inFolder.first().folder)
+                groupsOf(inFolder, folder).also { placeOthers(it, names[key].orEmpty(), folder) }
+            }
+        } else {
+            val targets = HashMap<String, Folder>()
+            byFolder.values.flatMap { inFolder ->
+                val path = copyTo(inFolder.first().folder)
+                val target = targets.getOrPut(nameKey(path)) { targetFolder(path, names[nameKey(path)].orEmpty()) }
+                groupsOf(inFolder, target)
+            }
         }
+    }
+
+    private fun targetFolder(path: String, names: List<String>) = Folder(path, isForCopies = true).apply {
+        otherStems += names.map { nameKey(stemOf(it)) }
     }
 
     private fun groupsOf(files: List<RenameFile>, folder: Folder): List<PhotoGroup> =
