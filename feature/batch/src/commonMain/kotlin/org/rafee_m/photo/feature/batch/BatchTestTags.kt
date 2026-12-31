@@ -40,6 +40,23 @@ object BatchTestTags {
     const val SLICE_TO = "rename_slice_to"
     const val SLICE_COUNT = "rename_slice_count"
 
+    const val CLEAN_TOOL = "batch_clean_tool"
+    const val CLEAN_LIST = "clean_list"
+    const val CLEAN_FOLDER = "clean_folder"
+    const val CLEAN_NAMES = "clean_names"
+    const val CLEAN_KEEP_DATE = "clean_keep_date"
+    const val CLEAN_VIDEO = "clean_video"
+    const val CLEAN_SUMMARY = "clean_summary"
+    const val CLEAN_BUTTON = "clean_button"
+    const val CLEAN_CONFIRM = "clean_confirm"
+    const val CLEAN_PHOTO = "clean_photo"
+    const val CLEAN_STOP = "clean_stop"
+    const val CLEAN_CLOSE = "clean_close"
+    const val CLEAN_REST = "clean_rest"
+
+    /** The switch of one kind of metadata, by its `MetadataKind` name. */
+    fun kind(name: String) = "clean_kind_$name"
+
     /** A starting point, by its `StartPoint` name. */
     fun start(name: String) = "rename_start_$name"
 

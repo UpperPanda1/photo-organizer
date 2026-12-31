@@ -3,6 +3,7 @@ package org.rafee_m.photo
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Environment
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -21,8 +22,10 @@ import org.rafee_m.photo.core.data.AndroidDedupFiles
 import org.rafee_m.photo.core.data.AndroidFileOperations
 import org.rafee_m.photo.core.data.AndroidFolderCheck
 import org.rafee_m.photo.core.data.AndroidMediaLibrary
+import org.rafee_m.photo.core.data.AndroidMetadataFiles
 import org.rafee_m.photo.core.data.AndroidRenameFiles
 import org.rafee_m.photo.core.data.AndroidRenameLibrary
+import org.rafee_m.photo.core.data.BatchCleaner
 import org.rafee_m.photo.core.data.BatchRenamer
 import org.rafee_m.photo.core.data.DedupScanner
 import org.rafee_m.photo.core.data.FolderCheck
@@ -33,6 +36,8 @@ import org.rafee_m.photo.core.data.openSettingsDataStore
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.media.addMediaThumbnails
 import org.rafee_m.photo.feature.batch.BatchDependencies
+import org.rafee_m.photo.feature.batch.CleanDependencies
+import org.rafee_m.photo.feature.batch.clean.CleanSettingsStore
 import org.rafee_m.photo.feature.batch.rename.RenameSettingsStore
 import org.rafee_m.photo.feature.dedup.DedupConfig
 import org.rafee_m.photo.feature.dedup.DedupDependencies
@@ -129,11 +134,18 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
 
     /** The batch tools' objects; created when they are first opened (opens the database). */
     val batch: BatchDependencies by lazy {
+        val metadata = AndroidMetadataFiles(this, ::forgetPictures)
+        val pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
         BatchDependencies(
             library = AndroidRenameLibrary(this),
             renamer = BatchRenamer(stores.renames, AndroidRenameFiles(this, ::forgetPictures)),
             settings = RenameSettingsStore(settingsFile),
             losesFavourites = Build.VERSION.SDK_INT == Build.VERSION_CODES.R,
+            clean = CleanDependencies(
+                files = metadata,
+                cleaner = BatchCleaner(metadata, stores.renames),
+                settings = CleanSettingsStore(settingsFile, pictures.resolve(CLEANED_FOLDER).path),
+            ),
         )
     }
 
@@ -171,5 +183,8 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
 
     private companion object {
         const val IMAGE_MEMORY_SHARE = 0.2
+
+        /** Where cleaned copies go at first, in Pictures. */
+        const val CLEANED_FOLDER = "Cleaned"
     }
 }

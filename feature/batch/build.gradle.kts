@@ -1,4 +1,4 @@
-// Batch tools: their list and the rename tool (options with a live preview, progress, result, undo).
+// Batch tools: their list, the rename tool and Remove metadata (options with a live preview, progress, result).
 plugins {
     id("photo.kmp.compose")
 }

@@ -86,17 +86,21 @@ class FolderBrowser(private val library: MediaLibrary, private val scope: Corout
         return true
     }
 
-    /** Ticks or unticks [path]. A folder and one inside it are separate targets, so both can be ticked. */
-    fun toggle(path: String) = mutableState.update {
-        it.copy(selected = if (path in it.selected) it.selected - path else it.selected + path)
+    /**
+     * Ticks or unticks [path]. A folder and one inside it are separate targets, so both can be ticked. [alone]: only
+     * one folder is asked for, so the one ticked before is not any more.
+     */
+    fun toggle(path: String, alone: Boolean = false) = mutableState.update {
+        val others = if (alone) emptyList() else it.selected
+        it.copy(selected = if (path in it.selected) it.selected - path else others + path)
     }
 
     /** Ticks a new folder [name] inside the open folder; nothing is created on disk until a move into it is applied. */
-    fun create(name: String) {
+    fun create(name: String, alone: Boolean = false) {
         val folder = mutableState.value.folder ?: return
         val clean = name.replace("/", "").trim()
         if (clean.isEmpty()) return
         val path = "$folder/$clean"
-        mutableState.update { if (path in it.selected) it else it.copy(selected = it.selected + path) }
+        if (path !in mutableState.value.selected) toggle(path, alone)
     }
 }

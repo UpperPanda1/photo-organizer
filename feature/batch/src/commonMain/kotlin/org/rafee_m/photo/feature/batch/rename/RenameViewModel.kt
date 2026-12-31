@@ -17,13 +17,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.rafee_m.photo.core.batch.NamePattern
 import org.rafee_m.photo.core.batch.PatternResult
-import org.rafee_m.photo.core.batch.PhotoTime
 import org.rafee_m.photo.core.batch.RenameBatch
 import org.rafee_m.photo.core.batch.RenameFile
-import org.rafee_m.photo.core.batch.RenameNote
 import org.rafee_m.photo.core.batch.RenamePlan
-import org.rafee_m.photo.core.batch.RenameRule
-import org.rafee_m.photo.core.batch.needsCameraData
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.batch.BatchDependencies
 import org.rafee_m.photo.feature.batch.RenameRun
@@ -48,7 +44,7 @@ class RenameViewModel(
     private val runner = RenameRunner(deps.renamer, viewModelScope)
     val run: StateFlow<RenameRun> = runner.state
 
-    private var listed = Listed(emptyList(), emptyMap(), HashMap())
+    private var listed = Listed()
 
     /** What the preview shows. */
     private var planned: Pair<RenameBatch, RenamePlan>? = null
@@ -106,22 +102,13 @@ class RenameViewModel(
     /** What [pattern] alone would make of the first file; null when it is not valid or leaves nothing. */
     fun sample(pattern: String): String? {
         val file = state.value.preview?.items?.firstOrNull()?.file ?: listed.files.firstOrNull()
-        val parsed = NamePattern.parse(pattern) as? PatternResult.Valid
-        if (file == null || parsed == null) return null
-        val item = RenameBatch(listOf(file), emptyMap(), deps.library::phoneTime).plan(RenameRule(parsed.pattern))
-            .items.single()
-        return item.newName.substringBeforeLast('.').takeIf { RenameNote.EMPTY_NAME !in item.notes }
+        return file?.let { sampleName(pattern, it, deps.library::phoneTime) }
     }
 
     private suspend fun readAgain() = setFiles(deps.library.asStored(listed.files))
 
     private suspend fun setFiles(files: List<RenameFile>) {
-        val names = deps.library.namesAround(files)
-        val before = listed.files.associateByTo(HashMap()) { it.path }
-        // One that was edited since has to be opened again.
-        val opened = listed.opened.filterTo(HashMap()) { (path, _) -> path in before }
-        files.forEach { if (it != before[it.path]) opened -= it.path }
-        listed = Listed(files, names, opened)
+        listed = listed.with(files, deps.library.namesAround(files))
         val folders = files.mapTo(HashSet()) { it.folder }.size
         mutableState.update { it.copy(version = it.version + 1, files = files.size, folders = folders) }
     }
@@ -133,7 +120,7 @@ class RenameViewModel(
         if (pattern == null) return
         val rule = form.toRule(pattern)
         val list = listed
-        openWhereNeeded(list, rule)
+        list.open(deps.library, rule) { reading -> mutableState.update { it.copy(reading = reading) } }
         val (batch, plan, preview) = withContext(Dispatchers.Default) {
             val batch = list.batch(deps.library::phoneTime)
             val plan = batch.plan(rule)
@@ -143,45 +130,7 @@ class RenameViewModel(
         mutableState.update { it.copy(preview = preview) }
     }
 
-    private suspend fun openWhereNeeded(list: Listed, rule: RenameRule) {
-        val closed = withContext(Dispatchers.Default) {
-            list.files.filter { it.path !in list.opened && rule.needsCameraData(it) }
-        }
-        var done = 0
-        for (part in closed.chunked(FILES_PER_READ)) {
-            mutableState.update { it.copy(reading = Reading(done, closed.size)) }
-            deps.library.withCameraData(part).forEach { list.opened[it.path] = it }
-            done += part.size
-        }
-        mutableState.update { it.copy(reading = null) }
-    }
-
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
-
-        /** Photos opened between two looks at whether the user changed something. */
-        const val FILES_PER_READ = 64
-    }
-}
-
-/**
- * One list of files and what is around them. [opened]: those that were opened, with what was in them, by path; only
- * the preview's coroutine adds to it.
- */
-private class Listed(
-    val files: List<RenameFile>,
-    val names: Map<String, List<String>>,
-    val opened: HashMap<String, RenameFile>,
-) {
-    private var made: RenameBatch? = null
-    private var openedWhenMade = 0
-
-    /** The batch of these files with everything known by now; kept until more files were opened. */
-    fun batch(phoneTime: (Long) -> PhotoTime): RenameBatch {
-        val current = made?.takeIf { openedWhenMade == opened.size }
-        return current ?: RenameBatch(files.map { opened[it.path] ?: it }, names, phoneTime).also {
-            made = it
-            openedWhenMade = opened.size
-        }
     }
 }

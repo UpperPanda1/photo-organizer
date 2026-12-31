@@ -26,6 +26,11 @@ import org.rafee_m.photo.core.batch.RenameBatch
 import org.rafee_m.photo.core.batch.RenameFile
 import org.rafee_m.photo.core.batch.RenameRule
 import org.rafee_m.photo.core.batch.Replacement
+import org.rafee_m.photo.core.batch.metadata.Findings
+import org.rafee_m.photo.core.batch.metadata.Look
+import org.rafee_m.photo.core.batch.metadata.MetadataKind
+import org.rafee_m.photo.core.batch.metadata.NotCleanable
+import org.rafee_m.photo.core.data.CleanFailure
 import org.rafee_m.photo.core.data.RenameFailure
 import org.rafee_m.photo.core.data.RenameRecord
 import org.rafee_m.photo.core.designsystem.theme.PhotoTheme
@@ -33,6 +38,17 @@ import org.rafee_m.photo.feature.batch.RenameRun
 import org.rafee_m.photo.feature.batch.RenameRunDialog
 import org.rafee_m.photo.feature.batch.RunActions
 import org.rafee_m.photo.feature.batch.StopCause
+import org.rafee_m.photo.feature.batch.clean.CleanActions
+import org.rafee_m.photo.feature.batch.clean.CleanForm
+import org.rafee_m.photo.feature.batch.clean.CleanRun
+import org.rafee_m.photo.feature.batch.clean.CleanRunActions
+import org.rafee_m.photo.feature.batch.clean.CleanRunDialog
+import org.rafee_m.photo.feature.batch.clean.CleanScreen
+import org.rafee_m.photo.feature.batch.clean.CleanState
+import org.rafee_m.photo.feature.batch.clean.CopyNames
+import org.rafee_m.photo.feature.batch.clean.CopyPlan
+import org.rafee_m.photo.feature.batch.clean.SaveAs
+import org.rafee_m.photo.feature.batch.clean.WhatGoes
 import org.rafee_m.photo.feature.batch.rename.Preview
 import org.rafee_m.photo.feature.batch.rename.RenameActions
 import org.rafee_m.photo.feature.batch.rename.RenameForm
@@ -98,13 +114,13 @@ class BatchScreenshotTest {
 
     @Test
     fun toolsLight() {
-        show { BatchToolsScreen(record(done = 214), false, BatchToolsActions({}, {}, {}, {}, {})) }
+        show { BatchToolsScreen(record(done = 214), false, BatchToolsActions({}, {}, {}, {}, {}, {})) }
         capture("batch_tools_light")
     }
 
     @Test
     fun toolsHalfDoneDark() {
-        show(dark = true) { BatchToolsScreen(record(done = 90), true, BatchToolsActions({}, {}, {}, {}, {})) }
+        show(dark = true) { BatchToolsScreen(record(done = 90), true, BatchToolsActions({}, {}, {}, {}, {}, {})) }
         capture("batch_tools_half_done_dark")
     }
 
@@ -112,14 +128,14 @@ class BatchScreenshotTest {
     @Config(qualifiers = "w320dp-h533dp-xhdpi")
     fun toolsHalfDoneSmallLargeFont() {
         show(fontScale = LARGE_FONT) {
-            BatchToolsScreen(record(done = 90), false, BatchToolsActions({}, {}, {}, {}, {}))
+            BatchToolsScreen(record(done = 90), false, BatchToolsActions({}, {}, {}, {}, {}, {}))
         }
         capture("batch_tools_half_done_small_large_font")
     }
 
     @Test
     fun leaveAsItIsDark() {
-        show(dark = true) { BatchToolsScreen(record(done = 90), false, BatchToolsActions({}, {}, {}, {}, {})) }
+        show(dark = true) { BatchToolsScreen(record(done = 90), false, BatchToolsActions({}, {}, {}, {}, {}, {})) }
         composeRule.onNodeWithTag(Tags.LAST_LEAVE).performClick()
         composeRule.waitForIdle()
         captureScreen("batch_tools_leave_dark")
@@ -226,6 +242,87 @@ class BatchScreenshotTest {
         val cause = StopCause.AtFile("/sd/DCIM/Camera/Trip 1.jpg", RenameFailure.NO_STORAGE)
         show { RenameRunDialog(RenameRun.NotUndone(cause), RunActions({}, {}, {}, {})) }
         captureScreen("rename_not_undone_light")
+    }
+
+    private val photos = listOf(
+        RenameFile("/storage/emulated/0/DCIM/Camera/PXL_20250220_141503.jpg", 1, 0),
+        RenameFile("/storage/emulated/0/DCIM/Camera/PXL_20250221_091233.jpg", 1, 0),
+        RenameFile("/storage/emulated/0/DCIM/Camera/Scan.png", 1, 0),
+        RenameFile("/storage/emulated/0/DCIM/Camera/VID_0007.mp4", 1, 0),
+    )
+
+    private fun cleanState(form: CleanForm.() -> CleanForm = { this }): CleanState {
+        val all = Look(Findings(MetadataKind.entries.toSet() - MetadataKind.PEOPLE, hiddenVideo = true))
+        val some = Look(Findings(setOf(MetadataKind.DATE, MetadataKind.CAMERA)))
+        val looks = listOf(all, some, Look(Findings()), Look(Findings(), NotCleanable.NOT_SUPPORTED))
+        val state = CleanState(
+            form = CleanForm(folder = "/storage/emulated/0/Pictures/Cleaned").form(),
+            nameForm = RenameForm("Photo_{number}"),
+            photos = photos,
+            version = 1,
+            looks = photos.map { it.path }.zip(looks).toMap(),
+        )
+        val wanted = state.namesFor ?: return state
+        val rule = wanted.names.toRule((NamePattern.parse(wanted.names.pattern) as PatternResult.Valid).pattern)
+        val batch = RenameBatch.forCopies(state.chosen, emptyMap(), ::time) { wanted.folder }
+        return state.copy(plan = CopyPlan(wanted, batch.plan(rule).items))
+    }
+
+    @Composable
+    private fun Clean(state: CleanState) =
+        CleanScreen(state, emptyList(), CleanActions({}, {}, {}, {}, {}, {}, ::sample))
+
+    @Test
+    fun cleanFirstLight() {
+        show { Clean(cleanState()) }
+        capture("clean_first_light")
+    }
+
+    @Test
+    fun cleanCopiesDark() {
+        show(dark = true) { Clean(cleanState({ copy(saveAs = SaveAs.COPIES) })) }
+        composeRule.onNodeWithTag(Tags.CLEAN_LIST).performScrollToNode(hasText("VID_0007.mp4"))
+        capture("clean_copies_dark")
+    }
+
+    @Test
+    fun cleanCopiesNamesLight() {
+        show { Clean(cleanState({ copy(saveAs = SaveAs.COPIES, names = CopyNames.NEW) })) }
+        composeRule.onNodeWithTag(Tags.CLEAN_LIST).performScrollToNode(hasTestTag(Tags.CLEAN_KEEP_DATE))
+        capture("clean_copies_names_light")
+        composeRule.onNodeWithTag(Tags.CLEAN_NAMES).performClick()
+        capture("clean_names_page_light")
+    }
+
+    @Test
+    fun cleanChooseLight() {
+        show { Clean(cleanState({ copy(what = WhatGoes.CHOOSE, saveAs = SaveAs.REPLACE) })) }
+        capture("clean_choose_light")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h533dp-xhdpi")
+    fun cleanSmallLargeFont() {
+        show(fontScale = LARGE_FONT) { Clean(cleanState({ copy(saveAs = SaveAs.COPIES) })) }
+        capture("clean_small_large_font")
+        composeRule.onNodeWithTag(Tags.CLEAN_LIST).performScrollToNode(hasTestTag(Tags.CLEAN_KEEP_DATE))
+        capture("clean_save_small_large_font")
+    }
+
+    @Test
+    fun cleanAskDark() {
+        show(dark = true) { Clean(cleanState({ copy(saveAs = SaveAs.REPLACE) })) }
+        composeRule.onNodeWithTag(Tags.CLEAN_BUTTON).performClick()
+        composeRule.waitForIdle()
+        captureScreen("clean_ask_dark")
+    }
+
+    @Test
+    fun cleanResultLight() {
+        val failed = listOf("IMG_0041.jpg" to CleanFailure.CHANGED, "IMG_0077.heic" to CleanFailure.DAMAGED)
+        val run = CleanRun.Finished(done = 36, asCopies = true, failed = failed, rest = failed.map { it.first }.toSet())
+        show { CleanRunDialog(run, CleanRunActions({}, {}, {})) }
+        captureScreen("clean_result_light")
     }
 
     private companion object {

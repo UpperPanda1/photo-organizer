@@ -59,6 +59,14 @@ sealed interface Destination : NavKey {
     @Serializable
     data class Rename(val sources: List<String>, val mediaTypes: List<String>) : Destination
 
+    /** The picker choosing what to remove metadata from. */
+    @Serializable
+    data object CleanPick : Destination
+
+    /** Removing metadata from what the picker handed over: [sources], and `MediaType` names. */
+    @Serializable
+    data class Clean(val sources: List<String>, val mediaTypes: List<String>) : Destination
+
     /** The app's settings. */
     @Serializable
     data object Settings : Destination

@@ -8,9 +8,11 @@
     <string name="batch_close">Close</string>
     <string name="batch_rename">Rename</string>
     <string name="batch_rename_summary">New names from dates, text and numbers</string>
-    <string name="batch_rename_note">Only names change, never the photos. You can undo the last rename here at any time.</string>
+    <string name="batch_rename_note">Rename changes only names, never the photos. You can undo the last rename here at any time.</string>
     <string name="batch_rename_note_others">An app that remembers a photo by its name, such as a chat, may no longer find it. A cloud backup may upload renamed photos again.</string>
     <string name="batch_rename_note_favourites">On Android 11, renamed photos lose their favourite star in the gallery.</string>
+    <string name="batch_clean">Remove metadata</string>
+    <string name="batch_clean_summary">Location, dates, camera and more, from copies or the originals</string>
     <string name="batch_last_rename">Last rename</string>
     <string name="batch_last_summary">%1$s, %2$s</string>
     <plurals name="batch_files">
@@ -199,4 +201,129 @@
     <string name="help_size">its size in pixels</string>
     <string name="help_type">IMG for a photo, VID for a video</string>
     <string name="help_pairs">A photo, its raw file and its video keep one common name. The file type never changes.</string>
+
+    <!-- Remove metadata -->
+    <string name="clean_title">Remove metadata</string>
+    <string name="clean_nothing_title">Nothing to clean</string>
+    <string name="clean_nothing_body">No photos or videos found in your selection. Folders hidden from galleries are left out.</string>
+    <string name="clean_what_heading">What to remove</string>
+    <string name="clean_what">Remove</string>
+    <string name="clean_what_location">Location</string>
+    <string name="clean_what_everything">Everything</string>
+    <string name="clean_what_choose">Choose</string>
+    <string name="clean_explain_location">Where the photo was taken. Dates, camera and captions stay.</string>
+    <string name="clean_explain_everything">All that a photo tells besides its picture.</string>
+    <string name="clean_explain_choose">Only what you switch on below.</string>
+    <string name="kind_location">Location</string>
+    <string name="kind_location_summary">Position and names of places</string>
+    <string name="kind_date">Date and time</string>
+    <string name="kind_date_summary">When it was taken and changed</string>
+    <string name="kind_camera">Camera and settings</string>
+    <string name="kind_camera_summary">Phone or camera, serial numbers, exposure</string>
+    <string name="kind_people">People and texts</string>
+    <string name="kind_people_summary">Author, captions, tags, ratings, faces</string>
+    <string name="kind_other">Other data</string>
+    <string name="kind_other_summary">Editing history, small previews, notes of apps</string>
+    <string name="kind_video">Hidden video</string>
+    <string name="kind_video_summary">The moving part of a motion photo, with its sound</string>
+    <plurals name="clean_kind_count">
+        <item quantity="one">%1$s · in %2$d photo</item>
+        <item quantity="other">%1$s · in %2$d photos</item>
+    </plurals>
+    <string name="clean_kept">The picture keeps its quality, rotation, colours and HDR. Whatever only the camera maker’s own apps can read goes from every photo that is cleaned, as it can repeat the rest.</string>
+    <string name="clean_save_heading">How to save</string>
+    <string name="clean_save">Save as</string>
+    <string name="clean_save_copies">Clean copies</string>
+    <string name="clean_save_replace">Replace originals</string>
+    <string name="clean_explain_none">Choose one. Your originals stay unless you replace them.</string>
+    <string name="clean_explain_copies">Your originals stay as they are.</string>
+    <string name="clean_explain_replace">The originals are overwritten. This can’t be undone.</string>
+    <string name="clean_place">Put the copies</string>
+    <string name="clean_place_folder">In one folder</string>
+    <string name="clean_place_beside">Beside each photo</string>
+    <string name="clean_folder">Folder</string>
+    <string name="clean_names">Names of the copies</string>
+    <string name="clean_names_same">Same names</string>
+    <string name="clean_names_new">New names</string>
+    <string name="clean_names_edit">Text, words, numbers and their order</string>
+    <string name="clean_names_dated_title">Names still tell the date</string>
+    <plurals name="clean_names_dated_copies">
+        <item quantity="one">%1$d copy has a date in its name. New names can hide it.</item>
+        <item quantity="other">%1$d copies have a date in their names. New names can hide it.</item>
+    </plurals>
+    <plurals name="clean_names_dated_originals">
+        <item quantity="one">%1$d photo has a date in its name. Rename, the other batch tool, can change that.</item>
+        <item quantity="other">%1$d photos have a date in their names. Rename, the other batch tool, can change that.</item>
+    </plurals>
+    <string name="clean_keep_date">Keep the file’s date</string>
+    <string name="clean_keep_date_on">Galleries go on sorting by it. It still tells the day the photo was made.</string>
+    <string name="clean_keep_date_off">The file gets today’s date. Without a date inside, galleries show it as new.</string>
+    <string name="clean_photos">Photos</string>
+    <string name="clean_photos_hint">Tap a photo to leave it out.</string>
+    <plurals name="clean_left_alone">
+        <item quantity="one">%1$d file can’t be cleaned and is left alone.</item>
+        <item quantity="other">%1$d files can’t be cleaned and are left alone.</item>
+    </plurals>
+    <string name="clean_loses">Removes: %1$s</string>
+    <string name="clean_loses_nothing">Nothing to remove</string>
+    <string name="clean_left_out">Left out</string>
+    <string name="clean_not_supported">Stays as it is: videos, raw files and GIFs are not cleaned</string>
+    <string name="clean_damaged">Stays as it is: damaged, or a kind of file this app doesn’t know</string>
+    <string name="clean_looking_at_it">Looking into it…</string>
+    <string name="clean_looking">Looking into the photos… %1$d of %2$d</string>
+    <string name="clean_reading">Reading the photos’ dates… %1$d of %2$d</string>
+    <string name="clean_naming">Working out the names…</string>
+    <string name="clean_bar_choose_save">Choose copies or originals first.</string>
+    <string name="clean_bar_no_photo">No photo is chosen.</string>
+    <string name="clean_bar_nothing">With these choices there is nothing to remove.</string>
+    <string name="clean_bar_no_kind">Switch on what should go.</string>
+    <string name="clean_bar_bad_names">The names of the copies have to be corrected first.</string>
+    <string name="clean_bar_copies">The copies go to %1$s. The originals stay.</string>
+    <string name="clean_bar_beside">Each copy goes beside its original.</string>
+    <string name="clean_bar_replace">Photos with nothing to remove are not touched.</string>
+    <string name="clean_button_idle">Clean photos</string>
+    <plurals name="clean_button_copies">
+        <item quantity="one">Make %1$d clean copy</item>
+        <item quantity="other">Make %1$d clean copies</item>
+    </plurals>
+    <plurals name="clean_button_replace">
+        <item quantity="one">Replace %1$d original</item>
+        <item quantity="other">Replace %1$d originals</item>
+    </plurals>
+    <plurals name="clean_ask_title">
+        <item quantity="one">Replace %1$d original?</item>
+        <item quantity="other">Replace %1$d originals?</item>
+    </plurals>
+    <string name="clean_ask_body">What is removed can’t be brought back. The pictures themselves stay as they are.</string>
+    <string name="clean_ask_yes">Replace</string>
+    <string name="clean_names_page">Names of the copies</string>
+
+    <!-- A running clean and its result -->
+    <string name="clean_running">Cleaning… %1$d of %2$d</string>
+    <string name="clean_done_title">Done</string>
+    <string name="clean_stopped_title">Stopped</string>
+    <string name="clean_failed_title">Nothing was cleaned</string>
+    <plurals name="clean_done_copies">
+        <item quantity="one">%1$d clean copy was made and checked.</item>
+        <item quantity="other">%1$d clean copies were made and checked.</item>
+    </plurals>
+    <plurals name="clean_done_replaced">
+        <item quantity="one">%1$d photo was cleaned and checked.</item>
+        <item quantity="other">%1$d photos were cleaned and checked.</item>
+    </plurals>
+    <plurals name="clean_done_failed">
+        <item quantity="one">%1$d photo is as it was:</item>
+        <item quantity="other">%1$d photos are as they were:</item>
+    </plurals>
+    <string name="clean_failed_file">%1$s: %2$s</string>
+    <plurals name="clean_go_on">
+        <item quantity="one">Go on with the other %1$d</item>
+        <item quantity="other">Go on with the other %1$d</item>
+    </plurals>
+    <string name="clean_failure_not_supported">this file type is not cleaned</string>
+    <string name="clean_failure_damaged">damaged, or a kind of file this app doesn’t know</string>
+    <string name="clean_failure_not_verified">the cleaned file did not pass the check and was thrown away</string>
+    <string name="clean_failure_changed">changed since it was looked into</string>
+    <string name="clean_failure_name_taken">another file has the copy’s name by now</string>
+    <string name="clean_failure_no_space">not enough space</string>
 </resources>

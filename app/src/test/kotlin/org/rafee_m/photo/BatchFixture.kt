@@ -12,14 +12,22 @@ import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.rafee_m.photo.core.batch.PhotoTime
 import org.rafee_m.photo.core.batch.RenameFile
+import org.rafee_m.photo.core.batch.metadata.CleanChoice
 import org.rafee_m.photo.core.data.AndroidRenameLibrary
+import org.rafee_m.photo.core.data.BatchCleaner
 import org.rafee_m.photo.core.data.BatchRenamer
+import org.rafee_m.photo.core.data.CleanJob
+import org.rafee_m.photo.core.data.CleanedFile
+import org.rafee_m.photo.core.data.MetadataFiles
 import org.rafee_m.photo.core.data.RenameLibrary
 import org.rafee_m.photo.core.data.SETTINGS_FILE_NAME
 import org.rafee_m.photo.core.data.openSettingsDataStore
 import org.rafee_m.photo.core.data.openStores
+import org.rafee_m.photo.core.data.testMetadataFiles
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.batch.BatchDependencies
+import org.rafee_m.photo.feature.batch.CleanDependencies
+import org.rafee_m.photo.feature.batch.clean.CleanSettingsStore
 import org.rafee_m.photo.feature.batch.rename.RenameSettingsStore
 import java.io.File
 import java.nio.file.Files
@@ -33,9 +41,32 @@ internal class BatchFixture {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val settingsFile = File(Files.createTempDirectory("settings").toFile(), SETTINGS_FILE_NAME)
-    val settings = RenameSettingsStore(openSettingsDataStore(settingsFile.toOkioPath(), scope))
-    val renamer = BatchRenamer(openStores(context, inMemory = true).renames, files)
-    val deps = BatchDependencies(library, renamer, settings, losesFavourites = false)
+    private val dataStore = openSettingsDataStore(settingsFile.toOkioPath(), scope)
+    val settings = RenameSettingsStore(dataStore)
+    val stores = openStores(context, inMemory = true)
+    val renamer = BatchRenamer(stores.renames, files)
+
+    /** Where cleaned copies go at first; not there yet. */
+    val copies = File(folder.dir, "Cleaned")
+    val metadata = WatchedMetadataFiles()
+    val cleanSettings = CleanSettingsStore(dataStore, copies.path)
+    val deps = BatchDependencies(
+        library,
+        renamer,
+        settings,
+        losesFavourites = false,
+        clean = CleanDependencies(metadata, BatchCleaner(metadata, stores.renames), cleanSettings),
+    )
+
+    /** Photos called [names], each with every kind of metadata; the index knows them. */
+    fun metadataPhotos(vararg names: String): List<File> {
+        val files = names.map { File(folder.dir, it).writeJpegWithExif(*PlaceDateAndCamera) }
+        files.forEach { check(it.setLastModified(RenameFolder.MODIFIED)) }
+        library.index = files.mapIndexed { i, file -> listed(file).copy(takenMillis = i * DAY_AND_A_SECOND) }
+        return files
+    }
+
+    fun listed(file: File) = RenameFile(file.path, file.length(), file.lastModified() / 1_000 * 1_000)
 
     /** Photos called [names], taken a day and a second apart in this order. */
     fun photos(vararg names: String) {
@@ -75,5 +106,22 @@ internal class IndexedLibrary(private val real: RenameLibrary) : RenameLibrary b
     override fun phoneTime(millis: Long): PhotoTime {
         val seconds = (millis / 1_000).toInt()
         return PhotoTime(2025, 2, 20 + seconds / 86_400 % 8, 14, 15, 3 + seconds % 50)
+    }
+}
+
+/** The real storage, watched before each photo and told to galleries never. */
+internal class WatchedMetadataFiles(
+    private val real: MetadataFiles = testMetadataFiles(),
+) : MetadataFiles by real {
+    var beforeClean: (CleanJob) -> Unit = {}
+    val announced = mutableListOf<String>()
+
+    override fun clean(job: CleanJob, choice: CleanChoice, keepDate: Boolean): CleanedFile {
+        beforeClean(job)
+        return real.clean(job, choice, keepDate)
+    }
+
+    override fun announce(paths: Collection<String>) {
+        announced += paths
     }
 }

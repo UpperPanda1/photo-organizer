@@ -22,6 +22,7 @@ import org.rafee_m.photo.PhotoApp
 import org.rafee_m.photo.core.data.written
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.batch.BatchToolsRoute
+import org.rafee_m.photo.feature.batch.CleanRoute
 import org.rafee_m.photo.feature.batch.RenameRoute
 import org.rafee_m.photo.feature.dedup.DedupLocationStepRoute
 import org.rafee_m.photo.feature.dedup.DedupResultsRoute
@@ -39,10 +40,12 @@ import org.rafee_m.photo.feature.organizer.SwipeRoute
 import org.rafee_m.photo.feature.organizer.SwiperConfig
 import org.rafee_m.photo.feature.organizer.SwiperSettingsRoute
 import org.rafee_m.photo.feature.organizer.UniversalFoldersRoute
+import org.rafee_m.photo.feature.organizer.folders.FolderPickerMode
 import org.rafee_m.photo.feature.organizer.picker.PickerPurpose
 import org.rafee_m.photo.feature.organizer.rememberFolderPicking
 import org.rafee_m.photo.feature.settings.SettingsRoute
 import org.rafee_m.photo.rememberStorageAccess
+import org.rafee_m.photo.feature.batch.FolderPickerSlot as CopyFolderSlot
 
 /** Maps each [Destination] to its screen and owns the back stack. */
 @Composable
@@ -174,6 +177,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     deps = app.batch,
                     onBack = goBack,
                     onRename = { backStack.open(Destination.RenamePick) },
+                    onClean = { backStack.open(Destination.CleanPick) },
                 )
             }
             entry<Destination.RenamePick> {
@@ -197,6 +201,33 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     mediaTypes = rename.mediaTypes.map(MediaType::valueOf).toSet(),
                     onBack = goBack,
                     // What was picked has other names now: back to the tools' list, which offers Undo.
+                    onDone = { backStack.popTo(Destination.BatchTools) },
+                )
+            }
+            entry<Destination.CleanPick> {
+                val access = rememberStorageAccess()
+                PickSourcesRoute(
+                    deps = app.organizer,
+                    purpose = PickerPurpose.CLEAN,
+                    hasAccess = access.granted,
+                    onRequestAccess = access.request,
+                    onClose = goBack,
+                    // The picker stays below: back returns to it with its choices.
+                    onPicked = { picked ->
+                        backStack.open(Destination.Clean(picked.sources, picked.mediaTypes.map { it.name }))
+                    },
+                )
+            }
+            entry<Destination.Clean> { clean ->
+                val picking = rememberFolderPicking(app.organizer, FolderPickerMode.COPIES)
+                CleanRoute(
+                    deps = app.batch,
+                    sources = clean.sources,
+                    mediaTypes = clean.mediaTypes.map(MediaType::valueOf).toSet(),
+                    folderPicker = CopyFolderSlot(open = picking.open, start = picking::start) { onPicked ->
+                        picking.Picker { folders -> folders.firstOrNull()?.let(onPicked) }
+                    },
+                    onBack = goBack,
                     onDone = { backStack.popTo(Destination.BatchTools) },
                 )
             }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -46,6 +47,8 @@ import org.rafee_m.photo.feature.batch.BatchTestTags
 import org.rafee_m.photo.feature.batch.resources.Res
 import org.rafee_m.photo.feature.batch.resources.batch_back
 import org.rafee_m.photo.feature.batch.resources.batch_cancel
+import org.rafee_m.photo.feature.batch.resources.batch_clean
+import org.rafee_m.photo.feature.batch.resources.batch_clean_summary
 import org.rafee_m.photo.feature.batch.resources.batch_continue
 import org.rafee_m.photo.feature.batch.resources.batch_files
 import org.rafee_m.photo.feature.batch.resources.batch_last_rename
@@ -73,6 +76,7 @@ private val CardShape = mirroredShape(large = 28.dp, small = 8.dp)
 class BatchToolsActions(
     val onBack: () -> Unit,
     val onRename: () -> Unit,
+    val onClean: () -> Unit,
     val onContinue: () -> Unit,
     val onUndo: () -> Unit,
     val onLeave: () -> Unit,
@@ -127,6 +131,15 @@ fun BatchToolsScreen(
                     enabled = !halfDone,
                     onClick = actions.onRename,
                     modifier = Modifier.testTag(BatchTestTags.RENAME_TOOL),
+                )
+                SettingsLink(
+                    title = stringResource(Res.string.batch_clean),
+                    summary = stringResource(Res.string.batch_clean_summary),
+                    icon = Icons.Rounded.LocationOff,
+                    // Going on with a rename finds its photos by their size, which cleaning changes.
+                    enabled = !halfDone,
+                    onClick = actions.onClean,
+                    modifier = Modifier.testTag(BatchTestTags.CLEAN_TOOL),
                 )
             }
             if (last != null && !halfDone) LastRenameCard(last, onUndo = { askUndo = true })

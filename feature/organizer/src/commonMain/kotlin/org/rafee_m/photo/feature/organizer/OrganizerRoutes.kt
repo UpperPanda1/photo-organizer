@@ -313,8 +313,8 @@ fun FolderPickerRoute(
             onUp = { browser.up() },
             onOpen = browser::open,
             onOpenTrail = browser::openTrail,
-            onToggle = browser::toggle,
-            onCreate = browser::create,
+            onToggle = { browser.toggle(it, mode.isSingle) },
+            onCreate = { browser.create(it, mode.isSingle) },
             onDone = {
                 onAdd(state.selected)
                 browser.close()

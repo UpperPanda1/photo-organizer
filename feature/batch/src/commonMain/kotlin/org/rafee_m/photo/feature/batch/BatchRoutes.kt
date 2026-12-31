@@ -1,5 +1,6 @@
 package org.rafee_m.photo.feature.batch
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -7,6 +8,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.rafee_m.photo.core.session.MediaType
+import org.rafee_m.photo.feature.batch.clean.CleanActions
+import org.rafee_m.photo.feature.batch.clean.CleanRun
+import org.rafee_m.photo.feature.batch.clean.CleanRunActions
+import org.rafee_m.photo.feature.batch.clean.CleanRunDialog
+import org.rafee_m.photo.feature.batch.clean.CleanScreen
+import org.rafee_m.photo.feature.batch.clean.CleanViewModel
 import org.rafee_m.photo.feature.batch.rename.RenameActions
 import org.rafee_m.photo.feature.batch.rename.RenameScreen
 import org.rafee_m.photo.feature.batch.rename.RenameViewModel
@@ -19,7 +26,7 @@ import org.rafee_m.photo.feature.batch.tools.BatchToolsViewModel
 
 /** The batch tools' list (the home card's screen), with the last rename to undo or to finish. */
 @Composable
-fun BatchToolsRoute(deps: BatchDependencies, onBack: () -> Unit, onRename: () -> Unit) {
+fun BatchToolsRoute(deps: BatchDependencies, onBack: () -> Unit, onRename: () -> Unit, onClean: () -> Unit) {
     val viewModel = viewModel { BatchToolsViewModel(deps) }
     val last by viewModel.last.collectAsStateWithLifecycle()
     val run by viewModel.run.collectAsStateWithLifecycle()
@@ -29,6 +36,7 @@ fun BatchToolsRoute(deps: BatchDependencies, onBack: () -> Unit, onRename: () ->
         actions = BatchToolsActions(
             onBack = onBack,
             onRename = onRename,
+            onClean = onClean,
             onContinue = viewModel::resume,
             onUndo = viewModel::undo,
             onLeave = viewModel::leaveAsItIs,
@@ -69,6 +77,55 @@ fun RenameRoute(
             onClose = {
                 // Renamed or left half done: the tools' list offers what is next. Undone: another try, from here.
                 val leaves = run is RenameRun.Renamed || run is RenameRun.Stopped || run is RenameRun.NotUndone
+                viewModel.closeResult()
+                if (leaves) onDone()
+            },
+        ),
+    )
+}
+
+/** Removes metadata from the photos in [sources]; [onDone] when the user is through with it. */
+@Composable
+@Suppress("LongParameterList") // what was picked, where the way leads, and the app's folder picker
+fun CleanRoute(
+    deps: BatchDependencies,
+    sources: List<String>,
+    mediaTypes: Set<MediaType>,
+    folderPicker: FolderPickerSlot,
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val viewModel = viewModel { CleanViewModel(deps, sources, mediaTypes) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val run by viewModel.run.collectAsStateWithLifecycle()
+    Box {
+        CleanScreen(
+            state = state,
+            recent = recent,
+            actions = CleanActions(
+                onBack = onBack,
+                onChange = viewModel::change,
+                onChangeNames = viewModel::changeNames,
+                onToggle = viewModel::toggle,
+                onPickFolder = folderPicker.start,
+                onClean = viewModel::clean,
+                sample = viewModel::sample,
+            ),
+            covered = folderPicker.open,
+        )
+        if (folderPicker.open) {
+            folderPicker.content { folder -> viewModel.change { it.copy(folder = folder) } }
+        }
+    }
+    CleanRunDialog(
+        run,
+        CleanRunActions(
+            onStop = viewModel::stop,
+            onRest = viewModel::continueWithRest,
+            onClose = {
+                // Nothing done: another try, from here.
+                val leaves = (run as? CleanRun.Finished)?.let { it.done > 0 } == true
                 viewModel.closeResult()
                 if (leaves) onDone()
             },

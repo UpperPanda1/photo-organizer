@@ -29,6 +29,7 @@ class BatchToolsTest {
 
     private val batch = BatchFixture()
     private var renames = 0
+    private var cleans = 0
 
     @After
     fun tearDown() = batch.close()
@@ -43,7 +44,9 @@ class BatchToolsTest {
     }
 
     private fun show() = composeRule.setContent {
-        PhotoTheme(dynamicColor = false) { BatchToolsRoute(batch.deps, onBack = {}, onRename = { renames++ }) }
+        PhotoTheme(dynamicColor = false) {
+            BatchToolsRoute(batch.deps, onBack = {}, onRename = { renames++ }, onClean = { cleans++ })
+        }
     }
 
     private fun waitFor(tag: String) = composeRule.waitUntil(TIMEOUT) {
@@ -63,6 +66,8 @@ class BatchToolsTest {
         composeRule.onNodeWithTag(Tags.LAST_UNDO).assertDoesNotExist()
         composeRule.onNodeWithTag(Tags.RENAME_TOOL).assertIsEnabled().performClick()
         assertEquals(1, renames)
+        composeRule.onNodeWithTag(Tags.CLEAN_TOOL).assertIsEnabled().performClick()
+        assertEquals(1, cleans)
     }
 
     @Test

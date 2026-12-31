@@ -54,7 +54,6 @@ import org.rafee_m.photo.feature.organizer.resources.folders_new_here
 import org.rafee_m.photo.feature.organizer.resources.folders_new_name
 import org.rafee_m.photo.feature.organizer.resources.folders_picker_title
 import org.rafee_m.photo.feature.organizer.resources.organizer_cancel
-import org.rafee_m.photo.feature.organizer.resources.picker_add_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_close
 import org.rafee_m.photo.feature.organizer.resources.picker_select_this_folder
 import org.rafee_m.photo.feature.organizer.resources.picker_up
@@ -138,8 +137,7 @@ private fun Subfolders(
     onNew: () -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize()) {
-        // A new, empty folder is a place to move photos to, never one to look in.
-        if (mode == FolderPickerMode.TARGETS) {
+        if (mode.canCreate) {
             item {
                 ListItem(
                     headlineContent = { Text(stringResource(Res.string.folders_new_here)) },
@@ -217,7 +215,7 @@ private fun ChosenPanel(state: FolderBrowserState, actions: FolderPickerActions,
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)
                     .testTag(OrganizerTestTags.FOLDER_PICKER_DONE),
             ) {
-                Text(stringResource(Res.string.picker_add_folder))
+                Text(stringResource(mode.done))
             }
         }
     }

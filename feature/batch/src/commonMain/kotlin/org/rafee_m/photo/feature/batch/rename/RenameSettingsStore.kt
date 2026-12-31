@@ -42,17 +42,23 @@ class RenameSettingsStore(private val dataStore: DataStore<Preferences>) {
 
 internal const val MAX_RECENT = 6
 
-private val Pattern = stringPreferencesKey("rename_pattern")
 private val Recent = stringPreferencesKey("rename_recent")
-private val Replacements = stringPreferencesKey("rename_replacements")
-private val By = stringPreferencesKey("rename_order")
-private val Ascending = booleanPreferencesKey("rename_ascending")
-private val ByFolder = booleanPreferencesKey("rename_by_folder")
-private val Restart = stringPreferencesKey("rename_restart")
-private val Case = stringPreferencesKey("rename_letter_case")
-private val WithoutDate = stringPreferencesKey("rename_no_date")
-private val SameName = stringPreferencesKey("rename_same_name")
-private val LowercaseExtension = booleanPreferencesKey("rename_lowercase_extension")
+
+/** Where one set of rename choices is stored: that of the rename tool, or that of the names of cleaned copies. */
+internal class FormKeys(prefix: String) {
+    val pattern = stringPreferencesKey("${prefix}_pattern")
+    val replacements = stringPreferencesKey("${prefix}_replacements")
+    val by = stringPreferencesKey("${prefix}_order")
+    val ascending = booleanPreferencesKey("${prefix}_ascending")
+    val byFolder = booleanPreferencesKey("${prefix}_by_folder")
+    val restart = stringPreferencesKey("${prefix}_restart")
+    val case = stringPreferencesKey("${prefix}_letter_case")
+    val withoutDate = stringPreferencesKey("${prefix}_no_date")
+    val sameName = stringPreferencesKey("${prefix}_same_name")
+    val lowercaseExtension = booleanPreferencesKey("${prefix}_lowercase_extension")
+}
+
+private val RenameKeys = FormKeys("rename")
 
 /** Between stored entries and the fields of one: control characters no keyboard types. */
 private const val ENTRY = '\u0000'
@@ -60,42 +66,47 @@ private const val FIELD = '\u0001'
 private const val REPLACEMENT_FIELDS = 3
 private const val IGNORE_CASE = "i"
 
-/** Missing or unknown values read as the default; a value of the wrong type: all defaults. */
-internal fun Preferences.toRenameForm(): RenameForm = try {
-    val d = RenameForm()
+/** Missing or unknown values read as those of [default]; a value of the wrong type: all of them. */
+internal fun Preferences.toRenameForm(
+    keys: FormKeys = RenameKeys,
+    default: RenameForm = RenameForm(),
+): RenameForm = try {
     RenameForm(
-        pattern = this[Pattern] ?: d.pattern,
-        replacements = this[Replacements].orEmpty().split(ENTRY).mapNotNull(::toReplacement),
+        pattern = this[keys.pattern] ?: default.pattern,
+        replacements = this[keys.replacements].orEmpty().split(ENTRY).mapNotNull(::toReplacement),
         order = RenameOrder(
-            by = enumOr(By, d.order.by),
-            ascending = this[Ascending] ?: d.order.ascending,
-            byFolder = this[ByFolder] ?: d.order.byFolder,
+            by = enumOr(keys.by, default.order.by),
+            ascending = this[keys.ascending] ?: default.order.ascending,
+            byFolder = this[keys.byFolder] ?: default.order.byFolder,
         ),
-        restart = enumOr(Restart, d.restart),
-        letterCase = enumOr(Case, d.letterCase),
-        noDate = enumOr(WithoutDate, d.noDate),
-        sameName = enumOr(SameName, d.sameName),
-        lowercaseExtension = this[LowercaseExtension] ?: d.lowercaseExtension,
+        restart = enumOr(keys.restart, default.restart),
+        letterCase = enumOr(keys.case, default.letterCase),
+        noDate = enumOr(keys.withoutDate, default.noDate),
+        sameName = enumOr(keys.sameName, default.sameName),
+        lowercaseExtension = this[keys.lowercaseExtension] ?: default.lowercaseExtension,
     )
 } catch (_: ClassCastException) {
-    RenameForm()
+    default
 }
 
-internal fun MutablePreferences.putRenameForm(form: RenameForm) {
-    val d = RenameForm()
+internal fun MutablePreferences.putRenameForm(
+    form: RenameForm,
+    keys: FormKeys = RenameKeys,
+    default: RenameForm = RenameForm(),
+) {
     val replacements = form.replacements.filter { it.find.isNotEmpty() }.joinToString(ENTRY.toString()) {
         listOf(it.find, it.with, if (it.ignoreCase) IGNORE_CASE else "").joinToString(FIELD.toString())
     }
-    putOrRemove(Pattern, form.pattern, d.pattern)
-    putOrRemove(Replacements, replacements, "")
-    putOrRemove(By, form.order.by.name, d.order.by.name)
-    putOrRemove(Ascending, form.order.ascending, d.order.ascending)
-    putOrRemove(ByFolder, form.order.byFolder, d.order.byFolder)
-    putOrRemove(Restart, form.restart.name, d.restart.name)
-    putOrRemove(Case, form.letterCase.name, d.letterCase.name)
-    putOrRemove(WithoutDate, form.noDate.name, d.noDate.name)
-    putOrRemove(SameName, form.sameName.name, d.sameName.name)
-    putOrRemove(LowercaseExtension, form.lowercaseExtension, d.lowercaseExtension)
+    putOrRemove(keys.pattern, form.pattern, default.pattern)
+    putOrRemove(keys.replacements, replacements, "")
+    putOrRemove(keys.by, form.order.by.name, default.order.by.name)
+    putOrRemove(keys.ascending, form.order.ascending, default.order.ascending)
+    putOrRemove(keys.byFolder, form.order.byFolder, default.order.byFolder)
+    putOrRemove(keys.restart, form.restart.name, default.restart.name)
+    putOrRemove(keys.case, form.letterCase.name, default.letterCase.name)
+    putOrRemove(keys.withoutDate, form.noDate.name, default.noDate.name)
+    putOrRemove(keys.sameName, form.sameName.name, default.sameName.name)
+    putOrRemove(keys.lowercaseExtension, form.lowercaseExtension, default.lowercaseExtension)
 }
 
 internal fun Preferences.toRecentPatterns(): List<String> = try {
@@ -112,5 +123,5 @@ private fun toReplacement(text: String): Replacement? =
     text.split(FIELD).takeIf { it.size == REPLACEMENT_FIELDS && it.first().isNotEmpty() }
         ?.let { (find, with, flags) -> Replacement(find, with, ignoreCase = flags == IGNORE_CASE) }
 
-private inline fun <reified E : Enum<E>> Preferences.enumOr(key: Preferences.Key<String>, default: E): E =
+internal inline fun <reified E : Enum<E>> Preferences.enumOr(key: Preferences.Key<String>, default: E): E =
     enumValues<E>().firstOrNull { it.name == this[key] } ?: default
