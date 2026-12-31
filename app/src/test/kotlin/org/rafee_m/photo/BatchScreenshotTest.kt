@@ -98,19 +98,23 @@ class BatchScreenshotTest {
             .removeSuffix(".jpg")
     }
 
-    private fun state(form: RenameForm, files: List<RenameFile> = this.files): RenameState {
+    private fun state(
+        form: RenameForm,
+        files: List<RenameFile> = this.files,
+        leftOut: Set<String> = emptySet(),
+    ): RenameState {
         val names = mapOf("/sd/DCIM/Camera" to files.map { it.name } + "IMG_0041.xmp")
         val preview = (NamePattern.parse(form.pattern) as? PatternResult.Valid)?.let { valid ->
-            val plan = RenameBatch(files, names, ::time).plan(form.toRule(valid.pattern))
-            Preview(form, 1, plan.items, plan.renamed)
+            val plan = RenameBatch(files, names, ::time).plan(form.toRule(valid.pattern), leftOut)
+            Preview(form, 1, plan.items, plan.renamed, leftOut)
         }
         val folders = files.distinctBy { it.folder }.size
-        return RenameState(form = form, version = 1, files = files.size, folders = folders, preview = preview)
+        return RenameState(form, version = 1, files.size, folders, preview, leftOut = leftOut)
     }
 
     @Composable
     private fun Rename(state: RenameState, recent: List<String> = listOf("{name}")) =
-        RenameScreen(state, recent, RenameActions({}, {}, {}, ::sample))
+        RenameScreen(state, recent, RenameActions({}, {}, {}, ::sample, onToggle = {}))
 
     @Test
     fun toolsLight() {
@@ -158,6 +162,15 @@ class BatchScreenshotTest {
         val last = hasText("PXL_20250223_141507.mp4")
         composeRule.onNodeWithTag(Tags.LIST).performScrollToNode(last)
         capture("rename_preview_dark")
+    }
+
+    /** A photo and its raw file, left out with one tap. */
+    @Test
+    fun renameLeftOutLight() {
+        val leftOut = files.filter { "IMG_0042" in it.name }.map { it.path }.toSet()
+        show { Rename(state(RenameForm("Trip {number}"), leftOut = leftOut)) }
+        composeRule.onNodeWithTag(Tags.LIST).performScrollToNode(hasText("PXL_20250223_141507.mp4"))
+        capture("rename_left_out_light")
     }
 
     @Test

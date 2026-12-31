@@ -91,16 +91,14 @@ internal fun FormAndPreview(
     draft.onChange = actions.onChange
     var onlyNoted by rememberSaveable { mutableStateOf(false) }
     val preview = state.preview
-    val first = preview?.items?.firstOrNull()
+    val first = preview?.first
     // Another function when the first photo, or what is known about it, changes: samples are worked out again.
     val sample = remember(first?.file) { { pattern: String -> actions.sample(pattern) } }
     val noted = preview?.noted.orEmpty()
     val shown = if (onlyNoted && noted.isNotEmpty()) noted else preview?.items.orEmpty()
     val outdated = state.problem != null || state.reading != null
-    LazyColumn(
-        contentPadding = padding,
-        modifier = Modifier.fillMaxSize().testTag(BatchTestTags.LIST),
-    ) {
+    // Padded itself, not its content: a row scrolled to for TalkBack or a keyboard must not end up behind the bar.
+    LazyColumn(Modifier.fillMaxSize().padding(padding).testTag(BatchTestTags.LIST)) {
         item(key = "starts") { StartPoints(form, draft) }
         item(key = "pattern") {
             PatternField(
@@ -122,10 +120,17 @@ internal fun FormAndPreview(
                 noted = noted.size,
                 onlyNoted = onlyNoted,
                 onOnlyNoted = { onlyNoted = it },
+                canLeaveOut = actions.onToggle != null,
             )
         }
         items(shown, key = { it.file.path }, contentType = { "file" }) { item ->
-            PreviewRow(item, showFolder = state.folders > 1, Modifier.alpha(if (outdated) OUTDATED_ALPHA else 1f))
+            PreviewRow(
+                item = item,
+                showFolder = state.folders > 1,
+                isLeftOut = item.file.path in state.leftOut,
+                onToggle = actions.onToggle,
+                modifier = Modifier.alpha(if (outdated) OUTDATED_ALPHA else 1f),
+            )
         }
     }
 }

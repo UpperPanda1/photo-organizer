@@ -68,6 +68,10 @@
     <string name="failure_not_allowed">not allowed by the system</string>
     <string name="failure_no_storage">its storage is not connected</string>
 
+    <!-- Rows of photos, in every tool -->
+    <string name="photos_hint">Tap a photo to leave it out.</string>
+    <string name="photo_left_out">Left out</string>
+
     <!-- Rename -->
     <string name="rename_title">Rename</string>
     <string name="rename_help">What the words mean</string>
@@ -117,6 +121,8 @@
     <string name="rename_none_change">With these choices every file keeps its name.</string>
     <string name="rename_working">Working out the new names…</string>
     <string name="rename_some_change">%1$d of %2$d get a new name. You can undo it.</string>
+    <string name="rename_left_out">Left out: %1$d.</string>
+    <string name="rename_all_left_out">Every file is left out.</string>
     <string name="rename_button_idle">Rename</string>
     <plurals name="rename_button">
         <item quantity="one">Rename %1$d file</item>
@@ -259,14 +265,12 @@
     <string name="clean_keep_date_on">Galleries go on sorting by it. It still tells the day the photo was made.</string>
     <string name="clean_keep_date_off">The file gets today’s date. Without a date inside, galleries show it as new.</string>
     <string name="clean_photos">Photos</string>
-    <string name="clean_photos_hint">Tap a photo to leave it out.</string>
     <plurals name="clean_left_alone">
         <item quantity="one">%1$d file can’t be cleaned and is left alone.</item>
         <item quantity="other">%1$d files can’t be cleaned and are left alone.</item>
     </plurals>
     <string name="clean_loses">Removes: %1$s</string>
     <string name="clean_loses_nothing">Nothing to remove</string>
-    <string name="clean_left_out">Left out</string>
     <string name="clean_not_supported">Stays as it is: videos, raw files and GIFs are not cleaned</string>
     <string name="clean_damaged">Stays as it is: damaged, or a kind of file this app doesn’t know</string>
     <string name="clean_looking_at_it">Looking into it…</string>

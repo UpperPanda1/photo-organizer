@@ -36,14 +36,14 @@ import org.rafee_m.photo.feature.batch.BatchTestTags
 import org.rafee_m.photo.feature.batch.resources.Res
 import org.rafee_m.photo.feature.batch.resources.clean_damaged
 import org.rafee_m.photo.feature.batch.resources.clean_left_alone
-import org.rafee_m.photo.feature.batch.resources.clean_left_out
 import org.rafee_m.photo.feature.batch.resources.clean_looking_at_it
 import org.rafee_m.photo.feature.batch.resources.clean_loses
 import org.rafee_m.photo.feature.batch.resources.clean_loses_nothing
 import org.rafee_m.photo.feature.batch.resources.clean_not_supported
 import org.rafee_m.photo.feature.batch.resources.clean_photos
-import org.rafee_m.photo.feature.batch.resources.clean_photos_hint
 import org.rafee_m.photo.feature.batch.resources.kind_video
+import org.rafee_m.photo.feature.batch.resources.photo_left_out
+import org.rafee_m.photo.feature.batch.resources.photos_hint
 import org.rafee_m.photo.feature.batch.resources.rename_example
 
 private const val LEFT_OUT_ALPHA = 0.38f
@@ -55,7 +55,7 @@ internal fun PhotosHeader(state: CleanState) {
     Column {
         SettingsHeading(stringResource(Res.string.clean_photos))
         Column(Modifier.padding(start = 32.dp, end = 32.dp, bottom = 8.dp)) {
-            Small(stringResource(Res.string.clean_photos_hint))
+            Small(stringResource(Res.string.photos_hint))
             if (state.isLooked && state.notCleanable > 0) {
                 Small(
                     pluralStringResource(Res.plurals.clean_left_alone, state.notCleanable, state.notCleanable),
@@ -115,7 +115,7 @@ private fun WhatHappens(look: Look?, isIn: Boolean, form: CleanForm) = when {
     look.problem == NotCleanable.NOT_SUPPORTED -> Small(stringResource(Res.string.clean_not_supported))
     look.problem == NotCleanable.DAMAGED ->
         Small(stringResource(Res.string.clean_damaged), MaterialTheme.colorScheme.tertiary)
-    !isIn -> Small(stringResource(Res.string.clean_left_out))
+    !isIn -> Small(stringResource(Res.string.photo_left_out))
     look.found.has(form.choice) ->
         Small(stringResource(Res.string.clean_loses, going(look.found, form)), MaterialTheme.colorScheme.primary)
     else -> Small(stringResource(Res.string.clean_loses_nothing))

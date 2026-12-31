@@ -9,6 +9,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -314,6 +316,33 @@ class RenameRouteTest {
 
         tapInList(Tags.TO_CHECK)
         composeRule.onNodeWithTag(Tags.LIST).performScrollToNode(row("a.jpg"))
+    }
+
+    @Test
+    fun aTapLeavesAPhotoOutAndAnotherTakesItInAgain() {
+        show("a.jpg", "b.jpg")
+        composeRule.onNodeWithTag(Tags.PATTERN).performTextReplacement("Trip {number}")
+        waitForButton("Rename 2 files")
+        fun row(file: String) = hasTestTag(Tags.PREVIEW_ROW) and hasText(file)
+        fun tapRow(file: String) {
+            composeRule.onNodeWithTag(Tags.LIST).performScrollToNode(row(file))
+            composeRule.onNode(row(file)).performScrollTo().performClick()
+        }
+        tapRow("a.jpg")
+        waitForButton("Rename 1 file")
+        composeRule.onNode(row("a.jpg")).assertIsOff().assertTextContains("Left out")
+        composeRule.onNode(row("b.jpg")).assertIsOn().assertTextContains("Trip 1.jpg")
+        composeRule.onNodeWithTag(Tags.SUMMARY).assertTextEquals("1 of 1 get a new name. You can undo it. Left out: 1.")
+
+        tapRow("b.jpg")
+        waitUntil { composeRule.onAllNodes(hasText("Every file is left out.")).fetchSemanticsNodes().any() }
+        composeRule.onNodeWithTag(Tags.RENAME).assertIsNotEnabled()
+
+        tapRow("b.jpg")
+        waitForButton("Rename 1 file")
+        tap(Tags.RENAME)
+        waitFor(Tags.RUN_CLOSE)
+        assertEquals(setOf("a.jpg", "Trip 1.jpg"), batch.names())
     }
 
     @Test

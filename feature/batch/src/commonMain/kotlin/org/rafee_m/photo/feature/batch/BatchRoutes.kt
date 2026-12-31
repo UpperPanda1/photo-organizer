@@ -66,6 +66,7 @@ fun RenameRoute(
             onChange = viewModel::change,
             onRename = viewModel::rename,
             sample = viewModel::sample,
+            onToggle = viewModel::toggle,
         ),
     )
     RenameRunDialog(

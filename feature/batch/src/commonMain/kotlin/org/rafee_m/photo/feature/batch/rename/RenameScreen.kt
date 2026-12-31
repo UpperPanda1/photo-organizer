@@ -56,10 +56,12 @@ import org.rafee_m.photo.feature.batch.BatchTestTags
 import org.rafee_m.photo.feature.batch.hiddenWhile
 import org.rafee_m.photo.feature.batch.resources.Res
 import org.rafee_m.photo.feature.batch.resources.batch_back
+import org.rafee_m.photo.feature.batch.resources.rename_all_left_out
 import org.rafee_m.photo.feature.batch.resources.rename_button
 import org.rafee_m.photo.feature.batch.resources.rename_button_idle
 import org.rafee_m.photo.feature.batch.resources.rename_files_changed
 import org.rafee_m.photo.feature.batch.resources.rename_help
+import org.rafee_m.photo.feature.batch.resources.rename_left_out
 import org.rafee_m.photo.feature.batch.resources.rename_none_change
 import org.rafee_m.photo.feature.batch.resources.rename_not_valid
 import org.rafee_m.photo.feature.batch.resources.rename_nothing_body
@@ -194,13 +196,7 @@ private fun RenameBar(state: RenameState, onRename: () -> Unit) {
                 )
             }
             Text(
-                when {
-                    state.problem != null -> stringResource(Res.string.rename_not_valid)
-                    reading != null -> stringResource(Res.string.rename_reading, reading.done, reading.total)
-                    state.preview == null -> stringResource(Res.string.rename_working)
-                    renamed == 0 -> stringResource(Res.string.rename_none_change)
-                    else -> stringResource(Res.string.rename_some_change, renamed, state.files)
-                },
+                summary(state),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag(BatchTestTags.SUMMARY),
@@ -218,6 +214,28 @@ private fun RenameBar(state: RenameState, onRename: () -> Unit) {
                     },
                 )
             }
+        }
+    }
+}
+
+/** What is still missing, or how many of the files that are not left out get another name. */
+@Composable
+private fun summary(state: RenameState): String {
+    val renamed = state.preview?.renamed ?: 0
+    val reading = state.reading
+    return when {
+        state.problem != null -> stringResource(Res.string.rename_not_valid)
+        reading != null -> stringResource(Res.string.rename_reading, reading.done, reading.total)
+        state.preview == null -> stringResource(Res.string.rename_working)
+        state.chosen == 0 -> stringResource(Res.string.rename_all_left_out)
+        else -> {
+            val names = if (renamed == 0) {
+                stringResource(Res.string.rename_none_change)
+            } else {
+                stringResource(Res.string.rename_some_change, renamed, state.chosen)
+            }
+            val leftOut = state.leftOut.size
+            if (leftOut == 0) names else "$names ${stringResource(Res.string.rename_left_out, leftOut)}"
         }
     }
 }

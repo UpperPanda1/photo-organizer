@@ -181,6 +181,83 @@ class RenameViewModelTest {
         assertFalse(viewModel.state.value.filesChanged)
     }
 
+    /** Everything that makes a new preview: the choice must not get lost on the way, nor be undone by it. */
+    @Test
+    fun aPhotoLeftOutStaysOutUntilItIsTakenInAgain() {
+        batch.photos("a.jpg", "b.jpg", "c.jpg")
+        open(byName)
+        state()
+        val b = batch.folder.path("b.jpg")
+        viewModel.toggle(b)
+        assertEquals(listOf("Trip_1.jpg", "b.jpg", "Trip_2.jpg"), newNames())
+        assertEquals(2, viewModel.state.value.chosen)
+
+        type("Cat_{number}")
+        assertEquals(listOf("Cat_1.jpg", "b.jpg", "Cat_2.jpg"), newNames())
+        viewModel.change { it.copy(order = RenameOrder(OrderBy.NAME, ascending = false)) }
+        assertEquals(listOf("Cat_1.jpg", "b.jpg", "Cat_2.jpg"), newNames())
+
+        batch.folder.add("a.jpg", "edited meanwhile", RenameFolder.MODIFIED + 60_000)
+        viewModel.rename()
+        assertEquals(setOf(b), state { it.filesChanged && it.isUpToDate }.leftOut)
+        run { it == RenameRun.Idle }
+
+        viewModel.rename()
+        assertEquals(RenameRun.Renamed(2), result())
+        assertEquals(setOf("Cat_1.jpg", "b.jpg", "Cat_2.jpg"), batch.names())
+        viewModel.undo()
+        run { it is RenameRun.Undone }
+        assertEquals(listOf("Cat_1.jpg", "b.jpg", "Cat_2.jpg"), newNames())
+
+        viewModel.toggle(b)
+        assertEquals(listOf("Cat_1.jpg", "Cat_2.jpg", "Cat_3.jpg"), newNames())
+    }
+
+    /** Either half stands for both, on the way out and on the way in. */
+    @Test
+    fun aPhotoAndItsRawFileGoOutAndComeInTogether() {
+        batch.photos("a.jpg", "a.dng", "b.jpg")
+        batch.library.index = batch.library.index.map { it.copy(takenMillis = 0) }
+        open(byName)
+        state()
+        val pair = setOf("a.jpg", "a.dng").map(batch.folder::path).toSet()
+        viewModel.toggle(batch.folder.path("a.jpg"))
+        assertEquals(pair, state().leftOut)
+        assertEquals(1, state().chosen)
+        viewModel.toggle(batch.folder.path("a.dng"))
+        assertEquals(emptySet<String>(), state().leftOut)
+        assertEquals(setOf("Trip_1.jpg", "Trip_1.dng", "Trip_2.jpg"), newNames().toSet())
+    }
+
+    /** What is shown as left out, and what the button does, never differ: also not for a moment. */
+    @Test
+    fun theButtonWaitsForThePreviewWithoutThePhoto() {
+        batch.photos("a.jpg")
+        open(byName)
+        state()
+        viewModel.toggle(batch.folder.path("a.jpg"))
+        viewModel.rename()
+        assertFalse(state().canRename)
+        assertEquals(0, viewModel.state.value.chosen)
+        assertEquals(setOf("a.jpg"), batch.names())
+    }
+
+    /** A file that is gone is no longer left out, or the count of the others would be one too few. */
+    @Test
+    fun aFileThatIsGoneIsNotCountedAsLeftOut() {
+        batch.photos("a.jpg", "b.jpg", "c.jpg")
+        open(byName)
+        state()
+        viewModel.toggle(batch.folder.path("a.jpg"))
+        state()
+        File(batch.folder.path("a.jpg")).delete()
+        File(batch.folder.path("b.jpg")).delete()
+        viewModel.rename()
+        val again = state { it.filesChanged && it.isUpToDate }
+        assertEquals(1, again.chosen)
+        assertEquals(emptySet<String>(), again.leftOut)
+    }
+
     @Test
     fun afterAnUndoTheSameFilesCanBeRenamedAnotherWay() {
         batch.photos("a.jpg", "b.jpg")

@@ -54,9 +54,10 @@ class RenameViewModel(
             val last = deps.settings.last()
             mutableState.update { it.copy(form = last) }
             setFiles(deps.library.photos(sources, mediaTypes))
-            state.map { it.form to it.version }.distinctUntilChanged().collectLatest { (form, version) ->
-                if (form != null && version > 0) showNewNames(form, version)
-            }
+            state.map { Triple(it.form, it.version, it.leftOut) }.distinctUntilChanged()
+                .collectLatest { (form, version, leftOut) ->
+                    if (form != null && version > 0) showNewNames(form, version, leftOut)
+                }
         }
         viewModelScope.launch {
             run.collect { run ->
@@ -77,6 +78,15 @@ class RenameViewModel(
     fun change(transform: (RenameForm) -> RenameForm) {
         mutableState.update { it.copy(form = it.form?.let(transform), filesChanged = false) }
         deps.settings.unused = state.value.form
+    }
+
+    /** Leaves the file at [path] out with all that belongs to it, or takes them in again. */
+    fun toggle(path: String) {
+        val together = planned?.first?.togetherWith(path).orEmpty() + path
+        mutableState.update {
+            val leftOut = if (path in it.leftOut) it.leftOut - together else it.leftOut + together
+            it.copy(leftOut = leftOut, filesChanged = false)
+        }
     }
 
     /** Renames as the preview shows. Does nothing while the preview is not up to date. */
@@ -101,7 +111,7 @@ class RenameViewModel(
 
     /** What [pattern] alone would make of the first file; null when it is not valid or leaves nothing. */
     fun sample(pattern: String): String? {
-        val file = state.value.preview?.items?.firstOrNull()?.file ?: listed.files.firstOrNull()
+        val file = state.value.preview?.first?.file ?: listed.files.firstOrNull()
         return file?.let { sampleName(pattern, it, deps.library::phoneTime) }
     }
 
@@ -114,7 +124,7 @@ class RenameViewModel(
     }
 
     /** Runs one at a time; a newer form cancels it between two reads, and what was read is kept. */
-    private suspend fun showNewNames(form: RenameForm, version: Int) {
+    private suspend fun showNewNames(form: RenameForm, version: Int, leftOut: Set<String>) {
         val pattern = (NamePattern.parse(form.pattern) as? PatternResult.Valid)?.pattern
         mutableState.update { it.copy(reading = null) }
         if (pattern == null) return
@@ -123,11 +133,15 @@ class RenameViewModel(
         list.open(deps.library, rule) { reading -> mutableState.update { it.copy(reading = reading) } }
         val (batch, plan, preview) = withContext(Dispatchers.Default) {
             val batch = list.batch(deps.library::phoneTime)
-            val plan = batch.plan(rule)
-            Triple(batch, plan, Preview(form, version, plan.items, plan.renamed))
+            val plan = batch.plan(rule, leftOut)
+            // What belongs together can turn out only now, by the dates just read; and files can be gone.
+            val allLeftOut = plan.items.filter { it.leftOut }.mapTo(HashSet()) { it.file.path }
+            Triple(batch, plan, Preview(form, version, plan.items, plan.renamed, allLeftOut))
         }
         planned = batch to plan
-        mutableState.update { it.copy(preview = preview) }
+        mutableState.update {
+            it.copy(preview = preview, leftOut = if (it.leftOut == leftOut) preview.leftOut else it.leftOut)
+        }
     }
 
     private companion object {
