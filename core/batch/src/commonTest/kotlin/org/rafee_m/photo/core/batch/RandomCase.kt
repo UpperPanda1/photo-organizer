@@ -20,6 +20,7 @@ class RandomCase(private val random: Random) {
         .distinctBy(::oneFile).map { pick(DIR, "/sd/Cats") + "/" + it }
     val others: List<String>
     val files: List<RenameFile>
+    val leftOut: Set<String>
 
     init {
         val (chosen, left) = paths.partition { isListed(extensionOf(it)) && random.nextInt(4) > 0 }
@@ -28,11 +29,13 @@ class RandomCase(private val random: Random) {
             val at = if (random.nextInt(4) == 0) null else random.nextInt(4) * 40_000
             photo(path.name, at, path.folder, modified = random.nextLong(9_000))
         }
+        val some = random.nextBoolean()
+        leftOut = files.map { it.path }.filter { some && random.nextInt(4) == 0 }.toSet()
     }
 
     fun check() {
         val batch = batch(files, others)
-        val plan = batch.plan(rule)
+        val plan = batch.plan(rule, leftOut)
         val steps = batch.steps(plan, "t")
         val storage = FakeStorage(paths)
         val start = storage.places()
@@ -42,10 +45,11 @@ class RandomCase(private val random: Random) {
         val places = expectedPlaces(plan)
         assertEquals(places, storage.places())
         plan.items.forEach(::checkName)
+        plan.items.filter { it.file.path in leftOut }.forEach { assertTrue(it.leftOut && !it.changes, it.file.path) }
         checkNoNewPairs(plan)
         if (settles()) {
             val again = batch(files.map { it.copy(path = places.getValue(it.path)) }, others.map(places::getValue))
-            assertEquals(0, again.plan(rule).renamed, "renaming again")
+            assertEquals(0, again.plan(rule, leftOut).renamed, "renaming again")
         }
         steps.asReversed().forEach { storage.run(RenameStep(it.to, it.from)) }
         assertEquals(start, storage.places(), "after going back")

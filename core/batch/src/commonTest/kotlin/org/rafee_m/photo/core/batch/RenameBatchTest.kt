@@ -345,6 +345,40 @@ class RenameBatchTest {
         }
     }
 
+    // Photos left out
+
+    @Test
+    fun aPhotoLeftOutTakesNoNumberAndNobodyGetsItsName() {
+        val files = listOf(photo("a.jpg", at = 1), photo("Trip 2.jpg", at = 2), photo("c.jpg", at = 3))
+        val items = batch(files).plan(number, leftOut = setOf("$DIR/Trip 2.jpg")).items
+        assertEquals(listOf("Trip 1.jpg", "Trip 2.jpg", "Trip 3.jpg"), items.map { it.newName })
+        assertEquals(listOf(false, true, false), items.map { it.leftOut }, "it stays in its place in the list")
+        val without = batch(files).plan(number, leftOut = setOf("$DIR/a.jpg"))
+        assertEquals(listOf("a.jpg", "Trip 1.jpg", "Trip 2.jpg"), without.items.map { it.newName })
+        assertEquals(2, without.renamed)
+    }
+
+    /** Whichever half is tapped: the raw file or the edits of a photo must not get another name than the photo. */
+    @Test
+    fun whatBelongsToAPhotoIsLeftOutWithIt() {
+        val files = listOf(photo("a.jpg", at = 1), photo("a.dng", at = 1), photo("b.jpg", at = 2))
+        val batch = batch(files, others = listOf("a.xmp"))
+        for (half in listOf("$DIR/a.jpg", "$DIR/a.dng")) {
+            val plan = batch.plan(number, leftOut = setOf(half))
+            assertEquals(setOf("a.jpg", "a.dng"), plan.items.filter { it.leftOut }.map { it.newName }.toSet())
+            assertEquals(listOf(RenameStep("$DIR/b.jpg", "$DIR/Trip 1.jpg")), batch.steps(plan, "t"))
+            assertEquals(setOf("$DIR/a.jpg", "$DIR/a.dng"), batch.togetherWith(half))
+        }
+        assertEquals(emptyList(), batch.steps(batch.plan(number, files.map { it.path }.toSet()), "t"))
+    }
+
+    /** What would be worth a look when it were renamed is of no interest now. */
+    @Test
+    fun aPhotoLeftOutHasNothingToCheck() {
+        val undated = photo("a.jpg", at = null)
+        assertEquals(emptySet(), batch(listOf(undated)).plan(rule("{date}"), setOf(undated.path)).items.single().notes)
+    }
+
     @Test
     fun anEmptyBatchIsAnEmptyPlan() = assertEquals(0, batch(emptyList()).plan(number).renamed)
 }

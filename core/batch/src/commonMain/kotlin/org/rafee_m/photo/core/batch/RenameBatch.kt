@@ -33,6 +33,8 @@ data class RenameItem(
     val newName: String,
     val notes: Set<RenameNote>,
     val followers: List<Pair<String, String>> = emptyList(),
+    /** The user left it out, or what belongs to it: it keeps its name and takes no number. */
+    val leftOut: Boolean = false,
 ) {
     val changes: Boolean get() = newName != file.name || followers.any { (old, new) -> old != new }
 }
@@ -66,10 +68,14 @@ class RenameBatch private constructor(
      * New names for [rule]. Always free of clashes, also with files outside the batch and between names that differ in
      * letter case only: where two photos would get one name, a counted pattern takes the next free number and any
      * other adds "_2". Files with the same name but another type count as a clash too, or they would look like a pair.
+     *
+     * Photos at a path in [leftOut] stay as they are, with all that belongs to them; nobody else gets their name.
      */
-    fun plan(rule: RenameRule): RenamePlan {
+    fun plan(rule: RenameRule, leftOut: Set<String> = emptySet()): RenamePlan {
         val usesDate = rule.pattern.usesDate
-        val drafts = inOrder(rule.order).map { draft(it, rule, usesDate) }
+        val drafts = inOrder(rule.order).map { group ->
+            if (group.members.any { it.path in leftOut }) leftOut(group) else draft(group, rule, usesDate)
+        }
         NameGiver(rule, drafts).giveNames()
         return RenamePlan(drafts.flatMap { it.items(rule) })
     }
@@ -86,6 +92,16 @@ class RenameBatch private constructor(
             temporaryName(tag, number, extension) { nameKey(it) in taken }
         }
     }
+
+    /** The paths of the photo at [path] and of what belongs to it (its raw file, its video), if they are listed. */
+    fun togetherWith(path: String): Set<String> =
+        groups.find { group -> group.members.any { it.path == path } }?.members.orEmpty().mapTo(HashSet()) { it.path }
+
+    private fun leftOut(group: PhotoGroup) =
+        Draft(group, NewName(listOf(""), emptyList(), missing = false)).apply {
+            keepsName = true
+            isLeftOut = true
+        }
 
     private fun inOrder(order: RenameOrder): List<PhotoGroup> {
         ordered?.let { (known, groups) -> if (known == order) return groups }
@@ -148,6 +164,7 @@ internal class Draft(val group: PhotoGroup, val newName: NewName) {
     val notes = LinkedHashSet<RenameNote>()
     var restartKey: Any? = null
     var keepsName = false
+    var isLeftOut = false
     var stem = ""
 
     /** Everything after the stem in the names of the group, the longest one: what the stem must leave room for. */
@@ -161,7 +178,7 @@ internal class Draft(val group: PhotoGroup, val newName: NewName) {
     fun items(rule: RenameRule): List<RenameItem> = group.members.map { file ->
         val followers = group.followers.filter { it.owner == file || (it.owner == null && file == group.lead) }
         if (keepsName && !group.place.isForCopies) {
-            RenameItem(file, file.name, notes)
+            RenameItem(file, file.name, notes, leftOut = isLeftOut)
         } else {
             RenameItem(file, nameOf(file, rule), notes, followers.map { it.name to nameOf(it, rule) })
         }

@@ -79,7 +79,8 @@ class RenameStepsTest {
             try {
                 case.check()
             } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
-                throw AssertionError("seed $seed: ${case.rule}\n${case.files.map { it.path }}\n${case.others}", failure)
+                val files = "${case.files.map { it.path }}\n${case.others}\nleft out: ${case.leftOut}"
+                throw AssertionError("seed $seed: ${case.rule}\n$files", failure)
             }
         }
     }
