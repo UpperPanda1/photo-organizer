@@ -372,7 +372,7 @@ Status (2026-11-15, details in `docs/performance.md`): rules 1–7 met by the co
 | 5 (settings ✅, quick settings next) | Settings and quick settings | configurability |
 | 6 (built 2026-11-27, device check open) | Deduplicator: exact | hash cache and staging pipeline |
 | 7 (built 2026-11-27, device check and photo test open) | Deduplicator: similar + burst | perceptual hashing |
-| Batch tools (rename built 2026-12-24, device check open; then remove metadata, tags, fix dates) | Added by the owner 2026-12-23; design and steps in `docs/plans/2026-12-23-batch-tools-plan.md` | changing many files safely, with undo |
+| Batch tools (rename built 2026-12-24, remove metadata 2026-12-31, device check of both open; then tags, fix dates) | Added by the owner 2026-12-23; design and steps in `docs/plans/2026-12-23-batch-tools-plan.md` | changing many files safely, with undo |
 | 8 | Polish, accessibility, benchmarks, F-Droid submission | release |
 
 Spikes before milestone 1: (a) recycle-bin mechanism with all-files access, (b) thumbnail-based perceptual hash quality (answered 2026-11-27 from AOSP source: thumbnails are not a fixed source, so not used; plan §12 R1), (c) Navigation 3 and Room in a KMP Android build.

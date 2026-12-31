@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2026-12-31 — Batch tools: Remove metadata](#2026-12-31--batch-tools-remove-metadata)
 - [2026-12-29 — The rename tool reviewed again: engine, screens, roadmap](#2026-12-29--the-rename-tool-reviewed-again-engine-screens-roadmap)
 - [2026-12-26 (second task) — Find Duplicates: saved folders that are gone say so](#2026-12-26-second-task--find-duplicates-saved-folders-that-are-gone-say-so)
 - [2026-12-26 — Review of the whole app, the rename tool above all](#2026-12-26--review-of-the-whole-app-the-rename-tool-above-all)
@@ -42,6 +43,54 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2026-12-31 — Batch tools: Remove metadata
+
+**Asked:** go on with the batch tools, starting with Remove metadata: research how it should work, what was missed, the flow, what users can configure, robust names and order for the result; build it, test it, bring plan and docs up to date. Build and gate only after the implementation.
+
+**Baseline:** not run again; the numbers of `6863739` (`handoff.md` §3): only `.md` files had changed since. 939 tests, Android Lint 0 issues, `classes.dex` 4,675,216 bytes.
+
+### 1. What changed in the plan, and why
+
+The plan's steps 6, 7, 7b and 8 were built as one tool; its §6.2 is the design as built. Four decisions differ from the first version:
+
+- **"Location only" cleans motion photos and Ultra HDR photos** instead of skipping them. Both are the normal case on current Pixel and Galaxy phones: the tool would have done nothing there. It works because nothing moves: what goes is overwritten in place, so every position noted elsewhere in the file (HDR map, video, Samsung's trailer, HEIC's tables) stays right.
+- **The HDR map stays**, cleaned itself: it is part of how the picture looks.
+- **No new dependency.** `androidx.exifinterface` can't edit HEIC, moves positions and leaves other blocks.
+- **HEIC and AVIF with the others**, as the same rule fits them.
+
+What was missing in the plan: a file's **name** and its **date** tell when a photo was taken, too. Copies can get new names by the whole rename form (words, order, numbers that go on, letter case, equal names), the screen says when names still show a date that is removed, and keeping the file's date is a choice. Cameras set to Adobe RGB say so in EXIF only: that mark stays, or colours turn dull. What can't be read (maker notes, content credentials, Google's HDR+ note) goes from every photo that is cleaned, as it can repeat the rest.
+
+### 2. How it works
+
+- Rules (`:core:batch` `metadata/`, pure Kotlin): `look` reads a few hundred bytes of a JPEG (0.03 ms on the build machine), `clean` reads it whole (about 4 ms for 12 megapixels, 4.4 MB) and says from which pieces the clean file is made. The compressed picture is never decoded.
+- Writing (`:core:data`): temporary file → flushed → read again: nothing left to remove, the same picture by SHA-256, the same size and rotation by Android's own readers → its name. Each photo fails alone, with its reason, and is then as it was.
+- A replaced original stays known: its decision in a session (Apply would refuse a changed file) and the last rename, which can still be undone. While a rename is half done, Remove metadata is off as Rename is.
+- Screen: what to remove, how to save (neither preselected), the photos with what goes from each; a tap leaves one out. Replacing asks. "Go on with the other …" takes what failed or was not reached.
+- The folder picker can now choose one folder, with "New folder here" (`FolderPickerMode.COPIES`).
+
+### 3. How it was verified
+
+- **By others' programs, on 59 files:** ExifTool's 45 sample photos of real cameras and 14 made with Pillow and libheif (HEIC with one and two pictures, AVIF, animated PNG and WebP, progressive JPEG, an HDR motion photo, a Samsung motion photo). After "Everything" ExifTool 13.68 finds only rotation, the Adobe RGB mark and the HDR data, and still finds the HDR map at its place. The 58 that Pillow or libheif can decode have identical pixels before and after. To repeat: run `MetadataCleaner` over a folder from a small JVM program, then `exiftool -a -G1 -s -ee3 -u` on the result.
+- **Damaged files:** 20,000 in the tests, 500,000 once with another seed. Always an answer, and a cleaned one is clean with the same picture.
+- **Mutation checks:** 14 deliberate breaks, 13 caught; the one that survived was a line that did nothing, now removed.
+- **Screenshots** looked at: light, dark, small phone with large text.
+
+### 4. What the checks found, before anything was committed
+
+| Found by | Fault | Now |
+|---|---|---|
+| Random damage | HEIC: metadata said to lie in the file's own tables, or twice at one place, would have been written over the picture or moved it | Such a file is refused |
+| Random damage | EXIF: a kept value that reaches into a removed one, or into a table, brought it back | Such a value goes |
+| ExifTool's samples | A city stayed: XMP written with two bytes per letter was not read | Read |
+| A test photo | An exception from Android's decoder ended the run and left the progress dialog up for good | That photo fails, the others go on |
+| UI test | What is scrolled to could stop behind the bottom bar (TalkBack, keyboard) | The list ends at the bar |
+
+### 5. Not verified
+
+Nothing ran on a phone (`handoff.md` §11 item 14): photos from real phones above all, speed, favourites of replaced originals, SD card. HEIC files came from libheif only; motion photos and Samsung's trailer were put together from descriptions.
+
+**Numbers** (`scripts/verify.sh` on `98b57fe`, green): 1012 tests (+73), 0 failing; Android Lint 0 issues; release `classes.dex` 4,833,868 bytes (+158,652: about 4,500 lines of new code, no new library); release APK 2,817,505 bytes. After that run only two comments in build files changed; detekt and the module tests ran again.
 
 ## 2026-12-29 — The rename tool reviewed again: engine, screens, roadmap
 

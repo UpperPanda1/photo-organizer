@@ -78,6 +78,11 @@ ones to delete. No account, no ads, no tracking, and the app has no internet per
 - **No clashes:** equal names get a number, a photo and its raw file or video stay together, and no file is ever replaced.
 - **Undo, also later:** the last rename can be taken back at any time.
 
+### Remove metadata
+- **Location only, everything, or your choice:** dates, camera, people and texts, other data, the hidden video of a motion photo.
+- **Clean copies or the originals:** copies can get new names by the same rules as renaming; replacing originals asks first.
+- **The picture stays the same:** JPEG, PNG, WebP, HEIC and AVIF without re-encoding; rotation, colours and HDR are kept, and every cleaned file is read again before it counts.
+
 ### Your way
 - **Themes:** light, dark or system; your wallpaper's colours or one of five palettes; pure black for OLED screens.
 - **Every option in Settings:** what each swipe does, how folders behave, and more.

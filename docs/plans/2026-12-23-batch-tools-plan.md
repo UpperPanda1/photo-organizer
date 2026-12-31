@@ -1,6 +1,6 @@
 # Batch tools — research, evaluation and implementation plan
 
-**Status:** steps 1 to 5 of §8 built (2026-12-23/24, branch `claude/determined-hawking-2blu8x`): the rename tool is complete and has not run on a phone. Next: its device check, leaving single photos out of a rename, step 6 (`handoff.md` §12). The owner answered §9 on 2026-12-23 and 2026-12-29: tags inside the photos, the user chooses between copies and originals, HEIC is required, Fix dates stays. Built step by step, on the owner's go for each.
+**Status:** steps 1 to 8 of §8 built (rename 2026-12-23/24, remove metadata 2026-12-31, branch `claude/determined-hawking-2blu8x`): both tools are complete and have not run on a phone. Next: their device check, leaving single photos out of a rename, then tags, step 9 (`handoff.md` §12). The owner answered §9 on 2026-12-23 and 2026-12-29: tags inside the photos, the user chooses between copies and originals, HEIC is required, Fix dates stays. Built step by step, on the owner's go for each.
 
 **Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
 
@@ -87,7 +87,7 @@ Fix, in two parts:
 | 2 | **Metadata removal cannot be undone** | The user chooses each time between **cleaned copies** and **replacing the originals**; replacing asks first (§9 Q2) |
 | 3 | **EXIF is not the only place.** Location, names and dates also sit in XMP, IPTC, comments, maker notes, the embedded thumbnail and C2PA records. The Android EXIF library replaces only EXIF and XMP and copies the rest | The tool is called "Remove metadata" and handles every block; the result is read again and checked before it counts as done |
 | 4 | **Orientation and colour profile** must stay, or photos turn sideways and colours shift | Always kept, and said so on the screen |
-| 5 | **Motion photos and Ultra HDR** carry a video or a brightness map behind the picture, with metadata of its own | "Everything" removes both and says how many photos lose them. "Location only" leaves such files alone and counts them, because the hidden part could still hold a location |
+| 5 | **Motion photos and Ultra HDR** carry a video or a brightness map behind the picture, with metadata of its own | Changed 2026-12-31 (§6.2): both are cleaned themselves; the HDR map always stays, the video goes with "Everything" or when chosen |
 | 6 | **RAW + JPEG pairs** (`IMG_1.dng`, `IMG_1.jpg`) and `.xmp` sidecar files belong together by name | Files in one folder with the same base name get the same new name and one number |
 | 7 | **Name clashes** with files not selected, names differing only in letter case, chains (A → B while B → C) | All found in the preview, before anything changes. Numbered `_2` (or ` (2)`), see §6.1 |
 | 8 | **Names Android refuses**: `/ \ : * ? " < > \|`, over 255 bytes; a leading dot hides the photo | Shown on the field while typing; the extension cannot be changed |
@@ -136,7 +136,8 @@ Home ─▶ Batch tools ─▶ Picker ─▶ Options + live preview ─▶ Progr
 └─────────────────────────────┘   └────────────────────────────────┘
 
 ┌ Remove metadata · 38 photos ┐   ┌ Tags · 38 photos ──────────────┐
-│ ○ Location only             │   │ On these photos                │
+│ (as built: §6.2)            │   │ On these photos                │
+│ ○ Location only             │   │                                │
 │ ● Everything                │   │ [Family 38 ✕] [Beach 12 +✕]    │
 │ ○ Choose…                   │   │ Add a tag ____________         │
 │ Kept: rotation, colours     │   │ Used before                    │
@@ -228,9 +229,55 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 **Left out on purpose:** regular expressions (one bad expression can hang the app; replacements and character ranges cover the common cases), random names, UUID, hash, tags in names (with the Tags tool), sorting by hand.
 
 ### 6.2 Remove metadata
-- **Location only**, **Everything**, or **Choose**: location · date and time · camera and serial numbers · author, captions and tags.
-- Formats: JPEG, PNG, WebP, HEIC (AVIF has the same file structure and comes with it). The compressed picture is copied byte for byte, so quality is unchanged.
-- Check after writing: read again, nothing left of what was to go, picture bytes identical; otherwise the file is thrown away and reported.
+
+**Designed 2026-12-31**, after reading ExifTool's source (what makers hide where), Android's Ultra HDR and Motion Photo formats, and MediaProvider. What changed against the first version of this plan is at the end.
+
+**What the user decides, on one screen**
+
+| Choice | Options | Why so |
+|---|---|---|
+| What to remove | **Location only** · **Everything** · **Choose**: location; date and time; camera and settings; people, captions and tags; other data (editing history, small preview, app data); hidden video | Two taps cover most cases; the five kinds are how people think about it, not how files store it |
+| Save as | **Cleaned copies** · **Replace the originals** | None preselected, not remembered (§5.3): originals are never replaced by habit |
+| Copies: where | One folder (at first `Pictures/Cleaned`, any other can be picked) · beside each original | Remembered |
+| Copies: names | Keep the names · New names, with the whole rename tool: words, order, numbering, restart, letter case, equal names | A file's name often tells the date (`IMG_20250220_…`): cleaning the photo alone would not hide it. The screen says so when dates go and the names still show them |
+| File date | Keep the original's (default) · today | Galleries sort photos without a date taken by it; it also still tells the day |
+| Photos | A tap on a row leaves a photo out, another puts it back | |
+
+**Always kept:** rotation, colour profile (and the Adobe RGB mark cameras write only in EXIF), HDR brightness map. **Counted before the start and left alone:** videos, raw, GIF, BMP.
+
+**The rules**
+
+1. *The compressed picture is copied byte for byte.* No re-encoding.
+2. *What stays in the file keeps its place.* Part of the metadata is removed by overwriting it, the file keeps its size, so every position stored elsewhere (HDR map, hidden video, Samsung's trailer, HEIC's table) stays right. Blocks are cut out only where nothing refers to a position after them.
+3. *Known things are kept, not known things removed.* The EXIF block is made anew from zeros, with the values that stay at their old place. Nothing between the values survives.
+4. *What cannot be read goes with the rest.* Maker notes, content credentials (C2PA; their signature breaks with any change), Google's HDR+ note, extended XMP, Samsung's private trailer data, unknown blocks: they can hold a second copy of anything, so a photo that is cleaned at all loses them.
+5. *The HDR map and a hidden video that stay are cleaned too*: the map is a JPEG with its own EXIF, the video has its own place and date.
+6. *A file that is damaged or built in an unknown way is left alone*, with the reason. Never half cleaned.
+
+**Where things are**
+
+| Format | Read | Kept | Goes |
+|---|---|---|---|
+| JPEG | EXIF, XMP, IPTC, comments, APP segments, what follows the picture (MPF images, MP4, Samsung's SEF trailer) | JFIF, ICC, Adobe (colour), MPF and ISO 21496-1 with an HDR map | extended XMP, C2PA (APP11), previews, unknown segments, anything unknown after the picture |
+| PNG | eXIf, XMP, text, tIME | colour, transparency, animation, resolution | unknown chunks, ImageMagick's raw profiles, compressed text, data after the end |
+| WebP | EXIF, XMP | ICC, picture, animation | unknown chunks |
+| HEIC, AVIF | EXIF and XMP items, video box, Samsung's box, content credentials | picture items, their properties (rotation and colour are there), HDR map | items of other kinds, unknown boxes |
+
+**Writing** (`:core:data`): hidden temporary file in the target folder → flushed → read again: nothing of the chosen kinds found, picture bytes equal by SHA-256, and Android's own reader agrees (size in pixels, rotation, no place) → given its name, or put in the original's place in one step → file date set. A file that fails is thrown away and listed with its reason; the others go on; *Try again* does only those. An original that changed since the list was made is left alone. Sessions of Swipe & Organize learn the new size of a replaced original, or Apply would refuse it.
+
+**Not undoable:** replacing asks first. Copies need no question.
+
+**Changed against the first version**
+
+| Before | Now | Reason |
+|---|---|---|
+| "Location only" skips motion photos and Ultra HDR | It cleans them, with rule 2 | They are the normal case on current Pixel and Galaxy phones; the tool would have done nothing there |
+| "Everything" removes the HDR map | Kept, cleaned | It is part of how the picture looks, not information about it |
+| `androidx.exifinterface` to edit single values | Not needed: no new dependency | It cannot edit HEIC, moves positions, and leaves other blocks |
+| HEIC as a step of its own (7b) | With the others | Rule 2 is exactly what HEIC needs |
+| Nothing about names and file date | Both are choices | Both tell when a photo was taken |
+
+**Limits, by choice:** a place a camera writes only into its maker notes (some Panasonic and Nikon compacts) is not seen by "Location only" when nothing else has one; it goes as soon as the photo is cleaned for another reason. What the picture itself shows is of course not touched. Not looked into: pictures inside PDF, RAW, GIF; videos as files of their own (the box reader for hidden videos is a start for them).
 
 ### 6.3 Tags
 - Written to the photo as standard keywords (XMP `dc:subject`; IPTC keywords too where the photo already has them, as Aves does), the field digiKam and Lightroom work with.
@@ -249,7 +296,7 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 | Module | Content |
 |---|---|
 | `:core:batch` (new, pure Kotlin) | Name parts and patterns, rename plan (pairs, clashes, order of steps), date from file name, JPEG/PNG/WebP block reader and cleaner, XMP keyword edit. All tested without Android |
-| `:core:data` | Built: runs a rename (`BatchRenamer`, `AndroidRenameFiles`), its journal and the paths that follow in Room (**database version 6**), reads the photos (`RenameLibrary`). To come: the safe rewrite for the other tools |
+| `:core:data` | Built: runs a rename (`BatchRenamer`, `AndroidRenameFiles`), its journal and the paths that follow in Room (**database version 6**), reads the photos (`RenameLibrary`). Built 2026-12-31: the safe rewrite (`BatchCleaner`, `AndroidMetadataFiles`) |
 | `:feature:batch` (new) | Tool list, options, progress, result |
 | `:feature:organizer` | New `PickerPurpose` for the existing `PickSourcesRoute`, as Find Duplicates did |
 | `:feature:home`, `:app` | Third card; destinations and routes |
@@ -260,7 +307,8 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 |---|---|---|
 | Decode and save the picture again | Simple, all formats; loses quality, colour depth and HDR | No |
 | `androidx.exifinterface` alone (Apache-2.0) | Small and maintained; writes JPEG, PNG, WebP; cannot remove IPTC, comments, C2PA or hidden trailing data | Not enough alone |
-| **Own block cleaner + `androidx.exifinterface` 1.4.2 for single EXIF values** | Cleaner is a few hundred lines (ImageToolbox's JPEG/PNG/WebP one is 336) and pure Kotlin, so well testable | **Chosen** |
+| Own block cleaner + `androidx.exifinterface` 1.4.2 for single EXIF values | Cleaner is a few hundred lines and pure Kotlin, so well testable | Chosen first; then |
+| **Own cleaner alone, overwriting in place** (§6.2) | About 2,500 lines with all four formats; no dependency; HDR maps, hidden videos and HEIC work by the same rule | **Built** (2026-12-31) |
 | PixyMeta fork, as Aves uses | Handles IPTC and XMP; a fork served from JitPack, no WebP | No |
 | Copy ImageToolbox's library, incl. HEIC/AVIF/TIFF | Licence fits (Apache-2.0 into GPL-3.0, with notice); about 14,000 lines to maintain | Not whole; its HEIC part is the reference for §7.4 |
 
@@ -268,7 +316,7 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 - **Rename:** plan checked → journal saved → rename (through temporary names only where names overlap) → sessions updated → system index told. No atomic step spans files and database, so the journal is what makes an interrupted batch recoverable.
 - **Rewrite:** temporary file in the same folder → write, flush → re-read and check → put in place → restore the modified time. The original is replaced only by a checked file (extends `publishCopy`).
 - **Media index:** on Android 12+ a rename by an app with all-files access that targets 12+ updates the existing entry, so favourites should stay (MediaProvider source, `renameForFuse`, `LocalCallingIdentity.shouldBypassDatabase`). On 8–11 the file is scanned as new; **on Android 11 a favourite is lost by renaming** (8–10 have none). Corrected 2026-12-24: this said 11+ before.
-- No new permission. New dependency: `androidx.exifinterface` only; free, no network.
+- No new permission, no new dependency.
 
 ### 7.4 HEIC (required by the owner, 2026-12-23)
 
@@ -282,6 +330,7 @@ A HEIC file is a set of boxes: a table lists the items (picture tiles, EXIF, XMP
 
 - Rotation in HEIC is stored outside EXIF, and the colour profile too: both survive removal.
 - Written as our own small reader and writer in `:core:batch`, with ImageToolbox as reference (notice kept for any code adapted). Every result is re-read before it counts; anything unusual in a file means it is left alone and reported.
+- Removing is built (2026-12-31); adding (tags, dates) is still the hard part. Checked with files made by libheif only.
 - Needs real HEIC samples from several makers (Samsung, iPhone, Pixel), without private content. None are in the repository yet; the owner can help here.
 
 ## 8. Build order
@@ -296,10 +345,11 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 | 4 ✅ | Home card, tool list, picker purpose, navigation | UI and screenshot tests, one test through the real route |
 | 5 ✅ | Rename screen, progress, result | UI tests; screenshots light, dark, small with large text |
 | | *Usable on its own: device check here (still open on 2026-12-29)* | |
-| 6 | JPEG/PNG/WebP cleaner | Unit tests on built files: every block type, progressive JPEG, damaged files, identical picture bytes |
-| 7 | Safe rewrite in place or as copies; location-only | Tests on full storage, failed check, modified time |
-| 7b | **HEIC: read and remove** (§7.4) | Unit tests on built files, then real samples; picture bytes identical, still opens |
-| 8 | Remove metadata screen | As 5 |
+| 6 ✅ | JPEG/PNG/WebP cleaner | Unit tests on built files: every block type, progressive JPEG, damaged files, identical picture bytes |
+| 7 ✅ | Safe rewrite in place or as copies; location-only; names for copies | Tests on full storage, failed check, modified time |
+| 7b ✅ | **HEIC and AVIF: read and remove** (§7.4) | Unit tests on built files; files made by libheif decode to the same pixels. Open: samples from phones |
+| 8 ✅ | Remove metadata screen | As 5 |
+| | *Usable on its own: device check here (open)* | |
 | 9 | Tags: keyword edit, then screen (two commits) | Other XMP content unchanged; read back with a second reader |
 | 9b | **HEIC: add tags and dates** (§7.4) | As 7b, and every item's content unchanged after the table is rebuilt |
 | 10 | Fix dates: rules, then screen (two commits) | Table of real file-name patterns |
@@ -322,12 +372,14 @@ My calls, open to change: one home card; Rename first; no regular expressions; R
 
 ## 10. Not verified
 
-- HEIC writing: read in ImageToolbox's code, never tried; no real samples yet.
-- Steps 6 to 10 are reading of code and documentation only. Steps 1 to 5 are built and tested, but not on a device.
+- HEIC from phones: only files made by libheif (one of 1600 × 1200 pixels, one with two pictures) were cleaned; none from an iPhone, a Samsung or a Pixel.
+- Motion photos and Samsung's trailer: put together from their published or ExifTool's description, not taken from a phone.
+- Steps 9 and 10 are reading of code and documentation only. Steps 1 to 8 are built and tested, but not on a device.
 - That favourites survive a rename on real phones with Android 12+ (read in the current MediaProvider source only; makers and older versions may differ).
 - Renaming on a real phone at all: speed per file, an SD card, a killed app. Tested on a computer's disk only.
 - Which phone galleries show embedded keywords. Samsung: one user's report. Google Photos: no source found.
-- Speed of rewriting: each photo is read and written whole, so thousands of photos take a while. To be measured on a phone in step 7.
+- Speed of removing metadata: each photo is read about three times, written once and read again twice, so thousands of photos take a while. To be measured on a phone.
+- Whether a replaced original keeps its favourite star: read in MediaProvider's source, the entry for its path can be made anew.
 - Products other than ImageToolbox and Aves were judged from their own pages, not used.
 
 ## 11. Sources
@@ -341,5 +393,6 @@ My calls, open to change: one home card; Rename first; no regular expressions; R
 - Bulk Rename Utility — https://www.bulkrenameutility.co.uk/ · Advanced Renamer — https://www.advancedrenamer.com
 - `androidx.exifinterface` releases — https://developer.android.com/jetpack/androidx/releases/exifinterface (source read: `saveJpegAttributes`)
 - MediaProvider source, `renameForFuse`, `shouldBypassDatabase`, `parseOptionalDateTaken` (read 2026-12-24) — https://android.googlesource.com/platform/packages/providers/MediaProvider/
+- ExifTool 13.68 — `Samsung.pm` (trailer), `JPEG.pm`, `MPF.pm`, `QuickTime.pm`, its sample photos — https://exiftool.org
 - Motion Photo format — https://developer.android.com/media/platform/motion-photo-format · Ultra HDR — https://developer.android.com/media/platform/hdr-image-format
 - Samsung gallery keywords, a user's report — https://r1.community.samsung.com/t5/discussion/samsung-galaxy-app-meta-data-help-please/m-p/30762088/highlight/true

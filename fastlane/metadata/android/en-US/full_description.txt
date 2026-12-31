@@ -18,6 +18,11 @@ Photo Organizer helps you clear out and sort a large photo library quickly, on y
 * New names from the date, your own text and numbers, the folder, or find and replace; every name is shown first
 * Equal names get a number, raw files and videos stay with their photo, and the last rename can be undone at any time
 
+<b>Remove metadata</b>
+* Only the location, everything, or what you choose: dates, camera, people and texts, other data, hidden videos
+* As clean copies or in place of the originals; the picture itself is not changed, and every cleaned file is checked
+* JPEG, PNG, WebP, HEIC and AVIF
+
 <b>Your way</b>
 * Light, dark or system theme; your wallpaper's colours or one of five palettes; pure black for OLED screens
 * Every swipe and folder option in Settings
