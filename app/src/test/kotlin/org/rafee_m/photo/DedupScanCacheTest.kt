@@ -57,6 +57,25 @@ class DedupScanCacheTest {
         assertEquals(0, files.decodes)
     }
 
+    /**
+     * Removing metadata in place keeps the size, and "Keep the file's date" the date: the saved digest would still call
+     * the cleaned photo a byte-identical copy of the one that has its place.
+     */
+    @Test
+    fun aPhotoRewrittenWithTheSameSizeAndDateIsReadAgain() = runBlocking {
+        val picture = FakeDedupFiles.picture(seed = 18)
+        val photo = files.photo("/sd/DCIM/a.jpg", picture, content = "with place")
+        files.photo("/sd/DCIM/b.jpg", picture, content = "with place")
+        assertEquals(1, scanner.scan(scope, AnalysisOptions()).analysis.units.count { it.size > 1 })
+
+        files.files -= photo
+        files.photo("/sd/DCIM/a.jpg", picture, content = "w/o  place")
+        val state = checkNotNull(files.state(photo.path))
+        stores.renames.replaced(photo.path, before = state, now = state)
+
+        assertEquals(0, scanner.scan(scope, AnalysisOptions()).analysis.units.count { it.size > 1 })
+    }
+
     @Test
     fun theResultsOfAFileThatIsGoneAreForgotten() = runBlocking {
         files.photo("/sd/DCIM/a.jpg", FakeDedupFiles.picture(seed = 16))

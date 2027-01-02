@@ -85,11 +85,13 @@ class RenameJournal internal constructor(private val db: PhotoDatabase, private 
 
     /**
      * Whatever knew the file as it was knows it as it is: decisions, or Apply would take it for another photo, and the
-     * last rename, or it could not be undone for this one.
+     * last rename, or it could not be undone for this one. What a scan for duplicates read from it is forgotten: the
+     * new file can have the old size and date, and would still count as the same bytes as a copy made before.
      */
     override suspend fun replaced(path: String, before: FileState, now: FileState) = write {
         dao.updateItemFile(path, before.sizeBytes, before.modifiedMillis, now.sizeBytes, now.modifiedMillis)
         dao.updateStepFile(path, before.sizeBytes, before.modifiedMillis, now.sizeBytes, now.modifiedMillis)
+        db.dedupDao().deleteHashes(listOf(path))
     }
 
     private fun List<JournalStep>.rows(id: Long, start: Int) = mapIndexed { i, (step, file) ->
