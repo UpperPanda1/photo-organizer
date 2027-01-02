@@ -98,6 +98,8 @@ Nothing ran on a phone (`handoff.md` §11 item 15): the keyboard above all (a co
 
 **Numbers** (`scripts/verify.sh`, the code of `ce5c06a`, green): 1097 tests (+33), 0 failing; Android Lint 0 issues; release `classes.dex` 4,923,064 bytes (+83,844: the tag rules built before are in it now, with their screen); release APK 2,867,605 bytes.
 
+**CI:** the run of `627f9b9` failed on one old test, `BatchRenamerTest.stoppingKeepsWhatIsDone`: it began the rename on another thread before it set the hook that stops it, so on a busy machine the rename was done first. With the hook half a second late it failed here the same way; it now begins the rename once the hook is set, and passes with the same delay. Only the test was changed; the whole gate was not run again for it.
+
 **Next:** the phone check (`handoff.md` §11 items 12, 14 and 15), then tags in HEIC (plan step 9b).
 
 ## 2027-01-02 — Tags: rules, writing and undo; the screen designed

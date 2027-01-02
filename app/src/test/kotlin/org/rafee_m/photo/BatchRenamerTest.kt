@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -206,7 +207,8 @@ class BatchRenamerTest {
         val names = (1..5).map { "p$it.jpg" }.onEach { folder.add(it) }.toTypedArray()
         val batch = folder.batch(*names)
         val outcome = runBlocking {
-            val running = async(Dispatchers.Default) { renamer.start(batch, batch.plan(number)) }
+            // Begins with await: on a busy machine it was past the third file before anybody watched.
+            val running = async(Dispatchers.Default, CoroutineStart.LAZY) { renamer.start(batch, batch.plan(number)) }
             var renames = 0
             files.beforeRename = { if (++renames == 3) running.cancel() }
             runCatching { running.await() }.exceptionOrNull()
