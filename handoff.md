@@ -1,6 +1,6 @@
 # Handoff
 
-Everything a new session needs to start working. Last updated 2027-01-02, after the rules, the writing and the undo of **tags** were built and the screen designed, with two fixes to Remove metadata (`CHANGES.md` 2027-01-02). Before that: **Batch tools → Remove metadata** built as a whole, and Rename learned to leave single photos out (`CHANGES.md` 2026-12-31, both entries); a second review of the rename tool (engine, screens, roadmap) and four fixes from it (`CHANGES.md` 2026-12-29); a review of the whole app and the mark for saved search folders that are gone (`CHANGES.md` 2026-12-26, both entries); steps 3 to 5 of the batch tools plan (the whole rename tool with its screens, 2026-12-24), and Swipe & Organize sorting photos copied from a camera by the day they were taken. Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
+Everything a new session needs to start working. Last updated 2027-01-02, after **Batch tools → Tags** was built, rules, writing and screen, with two fixes to Remove metadata (`CHANGES.md` 2027-01-02, both entries). Before that: **Batch tools → Remove metadata** built as a whole, and Rename learned to leave single photos out (`CHANGES.md` 2026-12-31, both entries); a second review of the rename tool (engine, screens, roadmap) and four fixes from it (`CHANGES.md` 2026-12-29); a review of the whole app and the mark for saved search folders that are gone (`CHANGES.md` 2026-12-26, both entries); steps 3 to 5 of the batch tools plan (the whole rename tool with its screens, 2026-12-24), and Swipe & Organize sorting photos copied from a camera by the day they were taken. Before that: an audit of the whole app and nine fixes from it (`CHANGES.md` 2026-12-23), all on branch `claude/determined-hawking-2blu8x`. Before that: the swipe card's long-press folder list (branch `claude/gallant-ride-4or2z1`, 2026-12-11) was reviewed and merged with `main`, which had the 2026-11-30 work (predefined search locations, a few Find Duplicates fixes, a clearer Skip in the organizer's folder step); both are in `CHANGES.md`. Before that: Find Duplicates was built 2026-11-26/28 (branch `claude/deduplicator-plan`: plan, build in 16 commits, an adversarial review's fixes, a UI consistency check); its design and review history are in `CHANGES.md`.
 This file is a map: it points to the detailed docs instead of repeating them. Keep it current when the state, the to-do list, a command or a lesson changes.
 
 ## Contents
@@ -57,13 +57,14 @@ WHILE WORKING
 TASK: the batch tools go on (handoff.md §12.1).
 If I put findings from my phone check below, fix those first, each beginning with a failing test.
 
-Tags, plan step 9a: the screen (docs/plans/2026-12-23-batch-tools-plan.md §6.3 has the design, the state of each tag and
-   the reasons; the rules, the writing and the undo are built: TagEditor, BatchTagger). Done when:
-   - Batch tools -> Tags -> picker -> one page -> progress with Stop -> result with Undo, each through the real route;
-   - what each photo gets and loses is shown before, and the button does exactly that;
-   - TalkBack reads each tag's state; small phone with large text, light and dark looked at.
+Tags in HEIC and AVIF, plan step 9b, first half (docs/plans/2026-12-23-batch-tools-plan.md §7.4): photos that have an XMP
+   item already. Its new content goes where the old one was when it fits, else into a box at the end of the file, and
+   only the item's place and size in the table change. Done when:
+   - tags are read, added and removed in such photos, and the Tags screen does it (TagEditor, a TaggedPhoto);
+   - all other bytes stay where and as they were; ExifTool reads the tags back, libheif decodes the same pixels;
+   - a photo without XMP, damaged or unknown is refused with its reason; random damage never crashes it.
 
-Not in this session: tags in HEIC (step 9b), fix dates, the recycle bin.
+Not in this session: photos without XMP (the table has to grow), fix dates, the recycle bin.
 Phone findings: none yet
 ```
 
@@ -105,25 +106,25 @@ Each line exists because of something that happened, or is the project's working
 
 **Also built (2026-12-31, not run on a phone):** **Batch tools → Remove metadata**, complete for JPEG, PNG, WebP, HEIC and AVIF: location only, everything or chosen kinds and hidden videos; clean copies (one folder or beside; same names, or new ones by the whole rename form) or the originals replaced after a question; what each photo holds is shown before, a tap leaves a photo out; every written file is read again and checked. Rules: `:core:batch` `metadata/`; writing: `:core:data` `BatchCleaner`, `AndroidMetadataFiles`; screen: `:feature:batch` `clean/`. Design: the plan's §6.2.
 
-**Built without a screen (2027-01-02):** **tags**: reading, adding and removing keywords in JPEG, PNG and WebP (`:core:batch` `TagEditor`), written as safely as Remove metadata writes, with an exact undo (`:core:data` `BatchTagger`). Design of the screen: the plan's §6.3.
+**Also built (2027-01-02, not run on a phone):** **Batch tools → Tags**, for JPEG, PNG and WebP: every tag on the picked photos with what becomes of it, tags used before, what each photo gets and loses shown first; written into the photos as safely as Remove metadata writes; exact Undo on the result. Rules: `:core:batch` `TagEditor`; writing: `:core:data` `BatchTagger`; screen: `:feature:batch` `tags/`. Design: the plan's §6.3.
 
-**Not built:** the tags screen, tags in HEIC, MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
+**Not built:** tags in HEIC, MPEG-TS / MPEG-PS video (`.mts`, `.mpg`: "can’t be played"; owner 2026-11-26: not for now), folder library (rename, colours), Find Duplicates' excluded folders, editable preferred-folder list, home-card summary and similar videos, recycle bin (postponed by the owner), app-specific baseline profile and benchmarks (need an emulator).
 
-**Numbers to compare against** (2027-01-02, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container, **measured on commit `582b5c2`**; still valid when `git diff --stat 582b5c2 HEAD -- . ':!*.md'` prints nothing):
+**Numbers to compare against** (2027-01-02, `claude/determined-hawking-2blu8x`, from `scripts/verify.sh` in the cloud container, **measured on commit `ce5c06a`**; still valid when `git diff --stat ce5c06a HEAD -- . ':!*.md'` prints nothing):
 
 | Measure | Value | How to get it |
 |---|---|---|
 | `scripts/verify.sh` | green | — |
-| Tests | 1064, 0 failing (631 in `:app`, 149 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 9 in `:feature:batch`, 31 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules) | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
+| Tests | 1097, 0 failing (655 in `:app`, 150 in `:core:batch`, 92 in `:core:dedup`, 40 in `:core:session`, 17 in `:feature:batch`, 31 in `:feature:dedup`, 61 in `:feature:organizer`, 21 in `:core:designsystem`, the rest in the other modules) | test-result XML count, or `scripts/report-metrics.sh` (CI prints it) |
 | Android Lint | 0 issues in every category | `grep -c '<issue ' app/build/reports/lint-results-debug.xml`, or `scripts/report-metrics.sh` |
-| Release `classes.dex` | 4,839,220 bytes (+2,220 since 2026-12-31; the tag rules are left out of it until a screen uses them) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
-| Release APK file | 2,817,569 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
+| Release `classes.dex` | 4,923,064 bytes (+83,844 with the Tags tool) | `unzip -lv app/build/outputs/apk/release/*.apk \| grep classes.dex`, or `scripts/report-metrics.sh` |
+| Release APK file | 2,867,605 bytes, unsigned (padded; not a useful change metric) | `ls -l app/build/outputs/apk/release/` |
 | Start-up profile in release APK | present (`assets/dexopt/baseline.prof`, libraries only) | same `unzip -lv` |
 | CI | green on the branch head; about 12 min cold, about 1.5–2 min with the saved Gradle cache | Actions tab |
 
 **Never run on a device yet.** The owner has so far tried only the debug APK. See [section 11](#11-to-check-on-a-device).
 
-**Branch:** `claude/determined-hawking-2blu8x` (2026-12-23 to 2027-01-02, from `main` at `7ff5628`): the audit's fixes, steps 1 to 9 of the batch tools plan (9 without its screen) and the reviews of 2026-12-26 and 2026-12-29, not merged yet. Before it, `claude/fix-results-write-lock-init` (2026-12-12, from `main` at `087fd2f`): the Find Duplicates write lock declared before the screen's first work (`main`'s CI after pull request 7 failed on it); its pull request takes it into `main`. Before it, `claude/fix-flaky-results-test` (2026-12-12, from `0923503`): the write order and the results tests' waits; pull request 7 took it into `main`. Before that, `claude/gallant-ride-4or2z1` (2026-12-11/12): the card folder list in two commits on `91b2663`, then `main` merged into it on 2026-12-12 (`main` then held `claude/wizardly-davinci-gb5stc`, the 2026-11-30 work, through pull request 5); pull request 6 took it into `main`. The earlier branches: `claude/wizardly-davinci-gb5stc` (2026-11-30), `claude/deduplicator-plan` (2026-11-26 to 2026-11-28; the owner merged it as `91b2663`, "Intial deduplicator implementation") and `claude/busy-carson-mpjwll` (merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
+**Branch:** `claude/determined-hawking-2blu8x` (2026-12-23 to 2027-01-02, from `main` at `7ff5628`): the audit's fixes, steps 1 to 9a of the batch tools plan and the reviews of 2026-12-26 and 2026-12-29, not merged yet. Before it, `claude/fix-results-write-lock-init` (2026-12-12, from `main` at `087fd2f`): the Find Duplicates write lock declared before the screen's first work (`main`'s CI after pull request 7 failed on it); its pull request takes it into `main`. Before it, `claude/fix-flaky-results-test` (2026-12-12, from `0923503`): the write order and the results tests' waits; pull request 7 took it into `main`. Before that, `claude/gallant-ride-4or2z1` (2026-12-11/12): the card folder list in two commits on `91b2663`, then `main` merged into it on 2026-12-12 (`main` then held `claude/wizardly-davinci-gb5stc`, the 2026-11-30 work, through pull request 5); pull request 6 took it into `main`. The earlier branches: `claude/wizardly-davinci-gb5stc` (2026-11-30), `claude/deduplicator-plan` (2026-11-26 to 2026-11-28; the owner merged it as `91b2663`, "Intial deduplicator implementation") and `claude/busy-carson-mpjwll` (merged into `main`). Cloud commits are unsigned; the owner re-signs them (`docs/resign-commits.md`).
 
 ## 4. Documents and what each is for
 
@@ -153,7 +154,7 @@ Full file-by-file table: `SUMMARY.md` §2–§5. In short:
 | `core/session/` | Pure-Kotlin rules: `SessionEngine` (decide, skip, undo, re-sort, remove), `SortOrder`, models |
 | `core/data/` | Room database (`schemas/` = exported schema per version), `SessionStore`, `FolderStore`, `LiveSession(s)` (shared in-memory session, batched saving), `MediaLibrary` (MediaStore + folders), `FileOperations` (delete/move), `BatchRenamer` (batch rename with journal, undo, resume), `BatchCleaner` (removing metadata, each file checked), `BatchTagger` (tags, with an exact undo) |
 | `core/batch/` | Pure-Kotlin rules of the batch tools. Rename: patterns, order, numbers, clashes, what belongs together, safe order of steps, the way back. `metadata/`: what a photo tells, the same photo without it, and with other tags |
-| `feature/batch/` | Batch tools: `tools/` (their list, the last rename), `rename/` (form, preview, dialogs, view model), `RenameRunner` (progress and result), `clean/` (Remove metadata) |
+| `feature/batch/` | Batch tools: `tools/` (their list, the last rename), `rename/` (form, preview, dialogs, view model), `RenameRunner` (progress and result), `clean/` (Remove metadata), `tags/` (Tags) |
 | `core/dedup/` | Pure-Kotlin deduplicator search: exact stages, pHash and quality, pair search, sets, keeper rules, ORB, `DedupEngine` (all reading, once) and `Grouping` (per choice), marks, the last check before deleting |
 | `core/media/` | Showing media for both tools: thumbnails (system thumbnails, EXIF fallback), image models, size/date formatting, zoom math |
 | `core/designsystem/` | `PhotoTheme`, fallback palette, folder colours |
@@ -318,6 +319,16 @@ Use the **benchmark** APK (CI artifact `photo-organizer-benchmark-apk`, `docs/ci
     - Copies onto an SD card; take it out while running: the rest is listed with "its storage is not connected". Kill the app in the middle: no photo is damaged; is a hidden `.cleaning….part` file left (§13)?
     - TalkBack: a photo's row says its name, what is removed, and whether it is in.
 
+15. **Tags (2027-01-02), on copies first:**
+    - Photos from your own phone, a motion photo and one with HDR among them: add two tags. They look the same, the motion photo still moves, HDR still glows; digiKam, Lightroom or Windows' file properties on a computer show the tags. Does the phone's own gallery find them?
+    - Undo on the result: the tags are gone again. "You can undo it until you close this" is the only chance (or the row on the page, while the rest is gone on with): is that clear enough?
+    - The field with your own keyboard: a comma ends a tag; Done adds it and the keyboard stays for the next; swipe typing and suggestions; "+" at the field's end; the bar with the button comes back when the keyboard closes.
+    - Type a tag and tap the main button without "+": it is written too, and every row says so beforehand.
+    - Tap a tag that is on some of the photos: added to all, removed, as it was. Is that understood without reading the hint?
+    - A folder of thousands: how long until all tags show, does typing stay smooth, how long per 100 photos?
+    - A session in Swipe & Organize with decisions about tagged photos: Apply does not refuse them.
+    - TalkBack: a tag says on how many photos it is and what a double tap does; a photo's row says what it gets and loses.
+
 Record findings in `CHANGES.md` with the device, Android version and APK; turn each problem into a failing test before fixing it.
 
 ## 12. Upcoming to-do
@@ -326,11 +337,10 @@ Record findings in `CHANGES.md` with the device, Android version and APK; turn e
 
 | # | Step | Who | Why there |
 |---|---|---|---|
-| 1 | Phone check on copies, with the benchmark APK: Remove metadata (§11 item 14) and renaming (item 12), then Apply and Find Duplicates' delete (items 7, 9, 10) | Owner | Nothing has run on a phone, and two tools change files for good. Photos from real phones are what the cleaner has seen least of |
-| 2 | Tags: the screen (plan step 9a; design in the plan's §6.3) | Next session (§1) | Rules, writing and undo are built and tested; nothing uses them yet |
-| 3 | Tags in HEIC, first where a photo has XMP already, then where it has none (plan step 9b) | Later | The first half moves nothing in the file (plan §7.4). Needs samples from phones without private content |
-| 4 | Fix dates (plan step 10; the owner confirmed it on 2026-12-29) | Later | The same code again, so last |
-| 5 | Review of all batch tools, figures, docs (plan step 11) | Later | |
+| 1 | Phone check on copies, with the benchmark APK: Remove metadata (§11 item 14), Tags (item 15) and renaming (item 12), then Apply and Find Duplicates' delete (items 7, 9, 10) | Owner | Nothing has run on a phone, and three tools write into photos. Photos from real phones are what the cleaner has seen least of |
+| 2 | Tags in HEIC and AVIF where a photo has XMP already, then where it has none (plan step 9b) | Next session (§1) | The owner asked for HEIC from the start, and the Tags tool leaves those photos alone. The first half moves nothing in the file (plan §7.4). Samples from phones, without private content, would help |
+| 3 | Fix dates (plan step 10; the owner confirmed it on 2026-12-29) | Later | The same code again, so last |
+| 4 | Review of all batch tools, figures, docs (plan step 11) | Later | |
 
 **Waiting for the owner's decision:**
 - **Recycle bin:** postponed so far. Remove metadata can replace originals since 2026-12-31 (it asks first, and copies are the other choice): now two tools change photos for good, so the bin is worth more than before.
@@ -380,7 +390,7 @@ In order. The reason for each position is in brackets.
 The order is the table at the top of §12, the next step as a task is in §1. What they need to know:
 
 1. **Leaving photos out** of a rename is built (2026-12-31): `RenameBatch.plan(rule, leftOut)`; a photo counts with its raw file, video and edits.
-2. **Tags:** rules (`TagEditor`), writing and undo (`BatchTagger`) are built, for JPEG, PNG and WebP, without a screen. Photos with an HDR map or a hidden video are tagged like others: the plan's §6.3 says why nothing has to be refused. What the screen needs: `MetadataFiles.tags` (read), `tagsIn` (typed text), `tagKey` (same tag), `BatchTagger.tag` / `undo`, and the words for failures (`CleanFailure.label`).
+2. **Tags** are built for JPEG, PNG and WebP, screen and all. For HEIC: `HeifTables.kt` reads the tables; a `TaggedPhoto` (`TaggedFormats.kt`) is what `TagEditor` needs; the plan's §7.4 has the safe way for photos with XMP. The words on the screen that name the formats: `tags_not_supported`.
 3. **"Use another tool on these photos"** (plan §5.1): possible now that there are two tools; both take sources and media types (`Destination.Rename`, `Destination.Clean`).
 4. **Ideas not built, for the owner to decide:** named templates (now: the last six patterns), a manual order by dragging, renaming the photos of a swipe session.
 
@@ -393,7 +403,7 @@ The order is the table at the top of §12, the next step as a task is in §1. Wh
 | Sessions made before 2026-12-24 keep the date changed for photos copied from a camera (new ones read the date from the photo) | Such a session sorts them by the day they were copied | A new session on the same folder. Correcting old ones would mean opening their photos once: only if it bothers |
 | Find Duplicates' "Same scene" leaves out photos the index has no date taken for, also those with a date inside (MediaProvider source, `parseOptionalDateTaken`; not seen on a phone); they are also labelled as having no camera date | Series copied from a camera are not found as one scene | Read EXIF for them in the scan (`CameraData.kt`) and keep it with the saved results; owner to decide |
 | Remove metadata: a place that a camera writes only into its maker notes, or that sits in an unknown block behind the picture, is not seen by "Location only" when nothing else in the photo has one (seen with ExifTool on a Pentax and a Casio sample: the home town set in the camera) | The photo counts as "Nothing to remove" and keeps it | By choice (plan §6.2, Limits): else every camera photo would be rewritten. "Everything" takes it |
-| Removing metadata in place, and a tag that fits into a photo's spare room, change neither size nor date while "Keep the file's date" is on | A backup or sync program that goes by size and date does not notice: its copy keeps what was removed | The switch turned off. To be said on the screens; the words are for the owner to decide |
+| Removing metadata in place, and a tag that fits into a photo's spare room, change neither size nor date while "Keep the file's date" is on | A backup or sync program that goes by size and date does not notice: its copy keeps what was removed | The switch turned off. The Tags screen says so; Remove metadata does not yet (the words are for the owner to decide) |
 | An original rewritten with the same size and date, and the app killed in the moment before this is recorded (or the phone full) | Find Duplicates keeps that one photo's old scan result and may call it identical to a copy made before | Settings → Find Duplicates → saved scan data, clear. Forgetting it before each photo would cost a database write per photo; not worth it so far |
 | Remove metadata: an app killed while a photo is written leaves a hidden `.cleaning….part` file in the target folder; the original is whole | Stray hidden file | The same as for moves (last rows of this table): remove leftovers on the next run; owner to decide |
 | Remove metadata: a replaced original may lose its favourite star and get a new entry in the gallery's index (read in MediaProvider's source, not seen) | Favourites | Device check (section 11, item 14); if so, say it in the question before replacing |

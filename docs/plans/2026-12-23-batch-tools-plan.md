@@ -1,6 +1,6 @@
 # Batch tools — research, evaluation and implementation plan
 
-**Status:** steps 1 to 8 of §8 built (rename 2026-12-23/24, remove metadata 2026-12-31, branch `claude/determined-hawking-2blu8x`): both tools are complete and have not run on a phone. Of step 9 (tags) the rules and the writing are built (2027-01-02), the screen is designed (§6.3). Next: the device check, then the tags screen (`handoff.md` §12). The owner answered §9 on 2026-12-23 and 2026-12-29: tags inside the photos, the user chooses between copies and originals, HEIC is required, Fix dates stays. Built step by step, on the owner's go for each.
+**Status:** steps 1 to 8 of §8 built (rename 2026-12-23/24, remove metadata 2026-12-31, branch `claude/determined-hawking-2blu8x`): both tools are complete and have not run on a phone. Tags for JPEG, PNG and WebP (steps 9 and 9a) built 2027-01-02, not run on a phone either. Next: the device check, then tags in HEIC (`handoff.md` §12). The owner answered §9 on 2026-12-23 and 2026-12-29: tags inside the photos, the user chooses between copies and originals, HEIC is required, Fix dates stays. Built step by step, on the owner's go for each.
 
 **Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
 
@@ -283,7 +283,7 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 
 ### 6.3 Tags
 
-**Rules and writing built 2027-01-02** (JPEG, PNG, WebP; `TagEditor`, `BatchTagger`). **The screen is designed below and not built.** HEIC and AVIF: step 9b.
+**Built 2027-01-02** for JPEG, PNG and WebP: rules (`TagEditor`), writing (`BatchTagger`), screen (`feature/batch` `tags/`). HEIC and AVIF: step 9b.
 
 **Where tags are written**
 
@@ -314,17 +314,17 @@ The spaces most XMP blocks end with are used first: then the file keeps its size
 
 **Undo is exact:** what a change left out of the file (a few hundred bytes) is kept with its result; putting it back gives the same file, checked against its SHA-256, with its date. A photo that another program changed since is left alone, also when its size and date are the same. It is held in memory, for the result dialog. Not kept over a restart, on purpose: a run cut off needs no repair (each photo is finished or untouched), and a wrong tag can be removed with the same tool.
 
-**The screen** (sibling of Remove metadata: one page, same parts, `SettingsGroup`, `PhotoRow`, bar with one button)
+**The screen as built** (sibling of Remove metadata: one page, same parts)
 
 ```
 ┌ ←  Tags ────────────────────────┐
 │ Tags on these 38 photos         │
 │ ┌─────────────────────────────┐ │
 │ │ Add a tag ______________  + │ │   Done on the keyboard adds too; "Trip, Mum" gives two
-│ │ [✓ Family] [Beach · 12]     │ │   on all: filled · on some: outlined, with their number
-│ │ [+ Trip]   [− Mum]          │ │   added: filled, plus · going: struck through, minus
+│ │ [+ Trip] [✓ Family]         │ │   added: filled, plus · on all: filled, tick
+│ │ [Beach · 12] [− Mum]        │ │   on some: outlined, number · going: struck through, minus
 │ ├─────────────────────────────┤ │
-│ │ Used before                 │ │   the last 12 not shown above; a tap adds
+│ │ Used before                 │ │   the last 12 not shown above, or those with the letters typed
 │ │ [Garden] [Work] [Oslo]      │ │
 │ ├─────────────────────────────┤ │
 │ │ Keep the file's date   (on) │ │
@@ -333,11 +333,13 @@ The spaces most XMP blocks end with are used first: then the file keeps its size
 │ 3 files can't hold tags and are │
 │ left alone                      │
 │ ▣ IMG_0041.jpg              ☑  │
-│   + Trip   − Mum                │   what changes here, else the tags it has
+│   Adds: Trip                    │   what changes here, else the tags it has
+│   Removes: Mum                  │
 │ ▣ IMG_0042.heic                 │
-│   Can't be tagged yet           │
+│   Stays as it is: only JPEG, …  │
 ├─────────────────────────────────┤
-│ 3 photos have all this already. │
+│ Photos that are like this       │
+│ already are not touched.        │
 │ [     Change tags in 32     ]   │
 └─────────────────────────────────┘
 ```
@@ -345,11 +347,14 @@ The spaces most XMP blocks end with are used first: then the file keeps its size
 | Point | Decision | Why |
 |---|---|---|
 | What a tap on a tag does | On some photos: add to all → remove → as it was. On all: remove → as it was. Just typed: taken back | Three states, one finger, nothing hidden behind a long press; the line under each photo shows at once what it means |
-| TalkBack | The state in words ("Beach, on 12 of 38 photos, will be removed") and the steps as named actions | Colour and a stroke say nothing to it |
-| Order of tags | Added now, then by number of photos, then by name | A selection can have hundreds: the first 20, then "Show all" |
+| A tag still in the field | Counts like the others, and every row shows it | It would be lost without a word by a tap on the main button. A tag of the photos that stands in the field shows as "added"; a tap on it then means the tag, and empties the field |
+| TalkBack | The state in words ("On 12 of 38 photos"), and what a double tap does next ("add it to all photos") | Colour and a stroke say nothing to it |
+| Order of tags | Those only typed, then by number of photos, then by name; never changed by a tap or by leaving a photo out | A tag must not jump away under the finger. The first 20 (and all that change), then "Show all": a selection can have hundreds |
+| Spelling | As most of the photos have it | "Beach" and "beach" are one tag |
 | A question before | None: nothing is lost, the result has Undo | §5.3 |
-| Result | "Tags changed in 32 photos", failures with reasons, **Undo**, "Go on with the other", Close | As the other two tools |
-| Remembered | Tags used, and whether the date is kept; never the tags chosen | A batch must not get the last one's tags by habit |
+| Result | "32 photos have their new tags", failures with reasons, **Undo**, "Go on with the other", Close | As the other two tools |
+| What Undo takes back | Everything since the last result was closed, also after "Go on with the other"; the result says that it ends with Close, and a tap beside it does not close it | The first 36 photos would else lose their way back when the last 2 are tried again. Meanwhile the page itself offers the undo, as the rest may be impossible; it says that it ends with leaving |
+| Remembered | Tags used, and whether the date is kept; never the tags chosen | A batch must not get the last one's tags by habit. Going back to the picker forgets them too |
 | The date kept | On at first. Off for those whose backup program goes by size and date: a change that fits into the spaces alters neither | Found while building; the same holds for replacing originals in Remove metadata |
 | Videos, raw, GIF, HEIC | Counted before the start, each row says so | §5.3 |
 
@@ -426,7 +431,8 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 | 8 ✅ | Remove metadata screen | As 5 |
 | | *Usable on its own: device check here (open)* | |
 | 9 ✅ | Tags: rules, writing, undo (§6.3) | Other content unchanged byte for byte; ExifTool reads the tags back; undo gives the same file |
-| 9a | Tags: screen (§6.3) | As 5 |
+| 9a ✅ | Tags: screen (§6.3) | As 5 |
+| | *Usable on its own: device check here (open)* | |
 | 9b | **HEIC: add tags and dates** (§7.4) | As 7b, and every item's content unchanged after the table is rebuilt |
 | 10 | Fix dates: rules, then screen (two commits) | Table of real file-name patterns |
 | 11 | Review of the whole, performance figures, docs | `docs/performance.md` entry |
@@ -450,7 +456,7 @@ My calls, open to change: one home card; Rename first; no regular expressions; R
 
 - HEIC from phones: only files made by libheif (one of 1600 × 1200 pixels, one with two pictures) were cleaned; none from an iPhone, a Samsung or a Pixel.
 - Motion photos and Samsung's trailer: put together from their published or ExifTool's description, not taken from a phone.
-- Steps 9a, 9b and 10 are reading of code and documentation only. Steps 1 to 9 are built and tested, but not on a device.
+- Steps 9b and 10 are reading of code and documentation only. Steps 1 to 9a are built and tested, but not on a device.
 - That a tagged HDR photo still glows and a tagged motion photo still moves on a phone: the map and the video were found again by ExifTool, Pillow and our own reader only.
 - That favourites survive a rename on real phones with Android 12+ (read in the current MediaProvider source only; makers and older versions may differ).
 - Renaming on a real phone at all: speed per file, an SD card, a killed app. Tested on a computer's disk only.

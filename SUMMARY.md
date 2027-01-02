@@ -72,8 +72,9 @@ Milestones 0–4 of [`project.md`](project.md) (the app shell and the complete o
 | One short cross-fade for every screen change; back navigation; state survives rotation | |
 | Find Duplicates: several sessions; picker for what to check (ticking optional), then the predefined search locations (Settings page; tick, Select all, add, remove, Save in the step); scan with progress, Stop and saved results (continues where it left off); exact copies, similar photos (incl. edited copies) and same-scene sets; "How alike" levels; set page with Keep / Delete, Compare with shared zoom, Not duplicates; Delete with a question and a 5-second Undo, each file checked just before; its own settings page | Excluded folders, an editable preferred-folder list, similar videos |
 | Batch tools → Remove metadata: location only, everything or chosen kinds, hidden videos; what each photo holds, shown before; clean copies (one folder or beside; same or new names by the rename rules) or the originals replaced after a question; every file checked after writing; failures listed, the rest can be gone on with | Videos and raw files, sharing from the result |
+| Batch tools → Tags: every tag on the picked photos with what becomes of it (added to all, removed, as it is), tags typed or used before, what each photo gets and loses shown before; written into the photos (JPEG, PNG, WebP), exact Undo on the result | Tags in HEIC and AVIF |
 | Batch tools → Rename: picker, starting points, a pattern with words (date, time, number, old name, folder, camera, size, type) and their options, find and replace, order, numbering, live preview with files to check, single photos left out with a tap, progress with Stop, result with Undo; the last rename undone or finished later; last choices and patterns remembered; decisions, marks and scan results follow each file | Tags, fix dates |
-| Lint, detekt, 1021 tests, screenshot tests, release build, CI | |
+| Lint, detekt, 1097 tests, screenshot tests, release build, CI | |
 
 ## 2. Project map
 
@@ -88,7 +89,7 @@ photo-organizer/
 │   ├── media/                Showing media: thumbnails, image models, size/date formatting, zoom math
 │   └── session/              Swipe-session rules: decisions, undo, sorting (no UI, no Android)
 ├── feature/
-│   ├── batch/                Batch tools: their list, the rename and remove-metadata screens, progress and results
+│   ├── batch/                Batch tools: their list, the rename, remove-metadata and tags screens, progress and results
 │   ├── dedup/                Find Duplicates: sessions, scan, results, sets, delete, its settings page
 │   ├── home/                 Home screen
 │   ├── organizer/            Organizer screens: sessions, picker, swipe, review (and its own settings page)
@@ -261,7 +262,7 @@ Package `org.rafee_m.photo.core.data`. Applies `photo.room`. Exposes `:core:sess
 | `src/commonMain/.../RenameJournal.kt`, `RenameEntities.kt`, `RenameDao.kt` | Version 6 tables `rename_batch` (the last batch: how many steps done, whether going back; the one before it goes with the first `advance`) and `rename_step` (from, to, size and date of the file). Written before the first rename; progress and `followRenames` share one transaction. |
 | `src/commonMain/.../FollowRenames.kt` | What moves to a renamed file's new path: session items, single files among the sources of both tools' sessions, Find Duplicates' marks, fingerprints and verdicts. **A new table with file paths must be added here.** |
 | `src/commonMain/.../RenameFiles.kt`, `src/androidMain/.../AndroidRenameFiles.kt` | The storage as a batch rename needs it, and on Android; `announce` also empties the app's picture cache. `testRenameFiles()` for tests. |
-| `src/commonMain/.../BatchCleaner.kt`, `BatchTagger.kt`, `PhotoRun.kt` | Many photos, one after the other (`PhotoRun`: Stop, each fails alone with a `CleanFailure`, tells `ReplacedFiles` (the `RenameJournal`) of each replaced original, so decisions and the last rename still know it and a saved scan result is forgotten). `BatchCleaner` removes metadata (`CleanJob`: a copy, or the photo itself); `BatchTagger` changes tags in the photos themselves and gives the exact way back (`TagUndo`). No screen uses the tagger yet. |
+| `src/commonMain/.../BatchCleaner.kt`, `BatchTagger.kt`, `PhotoRun.kt` | Many photos, one after the other (`PhotoRun`: Stop, each fails alone with a `CleanFailure`, tells `ReplacedFiles` (the `RenameJournal`) of each replaced original, so decisions and the last rename still know it and a saved scan result is forgotten). `BatchCleaner` removes metadata (`CleanJob`: a copy, or the photo itself); `BatchTagger` changes tags in the photos themselves and gives the exact way back (`TagUndo`). |
 | `src/androidMain/.../AndroidMetadataFiles.kt`, `PhotoRewrite.kt`, `PhotoFile.kt` | One photo, safely. `PhotoRewrite`: temporary file → flushed → read again and checked → given its name; for cleaning, tagging and undoing tags alike. `Cleaning` and `Tagging` say what the check demands (nothing left, or the tags there; the rest the same by SHA-256; same size and rotation by Android's readers). `testMetadataFiles()` for tests, also with a faulty cleaner or tagger. |
 | `src/commonMain/.../RenameLibrary.kt`, `src/androidMain/.../AndroidRenameLibrary.kt` | A batch rename's input: photos from the index (`DedupListing`, hidden folders left out), every name in their folders, and EXIF (camera's clock, model, the date taken where the index has none), 4 files at a time. |
 | `src/androidMain/.../CameraData.kt` | EXIF for sessions and batch rename: `exifOf`, the camera's clock (`clock`, strict, with hundredths), `inPhoneZone`; `mapReadingFiles` opens many files, 4 at a time, and stops between two when cancelled. |
@@ -447,16 +448,20 @@ Package `org.rafee_m.photo.feature.batch`. Design: `docs/plans/2026-12-23-batch-
 
 | File | Role |
 |---|---|
-| `BatchRoutes.kt` | Entry points for navigation: `BatchToolsRoute`, `RenameRoute`, `CleanRoute`. |
-| `BatchDependencies.kt`, `FolderPickerSlot.kt` | What the screens need: `RenameLibrary`, the one `BatchRenamer`, `RenameSettingsStore`, whether favourites are lost (Android 11), and `CleanDependencies`; the app's folder picker. Built by `PhotoApp.batch`. |
+| `BatchRoutes.kt` | Entry points for navigation: `BatchToolsRoute`, `RenameRoute`, `CleanRoute`, `TagsRoute`. |
+| `BatchDependencies.kt`, `FolderPickerSlot.kt` | What the screens need: `RenameLibrary`, the one `BatchRenamer`, `RenameSettingsStore`, whether favourites are lost (Android 11), `CleanDependencies` and `TagDependencies`; the app's folder picker. Built by `PhotoApp.batch`. |
 | `RenameRunner.kt` | Runs one rename, continuation or undo and says how it goes (`RenameRun`). After Stop or an error it asks the journal what is left, never its own memory. |
-| `RenameRunDialog.kt`, `RunActions.kt` | Progress with Stop; result with Undo; stopped at a file (reason, Continue, Undo, Later; no Continue where it could only stop there again, `canContinue`); a rename or an undo that could not start. Used by both screens. |
-| `tools/` | The tools' list with the last rename: undone after a question, or finished first when half done (both tools are off until then: cleaning changes the sizes by which a rename knows its photos). |
+| `RenameRunDialog.kt`, `RunActions.kt` | Progress with Stop; result with Undo; stopped at a file (reason, Continue, Undo, Later; no Continue where it could only stop there again, `canContinue`); a rename or an undo that could not start. Used by the rename screen and the tools' list. |
+| `BatchParts.kt`, `RunParts.kt` | What the tools' pages share: a photo that a tap leaves out (`PhotoRow`), the bar with the one button (`BottomAction`), the page without photos (`NothingFound`), `rememberIsTyping`; the progress dialog and the list of failed photos. |
+| `tools/` | The tools' list with the last rename: undone after a question, or finished first when half done (all tools are off until then: cleaning and tagging change the sizes by which a rename knows its photos). |
 | `clean/CleanForm.kt`, `CleanSettingsStore.kt` | Every choice of Remove metadata; `choice` (what goes), `targetOf`, `namesBy`. Stored when a clean starts, but never whether originals were replaced. |
 | `clean/CleanState.kt`, `CleanViewModel.kt` | The photos, what each holds, those left out, and the copies' names, which belong to one set of choices (`isPlanned`), so the button does only what is shown. `showsDate`: a name that tells the date. |
 | `clean/CleanScreen.kt`, `CleanOptions.kt`, `CleanPhotos.kt` | One page: what to remove, how to save, the photos (a tap leaves one out); the bar says what is missing. Replacing asks. |
 | `clean/CopyNamesPage.kt` | New names for copies: the rename tool's form, preview and options. |
 | `clean/CleanRunner.kt`, `CleanRunDialog.kt`, `CleanRunActions.kt`, `CleanActions.kt`, `CleanLabels.kt` | Running with Stop; the result with each failed photo and "Go on with the other"; callbacks; words. |
+| `tags/TagForm.kt`, `TagState.kt`, `PickedPhotos.kt` | What becomes of each tag (`TagMark`; a tap goes through `TagChip.next`), and what that means for each photo. A tag still in the field counts already. `PickedPhotos`: all that does not depend on the choices, so that a letter typed counts no photo again. |
+| `tags/TagViewModel.kt`, `TagRunner.kt`, `TagSettingsStore.kt` | Lists and reads the photos, again after each run whatever their size and date say; runs, goes on with the rest, undoes: the way back is for everything since the last result was closed, the newest first. Stored: tags used (60), whether the date is kept. |
+| `tags/TagsScreen.kt`, `TagChips.kt`, `TagRunDialog.kt`, `TagsActions.kt` | One page: field, tags, tags used before, date, photos; the result with Undo, which only Close or Back closes. |
 | `rename/Listed.kt` | One list of files with what is around them and what was read from them, for both tools; `sampleName`. |
 | `rename/RenameForm.kt` | Every choice, as typed; `toRule`; `StartPoint` (Date and time, Text and number, …). |
 | `rename/RenameState.kt`, `RenameViewModel.kt` | The preview belongs to one form, one list of files and those left out (`isUpToDate`), so the button does only what is shown. Plans off the main thread on each change; opens photos once, when a choice needs it, 64 between two looks at newer changes; brings the list up to the storage after "files changed" or an undo. |
@@ -467,7 +472,7 @@ Package `org.rafee_m.photo.feature.batch`. Design: `docs/plans/2026-12-23-batch-
 | `rename/PreviewList.kt` | Order menu, "To check" filter, one row per file (a tap leaves it out) with its folder (when there are several), what follows it and what to know. |
 | `rename/RenameSettingsStore.kt` | The last rename's choices and the last six patterns, in the shared settings file; written when a rename starts. `unused`: choices not used yet, kept while the app runs. |
 | `rename/RenameLabels.kt`, `RenameActions.kt`, `HelpDialog.kt`, `BatchTestTags.kt` | Words for every choice, note and problem; the screen's callbacks; the list of words; test tags. |
-| Tests | `commonTest/RenameFormTest`; in `app/src/test`: `RenameViewModelTest`, `RenameRouteTest`, `CleanRouteTest`, `CleanFromHomeTest`, `BatchToolsTest`, `BatchScreenshotTest`. |
+| Tests | `commonTest/RenameFormTest`; in `app/src/test`: `RenameViewModelTest`, `RenameRouteTest`, `CleanRouteTest`, `CleanFromHomeTest`, `TagsRouteTest`, `TagRunnerTest`, `TagsFromHomeTest`, `BatchToolsTest`, `BatchScreenshotTest`; `commonTest/TagStateTest`. |
 
 ## 5. Tests
 
@@ -544,6 +549,7 @@ UI and integration tests live in `app/src/test` and run on the JVM (no device ne
 | `MetadataFilesTest.kt` | Removing metadata on real files, read back with Android's EXIF reader: copies, replaced originals, dates, each way to fail (nothing is left behind, the others go on), a faulty cleaner whose file is thrown away, a photo edited meanwhile, Stop; decisions and the last rename follow. |
 | `TagFilesTest.kt` | Tags written into real files and taken back byte for byte; each way to fail; a faulty editor whose file is thrown away; Stop; a decision follows. |
 | `CleanRouteTest.kt`, `CleanFromHomeTest.kt` | The Remove metadata screen with real taps on real files; and the whole way from home with both pickers. |
+| `TagsRouteTest.kt`, `TagRunnerTest.kt`, `TagsFromHomeTest.kt` | The Tags screen with real taps on real files: typing, the states of a tag and what TalkBack says of them, undo, going on with the rest, a photo changed meanwhile; runs and undos that are stopped and gone on with; and the whole way from home. |
 | `BatchToolsTest.kt` | The tools' list: undo after a question, a half-done rename finished before another, or left as it is when it can be neither continued nor undone; an undo that could not start. |
 | `BatchScreenshotTest.kt` | Golden images of the batch screens and their dialogs; the names in them come from the real rules. |
 | `BatchFixture.kt` | Real files, database in memory, settings file; only the index is made up (`IndexedLibrary`, which also counts opened photos). |
@@ -799,3 +805,5 @@ All options live in `feature/organizer/.../SwiperConfig.kt` with their defaults 
 | How typed text becomes tags | `tagsIn` (`Tags.kt`) |
 | What the check after writing demands | `Tagging.isTagged` (`AndroidMetadataFiles.kt`) |
 | Judge the editor by ExifTool | `CHANGES.md` 2027-01-02 says how |
+| What a tap on a tag does, in which order | `TagChip.next`, `TagForm.tapped` (`feature/batch` `tags/TagForm.kt`); its look and words: `Chip` (`TagChips.kt`) |
+| How many tags show at first, how many used before are offered and kept | `TAGS_AT_FIRST` (`TagChips.kt`), `MAX_SUGGESTIONS` (`TagState.kt`), `MAX_RECENT_TAGS` (`TagSettingsStore.kt`) |

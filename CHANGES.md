@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2027-01-02 (second task) — Batch tools: the Tags screen](#2027-01-02-second-task--batch-tools-the-tags-screen)
 - [2027-01-02 — Tags: rules, writing and undo; the screen designed](#2027-01-02--tags-rules-writing-and-undo-the-screen-designed)
 - [2026-12-31 (second task) — Rename: single photos left out](#2026-12-31-second-task--rename-single-photos-left-out)
 - [2026-12-31 — Batch tools: Remove metadata](#2026-12-31--batch-tools-remove-metadata)
@@ -45,6 +46,59 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2027-01-02 (second task) — Batch tools: the Tags screen
+
+**Asked:** build the tags screen; plan, build, verify, a second independent review, docs; commit and push.
+
+**Baseline:** the numbers of `582b5c2` (`handoff.md` §3); only `.md` files had changed since. 1064 tests, Android Lint 0 issues, `classes.dex` 4,839,220 bytes.
+
+### 1. What changed against the design of the same day, before building
+
+| Design | Fault | Built |
+|---|---|---|
+| Tags added now stand first | The tag just tapped would jump away under the finger | A tap never changes the order, nor does leaving a photo out |
+| A tag counts once it is added with "+" | One typed and not added would be lost by a tap on the main button | What stands in the field counts, and every row shows it |
+| An undo for each run | "Go on with the other 2" would drop the way back of the first 36 | One way back for everything since the last result was closed, newest first |
+| The result closes as the other tools' do | One tap beside it, and the undo is gone | Only Close and Back close it, and it says that the undo ends there |
+| Photos are read again after a run if size or date changed | A tag can go, or fit in, without changing either: the screen would show the old tags | Every photo written to is read again |
+
+### 2. Built
+
+- **Batch tools → Tags → picker → one page → progress with Stop → result with Undo.** Each tag on the picked photos with what becomes of it; a tap goes on: added to all, removed, as it was. Tags used before, those with the letters typed. Below, what each photo gets and loses; a tap leaves it out. Files that cannot be tagged are counted beforehand.
+- TalkBack hears each tag's state in words and what a double tap does next.
+- Remembered: the last 60 tags added, and whether files keep their date. Never what was chosen.
+- **Shared instead of copied:** the photo row, the bar, the empty page, the progress dialog and the list of failures now serve all three tools (`BatchParts.kt`, `RunParts.kt`). The screenshots of Rename are unchanged; in those of Remove metadata only the button's label moved by less than a pixel (it is centred now, for labels of two lines).
+- `BatchTagger.undo` says which photos it reached, so an undo that was stopped can be gone on with.
+
+### 3. How it was verified
+
+- 33 new tests: the state alone (8, among them 2,000 random rows of taps and typing, compared photo by photo with what each tag says), the screen with real taps on real files (13), runs and undos that are stopped and gone on with (3), the way from home through the picker (1), what an edit means (1), screenshots (7: light, dark, small phone with large text, all looked at).
+- **Speed:** a letter typed with 5,000 tagged photos took 2.7 ms on the build machine, as every photo was counted again; 0.4 ms since what depends only on the photos is kept apart (`PickedPhotos`).
+- **Deliberate breaks:** 20; 19 were caught at once. The twentieth showed a test that could not fail (after an undo the old tags are the right ones again); it was rewritten and catches it.
+
+**An independent review** (a second agent, reading and tracing only) found eight points, none that harms a photo; all are fixed:
+
+| Fault | Now |
+|---|---|
+| A tag of the photos typed in the field: its chip said "will be removed" or "on 1", while the rows and the button added it, and a tap could not change that | The chip counts what is typed; a tap on it means the tag, and empties the field |
+| After "Go on with the other", Back dropped the undo of the photos done before, and nothing said so; with the rest gone or damaged there was no way to it at all | The page offers that undo meanwhile, and says that it ends with leaving |
+| Two photos of one name in two folders counted as one when an undo failed, under the title "Stopped" | Counted by where they are |
+| A result that came while photos were still being read again could be missed, and the page would show old tags | Each is dealt with, one after the other |
+| "These photos have no tags yet" also with every photo left out | Only when it is so |
+| A tag to be added jumped to the front when the only photo that has it was left out | It stays |
+| The dialog after an undo that left some did not say that Close ends it; README and store text promised the undo without its limit | Said |
+| A long tag pushed out the number of its photos | The number stays |
+
+Found while waiting for it: after "go on" and an undo of all, another try covered only the rest. It is for all photos again.
+
+### 4. Not verified
+
+Nothing ran on a phone (`handoff.md` §11 item 15): the keyboard above all (a comma that empties the field, swipe typing), the bar that comes back when it closes, speed, TalkBack itself.
+
+**Numbers** (`scripts/verify.sh`, the code of `ce5c06a`, green): 1097 tests (+33), 0 failing; Android Lint 0 issues; release `classes.dex` 4,923,064 bytes (+83,844: the tag rules built before are in it now, with their screen); release APK 2,867,605 bytes.
+
+**Next:** the phone check (`handoff.md` §11 items 12, 14 and 15), then tags in HEIC (plan step 9b).
 
 ## 2027-01-02 — Tags: rules, writing and undo; the screen designed
 
