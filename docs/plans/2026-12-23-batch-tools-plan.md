@@ -1,6 +1,6 @@
 # Batch tools — research, evaluation and implementation plan
 
-**Status:** steps 1 to 8 of §8 built (rename 2026-12-23/24, remove metadata 2026-12-31, branch `claude/determined-hawking-2blu8x`): both tools are complete and have not run on a phone. Next: their device check, then tags, step 9 (`handoff.md` §12). The owner answered §9 on 2026-12-23 and 2026-12-29: tags inside the photos, the user chooses between copies and originals, HEIC is required, Fix dates stays. Built step by step, on the owner's go for each.
+**Status:** steps 1 to 8 of §8 built (rename 2026-12-23/24, remove metadata 2026-12-31, branch `claude/determined-hawking-2blu8x`): both tools are complete and have not run on a phone. Of step 9 (tags) the rules and the writing are built (2027-01-02), the screen is designed (§6.3). Next: the device check, then the tags screen (`handoff.md` §12). The owner answered §9 on 2026-12-23 and 2026-12-29: tags inside the photos, the user chooses between copies and originals, HEIC is required, Fix dates stays. Built step by step, on the owner's go for each.
 
 **Asked (owner):** a new home-screen item for batch image operations: batch renaming, batch tagging, batch EXIF removal; research what other apps offer, look at ImageToolbox in particular, judge what is worth building, propose the implementation and the UI flow (several home buttons, or one with sub-options), and look for what was missed.
 
@@ -282,10 +282,82 @@ Around it: replacements in the old name, letter case (keep, lower, UPPER, Each W
 **Limits, by choice:** a place a camera writes only into its maker notes (some Panasonic and Nikon compacts) is not seen by "Location only" when nothing else has one; it goes as soon as the photo is cleaned for another reason. What the picture itself shows is of course not touched. Not looked into: pictures inside PDF, RAW, GIF; videos as files of their own (the box reader for hidden videos is a start for them).
 
 ### 6.3 Tags
-- Written to the photo as standard keywords (XMP `dc:subject`; IPTC keywords too where the photo already has them, as Aves does), the field digiKam and Lightroom work with.
-- Shows the tags already on the selection with their count; add to all, or remove. Everything else in the XMP is kept as it was.
-- JPEG, PNG, WebP, HEIC. Undo: the tags before are stored with the batch.
-- No tag browser or search: that is a gallery (non-goal). Honest limit: phone galleries may not show these tags; one user reports Samsung's search ignores embedded keywords.
+
+**Rules and writing built 2027-01-02** (JPEG, PNG, WebP; `TagEditor`, `BatchTagger`). **The screen is designed below and not built.** HEIC and AVIF: step 9b.
+
+**Where tags are written**
+
+| Place | When | Why |
+|---|---|---|
+| XMP `dc:subject` | Always | The standard place; every program that knows tags reads it |
+| IPTC keywords | Only where the photo has IPTC values already | The rule of the Metadata Working Group, as ExifTool follows it. At most 64 bytes each: a longer tag is whole in XMP only |
+| The lists of digiKam, Lightroom and Windows (`TagsList`, `hierarchicalSubject`, `LastKeywordXMP`) | Only where the photo has them already | digiKam stops at the first list it finds: a tag missing there would seem lost. Removing "Paris" takes "Places/Paris" out too |
+
+- The tags shown are those of XMP and IPTC together; the first change writes them all to both.
+- "Beach" and "beach" are one tag. To change a spelling, remove and add in one edit.
+- Typed text is split at commas, semicolons and new lines, and freed of what XML cannot hold.
+- IPTC's checksum goes with a change: with a wrong one programs would take IPTC for newer than XMP, without one they read XMP.
+
+**A photo with an HDR map or a hidden video** (the question left open on 2026-12-31): **it is tagged like any other; it need not be refused.** Rule 2 of §6.2 is right for HEIC and stricter than a JPEG needs. A new or longer XMP block lies in the head, before everything else, so all that follows moves together:
+
+| What is found by a position | Counted from | After the head grew |
+|---|---|---|
+| HDR map, further pictures (MPF list) | the list itself, which is in the head too | Right, when what grew lies before the list; what grew behind it is added to each place |
+| The first picture's own size, in the same list | – | Corrected |
+| Motion photo (`MicroVideoOffset`, container lengths), Samsung's trailer | the end of the file | Right |
+| AFCP (captions behind the picture, old press programs) | the start of the file | Wrong: such a photo is left alone, unless nothing has to move |
+| A preview that only a camera's private notes point to | the EXIF block | Wrong by the growth, as after any program that writes tags. No viewer uses it |
+
+The spaces most XMP blocks end with are used first: then the file keeps its size and nothing moves at all.
+
+**Writing:** the same safe steps as §6.2, shared code (`PhotoRewrite`). Read again before it counts: the tags are there, and every byte that says nothing of tags is the same (SHA-256): picture, EXIF, colours, video. Only the head of a JPEG is read to work the change out.
+
+**Undo is exact:** what a change left out of the file (a few hundred bytes) is kept with its result; putting it back gives the same file, checked against its SHA-256, with its date. A photo that another program changed since is left alone, also when its size and date are the same. It is held in memory, for the result dialog. Not kept over a restart, on purpose: a run cut off needs no repair (each photo is finished or untouched), and a wrong tag can be removed with the same tool.
+
+**The screen** (sibling of Remove metadata: one page, same parts, `SettingsGroup`, `PhotoRow`, bar with one button)
+
+```
+┌ ←  Tags ────────────────────────┐
+│ Tags on these 38 photos         │
+│ ┌─────────────────────────────┐ │
+│ │ Add a tag ______________  + │ │   Done on the keyboard adds too; "Trip, Mum" gives two
+│ │ [✓ Family] [Beach · 12]     │ │   on all: filled · on some: outlined, with their number
+│ │ [+ Trip]   [− Mum]          │ │   added: filled, plus · going: struck through, minus
+│ ├─────────────────────────────┤ │
+│ │ Used before                 │ │   the last 12 not shown above; a tap adds
+│ │ [Garden] [Work] [Oslo]      │ │
+│ ├─────────────────────────────┤ │
+│ │ Keep the file's date   (on) │ │
+│ └─────────────────────────────┘ │
+│ Photos                          │
+│ 3 files can't hold tags and are │
+│ left alone                      │
+│ ▣ IMG_0041.jpg              ☑  │
+│   + Trip   − Mum                │   what changes here, else the tags it has
+│ ▣ IMG_0042.heic                 │
+│   Can't be tagged yet           │
+├─────────────────────────────────┤
+│ 3 photos have all this already. │
+│ [     Change tags in 32     ]   │
+└─────────────────────────────────┘
+```
+
+| Point | Decision | Why |
+|---|---|---|
+| What a tap on a tag does | On some photos: add to all → remove → as it was. On all: remove → as it was. Just typed: taken back | Three states, one finger, nothing hidden behind a long press; the line under each photo shows at once what it means |
+| TalkBack | The state in words ("Beach, on 12 of 38 photos, will be removed") and the steps as named actions | Colour and a stroke say nothing to it |
+| Order of tags | Added now, then by number of photos, then by name | A selection can have hundreds: the first 20, then "Show all" |
+| A question before | None: nothing is lost, the result has Undo | §5.3 |
+| Result | "Tags changed in 32 photos", failures with reasons, **Undo**, "Go on with the other", Close | As the other two tools |
+| Remembered | Tags used, and whether the date is kept; never the tags chosen | A batch must not get the last one's tags by habit |
+| The date kept | On at first. Off for those whose backup program goes by size and date: a change that fits into the spaces alters neither | Found while building; the same holds for replacing originals in Remove metadata |
+| Videos, raw, GIF, HEIC | Counted before the start, each row says so | §5.3 |
+
+Ideas not built, for the owner: "the folder's name as a tag"; choosing only the photos without tags; renaming a tag in one step (the rules can do it).
+
+**Limits:** a phone's gallery may not show these tags (one user reports that Samsung's search ignores them). Windows' old EXIF keywords (`XPKeywords`) are neither shown nor changed. Photoshop keeps a second checksum in its own XMP: it may read the 64-byte IPTC form of a long tag. A JPEG whose 64 KB of XMP are full is left alone, and so is a photo with two XMP or two IPTC blocks (programs do not agree on which one counts). A keyword that an IPTC block still has and XMP no longer does is shown, and goes back into XMP with the next change: telling which of the two is newer would need the block's checksum. Content credentials (C2PA) then say, rightly, that the photo was changed.
+
+- No tag browser or search: that is a gallery (non-goal).
 
 ### 6.4 Fix dates
 - **From the file name** (`IMG-20250220-WA0003`, `Screenshot_2025-02-20-14-15-03`, `PXL_…`), **shift** by days/hours/minutes (camera clock wrong), or **set** one date.
@@ -330,6 +402,7 @@ A HEIC file is a set of boxes: a table lists the items (picture tiles, EXIF, XMP
 | Change a value that is there (location only, a wrong date) | Edit inside the EXIF or XMP item when the new content is not longer | Moderate |
 | **Add** a tag or a date where there was none | A new item: put its content at the end of the file and rebuild the table. A larger table moves the picture data, so every stored position must be corrected | **Hard: the riskiest part of the plan** |
 
+- **A way with less risk for 9b** (found 2027-01-02, not tried): a photo that *has* an XMP item needs no larger table. The new XMP goes into a box at the end of the file, and only the item's place and size in the table are overwritten: nothing moves. Only photos without XMP need the table to grow, and there every stored position has to be corrected. Two steps, the safe one first.
 - Rotation in HEIC is stored outside EXIF, and the colour profile too: both survive removal.
 - Written as our own small reader and writer in `:core:batch`, with ImageToolbox as reference (notice kept for any code adapted). Every result is re-read before it counts; anything unusual in a file means it is left alone and reported.
 - Removing is built (2026-12-31); adding (tags, dates) is still the hard part. Checked with files made by libheif only.
@@ -352,7 +425,8 @@ One step = one commit, each with tests first, `scripts/verify.sh` green, screens
 | 7b ✅ | **HEIC and AVIF: read and remove** (§7.4) | Unit tests on built files; files made by libheif decode to the same pixels. Open: samples from phones |
 | 8 ✅ | Remove metadata screen | As 5 |
 | | *Usable on its own: device check here (open)* | |
-| 9 | Tags: keyword edit, then screen (two commits) | Other XMP content unchanged; read back with a second reader |
+| 9 ✅ | Tags: rules, writing, undo (§6.3) | Other content unchanged byte for byte; ExifTool reads the tags back; undo gives the same file |
+| 9a | Tags: screen (§6.3) | As 5 |
 | 9b | **HEIC: add tags and dates** (§7.4) | As 7b, and every item's content unchanged after the table is rebuilt |
 | 10 | Fix dates: rules, then screen (two commits) | Table of real file-name patterns |
 | 11 | Review of the whole, performance figures, docs | `docs/performance.md` entry |
@@ -376,7 +450,8 @@ My calls, open to change: one home card; Rename first; no regular expressions; R
 
 - HEIC from phones: only files made by libheif (one of 1600 × 1200 pixels, one with two pictures) were cleaned; none from an iPhone, a Samsung or a Pixel.
 - Motion photos and Samsung's trailer: put together from their published or ExifTool's description, not taken from a phone.
-- Steps 9 and 10 are reading of code and documentation only. Steps 1 to 8 are built and tested, but not on a device.
+- Steps 9a, 9b and 10 are reading of code and documentation only. Steps 1 to 9 are built and tested, but not on a device.
+- That a tagged HDR photo still glows and a tagged motion photo still moves on a phone: the map and the video were found again by ExifTool, Pillow and our own reader only.
 - That favourites survive a rename on real phones with Android 12+ (read in the current MediaProvider source only; makers and older versions may differ).
 - Renaming on a real phone at all: speed per file, an SD card, a killed app. Tested on a computer's disk only.
 - Which phone galleries show embedded keywords. Samsung: one user's report. Google Photos: no source found.
@@ -397,4 +472,7 @@ My calls, open to change: one home card; Rename first; no regular expressions; R
 - MediaProvider source, `renameForFuse`, `shouldBypassDatabase`, `parseOptionalDateTaken` (read 2026-12-24) — https://android.googlesource.com/platform/packages/providers/MediaProvider/
 - ExifTool 13.68 — `Samsung.pm` (trailer), `JPEG.pm`, `MPF.pm`, `QuickTime.pm`, its sample photos — https://exiftool.org
 - Motion Photo format — https://developer.android.com/media/platform/motion-photo-format · Ultra HDR — https://developer.android.com/media/platform/hdr-image-format
+- MPF, places counted from the list's own head: Skia, `SkJpegMultiPicture.h` — https://skia.googlesource.com/skia/+/HEAD/src/codec/SkJpegMultiPicture.h
+- digiKam reads the first list of tags it finds — https://bugs.kde.org/show_bug.cgi?id=481180
+- Keywords in XMP and IPTC, which one counts: ExifTool 13.55, `MWG.pm` — https://exiftool.org/TagNames/MWG.html · Windows' places for tags — https://learn.microsoft.com/en-us/windows/win32/wic/-wic-photoprop-system-keywords
 - Samsung gallery keywords, a user's report — https://r1.community.samsung.com/t5/discussion/samsung-galaxy-app-meta-data-help-please/m-p/30762088/highlight/true

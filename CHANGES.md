@@ -4,6 +4,7 @@ A report per working session, newest first. Each entry says what changed, why, h
 
 ## Contents
 
+- [2027-01-02 — Tags: rules, writing and undo; the screen designed](#2027-01-02--tags-rules-writing-and-undo-the-screen-designed)
 - [2026-12-31 (second task) — Rename: single photos left out](#2026-12-31-second-task--rename-single-photos-left-out)
 - [2026-12-31 — Batch tools: Remove metadata](#2026-12-31--batch-tools-remove-metadata)
 - [2026-12-29 — The rename tool reviewed again: engine, screens, roadmap](#2026-12-29--the-rename-tool-reviewed-again-engine-screens-roadmap)
@@ -44,6 +45,63 @@ A report per working session, newest first. Each entry says what changed, why, h
 - [2026-11-14 — Planning](#2026-11-14--planning)
 
 ---
+
+## 2027-01-02 — Tags: rules, writing and undo; the screen designed
+
+**Asked:** check the batch tools built so far, critically review the plan and say what comes next; prepare the backend for it, efficient and tested, and a UI/UX plan; a second reviewer; docs. Build and gate only after the implementation.
+
+**Baseline:** not run again; the numbers of `426d1b8` (`handoff.md` §3): only `.md` files had changed since. 1021 tests, Android Lint 0 issues, `classes.dex` 4,837,000 bytes.
+
+### 1. What the check of the tools found
+
+| Fault | Seen by | Now |
+|---|---|---|
+| A photo cleaned in place can keep its size (nothing moves with an HDR map or a video) and its date ("Keep the file's date"). Find Duplicates trusts both, so it went on calling the cleaned photo byte-identical to an uncleaned copy, and could propose to keep the copy that still has the place | Reading `CachedReader` with `BatchCleaner` in mind | A rewritten original forgets what a scan read from it (`RenameJournal.replaced`) |
+| "People and texts" missed the tags in Windows' own list when ExifTool had written it: without the "/" at the end of the namespace it counted as "Other data" | Comparing ExifTool's table of namespaces with ours | Both spellings are known |
+
+Not a fault, now written down (`handoff.md` §13): for the same reason a backup program that goes by size and date does not notice such a change.
+
+### 2. The open question of step 9, settled
+
+The plan held that a photo with an HDR map or a hidden video cannot get a longer head, as "nothing may move", and left open what to do with it. That rule comes from HEIC. In a JPEG the HDR map is found by a list that counts from itself, and videos and phones' trailers are found from the end of the file: bytes added in the head move all of them together. Only the first picture's size in that list has to be corrected. **So no photo is refused for it** (sources and table: the plan's §6.3).
+
+### 3. Built
+
+- **Rules** (`:core:batch`, `TagEditor`): XMP `dc:subject` always; IPTC and the lists of digiKam, Lightroom and Windows where a photo has them, or those programs would not see the change. Entries are put in and taken out by their place in the text, all else stays as written. The spaces of a packet are used first. For JPEG only the head is read.
+- **Writing** (`:core:data`, `BatchTagger`): the safe steps of Remove metadata, now shared (`PhotoRewrite`, `PhotoRun`); the written photo is read again: tags there, every other byte the same.
+- **Undo** gives the same file byte for byte, its date too; it holds only what the change left out. Kept in memory, for the result dialog; not stored, on purpose (plan §6.3).
+- **Screen:** designed (plan §6.3), not built. Nothing in the app uses the tags yet, so the release code does not grow by them.
+- **HEIC (step 9b):** a way with less risk found for photos that have XMP already (plan §7.4).
+
+### 4. How it was verified
+
+- **By other programs, on 65 files** (repeated after the last fix): ExifTool's sample photos of real cameras and files made with Pillow (several pictures in one file, a motion photo, progressive, CMYK, animated PNG and WebP, plain and transparent WebP), some with tags, IPTC and other programs' lists written by ExifTool. "Strand", "Größe" and "海 & Mum" added, two tags removed: 64 tagged, one refused (AFCP, below). ExifTool 13.55 reads exactly the tags expected in all 64, in IPTC too but for "海", which an old one-byte block cannot hold; no other value changed but the places that had to; the further pictures come out byte for byte the same; the 63 files Pillow can decode have identical pixels; the undo gave all 64 back. To repeat: run `TagEditor` over a folder from a small JVM program, then `exiftool -j -a -G1:4 -struct` before and after.
+- **Random:** 20,000 damaged files (always an answer; where a tag is written, all that must hold does) and 1,600 edits after one another, compared with a plain list.
+- **Remove metadata, before and after this session:** 65 files with each of the 63 possible choices give the same 4,095 results, but for the photo with Windows' list written by ExifTool (§1).
+- **Speed** on the build machine: finding a photo's tags reads about 200 bytes of a JPEG (0.003 ms), working out a change takes 0.05 ms. Writing costs about as much as cleaning: the photo is read three times (copy, two checksums) and the new file twice, mostly from the system's cache. Not measured on a phone.
+- **A mistake of this session, found by its tests:** a tag such as "Jörg" declared a block of old one-byte letters to be UTF-8, which would have garbled the names already in it.
+- **Deliberate breaks:** 20 (15 in the rules, 5 in the writing), all caught by a test.
+
+**A second reviewer** (an independent agent, asked to break it, with its own sample files) found six faults that the above had missed; each has a test now that failed before its fix:
+
+| Fault | Now |
+|---|---|
+| A caption in old one-byte letters was garbled for other programs when a tag with an umlaut was added: only the keywords had been looked at to tell how the block is written | All its texts decide |
+| Windows' own letters in old keywords ("Bob’s", "5 €") came out as control characters | Read and written as Windows had them |
+| An undo went through although another program had changed the tags since without changing size and date: that change was lost without a word | The tagged file's SHA-256 is compared first; such a photo is left alone |
+| A packet that ends with zeros became unreadable after a removal (Remove metadata had this too; the check after writing threw the file away) | Spaces go before the zeros |
+| AFCP, an old press format behind a picture, counts from the start of the file: a longer head broke it | Such a photo is left alone, unless nothing has to move |
+| A photo with two XMP or two IPTC blocks: only the first was read and changed | Left alone |
+
+A seventh is written down, not fixed (`handoff.md` §13): the app killed in the moment between a photo's replacement and its record leaves the old scan result.
+
+### 5. Not verified
+
+Nothing ran on a phone. That an HDR photo still glows and a motion photo still moves after tagging is concluded from ExifTool, Pillow and our own reader (plan §10).
+
+**Numbers** (`scripts/verify.sh`, the code of `582b5c2`, green): 1064 tests (+43), 0 failing; Android Lint 0 issues; release `classes.dex` 4,839,220 bytes (+2,220); release APK 2,817,569 bytes.
+
+**Next:** the phone check (`handoff.md` §11 items 12 and 14), then the tags screen (plan step 9a).
 
 ## 2026-12-31 (second task) — Rename: single photos left out
 
