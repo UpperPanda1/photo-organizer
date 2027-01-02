@@ -3,17 +3,17 @@
 package org.rafee_m.photo.core.batch.metadata
 
 /** A chunk of a WebP file with its head; [to] includes the byte that makes its size even. */
-private class WebpChunk(val type: String, val from: Long, val to: Long, val contentSize: Long)
+internal class WebpChunk(val type: String, val from: Long, val to: Long, val contentSize: Long)
 
 /** A WebP file is a row of chunks behind a head that holds the whole size and which chunks to expect. */
 internal object WebpFormat : PhotoFormat {
-    private const val HEAD = 12
-    private const val CHUNK_HEAD = 8
-    private const val FEATURES = "VP8X"
+    const val HEAD = 12
+    const val CHUNK_HEAD = 8
+    const val FEATURES = "VP8X"
     private const val EXIF = "EXIF"
-    private const val XMP = "XMP "
+    const val XMP = "XMP "
     private const val HAS_EXIF = 0x08
-    private const val HAS_XMP = 0x04
+    const val HAS_XMP = 0x04
     private const val EXIF_PREFIX = "Exif\u0000\u0000"
     private const val MAX_METADATA = 32L * 1024 * 1024
     private val OfPicture = setOf("VP8 ", "VP8L", "ALPH", "ANIM", "ANMF", "ICCP")
@@ -49,7 +49,7 @@ internal object WebpFormat : PhotoFormat {
         return CleanResult.Cleaned(found, pieces.result(), picture)
     }
 
-    private fun read(photo: PhotoBytes, end: Long): List<WebpChunk> = buildList {
+    fun read(photo: PhotoBytes, end: Long): List<WebpChunk> = buildList {
         var at = HEAD.toLong()
         while (at < end) {
             val head = photo.need(at, CHUNK_HEAD)
@@ -63,7 +63,7 @@ internal object WebpFormat : PhotoFormat {
         if (none { it.type in OfPicture }) damaged()
     }
 
-    private fun contentOf(photo: PhotoBytes, chunk: WebpChunk): ByteArray? =
+    fun contentOf(photo: PhotoBytes, chunk: WebpChunk): ByteArray? =
         if (chunk.contentSize > MAX_METADATA) null else photo.need(chunk.from + CHUNK_HEAD, chunk.contentSize.toInt())
 
     private fun find(photo: PhotoBytes, chunk: WebpChunk, finder: Finder) {
@@ -112,7 +112,7 @@ internal object WebpFormat : PhotoFormat {
         return bytes
     }
 
-    private fun chunkOf(type: String, content: ByteArray): ByteArray {
+    fun chunkOf(type: String, content: ByteArray): ByteArray {
         val chunk = ByteArray(CHUNK_HEAD + content.size + content.size % 2)
         type.latinBytes().copyInto(chunk)
         chunk.put32(4, content.size.toLong(), little = true)

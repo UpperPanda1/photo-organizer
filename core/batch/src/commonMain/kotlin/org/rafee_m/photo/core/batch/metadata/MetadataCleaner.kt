@@ -157,6 +157,17 @@ internal class Pieces {
         if (bytes.isNotEmpty()) list += Piece.Bytes(bytes)
     }
 
+    /** [new] in place of [old], which lies at [at]. What both begin and end with is copied, so little is held. */
+    fun replace(at: Long, old: ByteArray, new: ByteArray) {
+        val most = minOf(old.size, new.size)
+        val head = (0 until most).firstOrNull { old[it] != new[it] } ?: most
+        val rest = most - head
+        val tail = (1..rest).firstOrNull { old[old.size - it] != new[new.size - it] }?.minus(1) ?: rest
+        copy(at, at + head)
+        bytes(new.copyOfRange(head, new.size - tail))
+        copy(at + old.size - tail, at + old.size)
+    }
+
     fun zeros(count: Long) {
         if (count > 0) list += Piece.Zeros(count)
     }

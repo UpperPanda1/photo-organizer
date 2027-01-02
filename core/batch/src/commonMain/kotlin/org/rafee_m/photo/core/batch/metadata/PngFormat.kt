@@ -3,7 +3,7 @@
 package org.rafee_m.photo.core.batch.metadata
 
 /** A chunk of a PNG file, its size, type and checksum included. */
-private class Chunk(val type: String, val from: Long, val to: Long) {
+internal class Chunk(val type: String, val from: Long, val to: Long) {
     val contentSize: Long get() = to - from - CHUNK_FRAME
 }
 
@@ -12,12 +12,12 @@ private const val CHUNK_FRAME = 12
 /** A PNG is a row of chunks that never point to each other: what goes is cut out. */
 @Suppress("TooManyFunctions") // Small steps through one format.
 internal object PngFormat : PhotoFormat {
-    private const val SIGNATURE = "\u0089PNG\r\n\u001A\n"
+    const val SIGNATURE = "\u0089PNG\r\n\u001A\n"
     private const val EXIF = "eXIf"
     private const val TIME = "tIME"
     private const val PLAIN_TEXT = "tEXt"
-    private const val TEXT = "iTXt"
-    private const val XMP = "XML:com.adobe.xmp"
+    const val TEXT = "iTXt"
+    const val XMP = "XML:com.adobe.xmp"
 
     /** An XMP packet, and longer text no person wrote, is read; whatever is larger is no such thing. */
     private const val MAX_TEXT = 32L * 1024 * 1024
@@ -59,7 +59,7 @@ internal object PngFormat : PhotoFormat {
     /** A capital first letter means that nothing can be shown without the chunk. */
     private fun isPicture(type: String) = type.first() in 'A'..'Z' || type in OfPicture
 
-    private fun read(photo: PhotoBytes): List<Chunk> = buildList {
+    fun read(photo: PhotoBytes): List<Chunk> = buildList {
         var at = SIGNATURE.length.toLong()
         do {
             val head = photo.need(at, 8)
@@ -71,7 +71,7 @@ internal object PngFormat : PhotoFormat {
         } while (type != "IEND")
     }
 
-    private fun contentOf(photo: PhotoBytes, chunk: Chunk): ByteArray? =
+    fun contentOf(photo: PhotoBytes, chunk: Chunk): ByteArray? =
         if (chunk.contentSize > MAX_TEXT) null else photo.need(chunk.from + 8, chunk.contentSize.toInt())
 
     private fun find(photo: PhotoBytes, chunk: Chunk, finder: Finder) {
@@ -111,9 +111,9 @@ internal object PngFormat : PhotoFormat {
     private val NoParts = KeptParts(video = false, hdr = false)
 
     /** The keyword, a zero, "not compressed", and no language or translated keyword. */
-    private const val XMP_HEAD = XMP.length + 5
+    const val XMP_HEAD = XMP.length + 5
 
-    private fun packetIn(content: ByteArray): XmpPacket? =
+    fun packetIn(content: ByteArray): XmpPacket? =
         if (content.hasText(0, XMP + "\u0000\u0000\u0000\u0000\u0000")) {
             XmpPacket.of(content.copyOfRange(XMP_HEAD, content.size))
         } else {
@@ -142,7 +142,7 @@ internal object PngFormat : PhotoFormat {
         }
     }
 
-    private fun chunkOf(type: String, content: ByteArray): ByteArray {
+    fun chunkOf(type: String, content: ByteArray): ByteArray {
         val chunk = ByteArray(content.size + CHUNK_FRAME)
         chunk.put32(0, content.size.toLong())
         type.latinBytes().copyInto(chunk, 4)

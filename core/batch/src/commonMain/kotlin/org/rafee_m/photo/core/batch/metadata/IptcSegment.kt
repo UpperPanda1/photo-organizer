@@ -7,23 +7,23 @@ import org.rafee_m.photo.core.batch.metadata.MetadataKind.LOCATION
 import org.rafee_m.photo.core.batch.metadata.MetadataKind.OTHER
 import org.rafee_m.photo.core.batch.metadata.MetadataKind.PEOPLE
 
-private const val PHOTOSHOP = "Photoshop 3.0\u0000"
+internal const val PHOTOSHOP = "Photoshop 3.0\u0000"
 private const val RESOURCE = "8BIM"
 private const val IPTC = 0x0404
 private const val MARK = 0x1C
 
-/** One block of Photoshop's: its number, and where its content is. */
-private class Resource(val id: Int, val from: Int, val to: Int)
+/** One block of Photoshop's: its number, where it begins, and where its content is. */
+internal class Resource(val id: Int, val start: Int, val from: Int, val to: Int)
 
 /** One IPTC value with its head. */
-private class IptcValue(val record: Int, val number: Int, val from: Int, val to: Int)
+internal class IptcValue(val record: Int, val number: Int, val from: Int, val to: Int)
 
 /**
  * Photoshop's segment of a JPEG, which holds IPTC captions and tags, and Photoshop's own notes (print settings, a
  * preview, a digest of the IPTC part), which are for no other program.
  */
-internal class IptcSegment private constructor(private val bytes: ByteArray, private val resources: List<Resource>) {
-    private val iptc = resources.filter { it.id == IPTC }
+internal class IptcSegment private constructor(val bytes: ByteArray, val resources: List<Resource>) {
+    val iptc = resources.filter { it.id == IPTC }
 
     fun find(finder: Finder) {
         if (resources.any { it.id != IPTC && !bytes.isBlank(it.from, it.to) }) finder.add(OTHER)
@@ -51,7 +51,7 @@ internal class IptcSegment private constructor(private val bytes: ByteArray, pri
 
     /** Null when the block is not a row of whole values. */
     @Suppress("ReturnCount") // One way out for each way a damaged file shows.
-    private fun values(resource: Resource): List<IptcValue>? {
+    fun values(resource: Resource): List<IptcValue>? {
         val values = mutableListOf<IptcValue>()
         var at = resource.from
         while (at < resource.to && bytes.u8(at) == MARK) {
@@ -82,7 +82,7 @@ internal class IptcSegment private constructor(private val bytes: ByteArray, pri
                 val from = sizeAt + 4
                 val to = from + payload.u32(sizeAt)
                 if (to > payload.size) return null
-                resources += Resource(payload.u16(at + 4), from, to.toInt())
+                resources += Resource(payload.u16(at + 4), at, from, to.toInt())
                 at = (to + (to - from) % 2).toInt()
             }
             return if (at >= payload.size || payload.isBlank(at)) IptcSegment(payload, resources) else null

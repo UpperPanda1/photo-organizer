@@ -254,18 +254,17 @@ internal fun samsungTrailer(vararg blocks: Triple<Int, String, ByteArray>): Byte
 }
 
 /** The cleaned file, put together as the storage would. */
-internal fun CleanResult.Cleaned.apply(to: ByteArray): ByteArray =
-    if (!changes) {
-        to
-    } else {
-        pieces.map {
-            when (it) {
-                is Piece.Bytes -> it.bytes
-                is Piece.Copy -> to.copyOfRange(it.span.from.toInt(), it.span.to.toInt())
-                is Piece.Zeros -> ByteArray(it.count.toInt())
-            }
-        }.join()
-    }
+internal fun CleanResult.Cleaned.apply(to: ByteArray): ByteArray = if (changes) pieces.of(to) else to
+
+/** The file these pieces of [photo] make. */
+internal fun List<Piece>.of(photo: ByteArray): ByteArray =
+    map {
+        when (it) {
+            is Piece.Bytes -> it.bytes
+            is Piece.Copy -> photo.copyOfRange(it.span.from.toInt(), it.span.to.toInt())
+            is Piece.Zeros -> ByteArray(it.count.toInt())
+        }
+    }.join()
 
 internal fun CleanResult.Cleaned.pictureIn(photo: ByteArray): ByteArray =
     picture.map { photo.copyOfRange(it.from.toInt(), it.to.toInt()) }.join()

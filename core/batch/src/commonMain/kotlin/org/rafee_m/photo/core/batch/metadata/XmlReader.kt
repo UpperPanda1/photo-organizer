@@ -8,9 +8,14 @@ internal class XmlElement(
     val name: String,
     val attributes: List<XmlAttribute>,
     val start: Int,
+    /** What is inside begins here. */
+    val inside: Int,
     val parent: XmlElement?,
 ) {
     var end = 0
+
+    /** Where its closing tag begins; null when it is written as one tag (`<a/>`), which has no inside. */
+    var closing: Int? = null
     val children = mutableListOf<XmlElement>()
 
     /** This element and everything in it. */
@@ -69,6 +74,7 @@ internal class XmlReader(private val text: String) {
         val end = text.indexOf('>', at)
         val element = open
         if (end < 0 || element == null || text.substring(at + 2, end).trim() != element.name) return false
+        element.closing = at
         at = end + 1
         element.end = at
         open = element.parent
@@ -85,7 +91,7 @@ internal class XmlReader(private val text: String) {
             val isEmpty = text.startsWith("/>", at)
             if (isEmpty || text.startsWith(">", at)) {
                 at += if (isEmpty) 2 else 1
-                return name.isNotEmpty() && add(XmlElement(name, attributes, start, open), isEmpty)
+                return name.isNotEmpty() && add(XmlElement(name, attributes, start, at, open), isEmpty)
             }
             attributes += attribute(before) ?: return false
         }

@@ -8,13 +8,13 @@ internal class CleanPlan(val kinds: Set<MetadataKind>, val parts: KeptParts, val
     val isEverything: Boolean get() = kinds.size == MetadataKind.entries.size
 }
 
-private enum class SegmentKind { PICTURE, JFIF, EXIF, XMP, IPTC, COMMENT, IMAGE_LIST, HDR, UNREADABLE }
+internal enum class SegmentKind { PICTURE, JFIF, EXIF, XMP, IPTC, COMMENT, IMAGE_LIST, HDR, UNREADABLE }
 
 /** [content]: what is behind the marker and the size, only kept for metadata. */
-private class Segment(val kind: SegmentKind, val from: Long, val to: Long, val content: ByteArray = ByteArray(0))
+internal class Segment(val kind: SegmentKind, val from: Long, val to: Long, val content: ByteArray = ByteArray(0))
 
 /** One JPEG picture in a file, from its first marker to [end]. */
-internal class JpegImage private constructor(private val segments: List<Segment>, val end: Long) {
+internal class JpegImage private constructor(val segments: List<Segment>, val end: Long) {
     private val xmp: XmpPacket? = segments.find { it.kind == SegmentKind.XMP }?.let(::packetOf)
 
     val tellsOfHdr: Boolean get() = segments.any { it.kind == SegmentKind.HDR } || xmp?.tellsOfHdr == true
@@ -84,7 +84,7 @@ internal class JpegImage private constructor(private val segments: List<Segment>
         private const val SEGMENT_HEAD = 4
         private const val EXIF = "Exif\u0000"
         private const val EXIF_HEAD = 6
-        private const val XMP = "http://ns.adobe.com/xap/1.0/\u0000"
+        const val XMP = "http://ns.adobe.com/xap/1.0/\u0000"
         private const val JFIF_THUMBNAIL = 12
         private const val JFIF_SIZE = 14
         private const val SCAN = 0xDA
@@ -98,7 +98,7 @@ internal class JpegImage private constructor(private val segments: List<Segment>
                 null
             }
 
-        private fun packetOf(segment: Segment): XmpPacket? =
+        fun packetOf(segment: Segment): XmpPacket? =
             XmpPacket.of(segment.content.copyOfRange(XMP.length, segment.content.size))
 
         fun isAt(photo: PhotoBytes, at: Long): Boolean {

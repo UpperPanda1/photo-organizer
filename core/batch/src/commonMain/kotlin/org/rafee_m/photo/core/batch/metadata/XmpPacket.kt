@@ -3,6 +3,9 @@ package org.rafee_m.photo.core.batch.metadata
 /** What must stay readable of an XMP packet because the parts behind the picture stay. */
 internal data class KeptParts(val video: Boolean, val hdr: Boolean)
 
+/** The text from [start] until [end] goes, and [text] comes there, in the letters of the packet. */
+internal class TextChange(val start: Int, val end: Int, val text: String = "")
+
 /** How the letters of a packet are stored. Nearly always [BYTES]: UTF-8, whose tags are plain ASCII. */
 private enum class Letters { BYTES, UTF_16, UTF_16_LITTLE }
 
@@ -10,13 +13,14 @@ private enum class Letters { BYTES, UTF_16, UTF_16_LITTLE }
  * An XMP packet (XML) as text of one character per byte (or two, see [Letters]). Values are taken out by their place in
  * the text, so the rest stays exactly as written, and spaces make up for them: the packet keeps its size.
  */
+@Suppress("TooManyFunctions") // What is in the packet, and the few ways to read and change its text.
 internal class XmpPacket private constructor(
     private val text: String,
     private val root: XmlElement,
     private val letters: Letters,
 ) {
     /** Every property: an attribute or an element directly in a description. */
-    private val properties: List<Property> =
+    val properties: List<Property> =
         root.descriptions().flatMap { description ->
             description.attributes
                 .filterNot { it.isPartOfRdf(description) }
@@ -78,7 +82,31 @@ internal class XmpPacket private constructor(
                 .filter { it.name.localPart() == "xmptk" }
                 .forEach { gone += it.start to it.end }
         }
-        return bytesOf(cut(gone), letters)
+        return changed(gone.map { (start, end) -> TextChange(start, end) })
+    }
+
+    /** The first description, and through its parent the place for one more. */
+    val description: XmlElement get() = root.descriptions().first()
+
+    fun source(start: Int, end: Int): String = text.substring(start, end)
+
+    /** What an element or attribute says: the letters and entities of [source] resolved. */
+    fun read(source: String): String {
+        val letters = if (letters == Letters.BYTES) source.latinBytes().decodeToString() else source
+        return Written.replace(letters) { found ->
+            val (literal, number, name) = found.destructured
+            when {
+                number.isNotEmpty() -> letterOf(number) ?: found.value
+                name.isNotEmpty() -> Entities[name] ?: found.value
+                else -> literal
+            }
+        }
+    }
+
+    /** [value] as it is written between two tags of this packet. */
+    fun write(value: String): String {
+        val escaped = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        return if (letters == Letters.BYTES) escaped.encodeToByteArray().asLatin() else escaped
     }
 
     private fun XmlElement.goingInside(kinds: Set<MetadataKind>): List<Pair<Int, Int>> =
@@ -91,18 +119,31 @@ internal class XmpPacket private constructor(
     private fun ruleInside(name: String): MetadataKind? =
         if (name.startsWith("xmlns")) null else kindByName(name.localPart())
 
-    private fun cut(spans: List<Pair<Int, Int>>): String {
+    /**
+     * The packet with [changes] made. It keeps its size where it can: spaces make up for what goes, and what comes
+     * takes the place of the spaces most packets end with. Only without enough of them it grows.
+     */
+    fun changed(changes: List<TextChange>): ByteArray {
         val out = StringBuilder(text.length)
         var at = 0
-        for ((start, end) in spans.sortedBy { it.first }) {
-            if (start > at) out.append(text, at, start)
-            at = maxOf(at, end)
+        for (change in changes.sortedBy { it.start }) {
+            if (change.start > at) out.append(text, at, change.start)
+            out.append(change.text)
+            at = maxOf(at, change.end)
         }
         out.append(text, at, text.length)
-        val padding = " ".repeat(text.length - out.length)
-        val tail = out.lastIndexOf("<?xpacket")
         // Behind the last tag spaces mean nothing to XML; the packet's own end mark has to stay the last.
-        return if (tail > 0) out.insert(tail, padding).toString() else out.append(padding).toString()
+        val end = out.lastIndexOf("<?xpacket").takeIf { it > 0 } ?: out.length
+        // Zeros behind a text end it for some programs.
+        val tail = (end downTo 1).first { it == 1 || out[it - 1] != '\u0000' }
+        val missing = text.length - out.length
+        if (missing >= 0) {
+            out.insert(tail, " ".repeat(missing))
+        } else {
+            val spaces = (tail - 1 downTo 0).takeWhile { out[it].isWhitespace() }.size
+            out.deleteRange(tail - minOf(spaces, -missing), tail)
+        }
+        return bytesOf(out.toString(), letters)
     }
 
     /** The list of parts behind the picture (Google's "Container"): one element each. */
@@ -114,7 +155,7 @@ internal class XmpPacket private constructor(
 
     private fun XmlElement.has(part: Regex) = part.containsMatchIn(source())
 
-    private class Property(
+    class Property(
         val start: Int,
         val end: Int,
         val namespace: String,
@@ -138,6 +179,32 @@ internal class XmpPacket private constructor(
         private val ItemLength = Regex("""Length\s*(?:=\s*["']|>\s*)(\d{1,12})""")
         private val Tag = Regex("<[^>]*>")
         private val Comment = Regex("<!--[\\s\\S]*?-->")
+
+        /** A comment, text given literally, or a letter given by number or name. */
+        private val Written =
+            Regex("""<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)]]>|&(?:#(\d{1,7}|x[0-9a-fA-F]{1,6})|(\w{1,8}));""")
+        private val Entities = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'")
+
+        private fun letterOf(number: String): String? {
+            val code = if (number.startsWith("x")) number.drop(1).toInt(HEX) else number.toInt()
+            return when (code) {
+                in 1 until FIRST_SURROGATE, in AFTER_SURROGATES..LAST_SHORT -> code.toChar().toString()
+                in LAST_SHORT + 1..LAST_LETTER -> charArrayOf(
+                    (FIRST_SURROGATE + (code - LAST_SHORT - 1 shr HALF_BITS)).toChar(),
+                    (FIRST_LOW_SURROGATE + (code - LAST_SHORT - 1 and HALF_MASK)).toChar(),
+                ).concatToString()
+                else -> null
+            }
+        }
+
+        private const val HEX = 16
+        private const val FIRST_SURROGATE = 0xD800
+        private const val FIRST_LOW_SURROGATE = 0xDC00
+        private const val AFTER_SURROGATES = 0xE000
+        private const val LAST_SHORT = 0xFFFF
+        private const val LAST_LETTER = 0x10FFFF
+        private const val HALF_BITS = 10
+        private const val HALF_MASK = 0x3FF
 
         /** Null when [bytes] cannot be read as XMP. */
         fun of(bytes: ByteArray): XmpPacket? {
@@ -185,6 +252,6 @@ private fun XmlElement.descriptions(): List<XmlElement> =
 private fun XmlAttribute.isPartOfRdf(on: XmlElement): Boolean =
     name.startsWith("xmlns") || name.startsWith("xml:") || on.namespaceOf(name) == RDF
 
-private const val RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+internal const val RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 
 internal fun String.localPart(): String = substringAfter(':')
