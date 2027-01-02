@@ -54,6 +54,27 @@ object BatchTestTags {
     const val CLEAN_CLOSE = "clean_close"
     const val CLEAN_REST = "clean_rest"
 
+    const val TAGS_TOOL = "batch_tags_tool"
+    const val TAGS_LIST = "tags_list"
+    const val TAGS_FIELD = "tags_field"
+    const val TAGS_ADD = "tags_add"
+    const val TAGS_SHOW_ALL = "tags_show_all"
+    const val TAGS_KEEP_DATE = "tags_keep_date"
+    const val TAGS_PHOTO = "tags_photo"
+    const val TAGS_SUMMARY = "tags_summary"
+    const val TAGS_BUTTON = "tags_button"
+    const val TAGS_STOP = "tags_stop"
+    const val TAGS_UNDO = "tags_undo"
+    const val TAGS_OPEN_UNDO = "tags_open_undo"
+    const val TAGS_REST = "tags_rest"
+    const val TAGS_CLOSE = "tags_close"
+
+    /** The chip of a tag, as spelled. */
+    fun tag(label: String) = "tags_tag_$label"
+
+    /** The chip of a tag used before. */
+    fun recentTag(label: String) = "tags_recent_$label"
+
     /** The switch of one kind of metadata, by its `MetadataKind` name. */
     fun kind(name: String) = "clean_kind_$name"
 

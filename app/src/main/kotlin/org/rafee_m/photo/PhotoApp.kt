@@ -27,6 +27,7 @@ import org.rafee_m.photo.core.data.AndroidRenameFiles
 import org.rafee_m.photo.core.data.AndroidRenameLibrary
 import org.rafee_m.photo.core.data.BatchCleaner
 import org.rafee_m.photo.core.data.BatchRenamer
+import org.rafee_m.photo.core.data.BatchTagger
 import org.rafee_m.photo.core.data.DedupScanner
 import org.rafee_m.photo.core.data.FolderCheck
 import org.rafee_m.photo.core.data.HashCache
@@ -37,8 +38,10 @@ import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.media.addMediaThumbnails
 import org.rafee_m.photo.feature.batch.BatchDependencies
 import org.rafee_m.photo.feature.batch.CleanDependencies
+import org.rafee_m.photo.feature.batch.TagDependencies
 import org.rafee_m.photo.feature.batch.clean.CleanSettingsStore
 import org.rafee_m.photo.feature.batch.rename.RenameSettingsStore
+import org.rafee_m.photo.feature.batch.tags.TagSettingsStore
 import org.rafee_m.photo.feature.dedup.DedupConfig
 import org.rafee_m.photo.feature.dedup.DedupDependencies
 import org.rafee_m.photo.feature.dedup.DedupSettingsStore
@@ -145,6 +148,11 @@ class PhotoApp : Application(), SingletonImageLoader.Factory {
                 files = metadata,
                 cleaner = BatchCleaner(metadata, stores.renames),
                 settings = CleanSettingsStore(settingsFile, pictures.resolve(CLEANED_FOLDER).path),
+            ),
+            tags = TagDependencies(
+                files = metadata,
+                tagger = BatchTagger(metadata, stores.renames),
+                settings = TagSettingsStore(settingsFile),
             ),
         )
     }

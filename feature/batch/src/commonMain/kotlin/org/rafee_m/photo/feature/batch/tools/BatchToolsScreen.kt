@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.LocationOff
+import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -61,6 +62,8 @@ import org.rafee_m.photo.feature.batch.resources.batch_rename_note
 import org.rafee_m.photo.feature.batch.resources.batch_rename_note_favourites
 import org.rafee_m.photo.feature.batch.resources.batch_rename_note_others
 import org.rafee_m.photo.feature.batch.resources.batch_rename_summary
+import org.rafee_m.photo.feature.batch.resources.batch_tags
+import org.rafee_m.photo.feature.batch.resources.batch_tags_summary
 import org.rafee_m.photo.feature.batch.resources.batch_title
 import org.rafee_m.photo.feature.batch.resources.batch_undo
 import org.rafee_m.photo.feature.batch.resources.batch_undo_body
@@ -73,10 +76,12 @@ import org.rafee_m.photo.feature.batch.resources.batch_unfinished_undo_title
 
 private val CardShape = mirroredShape(large = 28.dp, small = 8.dp)
 
+@Suppress("LongParameterList") // One callback per user action.
 class BatchToolsActions(
     val onBack: () -> Unit,
     val onRename: () -> Unit,
     val onClean: () -> Unit,
+    val onTags: () -> Unit,
     val onContinue: () -> Unit,
     val onUndo: () -> Unit,
     val onLeave: () -> Unit,
@@ -140,6 +145,15 @@ fun BatchToolsScreen(
                     enabled = !halfDone,
                     onClick = actions.onClean,
                     modifier = Modifier.testTag(BatchTestTags.CLEAN_TOOL),
+                )
+                SettingsLink(
+                    title = stringResource(Res.string.batch_tags),
+                    summary = stringResource(Res.string.batch_tags_summary),
+                    icon = Icons.Rounded.Sell,
+                    // As above: tags change the size too.
+                    enabled = !halfDone,
+                    onClick = actions.onTags,
+                    modifier = Modifier.testTag(BatchTestTags.TAGS_TOOL),
                 )
             }
             if (last != null && !halfDone) LastRenameCard(last, onUndo = { askUndo = true })

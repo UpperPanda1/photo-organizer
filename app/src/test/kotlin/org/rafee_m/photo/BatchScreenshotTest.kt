@@ -30,6 +30,8 @@ import org.rafee_m.photo.core.batch.metadata.Findings
 import org.rafee_m.photo.core.batch.metadata.Look
 import org.rafee_m.photo.core.batch.metadata.MetadataKind
 import org.rafee_m.photo.core.batch.metadata.NotCleanable
+import org.rafee_m.photo.core.batch.metadata.NotTaggable
+import org.rafee_m.photo.core.batch.metadata.TagLook
 import org.rafee_m.photo.core.data.CleanFailure
 import org.rafee_m.photo.core.data.RenameFailure
 import org.rafee_m.photo.core.data.RenameRecord
@@ -54,6 +56,14 @@ import org.rafee_m.photo.feature.batch.rename.RenameActions
 import org.rafee_m.photo.feature.batch.rename.RenameForm
 import org.rafee_m.photo.feature.batch.rename.RenameScreen
 import org.rafee_m.photo.feature.batch.rename.RenameState
+import org.rafee_m.photo.feature.batch.tags.PickedPhotos
+import org.rafee_m.photo.feature.batch.tags.TagForm
+import org.rafee_m.photo.feature.batch.tags.TagRun
+import org.rafee_m.photo.feature.batch.tags.TagRunActions
+import org.rafee_m.photo.feature.batch.tags.TagRunDialog
+import org.rafee_m.photo.feature.batch.tags.TagState
+import org.rafee_m.photo.feature.batch.tags.TagsActions
+import org.rafee_m.photo.feature.batch.tags.TagsScreen
 import org.rafee_m.photo.feature.batch.tools.BatchToolsActions
 import org.rafee_m.photo.feature.batch.tools.BatchToolsScreen
 import org.robolectric.annotation.Config
@@ -118,13 +128,13 @@ class BatchScreenshotTest {
 
     @Test
     fun toolsLight() {
-        show { BatchToolsScreen(record(done = 214), false, BatchToolsActions({}, {}, {}, {}, {}, {})) }
+        show { BatchToolsScreen(record(done = 214), false, BatchToolsActions({}, {}, {}, {}, {}, {}, {})) }
         capture("batch_tools_light")
     }
 
     @Test
     fun toolsHalfDoneDark() {
-        show(dark = true) { BatchToolsScreen(record(done = 90), true, BatchToolsActions({}, {}, {}, {}, {}, {})) }
+        show(dark = true) { BatchToolsScreen(record(done = 90), true, BatchToolsActions({}, {}, {}, {}, {}, {}, {})) }
         capture("batch_tools_half_done_dark")
     }
 
@@ -132,14 +142,14 @@ class BatchScreenshotTest {
     @Config(qualifiers = "w320dp-h533dp-xhdpi")
     fun toolsHalfDoneSmallLargeFont() {
         show(fontScale = LARGE_FONT) {
-            BatchToolsScreen(record(done = 90), false, BatchToolsActions({}, {}, {}, {}, {}, {}))
+            BatchToolsScreen(record(done = 90), false, BatchToolsActions({}, {}, {}, {}, {}, {}, {}))
         }
         capture("batch_tools_half_done_small_large_font")
     }
 
     @Test
     fun leaveAsItIsDark() {
-        show(dark = true) { BatchToolsScreen(record(done = 90), false, BatchToolsActions({}, {}, {}, {}, {}, {})) }
+        show(dark = true) { BatchToolsScreen(record(done = 90), false, BatchToolsActions({}, {}, {}, {}, {}, {}, {})) }
         composeRule.onNodeWithTag(Tags.LAST_LEAVE).performClick()
         composeRule.waitForIdle()
         captureScreen("batch_tools_leave_dark")
@@ -336,6 +346,81 @@ class BatchScreenshotTest {
         val run = CleanRun.Finished(done = 36, asCopies = true, failed = failed, rest = failed.map { it.first }.toSet())
         show { CleanRunDialog(run, CleanRunActions({}, {}, {})) }
         captureScreen("clean_result_light")
+    }
+
+    /** Tags in each of their four states, photos that gain, lose and stay, and a video. */
+    private fun tagState(
+        form: TagForm = TagForm(add = listOf("Trip", "Beach"), remove = listOf("Mum")),
+        vararg tags: List<String> = arrayOf(
+            listOf("Family", "Mum", "Beach"),
+            listOf("Family", "Garden"),
+            listOf("Family"),
+        ),
+    ): TagState {
+        val looks = tags.map { TagLook(it) } + TagLook(emptyList(), NotTaggable.NOT_SUPPORTED)
+        return TagState(form, PickedPhotos(photos, photos.map { it.path }.zip(looks).toMap()))
+    }
+
+    @Composable
+    private fun TagsPage(
+        state: TagState,
+        recent: List<String> = listOf("Oslo", "Work", "Birthday", "Recipes"),
+        open: Int = 0,
+    ) = TagsScreen(state, recent, TagsActions({}, {}, {}, {}, {}, {}, {}, {}), open = open)
+
+    /** The rest is gone on with: what was done before can be undone from here. */
+    @Test
+    fun tagsGoingOnDark() {
+        show(dark = true) { TagsPage(tagState(), open = 36) }
+        capture("tags_going_on_dark")
+    }
+
+    @Test
+    fun tagsLight() {
+        show { TagsPage(tagState()) }
+        capture("tags_light")
+    }
+
+    @Test
+    fun tagsPhotosDark() {
+        show(dark = true) { TagsPage(tagState()) }
+        composeRule.onNodeWithTag(Tags.TAGS_LIST).performScrollToNode(hasText("VID_0007.mp4"))
+        capture("tags_photos_dark")
+    }
+
+    /** The first look: nothing chosen, no tags anywhere, none used before. */
+    @Test
+    fun tagsFirstLight() {
+        val none = tagState(TagForm(), emptyList(), emptyList(), emptyList())
+        show { TagsPage(none, recent = emptyList()) }
+        capture("tags_first_light")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h533dp-xhdpi")
+    fun tagsSmallLargeFont() {
+        val birthday = listOf("Grandmother’s eightieth birthday in Trondheim")
+        val long = tagState(TagForm(add = listOf("Trip")), birthday, emptyList(), listOf("Family"))
+        show(fontScale = LARGE_FONT) { TagsPage(long) }
+        capture("tags_small_large_font")
+        composeRule.onNodeWithTag(Tags.TAGS_LIST).performScrollToNode(hasText("VID_0007.mp4"))
+        capture("tags_photos_small_large_font")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h533dp-xhdpi")
+    fun tagsResultSmallLargeFont() {
+        val failed = listOf("IMG_0041.jpg" to CleanFailure.CHANGED, "IMG_0077.jpg" to CleanFailure.NO_ROOM)
+        val run = TagRun.Finished(36, failed, failed.map { it.first }.toSet(), canUndo = true, emptySet())
+        show(fontScale = LARGE_FONT) { TagRunDialog(run, TagRunActions({}, {}, {}, {})) }
+        captureScreen("tags_result_small_large_font")
+    }
+
+    @Test
+    fun tagsUndoneLight() {
+        val run = TagRun.Undone(35, listOf("IMG_0041.jpg" to CleanFailure.CHANGED), rest = 1, emptySet())
+        show { TagRunDialog(run, TagRunActions({}, {}, {}, {})) }
+        captureScreen("tags_undone_light")
     }
 
     private companion object {

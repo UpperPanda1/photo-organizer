@@ -23,6 +23,10 @@ Photo Organizer helps you clear out and sort a large photo library quickly, on y
 * As clean copies or in place of the originals; the picture itself is not changed, and every cleaned file is checked
 * JPEG, PNG, WebP, HEIC and AVIF
 
+<b>Tags</b>
+* Add tags to many photos at once, or remove them; they are written into the photos, where other programs find them
+* See what each photo gets before anything changes, and undo it right afterwards (JPEG, PNG and WebP)
+
 <b>Your way</b>
 * Light, dark or system theme; your wallpaper's colours or one of five palettes; pure black for OLED screens
 * Every swipe and folder option in Settings

@@ -13,22 +13,27 @@ import okio.Path.Companion.toOkioPath
 import org.rafee_m.photo.core.batch.PhotoTime
 import org.rafee_m.photo.core.batch.RenameFile
 import org.rafee_m.photo.core.batch.metadata.CleanChoice
+import org.rafee_m.photo.core.batch.metadata.TagEdit
 import org.rafee_m.photo.core.data.AndroidRenameLibrary
 import org.rafee_m.photo.core.data.BatchCleaner
 import org.rafee_m.photo.core.data.BatchRenamer
+import org.rafee_m.photo.core.data.BatchTagger
 import org.rafee_m.photo.core.data.CleanJob
 import org.rafee_m.photo.core.data.CleanedFile
 import org.rafee_m.photo.core.data.MetadataFiles
 import org.rafee_m.photo.core.data.RenameLibrary
 import org.rafee_m.photo.core.data.SETTINGS_FILE_NAME
+import org.rafee_m.photo.core.data.TagUndo
 import org.rafee_m.photo.core.data.openSettingsDataStore
 import org.rafee_m.photo.core.data.openStores
 import org.rafee_m.photo.core.data.testMetadataFiles
 import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.batch.BatchDependencies
 import org.rafee_m.photo.feature.batch.CleanDependencies
+import org.rafee_m.photo.feature.batch.TagDependencies
 import org.rafee_m.photo.feature.batch.clean.CleanSettingsStore
 import org.rafee_m.photo.feature.batch.rename.RenameSettingsStore
+import org.rafee_m.photo.feature.batch.tags.TagSettingsStore
 import java.io.File
 import java.nio.file.Files
 
@@ -50,12 +55,14 @@ internal class BatchFixture {
     val copies = File(folder.dir, "Cleaned")
     val metadata = WatchedMetadataFiles()
     val cleanSettings = CleanSettingsStore(dataStore, copies.path)
+    val tagSettings = TagSettingsStore(dataStore)
     val deps = BatchDependencies(
         library,
         renamer,
         settings,
         losesFavourites = false,
         clean = CleanDependencies(metadata, BatchCleaner(metadata, stores.renames), cleanSettings),
+        tags = TagDependencies(metadata, BatchTagger(metadata, stores.renames), tagSettings),
     )
 
     /** Photos called [names], each with every kind of metadata; the index knows them. */
@@ -114,11 +121,23 @@ internal class WatchedMetadataFiles(
     private val real: MetadataFiles = testMetadataFiles(),
 ) : MetadataFiles by real {
     var beforeClean: (CleanJob) -> Unit = {}
+    var beforeTag: (RenameFile) -> Unit = {}
+    var beforeTakeBack: (TagUndo) -> Unit = {}
     val announced = mutableListOf<String>()
 
     override fun clean(job: CleanJob, choice: CleanChoice, keepDate: Boolean): CleanedFile {
         beforeClean(job)
         return real.clean(job, choice, keepDate)
+    }
+
+    override fun tag(file: RenameFile, edit: TagEdit, keepDate: Boolean): CleanedFile {
+        beforeTag(file)
+        return real.tag(file, edit, keepDate)
+    }
+
+    override fun takeBack(undo: TagUndo): CleanedFile {
+        beforeTakeBack(undo)
+        return real.takeBack(undo)
     }
 
     override fun announce(paths: Collection<String>) {

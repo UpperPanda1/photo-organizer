@@ -17,6 +17,12 @@ import org.rafee_m.photo.feature.batch.clean.CleanViewModel
 import org.rafee_m.photo.feature.batch.rename.RenameActions
 import org.rafee_m.photo.feature.batch.rename.RenameScreen
 import org.rafee_m.photo.feature.batch.rename.RenameViewModel
+import org.rafee_m.photo.feature.batch.tags.TagRun
+import org.rafee_m.photo.feature.batch.tags.TagRunActions
+import org.rafee_m.photo.feature.batch.tags.TagRunDialog
+import org.rafee_m.photo.feature.batch.tags.TagViewModel
+import org.rafee_m.photo.feature.batch.tags.TagsActions
+import org.rafee_m.photo.feature.batch.tags.TagsScreen
 import org.rafee_m.photo.feature.batch.tools.BatchToolsActions
 import org.rafee_m.photo.feature.batch.tools.BatchToolsScreen
 import org.rafee_m.photo.feature.batch.tools.BatchToolsViewModel
@@ -26,7 +32,13 @@ import org.rafee_m.photo.feature.batch.tools.BatchToolsViewModel
 
 /** The batch tools' list (the home card's screen), with the last rename to undo or to finish. */
 @Composable
-fun BatchToolsRoute(deps: BatchDependencies, onBack: () -> Unit, onRename: () -> Unit, onClean: () -> Unit) {
+fun BatchToolsRoute(
+    deps: BatchDependencies,
+    onBack: () -> Unit,
+    onRename: () -> Unit,
+    onClean: () -> Unit,
+    onTags: () -> Unit,
+) {
     val viewModel = viewModel { BatchToolsViewModel(deps) }
     val last by viewModel.last.collectAsStateWithLifecycle()
     val run by viewModel.run.collectAsStateWithLifecycle()
@@ -37,6 +49,7 @@ fun BatchToolsRoute(deps: BatchDependencies, onBack: () -> Unit, onRename: () ->
             onBack = onBack,
             onRename = onRename,
             onClean = onClean,
+            onTags = onTags,
             onContinue = viewModel::resume,
             onUndo = viewModel::undo,
             onLeave = viewModel::leaveAsItIs,
@@ -127,6 +140,50 @@ fun CleanRoute(
             onClose = {
                 // Nothing done: another try, from here.
                 val leaves = (run as? CleanRun.Finished)?.let { it.done > 0 } == true
+                viewModel.closeResult()
+                if (leaves) onDone()
+            },
+        ),
+    )
+}
+
+/** Changes the tags of the photos in [sources]; [onDone] when the user is through with it. */
+@Composable
+fun TagsRoute(
+    deps: BatchDependencies,
+    sources: List<String>,
+    mediaTypes: Set<MediaType>,
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val viewModel = viewModel { TagViewModel(deps, sources, mediaTypes) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val run by viewModel.run.collectAsStateWithLifecycle()
+    TagsScreen(
+        state = state,
+        recent = recent,
+        actions = TagsActions(
+            onBack = onBack,
+            onType = viewModel::type,
+            onAdd = viewModel::add,
+            onTap = viewModel::tap,
+            onKeepDate = viewModel::keepDate,
+            onToggle = viewModel::toggle,
+            onStart = viewModel::start,
+            onUndo = viewModel::undo,
+        ),
+        open = (run as? TagRun.Idle)?.open ?: 0,
+    )
+    TagRunDialog(
+        run,
+        TagRunActions(
+            onStop = viewModel::stop,
+            onUndo = viewModel::undo,
+            onRest = viewModel::continueWithRest,
+            onClose = {
+                // Nothing done, or undone: another try, from here.
+                val leaves = (run as? TagRun.Finished)?.let { it.done > 0 } == true
                 viewModel.closeResult()
                 if (leaves) onDone()
             },

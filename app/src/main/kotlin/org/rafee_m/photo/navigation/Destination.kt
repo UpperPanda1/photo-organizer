@@ -67,6 +67,14 @@ sealed interface Destination : NavKey {
     @Serializable
     data class Clean(val sources: List<String>, val mediaTypes: List<String>) : Destination
 
+    /** The picker choosing what to tag. */
+    @Serializable
+    data object TagPick : Destination
+
+    /** Changing the tags of what the picker handed over: [sources], and `MediaType` names. */
+    @Serializable
+    data class Tags(val sources: List<String>, val mediaTypes: List<String>) : Destination
+
     /** The app's settings. */
     @Serializable
     data object Settings : Destination

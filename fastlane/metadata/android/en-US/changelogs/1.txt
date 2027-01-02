@@ -1,5 +1,5 @@
 First release.
 * Swipe & Organize: swipe photos and videos to keep, delete or skip, move them into folders from the tray or a long press, review every decision, then apply.
 * Find Duplicates: exact copies, similar photos and same-scene shots, compare with shared zoom, delete with a 5-second undo, predefined search locations.
-* Batch tools: rename by date, text or number with undo; remove metadata.
+* Batch tools: rename by date, text or number with undo; remove metadata; add and remove tags.
 * Settings: theme, colours, pure black, every swipe option.

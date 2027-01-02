@@ -61,7 +61,7 @@ internal class FormKeys(prefix: String) {
 private val RenameKeys = FormKeys("rename")
 
 /** Between stored entries and the fields of one: control characters no keyboard types. */
-private const val ENTRY = '\u0000'
+internal const val ENTRY = '\u0000'
 private const val FIELD = '\u0001'
 private const val REPLACEMENT_FIELDS = 3
 private const val IGNORE_CASE = "i"

@@ -13,6 +13,8 @@
     <string name="batch_rename_note_favourites">On Android 11, renamed photos lose their favourite star in the gallery.</string>
     <string name="batch_clean">Remove metadata</string>
     <string name="batch_clean_summary">Location, dates, camera and more, from copies or the originals</string>
+    <string name="batch_tags">Tags</string>
+    <string name="batch_tags_summary">Keywords inside the photos, which other programs find them by</string>
     <string name="batch_last_rename">Last rename</string>
     <string name="batch_last_summary">%1$s, %2$s</string>
     <plurals name="batch_files">
@@ -331,4 +333,74 @@
     <string name="clean_failure_changed">changed since it was looked into</string>
     <string name="clean_failure_name_taken">another file has the copy’s name by now</string>
     <string name="clean_failure_no_space">not enough space</string>
+
+    <!-- Tags -->
+    <string name="tags_nothing_title">Nothing to tag</string>
+    <string name="tags_heading">Tags on these photos</string>
+    <string name="tags_field">Add a tag</string>
+    <string name="tags_field_hint">Separate several with commas.</string>
+    <string name="tags_add">Add</string>
+    <string name="tags_none">These photos have no tags yet.</string>
+    <string name="tags_tap_hint">Tap a tag to add it to all photos or to remove it.</string>
+    <string name="tags_show_all">Show all %1$d</string>
+    <string name="tags_recent">Used before</string>
+    <string name="tags_keep_date_on">Galleries go on sorting by it. A backup that goes by date and size can miss the change.</string>
+    <string name="tags_keep_date_off">The file gets today’s date: backups notice the change, galleries may show it as new.</string>
+    <!-- Behind a tag: on how many photos it is. -->
+    <string name="tag_count">\u0020· %1$d</string>
+    <!-- What TalkBack says of a tag: how it is now, and what a double tap does ("Double tap to …"). -->
+    <string name="tag_state_all">On all photos</string>
+    <plurals name="tag_state_some">
+        <item quantity="one">On %1$d of %2$d photo</item>
+        <item quantity="other">On %1$d of %2$d photos</item>
+    </plurals>
+    <string name="tag_state_added">Will be added to all photos</string>
+    <string name="tag_state_removed">Will be removed</string>
+    <string name="tag_next_add">add it to all photos</string>
+    <string name="tag_next_remove">remove it from the photos</string>
+    <string name="tag_next_leave">leave it as it was</string>
+    <plurals name="tags_left_alone">
+        <item quantity="one">%1$d file can’t be tagged and is left alone.</item>
+        <item quantity="other">%1$d files can’t be tagged and are left alone.</item>
+    </plurals>
+    <string name="tags_adds">Adds: %1$s</string>
+    <string name="tags_removes">Removes: %1$s</string>
+    <string name="tags_has">Tags: %1$s</string>
+    <string name="tags_has_none">No tags</string>
+    <string name="tags_not_supported">Stays as it is: only JPEG, PNG and WebP photos can be tagged so far</string>
+    <string name="tags_bar_start">Choose what to add or to remove.</string>
+    <string name="tags_bar_nothing">The photos are like this already.</string>
+    <string name="tags_bar_some">Photos that are like this already are not touched.</string>
+    <string name="tags_bar_all">The pictures themselves stay as they are.</string>
+    <string name="tags_button_idle">Change tags</string>
+    <plurals name="tags_button">
+        <item quantity="one">Change tags in %1$d photo</item>
+        <item quantity="other">Change tags in %1$d photos</item>
+    </plurals>
+    <string name="tags_running">Changing tags… %1$d of %2$d</string>
+    <string name="tags_undoing">Undoing… %1$d of %2$d</string>
+    <string name="tags_failed_title">No tags were changed</string>
+    <plurals name="tags_done">
+        <item quantity="one">%1$d photo has its new tags.</item>
+        <item quantity="other">%1$d photos have their new tags.</item>
+    </plurals>
+    <string name="tags_undo_note">You can undo it until you close this.</string>
+    <string name="tags_open_undo">Undo the changes so far</string>
+    <plurals name="tags_open">
+        <item quantity="one">%1$d photo has its new tags. You can undo it until you leave this page.</item>
+        <item quantity="other">%1$d photos have their new tags. You can undo it until you leave this page.</item>
+    </plurals>
+    <string name="tags_not_undone_title">Nothing was undone</string>
+    <plurals name="tags_undone">
+        <item quantity="one">%1$d photo is exactly as it was.</item>
+        <item quantity="other">%1$d photos are exactly as they were.</item>
+    </plurals>
+    <plurals name="tags_not_undone">
+        <item quantity="one">%1$d photo keeps its new tags:</item>
+        <item quantity="other">%1$d photos keep their new tags:</item>
+    </plurals>
+    <plurals name="tags_undo_rest">
+        <item quantity="one">Undo the other %1$d</item>
+        <item quantity="other">Undo the other %1$d</item>
+    </plurals>
 </resources>

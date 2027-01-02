@@ -30,6 +30,7 @@ class BatchToolsTest {
     private val batch = BatchFixture()
     private var renames = 0
     private var cleans = 0
+    private var tags = 0
 
     @After
     fun tearDown() = batch.close()
@@ -45,7 +46,13 @@ class BatchToolsTest {
 
     private fun show() = composeRule.setContent {
         PhotoTheme(dynamicColor = false) {
-            BatchToolsRoute(batch.deps, onBack = {}, onRename = { renames++ }, onClean = { cleans++ })
+            BatchToolsRoute(
+                batch.deps,
+                onBack = {},
+                onRename = { renames++ },
+                onClean = { cleans++ },
+                onTags = { tags++ },
+            )
         }
     }
 
@@ -68,6 +75,8 @@ class BatchToolsTest {
         assertEquals(1, renames)
         composeRule.onNodeWithTag(Tags.CLEAN_TOOL).assertIsEnabled().performClick()
         assertEquals(1, cleans)
+        composeRule.onNodeWithTag(Tags.TAGS_TOOL).assertIsEnabled().performClick()
+        assertEquals(1, tags)
     }
 
     @Test
@@ -95,6 +104,7 @@ class BatchToolsTest {
         waitFor(Tags.LAST_CONTINUE)
         composeRule.onNodeWithText("The last rename is half done").assertExists()
         composeRule.onNodeWithTag(Tags.RENAME_TOOL).assertIsNotEnabled()
+        composeRule.onNodeWithTag(Tags.TAGS_TOOL).assertIsNotEnabled()
 
         composeRule.onNodeWithTag(Tags.LAST_CONTINUE).performClick()
 

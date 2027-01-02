@@ -24,6 +24,7 @@ import org.rafee_m.photo.core.session.MediaType
 import org.rafee_m.photo.feature.batch.BatchToolsRoute
 import org.rafee_m.photo.feature.batch.CleanRoute
 import org.rafee_m.photo.feature.batch.RenameRoute
+import org.rafee_m.photo.feature.batch.TagsRoute
 import org.rafee_m.photo.feature.dedup.DedupLocationStepRoute
 import org.rafee_m.photo.feature.dedup.DedupResultsRoute
 import org.rafee_m.photo.feature.dedup.DedupSearchLocationsRoute
@@ -178,6 +179,7 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     onBack = goBack,
                     onRename = { backStack.open(Destination.RenamePick) },
                     onClean = { backStack.open(Destination.CleanPick) },
+                    onTags = { backStack.open(Destination.TagPick) },
                 )
             }
             entry<Destination.RenamePick> {
@@ -227,6 +229,29 @@ fun AppNavigation(modifier: Modifier = Modifier) {
                     folderPicker = CopyFolderSlot(open = picking.open, start = picking::start) { onPicked ->
                         picking.Picker { folders -> folders.firstOrNull()?.let(onPicked) }
                     },
+                    onBack = goBack,
+                    onDone = { backStack.popTo(Destination.BatchTools) },
+                )
+            }
+            entry<Destination.TagPick> {
+                val access = rememberStorageAccess()
+                PickSourcesRoute(
+                    deps = app.organizer,
+                    purpose = PickerPurpose.TAG,
+                    hasAccess = access.granted,
+                    onRequestAccess = access.request,
+                    onClose = goBack,
+                    // The picker stays below: back returns to it with its choices.
+                    onPicked = { picked ->
+                        backStack.open(Destination.Tags(picked.sources, picked.mediaTypes.map { it.name }))
+                    },
+                )
+            }
+            entry<Destination.Tags> { tags ->
+                TagsRoute(
+                    deps = app.batch,
+                    sources = tags.sources,
+                    mediaTypes = tags.mediaTypes.map(MediaType::valueOf).toSet(),
                     onBack = goBack,
                     onDone = { backStack.popTo(Destination.BatchTools) },
                 )

@@ -83,6 +83,11 @@ ones to delete. No account, no ads, no tracking, and the app has no internet per
 - **Clean copies or the originals:** copies can get new names by the same rules as renaming; replacing originals asks first.
 - **The picture stays the same:** JPEG, PNG, WebP, HEIC and AVIF without re-encoding; rotation, colours and HDR are kept, and every cleaned file is read again before it counts.
 
+### Tag in batches
+- **Inside the photos:** tags are written as standard keywords, which programs such as digiKam and Lightroom read.
+- **All at a glance:** every tag on your selection, with the photos it is on; tap to add it to all or to remove it, and see what each photo gets before anything changes.
+- **Undo on the spot:** until the result is closed, each photo can go back to exactly what it was. For JPEG, PNG and WebP.
+
 ### Your way
 - **Themes:** light, dark or system; your wallpaper's colours or one of five palettes; pure black for OLED screens.
 - **Every option in Settings:** what each swipe does, how folders behave, and more.

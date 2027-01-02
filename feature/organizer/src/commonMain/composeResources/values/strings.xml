@@ -30,6 +30,7 @@
     <string name="picker_nothing_selected_rename">Tick folders or photos to rename. A folder includes its sub-folders.</string>
     <string name="picker_nothing_selected_duplicates">Tick folders or photos to check, or go on to your predefined locations.</string>
     <string name="picker_nothing_selected_clean">Tick folders or photos to remove metadata from. A folder includes its sub-folders.</string>
+    <string name="picker_nothing_selected_tag">Tick folders or photos to tag. A folder includes its sub-folders.</string>
     <string name="picker_selected_count">%1$s selected</string>
     <string name="picker_photos">Photos</string>
     <string name="picker_videos">Videos</string>
@@ -39,6 +40,7 @@
     <!-- The picker opened from Find Duplicates: its title and main button. -->
     <string name="picker_title_rename">Choose what to rename</string>
     <string name="picker_title_clean">Choose photos to clean</string>
+    <string name="picker_title_tag">Choose photos to tag</string>
     <string name="picker_title_duplicates">Choose what to check</string>
     <string name="picker_back">Back</string>
     <string name="picker_folders_title">Folders to sort into</string>
