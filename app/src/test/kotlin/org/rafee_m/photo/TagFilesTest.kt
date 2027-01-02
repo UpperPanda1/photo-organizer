@@ -85,7 +85,7 @@ class TagFilesTest {
         // b.jpg has the tag already: done, never touched, nothing to undo.
         assertEquals(3, outcome.done.size)
         assertEquals(listOf("a.jpg", "c.jpg"), outcome.undo.map { File(it.path).name })
-        assertEquals(emptyList<Any>(), tagger.undo(outcome.undo))
+        assertEquals(emptyList<Any>(), tagger.undo(outcome.undo).failed)
         assertArrayEquals(before[0], photos[0].readBytes())
         assertArrayEquals(tagged, photos[1].readBytes())
         assertArrayEquals(before[2], photos[2].readBytes())
@@ -98,7 +98,7 @@ class TagFilesTest {
         val (edited, fine) = batch.metadataPhotos("edited.jpg", "fine.jpg")
         val outcome = tag(edited, fine)
         edited.appendText("another app")
-        val failed = tagger.undo(outcome.undo)
+        val failed = tagger.undo(outcome.undo).failed
         assertEquals(listOf(CleanFailure.CHANGED), failed.map { it.second })
         assertTrue(edited.readText().endsWith("another app"))
         assertEquals(listOf(emptyList<String>()), tagsOf(fine))
@@ -114,7 +114,7 @@ class TagFilesTest {
         photo.writeBytes(edited.toByteArray(Charsets.ISO_8859_1))
         check(photo.setLastModified(date))
 
-        assertEquals(listOf(CleanFailure.CHANGED), tagger.undo(outcome.undo).map { it.second })
+        assertEquals(listOf(CleanFailure.CHANGED), tagger.undo(outcome.undo).failed.map { it.second })
         assertEquals(listOf(listOf("Plage")), tagsOf(photo))
         assertNothingLeftBehind()
     }

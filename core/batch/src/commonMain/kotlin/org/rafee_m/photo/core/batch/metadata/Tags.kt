@@ -1,7 +1,19 @@
 package org.rafee_m.photo.core.batch.metadata
 
 /** What to do with the tags of a photo. [remove] goes first, so a tag in both gets the spelling of [add]. */
-data class TagEdit(val add: List<String> = emptyList(), val remove: Set<String> = emptySet())
+data class TagEdit(val add: List<String> = emptyList(), val remove: Set<String> = emptySet()) {
+    // Worked out once, as one edit is asked about thousands of photos.
+    private val wanted by lazy { add.flatMap(::tagsIn).distinctBy { it.tagKey() } }
+    private val unwanted by lazy { remove.mapTo(HashSet()) { it.tagKey() } }
+
+    /** What this means for a photo that has the tags [now]; null when nothing. */
+    fun changeOf(now: List<String>): TagChange? {
+        val (going, staying) = now.partition { it.tagKey() in unwanted }
+        val known = staying.mapTo(HashSet()) { it.tagKey() }
+        val added = wanted.filter { it.tagKey() !in known }
+        return if (added == going) null else TagChange(staying + added, added, going)
+    }
+}
 
 /** Why the tags of a photo cannot be read or changed. */
 enum class NotTaggable {
@@ -45,15 +57,7 @@ fun String.tagKey(): String = trim().lowercase()
 private val Spaces = Regex("\\s+")
 private const val NoLetters = "\uFFFE\uFFFF"
 
-/** An [edit][TagEdit] for one photo: [all] it will have, of which [added] are new; [removed] are keys. */
-internal class TagChange(val all: List<String>, val added: List<String>, val removed: Set<String>)
-
-/** The change [edit] means for a photo that has the tags [now]; null when it means none. */
-internal fun changeOf(now: List<String>, edit: TagEdit): TagChange? {
-    val unwanted = edit.remove.mapTo(HashSet()) { it.tagKey() }
-    val (going, staying) = now.partition { it.tagKey() in unwanted }
-    val known = staying.mapTo(HashSet()) { it.tagKey() }
-    val added = edit.add.flatMap(::tagsIn).filter { known.add(it.tagKey()) }
-    val isNothing = added == going
-    return if (isNothing) null else TagChange(staying + added, added, going.mapTo(HashSet()) { it.tagKey() })
+/** What an edit does to one photo: [all] the tags it will have, those [added], and those [removed] as they were. */
+class TagChange(val all: List<String>, val added: List<String>, val removed: List<String>) {
+    internal val removedKeys: Set<String> = removed.mapTo(HashSet()) { it.tagKey() }
 }

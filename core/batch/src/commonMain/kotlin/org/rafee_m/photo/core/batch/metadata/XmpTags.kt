@@ -24,8 +24,8 @@ internal class XmpTags(private val packet: XmpPacket) {
         val home = subjects.firstOrNull { it.canGrow }.takeIf { change.all.isNotEmpty() }
         (subjects - setOfNotNull(home)).mapTo(changes) { TextChange(it.property.start, it.property.end) }
         if (home != null) {
-            val staying = home.tags.mapTo(HashSet()) { it.tagKey() } - change.removed
-            changes += home.changed(change.all.filter { it.tagKey() !in staying }) { it.tagKey() in change.removed }
+            val staying = home.tags.mapTo(HashSet()) { it.tagKey() } - change.removedKeys
+            changes += home.changed(change.all.filter { it.tagKey() !in staying }) { it.tagKey() in change.removedKeys }
         } else if (change.all.isNotEmpty()) {
             changes += newList(change.all)
         }
@@ -39,8 +39,8 @@ internal class XmpTags(private val packet: XmpPacket) {
             .flatMap { list ->
                 fun namesOf(path: String) = setOf(path.tagKey(), path.substringAfterLast(where.separator).tagKey())
                 val there = list.tags.flatMapTo(HashSet(), ::namesOf)
-                val added = change.added.filter { it.tagKey() !in there || it.tagKey() in change.removed }
-                list.changed(added) { path -> namesOf(path).any { it in change.removed } }
+                val added = change.added.filter { it.tagKey() !in there || it.tagKey() in change.removedKeys }
+                list.changed(added) { path -> namesOf(path).any { it in change.removedKeys } }
             }
 
     private fun list(property: XmpPacket.Property): WrittenList {

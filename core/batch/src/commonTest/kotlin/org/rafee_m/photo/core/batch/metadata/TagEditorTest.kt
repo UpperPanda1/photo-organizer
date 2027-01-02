@@ -479,6 +479,17 @@ class TagEditorTest {
         assertEquals(emptyList(), tagsIn(" , \n"))
     }
 
+    /** What a screen shows of an edit before it is made. */
+    @Test
+    fun whatAnEditMeansForOnePhoto() {
+        val edit = TagEdit(listOf("Trip, beach", "trip"), setOf("MUM", "Dad"))
+        val change = checkNotNull(edit.changeOf(listOf("Mum", "Beach", "Family")))
+        assertEquals(listOf("Trip"), change.added)
+        assertEquals(listOf("Mum"), change.removed)
+        assertEquals(listOf("Beach", "Family", "Trip"), change.all)
+        assertEquals(null, edit.changeOf(listOf("Trip", "Beach")))
+    }
+
     /** Many edits after another, compared with a plain list. */
     @Test
     fun manyEditsGiveTheSameAsAList() {

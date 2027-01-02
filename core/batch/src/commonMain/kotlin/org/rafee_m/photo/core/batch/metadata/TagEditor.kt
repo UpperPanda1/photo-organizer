@@ -32,7 +32,7 @@ object TagEditor {
     fun edit(photo: PhotoBytes, edit: TagEdit): TagResult = try {
         val opened = open(photo) ?: return TagResult.Refused(NotTaggable.NOT_SUPPORTED)
         val now = tagsOf(opened)
-        val change = changeOf(now, edit) ?: return TagResult.Edited(now, emptyList(), opened.untouched)
+        val change = edit.changeOf(now) ?: return TagResult.Edited(now, emptyList(), opened.untouched)
         // No packet only to hold no tags.
         val packet = opened.xmp ?: if (change.all.isEmpty()) null else XmpTags.emptyPacket()
         val xmp = packet?.let { XmpTags(it).with(change) }
