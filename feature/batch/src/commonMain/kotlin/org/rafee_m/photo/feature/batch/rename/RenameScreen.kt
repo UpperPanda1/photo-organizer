@@ -4,18 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
@@ -31,29 +25,27 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.component.DelayedProgress
 import org.rafee_m.photo.feature.batch.BatchTestTags
+import org.rafee_m.photo.feature.batch.NothingFound
 import org.rafee_m.photo.feature.batch.hiddenWhile
+import org.rafee_m.photo.feature.batch.rememberIsTyping
 import org.rafee_m.photo.feature.batch.resources.Res
 import org.rafee_m.photo.feature.batch.resources.batch_back
 import org.rafee_m.photo.feature.batch.resources.rename_all_left_out
@@ -97,7 +89,12 @@ fun RenameScreen(state: RenameState, recent: List<String>, actions: RenameAction
                 form == null || state.isLoading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
                     DelayedProgress()
                 }
-                state.files == 0 -> NothingToRename(Modifier.padding(padding))
+                state.files == 0 -> NothingFound(
+                    Icons.Rounded.DriveFileRenameOutline,
+                    Res.string.rename_nothing_title,
+                    Res.string.rename_nothing_body,
+                    Modifier.padding(padding),
+                )
                 else -> FormAndPreview(state, form, recent, actions, { page = Page.OPTIONS }, padding)
             }
         }
@@ -119,9 +116,7 @@ private fun RenameScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     // While typing on a small phone, the keyboard and the bar would leave no room for the field.
-    val keyboard = WindowInsets.ime
-    val density = LocalDensity.current
-    val typing by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+    val typing by rememberIsTyping()
     Scaffold(
         modifier = modifier.imePadding(),
         topBar = {
@@ -142,31 +137,6 @@ private fun RenameScaffold(
         bottomBar = { if (!state.isLoading && state.files > 0 && !typing) RenameBar(state, onRename) },
         content = content,
     )
-}
-
-@Composable
-private fun NothingToRename(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            Icons.Rounded.DriveFileRenameOutline,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(56.dp),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(Res.string.rename_nothing_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(Res.string.rename_nothing_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
 }
 
 /** How many files change, or what is still being done, above the one button that says exactly what it does. */

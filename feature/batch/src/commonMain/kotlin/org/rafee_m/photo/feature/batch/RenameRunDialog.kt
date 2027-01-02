@@ -2,23 +2,18 @@ package org.rafee_m.photo.feature.batch
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -40,7 +35,6 @@ import org.rafee_m.photo.feature.batch.resources.run_not_undone_body
 import org.rafee_m.photo.feature.batch.resources.run_not_undone_title
 import org.rafee_m.photo.feature.batch.resources.run_renamed
 import org.rafee_m.photo.feature.batch.resources.run_renaming
-import org.rafee_m.photo.feature.batch.resources.run_stop
 import org.rafee_m.photo.feature.batch.resources.run_stopped_at
 import org.rafee_m.photo.feature.batch.resources.run_stopped_earlier
 import org.rafee_m.photo.feature.batch.resources.run_stopped_for_good
@@ -58,21 +52,19 @@ import org.rafee_m.photo.feature.batch.resources.run_undone_title
 fun RenameRunDialog(run: RenameRun, actions: RunActions) {
     when (run) {
         RenameRun.Idle, RenameRun.Outdated -> Unit
-        is RenameRun.Running -> AlertDialog(
-            onDismissRequest = {},
-            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-            title = {
-                val title = if (run.undoing) Res.string.run_undoing else Res.string.run_renaming
-                Text(stringResource(title, (run.fraction * PERCENT).toInt()))
-            },
-            text = { LinearProgressIndicator(progress = { run.fraction }, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = {},
-            dismissButton = { DialogButton(Res.string.run_stop, BatchTestTags.RUN_STOP, actions.onStop) },
-        )
+        is RenameRun.Running -> {
+            val title = if (run.undoing) Res.string.run_undoing else Res.string.run_renaming
+            RunningDialog(
+                title = stringResource(title, (run.fraction * PERCENT).toInt()),
+                progress = run.fraction,
+                stopTag = BatchTestTags.RUN_STOP,
+                onStop = actions.onStop,
+            )
+        }
         is RenameRun.Renamed -> ResultDialog(
             title = stringResource(Res.string.run_done),
             onClose = actions.onClose,
-            other = { DialogButton(Res.string.batch_undo, BatchTestTags.RUN_UNDO, actions.onUndo) },
+            other = { DialogButton(stringResource(Res.string.batch_undo), BatchTestTags.RUN_UNDO, actions.onUndo) },
         ) { Text(pluralStringResource(Res.plurals.run_renamed, run.files, run.files)) }
         is RenameRun.Undone -> ResultDialog(stringResource(Res.string.run_undone_title), actions.onClose) {
             Undone(run.left)
@@ -105,7 +97,7 @@ private fun ResultDialog(
         onDismissRequest = onClose,
         title = { Text(title) },
         text = content,
-        confirmButton = { DialogButton(Res.string.batch_close, BatchTestTags.RUN_CLOSE, onClose) },
+        confirmButton = { DialogButton(stringResource(Res.string.batch_close), BatchTestTags.RUN_CLOSE, onClose) },
         dismissButton = other,
     )
 }
@@ -151,15 +143,15 @@ private fun StoppedDialog(run: RenameRun.Stopped, actions: RunActions) {
         },
         confirmButton = {
             if (run.canContinue) {
-                DialogButton(Res.string.batch_continue, BatchTestTags.RUN_CONTINUE, actions.onContinue)
+                DialogButton(stringResource(Res.string.batch_continue), BatchTestTags.RUN_CONTINUE, actions.onContinue)
             } else {
-                DialogButton(Res.string.batch_undo, BatchTestTags.RUN_UNDO, actions.onUndo)
+                DialogButton(stringResource(Res.string.batch_undo), BatchTestTags.RUN_UNDO, actions.onUndo)
             }
         },
         dismissButton = {
-            DialogButton(Res.string.run_later, BatchTestTags.RUN_CLOSE, actions.onClose)
+            DialogButton(stringResource(Res.string.run_later), BatchTestTags.RUN_CLOSE, actions.onClose)
             if (!run.undoing && run.canContinue) {
-                DialogButton(Res.string.batch_undo, BatchTestTags.RUN_UNDO, actions.onUndo)
+                DialogButton(stringResource(Res.string.batch_undo), BatchTestTags.RUN_UNDO, actions.onUndo)
             }
         },
     )
@@ -182,11 +174,6 @@ private fun Cause(cause: StopCause) = when (cause) {
         color = MaterialTheme.colorScheme.error,
     )
     StopCause.Earlier -> Text(stringResource(Res.string.run_stopped_earlier))
-}
-
-@Composable
-private fun DialogButton(label: StringResource, tag: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.testTag(tag)) { Text(stringResource(label)) }
 }
 
 private fun RenameFailure.label(): StringResource = when (this) {

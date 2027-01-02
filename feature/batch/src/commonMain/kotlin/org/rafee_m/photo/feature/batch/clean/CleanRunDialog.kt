@@ -1,55 +1,39 @@
 package org.rafee_m.photo.feature.batch.clean
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.feature.batch.BatchTestTags
+import org.rafee_m.photo.feature.batch.RunningDialog
+import org.rafee_m.photo.feature.batch.failedPhotos
 import org.rafee_m.photo.feature.batch.resources.Res
 import org.rafee_m.photo.feature.batch.resources.batch_close
 import org.rafee_m.photo.feature.batch.resources.clean_done_copies
 import org.rafee_m.photo.feature.batch.resources.clean_done_failed
 import org.rafee_m.photo.feature.batch.resources.clean_done_replaced
 import org.rafee_m.photo.feature.batch.resources.clean_done_title
-import org.rafee_m.photo.feature.batch.resources.clean_failed_file
 import org.rafee_m.photo.feature.batch.resources.clean_failed_title
 import org.rafee_m.photo.feature.batch.resources.clean_go_on
 import org.rafee_m.photo.feature.batch.resources.clean_running
 import org.rafee_m.photo.feature.batch.resources.clean_stopped_title
-import org.rafee_m.photo.feature.batch.resources.run_stop
 
 /** While running: progress that can only be stopped. Afterwards: what was done, and each photo that failed. */
 @Composable
 fun CleanRunDialog(run: CleanRun, actions: CleanRunActions) = when (run) {
     CleanRun.Idle -> Unit
-    is CleanRun.Running -> AlertDialog(
-        onDismissRequest = {},
-        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-        title = { Text(stringResource(Res.string.clean_running, run.done, run.total)) },
-        text = {
-            LinearProgressIndicator(
-                progress = { run.done.toFloat() / run.total },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = actions.onStop, modifier = Modifier.testTag(BatchTestTags.CLEAN_STOP)) {
-                Text(stringResource(Res.string.run_stop))
-            }
-        },
+    is CleanRun.Running -> RunningDialog(
+        title = stringResource(Res.string.clean_running, run.done, run.total),
+        progress = run.done.toFloat() / run.total,
+        stopTag = BatchTestTags.CLEAN_STOP,
+        onStop = actions.onStop,
     )
     is CleanRun.Finished -> Result(run, actions)
 }
@@ -73,16 +57,10 @@ private fun Result(run: CleanRun.Finished, actions: CleanRunActions) {
                         Text(pluralStringResource(done, run.done, run.done))
                     }
                 }
-                if (run.failed.isNotEmpty()) {
-                    item { Text(pluralStringResource(Res.plurals.clean_done_failed, run.failed.size, run.failed.size)) }
-                    items(run.failed) { (name, reason) ->
-                        Text(
-                            stringResource(Res.string.clean_failed_file, name, stringResource(reason.label)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
+                failedPhotos(
+                    { pluralStringResource(Res.plurals.clean_done_failed, run.failed.size, run.failed.size) },
+                    run.failed,
+                )
             }
         },
         confirmButton = {

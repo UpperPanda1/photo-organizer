@@ -1,32 +1,21 @@
 package org.rafee_m.photo.feature.batch.clean
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -40,13 +29,14 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.rafee_m.photo.core.designsystem.component.BarTitle
 import org.rafee_m.photo.core.designsystem.component.DelayedProgress
 import org.rafee_m.photo.feature.batch.BatchTestTags
+import org.rafee_m.photo.feature.batch.BottomAction
+import org.rafee_m.photo.feature.batch.NothingFound
+import org.rafee_m.photo.feature.batch.PhotosHeader
 import org.rafee_m.photo.feature.batch.hiddenWhile
 import org.rafee_m.photo.feature.batch.rename.RenameActions
 import org.rafee_m.photo.feature.batch.resources.Res
@@ -66,6 +56,7 @@ import org.rafee_m.photo.feature.batch.resources.clean_bar_replace
 import org.rafee_m.photo.feature.batch.resources.clean_button_copies
 import org.rafee_m.photo.feature.batch.resources.clean_button_idle
 import org.rafee_m.photo.feature.batch.resources.clean_button_replace
+import org.rafee_m.photo.feature.batch.resources.clean_left_alone
 import org.rafee_m.photo.feature.batch.resources.clean_looking
 import org.rafee_m.photo.feature.batch.resources.clean_naming
 import org.rafee_m.photo.feature.batch.resources.clean_nothing_body
@@ -102,15 +93,20 @@ fun CleanScreen(
                 form == null || state.photos == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
                     DelayedProgress()
                 }
-                state.photos.isEmpty() -> NothingToClean(Modifier.padding(padding))
+                state.photos.isEmpty() -> NothingFound(
+                    Icons.Rounded.LocationOff,
+                    Res.string.clean_nothing_title,
+                    Res.string.clean_nothing_body,
+                    Modifier.padding(padding),
+                )
                 // Padded itself, not its content: what is scrolled to for TalkBack or a keyboard must not end up
                 // behind the bar at the bottom.
                 else -> LazyColumn(Modifier.fillMaxSize().padding(padding).testTag(BatchTestTags.CLEAN_LIST)) {
                     item(key = "what") { WhatToRemove(state, form, actions.onChange) }
                     item(key = "save") { HowToSave(state, form, actions, onNames = { names = true }) }
-                    item(key = "photos") { PhotosHeader(state) }
+                    item(key = "photos") { PhotosHeader(leftAlone(state)) }
                     items(state.photos, key = { it.path }, contentType = { "photo" }) { photo ->
-                        PhotoRow(state, form, photo, actions.onToggle)
+                        CleanPhotoRow(state, form, photo, actions.onToggle)
                     }
                 }
             }
@@ -167,59 +163,29 @@ private fun CleanScaffold(
 }
 
 @Composable
-private fun NothingToClean(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            Icons.Rounded.LocationOff,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(56.dp),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(Res.string.clean_nothing_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(Res.string.clean_nothing_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
+private fun leftAlone(state: CleanState): String? = if (state.isLooked && state.notCleanable > 0) {
+    pluralStringResource(Res.plurals.clean_left_alone, state.notCleanable, state.notCleanable)
+} else {
+    null
 }
 
-/** What is still missing or what will happen, above the one button that says exactly what it does. */
 @Composable
 private fun CleanBar(state: CleanState, onClean: () -> Unit) {
     val reading = state.reading
     val total = state.photos?.size ?: 0
-    val progress = when {
-        !state.isLooked -> state.looks.size.toFloat() / total
-        reading != null -> reading.done.toFloat() / reading.total
-        else -> null
-    }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 2.dp) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            if (progress != null) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            Text(
-                barText(state),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag(BatchTestTags.CLEAN_SUMMARY),
-            )
-            Button(
-                onClick = onClean,
-                enabled = state.canStart,
-                modifier = Modifier.fillMaxWidth().testTag(BatchTestTags.CLEAN_BUTTON),
-            ) { Text(buttonText(state)) }
-        }
-    }
+    BottomAction(
+        text = barText(state),
+        textTag = BatchTestTags.CLEAN_SUMMARY,
+        progress = when {
+            !state.isLooked -> state.looks.size.toFloat() / total
+            reading != null -> reading.done.toFloat() / reading.total
+            else -> null
+        },
+        button = buttonText(state),
+        buttonTag = BatchTestTags.CLEAN_BUTTON,
+        enabled = state.canStart,
+        onClick = onClean,
+    )
 }
 
 @Composable
