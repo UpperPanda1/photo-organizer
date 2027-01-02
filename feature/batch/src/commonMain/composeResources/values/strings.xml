@@ -326,7 +326,8 @@
     </plurals>
     <string name="clean_failure_not_supported">this file type is not cleaned</string>
     <string name="clean_failure_damaged">damaged, or a kind of file this app doesn’t know</string>
-    <string name="clean_failure_not_verified">the cleaned file did not pass the check and was thrown away</string>
+    <string name="clean_failure_not_verified">the new file did not pass the check and was thrown away</string>
+    <string name="tag_failure_no_room">there is no room for more tags in this photo</string>
     <string name="clean_failure_changed">changed since it was looked into</string>
     <string name="clean_failure_name_taken">another file has the copy’s name by now</string>
     <string name="clean_failure_no_space">not enough space</string>

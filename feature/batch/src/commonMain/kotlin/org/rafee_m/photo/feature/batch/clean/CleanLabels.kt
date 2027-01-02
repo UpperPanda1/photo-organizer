@@ -38,6 +38,7 @@ import org.rafee_m.photo.feature.batch.resources.kind_other
 import org.rafee_m.photo.feature.batch.resources.kind_other_summary
 import org.rafee_m.photo.feature.batch.resources.kind_people
 import org.rafee_m.photo.feature.batch.resources.kind_people_summary
+import org.rafee_m.photo.feature.batch.resources.tag_failure_no_room
 
 internal val WhatGoes.label: StringResource
     get() = when (this) {
@@ -102,6 +103,7 @@ internal val CleanFailure.label: StringResource
         CleanFailure.CHANGED -> Res.string.clean_failure_changed
         CleanFailure.NOT_SUPPORTED -> Res.string.clean_failure_not_supported
         CleanFailure.DAMAGED -> Res.string.clean_failure_damaged
+        CleanFailure.NO_ROOM -> Res.string.tag_failure_no_room
         CleanFailure.NOT_VERIFIED -> Res.string.clean_failure_not_verified
         CleanFailure.NAME_TAKEN -> Res.string.clean_failure_name_taken
         CleanFailure.NOT_ALLOWED -> Res.string.failure_not_allowed
