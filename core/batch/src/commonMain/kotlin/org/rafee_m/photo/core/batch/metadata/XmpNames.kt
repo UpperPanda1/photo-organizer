@@ -11,7 +11,8 @@ private class Vocabulary(val others: Rule, val names: Map<String, Rule> = emptyM
 
 /** What the property [name] of [namespace] is. */
 internal fun xmpRule(namespace: String, name: String): Rule {
-    val vocabulary = Vocabularies[namespace]
+    // ExifTool writes Microsoft's without the last "/".
+    val vocabulary = Vocabularies[namespace] ?: Vocabularies["$namespace/"]
     return when {
         namespace in Parts -> Parts.getValue(namespace)
         namespace == CAMERA_APP && name.startsWith("MotionPhoto") -> Rule.HiddenVideo

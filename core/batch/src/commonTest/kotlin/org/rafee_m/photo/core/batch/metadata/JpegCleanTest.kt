@@ -36,6 +36,18 @@ class JpegCleanTest {
         assertEquals(6, exifOf(out)?.orientation)
     }
 
+    /** Windows' list of tags: with the "/" at the end of its namespace, and as ExifTool writes it, without. */
+    @Test
+    fun tagsInWindowsListArePeoplesWords() {
+        for (end in listOf("/", "")) {
+            val list = """<M:LastKeywordXMP xmlns:M="http://ns.microsoft.com/photo/1.0$end"><rdf:Bag>""" +
+                """<rdf:li>$PERSON</rdf:li></rdf:Bag></M:LastKeywordXMP>"""
+            val photo = jpeg(xmpSegment(xmp(elements = list)))
+            assertEquals(setOf(PEOPLE), lookAt(photo).kinds - OTHER)
+            assertGone(cleaned(photo, CleanChoice(setOf(PEOPLE), hiddenVideo = false)), PERSON)
+        }
+    }
+
     @Test
     fun aPhotoThatIsNotTurnedNeedsNoExifAtAll() {
         val upright = ExifBuilder().apply { main = listOf(short(ExifTag.ORIENTATION, 1), text(0x010F, CAMERA_MODEL)) }
